@@ -5,7 +5,8 @@ import {
   Compass, CreditCard, LocateFixed, LogOut, MapPin, Package, PackageCheck,
   RefreshCw, ShieldCheck, Truck, UserRound, Wallet, X,
 } from "lucide-react";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { checkGoogleProvider } from "@/lib/google-auth";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { enableOberPush } from "@/lib/push";
 import { OberMap } from "@/components/OberMap";
 import { ServiceTrackingMap } from "@/components/ServiceTrackingMap";
@@ -205,14 +206,20 @@ function OberApp() {
   async function signInWithGoogle() {
     if (!supabase) return;
     setBusy(true); setAuthError(""); setNotice("");
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: window.location.origin + "/",
-        queryParams: { prompt: "select_account" },
-      },
-    });
-    if (error) { setAuthError(error.message); setBusy(false); }
+    try {
+      await checkGoogleProvider(SUPABASE_URL, SUPABASE_ANON_KEY);
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: window.location.origin + "/",
+          queryParams: { prompt: "select_account" },
+        },
+      });
+      if (error) throw error;
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "No pudimos iniciar el acceso con Google. Intenta de nuevo.");
+      setBusy(false);
+    }
   }
 
   async function signOut() { await supabase?.auth.signOut(); setSession(null); setProfile(null); }

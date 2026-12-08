@@ -36,3 +36,5 @@ use the editor.
 - Render ServiceTrackingMap in the shared service list so customer and driver views use the same per-service tracking subscription and persisted coordinates.
 - Publish driver GPS only for their assigned active services, independently of availability for new requests; completed and cancelled services stop sharing.
 - Live marker updates preserve the map viewport so zoom and pan are not overridden during a journey.
+
+- Check external Supabase public auth settings before Google OAuth redirects; disabled providers must leave users on Ober with a recoverable message and email access.
