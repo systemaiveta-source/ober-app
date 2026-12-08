@@ -16,7 +16,7 @@
 .ober-admin-brand small{font-size:9px;letter-spacing:1.35px;color:#7f93ac;white-space:nowrap}
 .ober-admin-nav-label,.ober-admin-kicker{font-size:10px;letter-spacing:1.45px;font-weight:800;color:#8195ae}
 .ober-admin-nav-label{padding:5px 10px 9px}
-.ober-admin-nav{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:45px;padding:11px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:#aebdd0;text-align:left;font:650 13px/1.25 inherit;cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease}
+.ober-admin-nav{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:45px;padding:11px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:#aebdd0;text-align:left;font-family:inherit;font-size:13px;font-weight:650;line-height:1.25;cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease}
 .ober-admin-nav:hover{background:#14243a;color:#f3f8ff}
 .ober-admin-nav>span{display:inline-grid;flex:0 0 22px;width:22px;place-items:center;color:#9ab4c9;font-size:18px}
 .ober-admin-nav.active{border-color:rgba(69,197,232,.22);background:linear-gradient(100deg,rgba(31,111,139,.28),rgba(22,47,70,.42));color:#f3fbff;box-shadow:inset 3px 0 var(--oa-accent)}
@@ -30,7 +30,7 @@
 .ober-admin-topbar h1{margin:6px 0 0;color:#f5f8ff;font:800 clamp(23px,2.2vw,30px)/1.15 Inter,system-ui,sans-serif;letter-spacing:-.8px}
 .ober-admin-top-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ober-admin-online{display:inline-flex;align-items:center;color:#b7d7c2;font-size:11px;font-weight:700;white-space:nowrap}
-.ober-admin-top-actions button,.ober-admin-card-head button{min-height:38px;padding:9px 13px;border:1px solid #344b64;border-radius:10px;background:#16263a;color:#dcecff;font:700 11px/1.2 inherit;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.ober-admin-top-actions button,.ober-admin-card-head button{min-height:38px;padding:9px 13px;border:1px solid #344b64;border-radius:10px;background:#16263a;color:#dcecff;font-family:inherit;font-size:11px;font-weight:700;line-height:1.2;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
 .ober-admin-top-actions button:hover,.ober-admin-card-head button:hover{border-color:#4aa9c9;background:#1b354b}
 .ober-admin-top-actions button:active,.ober-admin-card-head button:active{transform:translateY(1px)}
 .ober-admin-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:22px 0 20px;padding:11px 14px;border:1px solid var(--oa-line);border-radius:12px;background:#111e30;color:var(--oa-muted)}
