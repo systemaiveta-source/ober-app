@@ -4,7 +4,6 @@ import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, sup
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
-import { AdminControlCenter } from "../components/AdminControlCenter";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
 import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
@@ -683,7 +682,6 @@ function OberHome() {
           </div>}
 
           {activeView === "admin" && <div className="action-panel partner-panel">
-            <AdminControlCenter session={session} />
             <OberAdminDashboard session={session} />
             <nav aria-label="Probar aplicaciones / Vistas" style={{ marginBottom: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.35)" }}>
               <h3 style={{ margin: "0 0 4px" }}>Probar aplicaciones / Vistas</h3>
