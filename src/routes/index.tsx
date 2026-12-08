@@ -236,12 +236,17 @@ function OberHome() {
         setAuthPassword("");
       } else {
         const result = await signUpWithPassword(authEmail, authPassword);
-        if (result.session) {
-          setSession(result.session);
+        // If signup did not return a session, try password sign-in immediately.
+        // This supports projects where email confirmation is disabled but the
+        // signup response does not include the session for a transient reason.
+        const nextSession = result.session ?? await signInWithPassword(authEmail, authPassword).catch(() => null);
+        if (nextSession) {
+          setSession(nextSession);
           setAuthOpen(false);
           setAuthPassword("");
+          setAuthMessage("");
         } else {
-          setAuthMessage("Cuenta creada. Si la confirmación por correo está activada en Supabase, revisa tu bandeja antes de iniciar sesión.");
+          setAuthMessage("Tu cuenta fue registrada, pero no se pudo iniciar sesión. Inténtalo nuevamente o contacta al soporte.");
         }
       }
     } catch (error) {
