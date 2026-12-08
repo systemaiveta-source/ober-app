@@ -233,6 +233,7 @@ export type DriverDashboard = {
   available_rides: DriverRide[];
   wallet_balance_minor?: number;
   wallet_currency_code?: string;
+  wallet_currency_exponent?: number;
   can_receive_rides?: boolean;
   wallet_message?: string;
   driver_dispatch_radius_km?: number;
@@ -261,6 +262,7 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
     driver_location_recorded_at: data.driver_location_recorded_at ?? null,
   };
   if (data.wallet_currency_code !== undefined) dashboard.wallet_currency_code = data.wallet_currency_code;
+  if (data.wallet_currency_exponent !== undefined) dashboard.wallet_currency_exponent = Number(data.wallet_currency_exponent);
   if (data.wallet_message !== undefined) dashboard.wallet_message = data.wallet_message;
   return dashboard;
 }
