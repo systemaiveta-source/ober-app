@@ -10,6 +10,7 @@ type Props = {
   label: string; placeholder: string; value: string; onChange: (value: string) => void;
   onSelect: (location: SelectedLocation) => void; marker: "start" | "end";
   locationBias?: { latitude: number; longitude: number } | null;
+  countryName?: string | null;
   onUseCurrentLocation?: () => void; locating?: boolean;
 };
 
@@ -19,7 +20,6 @@ function featureLabel(feature: PhotonFeature): string {
   return [p.name, street, p.district, p.city, p.county, p.state, p.country]
     .filter((part, index, all) => Boolean(part) && all.indexOf(part) === index).join(", ");
 }
-
 function normalizeNominatim(items: Array<Record<string, any>>): PhotonFeature[] {
   return items.flatMap((item) => {
     const a = item.address ?? {};
@@ -28,47 +28,63 @@ function normalizeNominatim(items: Array<Record<string, any>>): PhotonFeature[] 
     return [{
       geometry: { coordinates: [longitude, latitude] as [number, number] },
       properties: {
-        name: item.name || a.city || a.town || a.village || a.road || item.display_name?.split(",")[0],
-        street: a.road, housenumber: a.house_number,
-        district: a.suburb || a.neighbourhood,
-        city: a.city || a.town || a.village || a.municipality,
-        county: a.county, state: a.state, country: a.country,
+        name: item.name || a.city || a.town || a.village || a.municipality || a.road || item.display_name?.split(",")[0],
+        street: a.road, housenumber: a.house_number, district: a.suburb || a.neighbourhood,
+        city: a.city || a.town || a.village || a.municipality, county: a.county, state: a.state, country: a.country,
       },
     }];
   });
 }
-
-async function searchLocations(query: string, bias: Props["locationBias"], signal: AbortSignal): Promise<PhotonFeature[]> {
-  const photon = new URL("https://photon.komoot.io/api/");
-  photon.searchParams.set("q", query);
-  photon.searchParams.set("limit", "8");
-  photon.searchParams.set("lang", "es");
-  if (bias) {
-    photon.searchParams.set("lat", String(bias.latitude));
-    photon.searchParams.set("lon", String(bias.longitude));
-  }
-  try {
-    const response = await fetch(photon, { signal, headers: { Accept: "application/json" } });
-    if (response.ok) {
-      const data = await response.json();
-      const features = Array.isArray(data.features) ? data.features : [];
-      if (features.length) return features;
+function uniqueFeatures(features: PhotonFeature[]): PhotonFeature[] {
+  const seen = new Set<string>();
+  return features.filter((feature) => {
+    const c = feature.geometry?.coordinates;
+    const label = featureLabel(feature);
+    if (!c || !label) return false;
+    const key = label.toLocaleLowerCase() + "|" + c[0].toFixed(5) + "|" + c[1].toFixed(5);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+async function fetchJson(url: URL, signal: AbortSignal): Promise<any> {
+  const response = await fetch(url, { signal, headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("Geocoder HTTP " + response.status);
+  return response.json();
+}
+async function searchLocations(query: string, bias: Props["locationBias"], countryName: string | null | undefined, signal: AbortSignal): Promise<PhotonFeature[]> {
+  const queries = [query, countryName && !query.toLocaleLowerCase().includes(countryName.toLocaleLowerCase()) ? query + ", " + countryName : query];
+  const collected: PhotonFeature[] = [];
+  for (const term of queries) {
+    const photon = new URL("https://photon.komoot.io/api/");
+    photon.searchParams.set("q", term);
+    photon.searchParams.set("limit", "15");
+    photon.searchParams.set("lang", "es");
+    if (bias) {
+      photon.searchParams.set("lat", String(bias.latitude));
+      photon.searchParams.set("lon", String(bias.longitude));
     }
-  } catch (error) {
-    if (signal.aborted) throw error;
+    try {
+      const data = await fetchJson(photon, signal);
+      if (Array.isArray(data.features)) collected.push(...data.features);
+    } catch (error) {
+      if (signal.aborted) throw error;
+    }
+    if (uniqueFeatures(collected).length >= 8) break;
   }
-  const fallback = new URL("https://nominatim.openstreetmap.org/search");
-  fallback.searchParams.set("q", query);
-  fallback.searchParams.set("format", "jsonv2");
-  fallback.searchParams.set("addressdetails", "1");
-  fallback.searchParams.set("limit", "8");
-  fallback.searchParams.set("accept-language", "es");
-  const response = await fetch(fallback, { signal, headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error("El servicio de búsqueda no respondió. Intenta nuevamente.");
-  return normalizeNominatim(await response.json());
+  if (uniqueFeatures(collected).length) return uniqueFeatures(collected).slice(0, 12);
+
+  const nominatim = new URL("https://nominatim.openstreetmap.org/search");
+  nominatim.searchParams.set("q", queries[1]);
+  nominatim.searchParams.set("format", "jsonv2");
+  nominatim.searchParams.set("addressdetails", "1");
+  nominatim.searchParams.set("limit", "15");
+  nominatim.searchParams.set("accept-language", "es");
+  const data = await fetchJson(nominatim, signal);
+  return uniqueFeatures(normalizeNominatim(Array.isArray(data) ? data : [])).slice(0, 12);
 }
 
-export function AddressSearch({ label, placeholder, value, onChange, onSelect, marker, locationBias, onUseCurrentLocation, locating = false }: Props) {
+export function AddressSearch({ label, placeholder, value, onChange, onSelect, marker, locationBias, countryName, onUseCurrentLocation, locating = false }: Props) {
   const [results, setResults] = useState<PhotonFeature[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
@@ -83,25 +99,29 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
     }
     const currentRequest = ++requestId.current;
     const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
     const timer = window.setTimeout(async () => {
       setLoading(true); setError("");
       try {
-        const features = await searchLocations(query, locationBias, controller.signal);
+        const features = await searchLocations(query, locationBias, countryName, controller.signal);
         if (currentRequest === requestId.current) {
           setResults(features); setOpen(true);
-          if (!features.length) setError("No encontramos ese lugar. Prueba con ciudad, departamento o país.");
+          if (!features.length) setError("No encontramos lugares para esa búsqueda. Prueba agregando departamento o país.");
         }
       } catch (cause) {
         if (!controller.signal.aborted && currentRequest === requestId.current) {
           setResults([]);
-          setError(cause instanceof Error ? cause.message : "No se pudo buscar esta dirección.");
+          setError(cause instanceof Error ? cause.message : "No se pudo completar la búsqueda. Intenta nuevamente.");
+        } else if (controller.signal.aborted && currentRequest === requestId.current) {
+          setResults([]);
+          setError("La búsqueda tardó demasiado. Comprueba tu conexión e inténtalo otra vez.");
         }
       } finally {
         if (currentRequest === requestId.current) setLoading(false);
       }
-    }, 300);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [value, locationBias?.latitude, locationBias?.longitude]);
+    }, 250);
+    return () => { window.clearTimeout(timer); window.clearTimeout(timeout); controller.abort(); };
+  }, [value, countryName, locationBias?.latitude, locationBias?.longitude]);
 
   return (
     <div className="address-search">
