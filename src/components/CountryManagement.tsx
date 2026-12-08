@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { OberSession } from "../lib/auth";
 import { supabaseConfig } from "../lib/auth";
 
@@ -46,10 +46,10 @@ function money(minorValue: number, code: string, exponent: number) {
   try { return new Intl.NumberFormat("es-NI", { style: "currency", currency: code, minimumFractionDigits: exponent, maximumFractionDigits: exponent }).format(minorValue / 10 ** exponent); }
   catch { return major(minorValue, exponent) + " " + code; }
 }
-const card: React.CSSProperties = { background: "#101d2c", border: "1px solid #26384b", borderRadius: 16, padding: 16, minWidth: 0 };
-const field: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "11px 12px", borderRadius: 10, border: "1px solid #34495e", background: "#0a1421", color: "#edf4fb", minWidth: 0 };
-const primary: React.CSSProperties = { border: 0, borderRadius: 10, padding: "11px 15px", background: "#38bdf8", color: "#07131f", fontWeight: 850, cursor: "pointer" };
-const secondary: React.CSSProperties = { border: "1px solid #34495e", borderRadius: 10, padding: "10px 13px", background: "#17283a", color: "#e5edf6", fontWeight: 750, cursor: "pointer" };
+const card: CSSProperties = { background: "#101d2c", border: "1px solid #26384b", borderRadius: 16, padding: 16, minWidth: 0 };
+const field: CSSProperties = { width: "100%", boxSizing: "border-box", padding: "11px 12px", borderRadius: 10, border: "1px solid #34495e", background: "#0a1421", color: "#edf4fb", minWidth: 0 };
+const primary: CSSProperties = { border: 0, borderRadius: 10, padding: "11px 15px", background: "#38bdf8", color: "#07131f", fontWeight: 850, cursor: "pointer" };
+const secondary: CSSProperties = { border: "1px solid #34495e", borderRadius: 10, padding: "10px 13px", background: "#17283a", color: "#e5edf6", fontWeight: 750, cursor: "pointer" };
 
 export function CountryManagement({ session }: { session: OberSession | null }) {
   const [countries, setCountries] = useState<Country[]>([]);
@@ -180,7 +180,8 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
 
   const activeRides = snapshot.rides.filter(r => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r.status));
   const onlineDrivers = snapshot.drivers.filter(d => d.onboarding_status === "approved" && d.availability_status === "available" && !d.archived_at);
-  const activeLocations = snapshot.locations.filter(l => Date.now() - new Date(l.recorded_at).getTime() < 120000).length;
+  const countryDriverIds = new Set(snapshot.drivers.map(d => d.user_id));
+  const activeLocations = snapshot.locations.filter(l => countryDriverIds.has(l.driver_user_id) && Date.now() - new Date(l.recorded_at).getTime() < 120000).length;
   const serviceStats = serviceItems.map(s => ({ ...s, count: snapshot.rides.filter(r => r.service_code === s.code).length, active: snapshot.rides.filter(r => r.service_code === s.code && ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r.status)).length }));
 
   if (!session) return <div style={card}>Inicia sesión con una cuenta administradora.</div>;
