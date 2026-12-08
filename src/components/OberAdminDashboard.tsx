@@ -104,9 +104,11 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
   const ledger = data.ledger ?? [];
   const topups = data.topups ?? [];
   const pendingDocs = (data.documents ?? []).filter(d => d.status === "pending").length;
-  const approvedDrivers = drivers.filter(d => d.onboarding_status === "approved").length;
-  const onlineDrivers = drivers.filter(d => ["available", "online"].includes(d.availability_status)).length;
-  const availableVehicles = vehicles.filter(v => v.verification_status === "approved" && v.is_active).length;
+  const approvedDriverRows = drivers.filter(d => d.onboarding_status === "approved" && !d.archived_at);
+  const approvedDrivers = approvedDriverRows.length;
+  const onlineDriverRows = approvedDriverRows.filter(d => d.availability_status === "available");
+  const onlineDrivers = onlineDriverRows.length;
+  const availableVehicles = vehicles.filter(v => v.verification_status === "approved" && v.is_active && onlineDriverRows.some(d => d.user_id === v.driver_user_id)).length;
   const activeRides = rides.filter(r => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r.status));
   const pendingTopups = topups.filter(t => t.status === "pending");
   const filteredProfiles = useMemo(() => profiles.filter(p => !query || [p.display_name,p.phone_e164,p.id,p.country_code].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())), [profiles, query]);
@@ -156,7 +158,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
         </div>
         <div className="ober-admin-grid">
           <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">SALDOS DE CONDUCTORES</span><h3>Crédito en circulación</h3></div><button onClick={() => setSection("finance")}>Ver finanzas ↗</button></div><div className="ober-admin-balance"><b>{walletTotals || "—"}</b><small>Saldos agrupados por moneda · Sin conversiones</small></div><p className="ober-admin-muted">{wallets.length} billeteras registradas · {pendingTopups.length} recargas por verificar</p></article>
-          <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">FLOTA</span><h3>Disponibilidad actual</h3></div><button onClick={() => setSection("fleet")}>Abrir flota ↗</button></div><div className="ober-admin-status-grid"><div><b>{onlineDrivers}</b><small>Choferes en línea</small></div><div><b>{availableVehicles}</b><small>Unidades habilitadas</small></div><div><b>{locations.filter(l=>Date.now()-new Date(l.recorded_at).getTime()<120000).length}</b><small>GPS recientes</small></div></div></article>
+          <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">FLOTA</span><h3>Disponibilidad actual</h3></div><button onClick={() => setSection("fleet")}>Abrir flota ↗</button></div><div className="ober-admin-status-grid"><div><b>{onlineDrivers}</b><small>Choferes en línea</small></div><div><b>{availableVehicles}</b><small>Unidades habilitadas</small></div><div><b>{locations.filter(l=>Date.now()-new Date(l.recorded_at).getTime()<120000 && onlineDriverRows.some(d=>d.user_id===l.driver_user_id)).length}</b><small>GPS recientes</small></div></div></article>
         </div>
       </>}
       {section === "drivers" && <AdminControlCenter key={section} session={session} initialSection="drivers" hideNavigation />}
