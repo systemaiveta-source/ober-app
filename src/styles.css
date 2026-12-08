@@ -55,3 +55,8 @@
   .ober-admin-workspace > .ober-admin-shell{margin-bottom:18px}
   .ober-admin-workspace > nav{padding:13px!important}
 }
+
+/* Persistent live navigation map in the passenger dashboard. */
+.hero-map-column{min-width:0;align-self:stretch;display:flex;align-items:center}
+.hero-map-column .live-map-shell{width:100%;height:600px;min-height:440px}
+@media(max-width:760px){.hero-map-column{width:100%}.hero-map-column .live-map-shell{height:420px;min-height:360px}}
