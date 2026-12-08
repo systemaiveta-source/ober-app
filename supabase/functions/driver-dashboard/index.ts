@@ -38,6 +38,11 @@ Deno.serve(async (req: Request) => {
   if (authError || !user) return json({ error: "Invalid or expired session." }, 401);
 
   const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error: dispatchError } = await admin.rpc("ober_dispatch_expired_ride_offers");
+  if (dispatchError) {
+    console.error("Sequential ride dispatch refresh failed", dispatchError.message);
+    return json({ error: "Unable to refresh nearby ride offers." }, 500);
+  }
   const { data: profile, error: profileError } = await admin.from("driver_profiles")
     .select("user_id,country_code,city_id,onboarding_status,availability_status,completed_trips,rating,payout_currency_code,accepted_currency_codes,archived_at")
     .eq("user_id", user.id).maybeSingle();
@@ -81,39 +86,33 @@ Deno.serve(async (req: Request) => {
     walletMessage = "Activa el GPS y permite que OBER actualice tu ubicación para recibir solicitudes cercanas.";
   } else {
     canReceiveRides = true;
-    const services = [...new Set(approvedVehicles.map((v) => v.service_code))];
-    let query = admin.from("ride_requests")
-      .select("id,status,service_code,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at,city_id")
-      .in("status", ["requested", "searching"]).is("driver_user_id", null)
-      .eq("country_code", profile.country_code).in("service_code", services)
-      .order("requested_at", { ascending: true }).limit(100);
-    if (profile.city_id) query = query.or("city_id.is.null,city_id.eq." + profile.city_id);
-    const { data: candidates, error } = await query;
-    if (error) return json({ error: "Unable to load available rides." }, 500);
+    const { data: offers, error: offerError } = await admin.from("ride_dispatch_offers")
+      .select("ride_id,expires_at,offered_at,distance_km")
+      .eq("driver_user_id", user.id)
+      .eq("status", "pending")
+      .gt("expires_at", new Date().toISOString())
+      .order("offered_at", { ascending: true })
+      .limit(10);
+    if (offerError) return json({ error: "Unable to load your assigned ride offers." }, 500);
 
-    const nearby = (candidates ?? []).filter((ride) => {
-      if (!approvedVehicles.some((v) => v.service_code === ride.service_code)) return false;
-      const pickupLat = Number(ride.pickup_latitude);
-      const pickupLon = Number(ride.pickup_longitude);
-      if (!Number.isFinite(pickupLat) || !Number.isFinite(pickupLon)) return false;
-      return distanceKm(Number(liveLocation.latitude), Number(liveLocation.longitude), pickupLat, pickupLon) <= radius;
-    });
-
-    if (nearby.length) {
-      const { data: commissionRows, error: commissionError } = await admin.from("platform_commissions")
-        .select("service_code,commission_bps,minimum_commission_minor")
-        .eq("country_code", profile.country_code).eq("is_active", true);
-      if (commissionError) return json({ error: "Unable to validate trip commissions." }, 500);
-      availableRides = nearby.filter((ride) => {
-        const commission = (commissionRows ?? []).find((item) => item.service_code === ride.service_code);
-        if (!commission || walletCurrency !== ride.currency_code) return false;
-        const required = requiredCommission(Number(ride.estimated_fare_minor ?? 0), Number(commission.commission_bps), Number(commission.minimum_commission_minor));
-        return balance >= required;
+    const offerRows = offers ?? [];
+    const rideIds = offerRows.map((offer) => offer.ride_id);
+    if (rideIds.length) {
+      const { data: offeredRides, error: rideError } = await admin.from("ride_requests")
+        .select("id,status,service_code,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at,city_id")
+        .in("id", rideIds)
+        .eq("status", "searching")
+        .is("driver_user_id", null);
+      if (rideError) return json({ error: "Unable to load your assigned ride details." }, 500);
+      const offerByRide = new Map(offerRows.map((offer) => [offer.ride_id, offer]));
+      availableRides = (offeredRides ?? []).map((ride) => {
+        const offer = offerByRide.get(ride.id);
+        return {
+          ...ride,
+          offer_expires_at: offer?.expires_at ?? null,
+          offer_distance_km: offer?.distance_km ?? null,
+        };
       });
-      if (!availableRides.length) {
-        canReceiveRides = false;
-        walletMessage = "Tu saldo no cubre la comisión de los servicios cercanos o falta configurar la comisión/moneda. Recarga tu cuenta o contacta a OBER.";
-      }
     }
   }
 
