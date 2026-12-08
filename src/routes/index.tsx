@@ -376,6 +376,37 @@ function OberHome() {
   }, [activeView, session, selectedVehicleId]);
 
   useEffect(() => {
+    if (activeView !== "driver" || !session || !driverDashboard?.approved) return;
+    const rideId = driverDashboard.active_ride?.id ?? null;
+    const online = driverDashboard.profile?.availability_status === "available";
+    if (!online && !rideId) return;
+    if (!navigator.geolocation) {
+      if (online) setNotice("Este dispositivo no permite compartir la ubicación GPS.");
+      return;
+    }
+    let active = true;
+    let lastSentAt = 0;
+    const watchId = navigator.geolocation.watchPosition((position) => {
+      if (!active || Date.now() - lastSentAt < 4000) return;
+      lastSentAt = Date.now();
+      void updateDriverLocation(session, {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        headingDegrees: position.coords.heading,
+        speedMps: position.coords.speed,
+      }, rideId).catch((error) => {
+        if (active && online) setNotice(error instanceof Error ? error.message : "No se pudo actualizar tu ubicación.");
+      });
+    }, () => {
+      if (active && online) setNotice("Permite el acceso a la ubicación para seguir recibiendo solicitudes cercanas.");
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+    return () => {
+      active = false;
+      navigator.geolocation.clearWatch(watchId);
+    };
+  }, [activeView, session?.user.id, driverDashboard?.approved, driverDashboard?.profile?.availability_status, driverDashboard?.active_ride?.id]);
+
+  useEffect(() => {
     if (activeView !== "rider" || !session) {
       setCustomerRide(null);
       return;
@@ -407,6 +438,44 @@ function OberHome() {
       setNotice(error instanceof Error ? error.message : "Could not update this ride.");
     } finally {
       setDriverActionBusy(false);
+    }
+  }
+
+  async function toggleDriverAvailability() {
+    if (!session || !driverDashboard?.approved) return;
+    const currentlyAvailable = driverDashboard.profile?.availability_status === "available";
+    setDriverAvailabilityBusy(true);
+    setNotice("");
+    try {
+      if (currentlyAvailable) {
+        await setDriverAvailability(session, false);
+      } else {
+        if (!navigator.geolocation) throw new Error("Este dispositivo no permite compartir la ubicación GPS.");
+        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 5000,
+          });
+        });
+        await setDriverAvailability(session, true, {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          headingDegrees: position.coords.heading,
+          speedMps: position.coords.speed,
+        });
+      }
+      const refreshed = await loadDriverDashboard(session);
+      setDriverDashboard(refreshed);
+      setNotice(currentlyAvailable ? "Has quedado desconectado. Ya no recibirás nuevas solicitudes." : "Estás en línea. OBER buscará solicitudes dentro del radio configurado.");
+    } catch (error) {
+      const message = error instanceof GeolocationPositionError
+        ? error.code === error.PERMISSION_DENIED ? "Debes permitir el acceso al GPS para conectarte."
+          : "No se pudo obtener tu ubicación. Inténtalo de nuevo."
+        : error instanceof Error ? error.message : "No se pudo cambiar tu disponibilidad.";
+      setNotice(message);
+    } finally {
+      setDriverAvailabilityBusy(false);
     }
   }
 
@@ -641,7 +710,13 @@ function OberHome() {
               </div>
               {!driverDashboard?.approved && <p className="inline-notice">Your driver profile is not approved yet. OBER must review your application and verify your vehicle before you can receive trips.</p>}
               {driverDashboard?.approved && <>
-                <p className="inline-notice">Status: {driverDashboard.profile?.availability_status} · Completed trips: {driverDashboard.profile?.completed_trips ?? 0}</p>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "10px 0" }}>
+                  <p className="inline-notice" style={{ margin: 0 }}>Estado: {driverDashboard.profile?.availability_status} · Viajes completados: {driverDashboard.profile?.completed_trips ?? 0}</p>
+                  {!driverDashboard.active_ride && <button className="main-cta" type="button" disabled={driverAvailabilityBusy} onClick={() => void toggleDriverAvailability()}>
+                    {driverAvailabilityBusy ? "Actualizando…" : driverDashboard.profile?.availability_status === "available" ? "Desconectarse" : "Conectarse y recibir viajes"}
+                  </button>}
+                </div>
+                <p className="inline-notice">Radio de asignación cercano: {driverDashboard.driver_dispatch_radius_km ?? 25} km · GPS en tiempo real</p>
                 {!driverDashboard.can_receive_rides && <p className="inline-notice" role="alert">{driverDashboard.wallet_message || "Tu saldo OBER está agotado. Recarga para volver a recibir viajes."}</p>}
                 {marketContext?.accepted_driver_currency_codes && marketContext.accepted_driver_currency_codes.length > 0 && <label style={{ display: "grid", gap: 6, color: "#b9c4d0", fontSize: 12, margin: "12px 0" }}>Moneda en la que puedes cobrar
                   <select value={driverDashboard.profile?.payout_currency_code || marketContext.accepted_driver_currency_codes[0]} onChange={async (event) => {
