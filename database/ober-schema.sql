@@ -111,10 +111,20 @@ begin
   insert into public.ober_profiles(id, full_name, phone)
   values (
     new.id,
-    coalesce(new.raw_user_meta_data->>'full_name', ''),
+    coalesce(
+      nullif(new.raw_user_meta_data->>'full_name', ''),
+      nullif(new.raw_user_meta_data->>'name', ''),
+      nullif(new.raw_user_meta_data->>'display_name', ''),
+      ''
+    ),
     new.phone
   )
-  on conflict (id) do nothing;
+  on conflict (id) do update
+    set full_name = case
+      when public.ober_profiles.full_name = '' then excluded.full_name
+      else public.ober_profiles.full_name
+    end,
+    phone = coalesce(public.ober_profiles.phone, excluded.phone);
   return new;
 end;
 $$;
@@ -216,3 +226,22 @@ grant select, insert, update on public.ober_service_requests to authenticated;
 grant select, insert, update, delete on public.ober_driver_locations to authenticated;
 grant select, insert on public.ober_service_events to authenticated;
 grant select, insert on public.ober_payments to authenticated;
+
+
+-- Device subscriptions for Web Push notifications.
+create table if not exists public.ober_push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.ober_profiles(id) on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth_secret text not null,
+  device_label text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.ober_push_subscriptions enable row level security;
+drop policy if exists "Users manage their own Ober push subscriptions" on public.ober_push_subscriptions;
+create policy "Users manage their own Ober push subscriptions"
+on public.ober_push_subscriptions for all to authenticated
+using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.ober_push_subscriptions to authenticated;
