@@ -1,0 +1,25 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  const url = Deno.env.get("SUPABASE_URL"), anon = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY"), secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anon || !secret) return json({ error: "Server configuration is incomplete." }, 503);
+  const auth = req.headers.get("Authorization") || "";
+  if (!auth.startsWith("Bearer ")) return json({ error: "Authentication required." }, 401);
+  const client = createClient(url, anon, { global: { headers: { Authorization: auth } }, auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: { user }, error } = await client.auth.getUser();
+  if (error || !user) return json({ error: "Invalid session." }, 401);
+  const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: driver } = await admin.from("driver_profiles").select("user_id,country_code").eq("user_id", user.id).maybeSingle();
+  if (!driver) return json({ error: "Driver profile not found. Your application must be approved first." }, 404);
+  const code = String((await req.json()).currency_code || "").toUpperCase();
+  const { data: market } = await admin.from("market_settings").select("accepted_driver_currency_codes,is_enabled").eq("country_code", driver.country_code).maybeSingle();
+  const allowed = market?.is_enabled ? market.accepted_driver_currency_codes || [] : [];
+  if (!allowed.includes(code)) return json({ error: "This currency is not enabled for drivers in your market. Contact OBER support." }, 400);
+  const { data, error: updateError } = await admin.from("driver_profiles").update({ payout_currency_code: code, accepted_currency_codes: [code], updated_at: new Date().toISOString() }).eq("user_id", user.id).select("payout_currency_code,accepted_currency_codes").single();
+  if (updateError || !data) return json({ error: "Could not save your preferred collection currency." }, 500);
+  return json({ driver_currency: data });
+});
