@@ -78,7 +78,44 @@ async function searchLocations(
     // Continue with the independent geocoder when Photon is unavailable.
   }
 
-  // Last fallback for settlements and municipalities.
+  // Independent place-name fallback (businesses, landmarks, streets and addresses).
+  // Photon can be temporarily rate-limited or return an empty feature set.
+  try {
+    const placeUrl = new URL("https://nominatim.openstreetmap.org/search");
+    placeUrl.searchParams.set("q", query);
+    placeUrl.searchParams.set("format", "jsonv2");
+    placeUrl.searchParams.set("addressdetails", "1");
+    placeUrl.searchParams.set("limit", "20");
+    placeUrl.searchParams.set("accept-language", "es");
+    const placeResponse = await fetch(placeUrl, { signal, headers: { Accept: "application/json" } });
+    if (placeResponse.ok) {
+      const placeData = await placeResponse.json();
+      const placeFeatures = (Array.isArray(placeData) ? placeData : []).map((item: Record<string, any>) => {
+        const address = item.address ?? {};
+        return {
+          geometry: { coordinates: [Number(item.lon), Number(item.lat)] as [number, number] },
+          properties: {
+            name: item.name || address.amenity || address.shop || address.tourism || address.leisure || "",
+            housenumber: address.house_number,
+            street: address.road || address.pedestrian || address.residential,
+            district: address.suburb || address.neighbourhood || address.quarter,
+            city: address.city || address.town || address.village || address.municipality,
+            county: address.county,
+            state: address.state || address.region,
+            country: address.country,
+            countrycode: String(address.country_code || "").toUpperCase(),
+          },
+        } as PhotonFeature;
+      });
+      const normalizedPlaces = prioritizeCountry(placeFeatures, countryCode, countryName);
+      if (normalizedPlaces.length) return normalizedPlaces.slice(0, 20);
+    }
+  } catch (error) {
+    if (signal.aborted) throw error;
+    // Keep trying the city geocoder if the place service is unavailable.
+  }
+
+  // Final fallback for settlements and municipalities.
   const cityUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
   cityUrl.searchParams.set("name", query);
   cityUrl.searchParams.set("count", "15");
@@ -163,6 +200,25 @@ export function AddressSearch({
           value={value}
           onChange={(event) => { onChange(event.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              setOpen(false);
+              return;
+            }
+            if (event.key === "Enter" && results.length > 0) {
+              event.preventDefault();
+              const feature = results[0];
+              const coordinates = feature.geometry?.coordinates;
+              const text = featureLabel(feature);
+              if (coordinates && text) {
+                onChange(text);
+                onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1] });
+                setOpen(false);
+                setResults([]);
+                setError("");
+              }
+            }
+          }}
           onBlur={() => window.setTimeout(() => setOpen(false), 180)}
         />
         {loading && <span className="address-search-loading" aria-label="Buscando"></span>}
