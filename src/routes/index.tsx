@@ -183,6 +183,9 @@ function OberHome() {
         const detected = await loadMarketContext();
         if (!active) return;
         setMarketContext(detected);
+        if (detected.detected && !detected.market_enabled) {
+          setNotice(`OBER detectó ${detected.country?.name || detected.country_code}, pero ese mercado aún no tiene tarifas aprobadas por el administrador.`);
+        }
         const savedLocale = typeof window !== "undefined" ? window.localStorage.getItem("ober.locale") : null;
         const initialLocale = savedLocale || detected.locale || "es";
         setLocale(initialLocale);
@@ -446,8 +449,8 @@ function OberHome() {
                 </select>
               </label>
               <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Currency
-                <select value={currencyCode} onChange={(event) => { setCurrencyCode(event.target.value); setFareQuote(null); }} disabled={marketCatalog.currencies.length === 0} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
-                  {marketCatalog.currencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}
+                <select value={currencyCode} onChange={(event) => { setCurrencyCode(event.target.value); setFareQuote(null); }} disabled={marketCatalog.currencies.length === 0 || Boolean(marketContext?.market_enabled && marketContext.country_code === countryCode)} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
+                  {marketCatalog.currencies.filter((currency) => currency.code === currencyCode || (!marketContext?.market_enabled && currency.code === marketCatalog.countries.find((country) => country.code === countryCode)?.default_currency_code)).map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}
                 </select>
               </label>
             </div>
