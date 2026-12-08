@@ -123,7 +123,7 @@ function OberHome() {
           </div>}
         </div>
 
-        <LiveMap />
+        <LiveMap origin={pickupCoordinates} destination={destinationCoordinates} />
       </section>
 
       <section className="promise-strip" id="promise">
