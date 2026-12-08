@@ -104,7 +104,7 @@ Deno.serve(async (req: Request) => {
       admin.from("countries").select("code,default_currency_code").eq("code", countryCode).eq("is_enabled", true).maybeSingle(),
       admin.from("currencies").select("code,minor_unit").eq("code", currencyCode).eq("is_enabled", true).maybeSingle(),
       admin.from("service_types").select("code").eq("code", serviceCode).eq("is_enabled", true).maybeSingle(),
-      admin.from("market_settings").select("is_enabled,default_currency_code").eq("country_code", countryCode).maybeSingle(),
+      admin.from("market_settings").select("is_enabled,enabled_service_codes,default_currency_code").eq("country_code", countryCode).maybeSingle(),
     ]);
     if (countryResult.error || currencyResult.error || serviceResult.error || marketResult.error) {
       console.error("Market validation failed", countryResult.error?.message, currencyResult.error?.message, serviceResult.error?.message, marketResult.error?.message);
@@ -114,6 +114,8 @@ Deno.serve(async (req: Request) => {
     if (!marketResult.data?.is_enabled) return json({ error: "OBER has detected your country, but this market is not active yet. Please choose an active market or contact support." }, 409);
     if (!currencyResult.data) return json({ error: "This currency is not enabled on OBER." }, 409);
     if (!serviceResult.data) return json({ error: "This service is not enabled on OBER." }, 409);
+    const enabledServices = Array.isArray(marketResult.data.enabled_service_codes) ? marketResult.data.enabled_service_codes : ["taxi"];
+    if (!enabledServices.includes(serviceCode)) return json({ error: "This service is not enabled in the selected country." }, 409);
 
     let cityCurrency: string | null = null;
     if (cityId) {
