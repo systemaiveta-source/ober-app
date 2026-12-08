@@ -214,46 +214,46 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     <p>Para activar tu cuenta debes enviar identidad, licencia, documentos y fotografías del vehículo. Los archivos se almacenan de forma privada.</p>
     <article style={{ padding: 14, borderRadius: 12, background: "#0b1420", margin: "12px 0" }}>
       <strong>Saldo disponible</strong>
-      <h2>{wallet ? money(Number(wallet.balance_minor), wallet.currency_code) : money(0, currency)}</h2>
+      <h2>{wallet ? money(Number(wallet["balance_minor"]), wallet["currency_code"]) : money(0, currency)}</h2>
       <small>La comisión se descuenta automáticamente al completar cada viaje. Sin saldo suficiente no podrás aceptar nuevos viajes.</small>
     </article>
     <h3>Registrar vehículo</h3>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
       <label>Tipo<select value={vehicleType} onChange={e=>setVehicleType(e.target.value)} style={fieldStyle}><option value="car">Automóvil</option><option value="motorcycle">Motocicleta</option><option value="van">Van</option></select></label>
       <label>Servicio<select value={vehicleService} onChange={e=>setVehicleService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Delivery</option><option value="package">Envíos</option></select></label>
-      <label>Marca<input value={vehicleMake} onChange={e=>setVehicleMake(e.target.value)} style={fieldStyle}/></label>
-      <label>Modelo<input value={vehicleModel} onChange={e=>setVehicleModel(e.target.value)} style={fieldStyle}/></label>
-      <label>Año<input type="number" value={vehicleYear} onChange={e=>setVehicleYear(e.target.value)} style={fieldStyle}/></label>
-      <label>Color<input value={vehicleColor} onChange={e=>setVehicleColor(e.target.value)} style={fieldStyle}/></label>
-      <label>Placa<input value={vehiclePlate} onChange={e=>setVehiclePlate(e.target.value)} style={fieldStyle}/></label>
+      <label>Marca<input value={vehicleMake} onChange={e=>setVehicleMake(e.target.value)} style={fieldStyle}></input></label>
+      <label>Modelo<input value={vehicleModel} onChange={e=>setVehicleModel(e.target.value)} style={fieldStyle}></input></label>
+      <label>Año<input type="number" value={vehicleYear} onChange={e=>setVehicleYear(e.target.value)} style={fieldStyle}></input></label>
+      <label>Color<input value={vehicleColor} onChange={e=>setVehicleColor(e.target.value)} style={fieldStyle}></input></label>
+      <label>Placa<input value={vehiclePlate} onChange={e=>setVehiclePlate(e.target.value)} style={fieldStyle}></input></label>
     </div>
     <button className="sign-in" disabled={busy || !vehicleMake.trim() || !vehicleModel.trim() || !vehiclePlate.trim()} onClick={()=>void addVehicle()}>Registrar vehículo para revisión</button>
-    {vehicles.filter(v=>v.driver_user_id===session.user.id).map(v=><p key={v.id} className="inline-notice">{v.make} {v.model} · {v.registration_number} · {v.verification_status}</p>)}
+    {vehicles.filter(v=>v["driver_user_id"]===session.user.id).map(v=><p key={v["id"]} className="inline-notice">{v["make"]} {v["model"]} · {v["registration_number"]} · {v["verification_status"]}</p>)}
     <h3>Documentación obligatoria</h3>
     <div style={{ display: "grid", gap: 9 }}>
       {requiredDocs.map(([type,label]) => {
-        const latest = ownDocs.find(d => d.document_type === type);
+        const latest = ownDocs.find(d => d["document_type"] === type);
         return <label key={type} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: 10, border: "1px solid #334155", borderRadius: 10 }}>
-          <span><b>{label}</b><small style={{ display: "block", color: "#9ca3af" }}>{latest ? `Estado: ${latest.status}` : "Pendiente de enviar"}</small></span>
-          <input type="file" accept="image/*,application/pdf" disabled={busy} onChange={(e: ChangeEvent<HTMLInputElement>) => void uploadDocument(type,e.target.files?.[0])} style={{ maxWidth: 150 }} />
+          <span><b>{label}</b><small style={{ display: "block", color: "#9ca3af" }}>{latest ? `Estado: ${latest["status"]}` : "Pendiente de enviar"}</small></span>
+          <input type="file" accept="image/*,application/pdf" disabled={busy} onChange={(e: ChangeEvent<HTMLInputElement>) => void uploadDocument(type,e.target.files?.[0])} style={{ maxWidth: 150 }}></input>
         </label>;
       })}
     </div>
     <h3 style={{ marginTop: 22 }}>Recargar crédito OBER</h3>
-    <label>Método de pago habilitado por OBER<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);const selected=methods.find(m=>m.id===e.target.value);if(selected)setCurrency(selected.currency_code);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m.id} value={m.id}>{m.name} · {m.currency_code}</option>)}</select></label>
-    {methods.filter(m=>m.id===paymentMethod).map(m=><p key={m.id} className="inline-notice">{m.instructions} {m.account_number ? ` · Cuenta: ${m.account_number}` : ""}</p>)}
-    <label>Moneda de recarga<input value={currency} readOnly style={fieldStyle}/></label>
-    <label>Monto de recarga<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
-    <label>Comprobante de pago (imagen o PDF)<input type="file" accept="image/*,application/pdf" disabled={busy} onChange={e=>void uploadProof(e.target.files?.[0])} style={fieldStyle}/></label>
+    <label>Método de pago habilitado por OBER<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);const selected=methods.find(m=>m["id"]===e.target.value);if(selected)setCurrency(selected["currency_code"]);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m["id"]} value={m["id"]}>{m["name"]} · {m["currency_code"]}</option>)}</select></label>
+    {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["account_number"] ? ` · Cuenta: ${m["account_number"]}` : ""}</p>)}
+    <label>Moneda de recarga<input value={currency} readOnly style={fieldStyle}></input></label>
+    <label>Monto de recarga<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}></input></label>
+    <label>Comprobante de pago (imagen o PDF)<input type="file" accept="image/*,application/pdf" disabled={busy} onChange={e=>void uploadProof(e.target.files?.[0])} style={fieldStyle}></input></label>
     <button className="main-cta" disabled={busy || !paymentMethod || !proofPath} onClick={()=>void submitTopup()}>{busy ? "Enviando…" : "Solicitar recarga"}</button>
     <h3>Historial de recargas</h3>
-    {topups.map(t=><p key={t.id} className="inline-notice">{money(Number(t.amount_minor),t.currency_code)} · {t.status}</p>)}
+    {topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {t["status"]}</p>)}
     <h3>Cómo deseas recibir pagos de pasajeros</h3>
     <label>Tipo de cobro<select value={payoutType} onChange={e=>setPayoutType(e.target.value)} style={fieldStyle}><option value="bank">Transferencia bancaria</option><option value="mobile_wallet">Billetera móvil</option><option value="cash">Efectivo</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
-    <label>Nombre del método<input value={payoutName} onChange={e=>setPayoutName(e.target.value)} placeholder="Ej. Transferencia bancaria" style={fieldStyle}/></label>
-    <label>Cuenta / teléfono<input value={payoutAccount} onChange={e=>setPayoutAccount(e.target.value)} style={fieldStyle}/></label>
+    <label>Nombre del método<input value={payoutName} onChange={e=>setPayoutName(e.target.value)} placeholder="Ej. Transferencia bancaria" style={fieldStyle}></input></label>
+    <label>Cuenta / teléfono<input value={payoutAccount} onChange={e=>setPayoutAccount(e.target.value)} style={fieldStyle}></input></label>
     <button className="sign-in" disabled={busy || !payoutName.trim()} onClick={()=>void addPayoutMethod()}>Agregar método de cobro</button>
-    {ownPayouts.map(p=><p key={p.id} className="inline-notice">{p.name} · {p.account_number}</p>)}
+    {ownPayouts.map(p=><p key={p["id"]} className="inline-notice">{p["name"]} · {p["account_number"]}</p>)}
     {notice && <p className="inline-notice" role="status">{notice}</p>}
   </section>;
 
@@ -262,41 +262,41 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     <h2>Choferes, verificaciones y comisiones</h2>
     <h3>Comisión por viaje</h3>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
-      <label>País<input value={commissionCountry} onChange={e=>setCommissionCountry(e.target.value.toUpperCase())} maxLength={2} style={fieldStyle}/></label>
+      <label>País<input value={commissionCountry} onChange={e=>setCommissionCountry(e.target.value.toUpperCase())} maxLength={2} style={fieldStyle}></input></label>
       <label>Servicio<select value={commissionService} onChange={e=>setCommissionService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Delivery</option><option value="package">Envíos</option></select></label>
-      <label>Comisión (%)<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}/></label>
+      <label>Comisión (%)<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
     </div>
     <button className="main-cta" disabled={busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
-    <p className="inline-notice">Comisiones configuradas: {commissions.map(c=>`${c.country_code}/${c.service_code}: ${Number(c.commission_bps)/100}%`).join(" · ") || "Aún no hay tarifas"}</p>
+    <p className="inline-notice">Comisiones configuradas: {commissions.map(c=>`${c["country_code"]}/${c["service_code"]}: ${Number(c["commission_bps"])/100}%`).join(" · ") || "Aún no hay tarifas"}</p>
     <h3>Métodos para recargar saldo</h3>
     <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
-    <label>Moneda ISO<input value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase())} maxLength={3} style={fieldStyle}/></label>
-    <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} style={fieldStyle}/></label>
-    <label>Cuenta / referencia<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} style={fieldStyle}/></label>
-    <label>Instrucciones de pago<textarea value={methodInstructions} onChange={e=>setMethodInstructions(e.target.value)} style={fieldStyle}/></label>
+    <label>Moneda ISO<input value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase())} maxLength={3} style={fieldStyle}></input></label>
+    <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} style={fieldStyle}></input></label>
+    <label>Cuenta / referencia<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} style={fieldStyle}></input></label>
+    <label>Instrucciones de pago<textarea value={methodInstructions} onChange={e=>setMethodInstructions(e.target.value)} style={fieldStyle}></textarea></label>
     <button className="sign-in" disabled={busy || !methodName.trim() || !methodInstructions.trim()} onClick={()=>void addPlatformMethod()}>Publicar método de pago</button>
-    {adminMethods.map(m=><p key={m.id} className="inline-notice">{m.country_code} · {m.name} · {m.currency_code}</p>)}
+    {adminMethods.map(m=><p key={m["id"]} className="inline-notice">{m["country_code"]} · {m["name"]} · {m["currency_code"]}</p>)}
     <h3>Vehículos pendientes de verificación</h3>
-    {vehicles.filter(v=>v.verification_status==="pending").map(v=><article key={v.id} style={{padding:12,border:"1px solid #334155",borderRadius:10,marginTop:8}}>
-      <b>{v.make} {v.model} · {v.registration_number}</b><small style={{display:"block"}}>Chofer: {v.driver_user_id} · {v.service_code}</small>
-      <div style={{display:"flex",gap:8,marginTop:8}}><button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_review_driver_vehicle",{p_vehicle_id:v.id,p_status:"approved",p_active:true})}>Aprobar vehículo</button><button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_review_driver_vehicle",{p_vehicle_id:v.id,p_status:"rejected",p_active:false})}>Rechazar</button></div>
+    {vehicles.filter(v=>v["verification_status"]==="pending").map(v=><article key={v["id"]} style={{padding:12,border:"1px solid #334155",borderRadius:10,marginTop:8}}>
+      <b>{v["make"]} {v["model"]} · {v["registration_number"]}</b><small style={{display:"block"}}>Chofer: {v["driver_user_id"]} · {v["service_code"]}</small>
+      <div style={{display:"flex",gap:8,marginTop:8}}><button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_review_driver_vehicle",{p_vehicle_id:v["id"],p_status:"approved",p_active:true})}>Aprobar vehículo</button><button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_review_driver_vehicle",{p_vehicle_id:v["id"],p_status:"rejected",p_active:false})}>Rechazar</button></div>
     </article>)}
     <h3>Solicitudes de recarga pendientes</h3>
-    {topups.filter(t=>t.status==="pending").map(t=><article key={t.id} style={{ padding: 12, border: "1px solid #334155", borderRadius: 10, marginTop: 8 }}>
-      <b>{money(Number(t.amount_minor),t.currency_code)}</b><small style={{ display: "block" }}>Chofer: {t.driver_user_id}</small>{t.proof_path && <button className="sign-in" onClick={()=>void openPrivateFile(t.proof_path)}>Ver comprobante</button>}
-      <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="main-cta" disabled={busy} onClick={()=>void reviewTopup(t.id,true)}>Aprobar y acreditar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewTopup(t.id,false)}>Rechazar</button></div>
+    {topups.filter(t=>t["status"]==="pending").map(t=><article key={t["id"]} style={{ padding: 12, border: "1px solid #334155", borderRadius: 10, marginTop: 8 }}>
+      <b>{money(Number(t["amount_minor"]),t["currency_code"])}</b><small style={{ display: "block" }}>Chofer: {t["driver_user_id"]}</small>{t["proof_path"] && <button className="sign-in" onClick={()=>void openPrivateFile(t["proof_path"])}>Ver comprobante</button>}
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="main-cta" disabled={busy} onClick={()=>void reviewTopup(t["id"],true)}>Aprobar y acreditar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewTopup(t["id"],false)}>Rechazar</button></div>
     </article>)}
     <h3>Choferes registrados · {drivers.length}</h3>
-    {drivers.map(d=><article key={d.user_id} style={{ padding: 12, border: "1px solid #334155", borderRadius: 10, marginTop: 8 }}>
-      <b>{d.user_id}</b><p style={{ margin: "4px 0" }}>Estado: {d.onboarding_status} · Disponibilidad: {d.availability_status}</p>
-      {d.moderation_reason && <small>{d.moderation_reason}</small>}
+    {drivers.map(d=><article key={d["user_id"]} style={{ padding: 12, border: "1px solid #334155", borderRadius: 10, marginTop: 8 }}>
+      <b>{d["user_id"]}</b><p style={{ margin: "4px 0" }}>Estado: {d["onboarding_status"]} · Disponibilidad: {d["availability_status"]}</p>
+      {d["moderation_reason"] && <small>{d["moderation_reason"]}</small>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-        <button className="main-cta" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d.user_id,p_status:"approved",p_reason:null})}>Aprobar chofer</button>
-        <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d.user_id,p_status:"suspended",p_reason:"Suspendido por administración"})}>Banear / suspender</button>
-        <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d.user_id,p_status:"pending",p_reason:null})}>Reactivar revisión</button>
-        <button className="sign-in" onClick={()=>setSelectedDriver(selectedDriver===d.user_id?"":d.user_id)}>Ver documentos</button>
+        <button className="main-cta" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d["user_id"],p_status:"approved",p_reason:null})}>Aprobar chofer</button>
+        <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d["user_id"],p_status:"suspended",p_reason:"Suspendido por administración"})}>Banear / suspender</button>
+        <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d["user_id"],p_status:"pending",p_reason:null})}>Reactivar revisión</button>
+        <button className="sign-in" onClick={()=>setSelectedDriver(selectedDriver===d["user_id"]?"":d["user_id"])}>Ver documentos</button>
       </div>
-      {selectedDriver===d.user_id && documents.filter(doc=>doc.driver_user_id===d.user_id).map(doc=><p key={doc.id} className="inline-notice">{doc.document_type} · {doc.status}<span style={{ display:"flex",gap:6,marginTop:5 }}><button className="sign-in" onClick={()=>void openPrivateFile(doc.storage_path)}>Ver archivo</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc.id,"approved")}>Aprobar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc.id,"rejected")}>Rechazar</button></span></p>)}
+      {selectedDriver===d["user_id"] && documents.filter(doc=>doc["driver_user_id"]===d["user_id"]).map(doc=><p key={doc["id"]} className="inline-notice">{doc["document_type"]} · {doc["status"]}<span style={{ display:"flex",gap:6,marginTop:5 }}><button className="sign-in" onClick={()=>void openPrivateFile(doc["storage_path"])}>Ver archivo</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc["id"],"approved")}>Aprobar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc["id"],"rejected")}>Rechazar</button></span></p>)}
     </article>)}
     {notice && <p className="inline-notice" role="status">{notice}</p>}
   </section>;

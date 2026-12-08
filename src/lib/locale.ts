@@ -21,9 +21,10 @@ const COUNTRY_LANGUAGE: Record<string, string> = {
 };
 
 export function getPreferredLocale(countryCode?: string | null): string {
-  if (countryCode && COUNTRY_LANGUAGE[countryCode.toUpperCase()]) return COUNTRY_LANGUAGE[countryCode.toUpperCase()];
+  const mapped = countryCode ? COUNTRY_LANGUAGE[countryCode.toUpperCase()] : undefined;
+  if (mapped) return mapped;
   if (typeof navigator === "undefined") return "es";
   const preferred = navigator.languages?.[0] || navigator.language || "es";
-  const base = preferred.split("-")[0].toLowerCase();
+  const base = (preferred.split("-")[0] ?? preferred).toLowerCase();
   return OBER_LANGUAGES.some((language) => language.code === base) ? base : "es";
 }

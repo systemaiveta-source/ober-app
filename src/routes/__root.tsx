@@ -20,7 +20,7 @@ export const Route = createRootRoute({
 });
 
 function RootShell({ children }: { children: ReactNode }) {
-  return <html lang="es"><head><HeadContent /></head><body>{children}<Scripts /></body></html>;
+  return <html lang="es"><head><HeadContent></HeadContent></head><body>{children}<Scripts></Scripts></body></html>;
 }
 
 function ErrorPage({ reset }: ErrorComponentProps) {

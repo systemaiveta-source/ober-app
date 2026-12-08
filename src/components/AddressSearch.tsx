@@ -149,12 +149,12 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
   return (
     <div className="address-search">
       <label className="address-search-field">
-        <span className={marker === "start" ? "location-marker start-marker" : "location-marker end-marker"} />
+        <span className={marker === "start" ? "location-marker start-marker" : "location-marker end-marker"}></span>
         <input aria-label={label} aria-autocomplete="list" aria-expanded={open && (results.length > 0 || municipalityMatches.length > 0)}
           autoComplete="off" placeholder={placeholder} value={value}
           onChange={(event) => { onChange(event.target.value); setOpen(true); }}
-          onFocus={() => setOpen(true)} onBlur={() => window.setTimeout(() => setOpen(false), 180)} />
-        {(loading || municipalityLoading) && <span className="address-search-loading" aria-label="Buscando" />}
+          onFocus={() => setOpen(true)} onBlur={() => window.setTimeout(() => setOpen(false), 180)}></input>
+        {(loading || municipalityLoading) && <span className="address-search-loading" aria-label="Buscando"></span>}
       </label>
       {marker === "start" && onUseCurrentLocation && (
         <button type="button" className="address-use-location" onClick={onUseCurrentLocation} disabled={locating}>

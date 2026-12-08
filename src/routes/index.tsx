@@ -6,6 +6,7 @@ import { LiveMap } from "../components/LiveMap";
 import { LanguageSelector } from "../components/LanguageSelector";
 import { getPreferredLocale } from "../lib/locale";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
+import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
 import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
@@ -45,19 +46,19 @@ export const Route = createFileRoute("/")({
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   const paths: Record<string, ReactNode> = {
-    car: <><path d="m5 11 1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11"/><path d="M3 11h18l1 3v5h-2v-2H4v2H2v-5l1-3Z"/><path d="M6 14h.01M18 14h.01"/></>,
-    bike: <><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="m8.5 17.5 4-8h3l3 8M10 9h4M7 14l5 0"/></>,
-    bag: <><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></>,
-    box: <><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/></>,
-    pin: <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
-    shield: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></>,
-    globe: <><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></>,
-    arrow: <><path d="M5 12h14M13 6l6 6-6 6"/></>,
-    user: <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
-    check: <path d="m5 12 4 4L19 6"/>,
-    clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
+    car: <><path d="m5 11 1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11"></path><path d="M3 11h18l1 3v5h-2v-2H4v2H2v-5l1-3Z"></path><path d="M6 14h.01M18 14h.01"></path></>,
+    bike: <><circle cx="5.5" cy="17.5" r="3.5"></circle><circle cx="18.5" cy="17.5" r="3.5"></circle><path d="m8.5 17.5 4-8h3l3 8M10 9h4M7 14l5 0"></path></>,
+    bag: <><path d="M5 8h14l1 13H4L5 8Z"></path><path d="M9 9V6a3 3 0 0 1 6 0v3"></path></>,
+    box: <><path d="m12 3 9 5-9 5-9-5 9-5Z"></path><path d="M3 8v9l9 5 9-5V8M12 13v9"></path></>,
+    pin: <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></>,
+    shield: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"></path><path d="m9 12 2 2 4-4"></path></>,
+    globe: <><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></>,
+    arrow: <><path d="M5 12h14M13 6l6 6-6 6"></path></>,
+    user: <><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></>,
+    check: <path d="m5 12 4 4L19 6"></path>,
+    clock: <><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></>,
   };
-  return <svg {...common} aria-hidden="true">{paths[name] ?? <circle cx="12" cy="12" r="8" />}</svg>;
+  return <svg {...common} aria-hidden="true">{paths[name] ?? <circle cx="12" cy="12" r="8"></circle>}</svg>;
 }
 
 function OberHome() {
@@ -537,7 +538,7 @@ function OberHome() {
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="OBER home"><span className="wordmark-symbol">O</span><span>OBER<span className="wordmark-dot">.</span></span></a>
         <nav className="desktop-nav"><a href="#services">Services</a><a href="#promise">Why OBER</a><a href="#partner" onClick={() => setView("driver")}>Become a partner</a></nav>
-        <div className="header-actions"><LanguageSelector value={locale} onChange={(nextLocale) => void changeLocale(nextLocale)} /><span className="market-button"><Icon name="globe" size={16}/> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"}</span>{session && adminStatus === "admin" && <button className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}/> Panel admin</button>}{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}/> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}/> Sign in</button>}</div>
+        <div className="header-actions"><LanguageSelector value={locale} onChange={(nextLocale) => void changeLocale(nextLocale)}></LanguageSelector><span className="market-button"><Icon name="globe" size={16}></Icon> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"}</span>{session && adminStatus === "admin" && <button className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Panel admin</button>}{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}></Icon> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}></Icon> Sign in</button>}</div>
       </header>
 
       {authOpen && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(5,12,20,.72)", display: "grid", placeItems: "center", padding: 20 }}>
@@ -547,9 +548,9 @@ function OberHome() {
             <button type="button" aria-label="Close" onClick={() => setAuthOpen(false)} style={{ background: "transparent", color: "inherit", border: 0, fontSize: 25, cursor: "pointer" }}>×</button>
           </div>
           <form onSubmit={submitAuth} style={{ display: "grid", gap: 12, marginTop: 18 }}>
-            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>Email<input type="email" autoComplete="email" required value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }} /></label>
-            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>Password<input type="password" autoComplete={authMode === "signin" ? "current-password" : "new-password"} minLength={6} required value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }} /></label>
-            <button className="main-cta" type="submit" disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "signin" ? "Sign in" : "Create account"}<Icon name="arrow" size={18}/></button>
+            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>Email<input type="email" autoComplete="email" required value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input></label>
+            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>Password<input type="password" autoComplete={authMode === "signin" ? "current-password" : "new-password"} minLength={6} required value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input></label>
+            <button className="main-cta" type="submit" disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "signin" ? "Sign in" : "Create account"}<Icon name="arrow" size={18}></Icon></button>
           </form>
           {authMessage && <p role="status" style={{ color: "#f5c66b", fontSize: 13, lineHeight: 1.5 }}>{authMessage}</p>}
           <p style={{ fontSize: 13, color: "#b9c4d0", marginTop: 18 }}>{authMode === "signin" ? "New to OBER?" : "Already have an account?"} <button type="button" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMessage(""); }} style={{ color: "#8bd3ff", background: "none", border: 0, padding: 0, cursor: "pointer" }}>{authMode === "signin" ? "Create account" : "Sign in"}</button></p>
@@ -557,28 +558,28 @@ function OberHome() {
       </div>}
       <section className={activeView === "admin" ? "hero-section admin-mode" : "hero-section"}>
         <div className="hero-content">
-          <div className="overline"><span className="overline-line"/> MOBILITY, WITHOUT LIMITS</div>
-          <h1>Your world.<br/><em>In motion.</em></h1>
+          <div className="overline"><span className="overline-line"></span> MOBILITY, WITHOUT LIMITS</div>
+          <h1>Your world.<br></br><em>In motion.</em></h1>
           <p className="hero-lede">Get there, send it, or bring it closer. One thoughtful experience for every journey and every delivery.</p>
           <div className="view-tabs" role="tablist" aria-label="OBER experiences">
-            <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setNotice(""); }}><Icon name="user" size={16}/> Ride & send</button>
-            <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}/> Drive</button>
-            {adminStatus === "admin" && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}/> Admin</button>}
+            <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setNotice(""); }}><Icon name="user" size={16}></Icon> Ride & send</button>
+            <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}></Icon> Drive</button>
+            {adminStatus === "admin" && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Admin</button>}
           </div>
           {adminStatus === "admin" && adminPreview && activeView !== "admin" && <div role="status" aria-label="Modo de prueba de administrador" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "0 0 14px", padding: "10px 14px", borderRadius: 12, background: "rgba(139,211,255,.12)", border: "1px solid rgba(139,211,255,.45)", color: "#dff3ff", fontSize: 13 }}>
             <span><strong>Modo prueba (Admin):</strong> {activeView === "driver" ? "App de chofer" : `App de pasajero · ${serviceItems.find((item) => item.id === service)?.name ?? ""}`} — datos y reglas reales</span>
-            <button type="button" className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={15}/> Volver a Admin</button>
+            <button type="button" className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={15}></Icon> Volver a Admin</button>
           </div>}
 
           {activeView === "rider" && <div className="action-panel" id="services">
-            <div className="panel-top"><div><span className="panel-eyebrow">START WITH OBER</span><h2>Where to today?</h2></div><span className="availability"><i/> Ready for your city</span></div>
+            <div className="panel-top"><div><span className="panel-eyebrow">START WITH OBER</span><h2>Where to today?</h2></div><span className="availability"><i></i> Ready for your city</span></div>
             <div className="service-options">
               {serviceItems.map((item) => <button key={item.id} onClick={() => { setService(item.id); setFareQuote(null); }} className={service === item.id ? "service-card chosen" : "service-card"}>
-                <span className="service-symbol"><Icon name={item.icon} size={21}/></span><span className="service-copy"><strong>{item.name}</strong><small>{item.subtitle}</small></span>{service === item.id && <span className="selected-check"><Icon name="check" size={13}/></span>}
+                <span className="service-symbol"><Icon name={item.icon} size={21}></Icon></span><span className="service-copy"><strong>{item.name}</strong><small>{item.subtitle}</small></span>{service === item.id && <span className="selected-check"><Icon name="check" size={13}></Icon></span>}
               </button>)}
             </div>
             <div className="market-detected" role="status" aria-live="polite">
-              <Icon name="globe" size={14}/> {marketLoading ? "Detectando tu mercado…" : [marketCatalog.cities.find((city) => city.id === cityId)?.name, marketContext?.country?.name || marketCatalog.countries.find((country) => country.code === countryCode)?.name, selectedCurrency ? selectedCurrency.code : currencyCode].filter(Boolean).join(" · ") || "Mercado automático"}
+              <Icon name="globe" size={14}></Icon> {marketLoading ? "Detectando tu mercado…" : [marketCatalog.cities.find((city) => city.id === cityId)?.name, marketContext?.country?.name || marketCatalog.countries.find((country) => country.code === countryCode)?.name, selectedCurrency ? selectedCurrency.code : currencyCode].filter(Boolean).join(" · ") || "Mercado automático"}
             </div>
             <div className="location-fields">
               <AddressSearch
@@ -593,9 +594,8 @@ function OberHome() {
                 countryCode={countryCode || "NI"}
                 municipalityOptions={marketCatalog.cities.filter((city) => city.country_code === (countryCode || "NI")).map((city) => city.name)}
                 onUseCurrentLocation={locateCurrentPickup}
-                locating={locatingPickup}
-              />
-              <span className="location-connector"/>
+                locating={locatingPickup}></AddressSearch>
+              <span className="location-connector"></span>
               <AddressSearch
                 label="Destination"
                 placeholder="Where are you going?"
@@ -606,8 +606,7 @@ function OberHome() {
                 locationBias={locationBias}
                 countryName={marketCatalog.countries.find((country) => country.code === countryCode)?.name || "Nicaragua"}
                 countryCode={countryCode || "NI"}
-                municipalityOptions={marketCatalog.cities.filter((city) => city.country_code === (countryCode || "NI")).map((city) => city.name)}
-              />
+                municipalityOptions={marketCatalog.cities.filter((city) => city.country_code === (countryCode || "NI")).map((city) => city.name)}></AddressSearch>
             </div>
             {(quoteLoading || fareQuote) && <article style={{ margin: "14px 0", padding: 18, borderRadius: 14, background: "rgba(139,211,255,.08)", border: "1px solid rgba(139,211,255,.35)" }}>
               <span className="panel-eyebrow">{quoteLoading ? "CALCULANDO TU VIAJE" : "PRECIO ESTIMADO DEL VIAJE"}</span>
@@ -633,20 +632,20 @@ function OberHome() {
                 setFareQuote(null);
               } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo solicitar este viaje."); }
               finally { setBookingBusy(false); }
-            }}>{bookingBusy ? "Solicitando…" : quoteLoading ? "Calculando precio…" : "Confirmar viaje"}<Icon name="arrow" size={18}/></button>
+            }}>{bookingBusy ? "Solicitando…" : quoteLoading ? "Calculando precio…" : "Confirmar viaje"}<Icon name="arrow" size={18}></Icon></button>
             {session && customerRide && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)" }}>
               <span className="panel-eyebrow">YOUR CURRENT RIDE</span>
               <h3 style={{ margin: "6px 0 10px" }}>{customerRide.status.replace("_", " ")}</h3>
               <p style={{ fontSize: 13, margin: "4px 0" }}>Pickup: {customerRide.pickup_label}</p>
               <p style={{ fontSize: 13, margin: "4px 0 12px" }}>Destination: {customerRide.destination_label}</p>
               {customerRide.driver_details && <div style={{ margin: "14px 0", padding: 14, borderRadius: 12, background: "#101b27", border: "1px solid rgba(139,211,255,.25)" }}>
-                {customerRide.driver_details.cover_photo_url && <img src={customerRide.driver_details.cover_photo_url} alt="Portada del chofer" style={{ width: "100%", height: 110, objectFit: "cover", borderRadius: 9, marginBottom: 10 }}/>}
+                {customerRide.driver_details.cover_photo_url && <img src={customerRide.driver_details.cover_photo_url} alt="Portada del chofer" style={{ width: "100%", height: 110, objectFit: "cover", borderRadius: 9, marginBottom: 10 }}></img>}
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  {customerRide.driver_details.profile_photo_url && <img src={customerRide.driver_details.profile_photo_url} alt="Foto del chofer" style={{ width: 58, height: 58, borderRadius: "50%", objectFit: "cover" }}/>}
+                  {customerRide.driver_details.profile_photo_url && <img src={customerRide.driver_details.profile_photo_url} alt="Foto del chofer" style={{ width: 58, height: 58, borderRadius: "50%", objectFit: "cover" }}></img>}
                   <div><strong>{customerRide.driver_details.display_name}</strong><small style={{ display: "block", color: "#b9c4d0" }}>Chofer OBER · ★ {customerRide.driver_details.rating ?? "Nuevo"} · {customerRide.driver_details.completed_trips} viajes</small></div>
                 </div>
                 {customerRide.driver_details.vehicle && <div style={{ display: "flex", gap: 10, marginTop: 12, alignItems: "center" }}>
-                  {customerRide.driver_details.vehicle_photo_url && <img src={customerRide.driver_details.vehicle_photo_url} alt="Vehículo asignado" style={{ width: 84, height: 62, borderRadius: 8, objectFit: "cover" }}/>}
+                  {customerRide.driver_details.vehicle_photo_url && <img src={customerRide.driver_details.vehicle_photo_url} alt="Vehículo asignado" style={{ width: 84, height: 62, borderRadius: 8, objectFit: "cover" }}></img>}
                   <div><b>{[customerRide.driver_details.vehicle.make, customerRide.driver_details.vehicle.model, customerRide.driver_details.vehicle.model_year].filter(Boolean).join(" ")}</b><small style={{ display: "block", color: "#b9c4d0" }}>{customerRide.driver_details.vehicle.color} · {customerRide.driver_details.vehicle.registration_number}</small></div>
                 </div>}
                 {customerRide.eta_minutes != null && <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>Llegada estimada al punto de recogida: {customerRide.eta_minutes} min</p>}
@@ -666,21 +665,21 @@ function OberHome() {
             </article>}
             {!session && <p className="inline-notice">Sign in is required to request a quote and book.</p>}
             {marketCatalog.countries.length === 0 && !marketLoading && <p className="inline-notice">No operating markets are configured yet. OBER will not estimate or charge a fare until an approved country, city and price list are configured.</p>}
-            <div className="panel-foot"><Icon name="shield" size={14}/> Upfront clarity. Verified partners. Support that stays with you.</div>
+            <div className="panel-foot"><Icon name="shield" size={14}></Icon> Upfront clarity. Verified partners. Support that stays with you.</div>
             {(pickupCoordinates || destinationCoordinates) && <p className="inline-notice">{pickupCoordinates ? "Pickup selected" : "Choose pickup"} · {destinationCoordinates ? "Destination selected" : "Choose destination"}</p> }
             {notice && <p className="inline-notice" role="status">{notice}</p>}
           </div>}
 
           {activeView === "driver" && <div className="action-panel partner-panel" id="partner">
-            <DriverOperations mode="driver" session={session} />
+            <DriverOperations mode="driver" session={session}></DriverOperations>
             <span className="panel-eyebrow">YOUR ROAD. YOUR RULES.</span><h2>Make every mile count.</h2>
             <p>Join a platform built to help independent drivers work flexibly, see their earnings clearly and grow across more than one service.</p>
-            <div className="benefit-rows"><span><Icon name="check" size={16}/> Choose the services you offer</span><span><Icon name="check" size={16}/> Track trips and earnings transparently</span><span><Icon name="check" size={16}/> One profile, multiple vehicle types</span></div>
+            <div className="benefit-rows"><span><Icon name="check" size={16}></Icon> Choose the services you offer</span><span><Icon name="check" size={16}></Icon> Track trips and earnings transparently</span><span><Icon name="check" size={16}></Icon> One profile, multiple vehicle types</span></div>
             <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
               <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Legal name
-                <input value={driverLegalName} onChange={(event) => setDriverLegalName(event.target.value)} maxLength={120} placeholder="Your full legal name" style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }} />
+                <input value={driverLegalName} onChange={(event) => setDriverLegalName(event.target.value)} maxLength={120} placeholder="Your full legal name" style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input>
               </label>
-              <div className="market-detected" role="status"><Icon name="globe" size={14}/> Mercado detectado: {marketCatalog.cities.find((city) => city.id === cityId)?.name ? `${marketCatalog.cities.find((city) => city.id === cityId)?.name}, ` : ""}{marketContext?.country?.name || countryCode} · {currencyCode}</div>
+              <div className="market-detected" role="status"><Icon name="globe" size={14}></Icon> Mercado detectado: {marketCatalog.cities.find((city) => city.id === cityId)?.name ? `${marketCatalog.cities.find((city) => city.id === cityId)?.name}, ` : ""}{marketContext?.country?.name || countryCode} · {currencyCode}</div>
               <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Service
                 <select value={driverService} onChange={(event) => setDriverService(event.target.value as OberServiceCode)} style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
                   <option value="taxi">OBER Taxi</option><option value="moto_taxi">OBER Moto</option><option value="delivery">OBER Delivery</option><option value="package">OBER Envíos</option>
@@ -702,7 +701,7 @@ function OberHome() {
                 setNotice("Application submitted. Your profile remains inactive until OBER reviews and approves it.");
               } catch (error) { setNotice(error instanceof Error ? error.message : "Could not submit driver application."); }
               finally { setDriverApplicationBusy(false); }
-            }}>{driverApplicationBusy ? "Submitting…" : "Apply to drive"}<Icon name="arrow" size={18}/></button>
+            }}>{driverApplicationBusy ? "Submitting…" : "Apply to drive"}<Icon name="arrow" size={18}></Icon></button>
             {!session && <p className="inline-notice">Sign in is required to apply.</p>}
             {!session && <p className="inline-notice">Sign in to access your driver workspace.</p>}
             {session && <section style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgba(255,255,255,.12)" }}>
@@ -753,7 +752,7 @@ function OberHome() {
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><strong>{ride.service_code}</strong><small>{new Date(ride.requested_at).toLocaleTimeString()}</small></div>
                     <p style={{ fontSize: 13, margin: "8px 0 4px" }}>Pickup: {ride.pickup_label}</p>
                     <p style={{ fontSize: 13, margin: "4px 0 12px" }}>Destination: {ride.destination_label}</p>
-                    <button className="main-cta" disabled={driverActionBusy || !selectedVehicleId} onClick={() => runDriverAction(ride.id, "accept")}>Accept trip<Icon name="arrow" size={16}/></button>
+                    <button className="main-cta" disabled={driverActionBusy || !selectedVehicleId} onClick={() => runDriverAction(ride.id, "accept")}>Accept trip<Icon name="arrow" size={16}></Icon></button>
                   </article>)}
                 </div>}
               </>}
@@ -762,13 +761,13 @@ function OberHome() {
           </div>}
 
           {activeView === "admin" && <div className="ober-admin-workspace">
-            <OberAdminDashboard session={session} />
+            <OberAdminDashboard session={session}></OberAdminDashboard>
             <nav aria-label="Probar aplicaciones / Vistas" style={{ marginBottom: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.35)" }}>
               <h3 style={{ margin: "0 0 4px" }}>Probar aplicaciones / Vistas</h3>
               <p style={{ margin: "0 0 12px", color: "#b9c4d0", fontSize: 12 }}>Abre las apps reales con tu cuenta y el backend en vivo. Siempre podrás volver a Admin con un clic.</p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
-                {serviceItems.map((item) => <button key={item.id} type="button" className="view-tab" onClick={() => { setService(item.id); setFareQuote(null); setView("rider"); setAdminPreview(true); setNotice(""); }}><Icon name={item.icon} size={15}/> Pasajero · {item.name}</button>)}
-                <button type="button" className="view-tab" onClick={() => { setView("driver"); setAdminPreview(true); setNotice(""); }}><Icon name="bike" size={15}/> App de chofer</button>
+                {serviceItems.map((item) => <button key={item.id} type="button" className="view-tab" onClick={() => { setService(item.id); setFareQuote(null); setView("rider"); setAdminPreview(true); setNotice(""); }}><Icon name={item.icon} size={15}></Icon> Pasajero · {item.name}</button>)}
+                <button type="button" className="view-tab" onClick={() => { setView("driver"); setAdminPreview(true); setNotice(""); }}><Icon name="bike" size={15}></Icon> App de chofer</button>
               </div>
             </nav>
             <span className="panel-eyebrow">OBER CONTROL CENTER</span>
@@ -787,7 +786,7 @@ function OberHome() {
                 catch (error) { setAdminRatesError(error instanceof Error ? error.message : "No se pudo guardar la moneda oficial."); }
                 finally { setAdminSettingsBusy(false); }
               }}>{adminSettingsBusy ? "Guardando…" : "Guardar moneda oficial"}</button>
-              <div style={{ height: 1, background: "rgba(255,255,255,.12)", margin: "18px 0" }}/>
+              <div style={{ height: 1, background: "rgba(255,255,255,.12)", margin: "18px 0" }}></div>
               <strong>Configuración por país</strong>
               <label style={{ display: "grid", gap: 5, marginTop: 10, color: "#b9c4d0", fontSize: 12 }}>País
                 <select value={adminMarketCountry} onChange={(event) => {
@@ -810,11 +809,11 @@ function OberHome() {
                 </label>
               </div>
               <label style={{ display: "grid", gap: 5, marginTop: 12, color: "#b9c4d0", fontSize: 12 }}>Radio máximo para asignar solicitudes (km)
-                <input type="number" min="1" max="100" step="1" value={adminDriverDispatchRadius} onChange={(event) => setAdminDriverDispatchRadius(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white", width: "100%" }} />
+                <input type="number" min="1" max="100" step="1" value={adminDriverDispatchRadius} onChange={(event) => setAdminDriverDispatchRadius(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white", width: "100%" }}></input>
               </label>
-              <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12, color: "#b9c4d0", fontSize: 13 }}><input type="checkbox" checked={adminMarketEnabled} onChange={(event) => setAdminMarketEnabled(event.target.checked)}/> Mercado operativo</label>
+              <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12, color: "#b9c4d0", fontSize: 13 }}><input type="checkbox" checked={adminMarketEnabled} onChange={(event) => setAdminMarketEnabled(event.target.checked)}></input> Mercado operativo</label>
               <div style={{ marginTop: 12, color: "#b9c4d0", fontSize: 12 }}>Monedas que los conductores pueden aceptar:</div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 8 }}>{adminMarketSettings.currencies.map((currency) => <label key={currency.code} style={{ display: "flex", gap: 5, alignItems: "center", fontSize: 12, color: "#dce5ee" }}><input type="checkbox" checked={adminDriverCurrencies.includes(currency.code)} onChange={(event) => setAdminDriverCurrencies((current) => event.target.checked ? [...current, currency.code] : current.filter((code) => code !== currency.code))}/>{currency.code}</label>)}</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 8 }}>{adminMarketSettings.currencies.map((currency) => <label key={currency.code} style={{ display: "flex", gap: 5, alignItems: "center", fontSize: 12, color: "#dce5ee" }}><input type="checkbox" checked={adminDriverCurrencies.includes(currency.code)} onChange={(event) => setAdminDriverCurrencies((current) => event.target.checked ? [...current, currency.code] : current.filter((code) => code !== currency.code))}></input>{currency.code}</label>)}</div>
               <button className="main-cta" style={{ marginTop: 14 }} disabled={adminSettingsBusy} onClick={async () => {
                 if (!session) return;
                 setAdminSettingsBusy(true);
@@ -843,7 +842,7 @@ function OberHome() {
                 </label>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 10, marginTop: 10 }}>
-                {([{label:"Base",value:newRateBase,set:setNewRateBase},{label:"Por km",value:newRatePerKm,set:setNewRatePerKm},{label:"Por minuto",value:newRatePerMinute,set:setNewRatePerMinute},{label:"Mínimo",value:newRateMinimum,set:setNewRateMinimum}] as const).map((field) => <label key={field.label} style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>{field.label}<input type="number" min="0" step="1" value={field.value} onChange={(event) => field.set(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}/></label>)}
+                {([{label:"Base",value:newRateBase,set:setNewRateBase},{label:"Por km",value:newRatePerKm,set:setNewRatePerKm},{label:"Por minuto",value:newRatePerMinute,set:setNewRatePerMinute},{label:"Mínimo",value:newRateMinimum,set:setNewRateMinimum}] as const).map((field) => <label key={field.label} style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>{field.label}<input type="number" min="0" step="1" value={field.value} onChange={(event) => field.set(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}></input></label>)}
               </div>
               <button className="main-cta" style={{ marginTop: 12 }} disabled={adminSettingsBusy || !newRateCountry || !newRateCurrency} onClick={async () => {
                 if (!session) return;
@@ -856,9 +855,9 @@ function OberHome() {
                   setNotice("Nueva tarifa creada y activada para ese mercado.");
                 } catch (error) { setAdminRatesError(error instanceof Error ? error.message : "No se pudo crear la tarifa."); }
                 finally { setAdminSettingsBusy(false); }
-              }}>{adminSettingsBusy ? "Guardando…" : "Crear y activar tarifa"}<Icon name="check" size={16}/></button>
+              }}>{adminSettingsBusy ? "Guardando…" : "Crear y activar tarifa"}<Icon name="check" size={16}></Icon></button>
             </article>}
-            <div className="admin-pills"><span><Icon name="globe" size={15}/> Mercados</span><span><Icon name="pin" size={15}/> Ciudades</span><span>↗ Tarifas</span><span><Icon name="shield" size={15}/> Acceso protegido</span></div>
+            <div className="admin-pills"><span><Icon name="globe" size={15}></Icon> Mercados</span><span><Icon name="pin" size={15}></Icon> Ciudades</span><span>↗ Tarifas</span><span><Icon name="shield" size={15}></Icon> Acceso protegido</span></div>
             {!session && <p className="inline-notice">Inicia sesión con una cuenta administradora para gestionar las tarifas.</p>}
             {adminRatesLoading && <p className="inline-notice">Cargando tarifas configuradas…</p>}
             {adminRatesError && <p className="inline-notice" role="alert">{adminRatesError}</p>}
@@ -866,37 +865,37 @@ function OberHome() {
             {adminRates.map((rate) => <article key={rate.id} style={{ marginTop: 14, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(255,255,255,.12)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
                 <div><strong>{rate.service_code === "moto_taxi" ? "OBER Moto" : rate.service_code === "taxi" ? "OBER Taxi" : rate.service_code === "delivery" ? "OBER Delivery" : "OBER Envíos"}</strong><p style={{ margin: "4px 0 0", color: "#b9c4d0", fontSize: 12 }}>{rate.country_code} · {rate.city_id ? "Tarifa por ciudad" : "Tarifa nacional"} · {rate.currency_code}</p></div>
-                <span className="availability"><i/> {rate.is_active ? "Activa" : "Inactiva"}</span>
+                <span className="availability"><i></i> {rate.is_active ? "Activa" : "Inactiva"}</span>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 10, marginTop: 14 }}>
                 {fareFieldLabels.map((field) => <label key={field.key} style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>{field.label}
                   <input type="number" min={field.key === "rounding_increment_minor" ? 1 : 0} step="1" value={rate[field.key]} onChange={(event) => {
                     const value = Number(event.target.value);
                     setAdminRates((current) => current.map((item) => item.id === rate.id ? { ...item, [field.key]: value } : item));
-                  }} style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }} />
+                  }} style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}></input>
                 </label>)}
                 <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Multiplicador (1–10)
                   <input type="number" min="1" max="10" step="0.1" value={rate.surge_multiplier} onChange={(event) => {
                     const value = Number(event.target.value);
                     setAdminRates((current) => current.map((item) => item.id === rate.id ? { ...item, surge_multiplier: value } : item));
-                  }} style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }} />
+                  }} style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}></input>
                 </label>
               </div>
-              <button className="main-cta" style={{ marginTop: 14 }} disabled={adminSavingId === rate.id} onClick={() => saveFareChanges(rate)}>{adminSavingId === rate.id ? "Guardando…" : "Guardar cambios"}<Icon name="check" size={16}/></button>
+              <button className="main-cta" style={{ marginTop: 14 }} disabled={adminSavingId === rate.id} onClick={() => saveFareChanges(rate)}>{adminSavingId === rate.id ? "Guardando…" : "Guardar cambios"}<Icon name="check" size={16}></Icon></button>
             </article>)}
             {notice && <p className="inline-notice" role="status">{notice}</p>}
           </div>}
         </div>
 
-        {activeView !== "admin" && <LiveMap origin={pickupCoordinates} destination={destinationCoordinates} />}
+        {activeView !== "admin" && <LiveMap origin={pickupCoordinates} destination={destinationCoordinates}></LiveMap>}
       </section>
 
       <section className="promise-strip" id="promise">
-        <div><Icon name="shield" size={21}/><span><b>Safety comes first</b><small>Trust built into every step</small></span></div>
-        <div><Icon name="globe" size={21}/><span><b>Designed for the world</b><small>Local currency, language and time</small></span></div>
-        <div><Icon name="clock" size={21}/><span><b>Your time matters</b><small>Clear journeys, fewer barriers</small></span></div>
+        <div><Icon name="shield" size={21}></Icon><span><b>Safety comes first</b><small>Trust built into every step</small></span></div>
+        <div><Icon name="globe" size={21}></Icon><span><b>Designed for the world</b><small>Local currency, language and time</small></span></div>
+        <div><Icon name="clock" size={21}></Icon><span><b>Your time matters</b><small>Clear journeys, fewer barriers</small></span></div>
       </section>
-      <footer className="site-footer"><span>© {new Date().getFullYear()} OBER Mobility</span><span>Move beyond mobility.</span><span className="preview-label"><i/> Product preview</span></footer>
+      <footer className="site-footer"><span>© {new Date().getFullYear()} OBER Mobility</span><span>Move beyond mobility.</span><span className="preview-label"><i></i> Product preview</span></footer>
     </main>
   );
 }

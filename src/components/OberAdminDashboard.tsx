@@ -87,35 +87,35 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
     return () => { active = false; window.clearInterval(timer); };
   }, [load, session?.user.id]);
 
-  const profiles = data.profiles ?? [];
-  const roles = data.roles ?? [];
-  const drivers = data.drivers ?? [];
-  const vehicles = data.vehicles ?? [];
-  const rides = data.rides ?? [];
-  const locations = data.locations ?? [];
-  const wallets = data.wallets ?? [];
-  const currencies = data.currencies ?? [];
-  const exponentFor = (code: string) => Number(currencies.find(c => c.code === code)?.minor_unit ?? 2);
+  const profiles = data["profiles"] ?? [];
+  const roles = data["roles"] ?? [];
+  const drivers = data["drivers"] ?? [];
+  const vehicles = data["vehicles"] ?? [];
+  const rides = data["rides"] ?? [];
+  const locations = data["locations"] ?? [];
+  const wallets = data["wallets"] ?? [];
+  const currencies = data["currencies"] ?? [];
+  const exponentFor = (code: string) => Number(currencies.find(c => c["code"] === code)?.["minor_unit"] ?? 2);
   const balanceGroups = wallets.reduce((acc: Record<string, number>, w) => {
-    acc[w.currency_code] = (acc[w.currency_code] || 0) + Number(w.balance_minor || 0);
+    acc[w["currency_code"]] = (acc[w["currency_code"]] || 0) + Number(w["balance_minor"] || 0);
     return acc;
   }, {});
   const walletTotals = Object.entries(balanceGroups).map(([code, amount]) => money(amount, code, exponentFor(code))).join(" · ");
-  const ledger = data.ledger ?? [];
-  const topups = data.topups ?? [];
-  const pendingDocs = (data.documents ?? []).filter(d => d.status === "pending").length;
-  const approvedDriverRows = drivers.filter(d => d.onboarding_status === "approved" && !d.archived_at);
+  const ledger = data["ledger"] ?? [];
+  const topups = data["topups"] ?? [];
+  const pendingDocs = (data["documents"] ?? []).filter(d => d["status"] === "pending").length;
+  const approvedDriverRows = drivers.filter(d => d["onboarding_status"] === "approved" && !d["archived_at"]);
   const approvedDrivers = approvedDriverRows.length;
-  const onlineDriverRows = approvedDriverRows.filter(d => d.availability_status === "available");
+  const onlineDriverRows = approvedDriverRows.filter(d => d["availability_status"] === "available");
   const onlineDrivers = onlineDriverRows.length;
-  const availableVehicles = vehicles.filter(v => v.verification_status === "approved" && v.is_active && onlineDriverRows.some(d => d.user_id === v.driver_user_id)).length;
-  const activeRides = rides.filter(r => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r.status));
-  const pendingTopups = topups.filter(t => t.status === "pending");
-  const filteredProfiles = useMemo(() => profiles.filter(p => !query || [p.display_name,p.phone_e164,p.id,p.country_code].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())), [profiles, query]);
-  const historyRides = useMemo(() => rides.filter(r => !query || [r.id,r.pickup_label,r.destination_label,r.customer_user_id,r.driver_user_id,r.status].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())).slice(0,100), [rides, query]);
-  const profileName = (id?: string | null) => profiles.find(p => p.id === id)?.display_name || (id ? `${id.slice(0, 8)}…` : "Sin asignar");
-  const roleName = (id: string) => roles.filter(r => r.user_id === id).map(r => r.role).join(", ") || "customer";
-  const liveFor = (id: string) => locations.find(l => l.driver_user_id === id);
+  const availableVehicles = vehicles.filter(v => v["verification_status"] === "approved" && v["is_active"] && onlineDriverRows.some(d => d["user_id"] === v["driver_user_id"])).length;
+  const activeRides = rides.filter(r => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r["status"]));
+  const pendingTopups = topups.filter(t => t["status"] === "pending");
+  const filteredProfiles = useMemo(() => profiles.filter(p => !query || [p["display_name"],p["phone_e164"],p["id"],p["country_code"]].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())), [profiles, query]);
+  const historyRides = useMemo(() => rides.filter(r => !query || [r["id"],r["pickup_label"],r["destination_label"],r["customer_user_id"],r["driver_user_id"],r["status"]].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())).slice(0,100), [rides, query]);
+  const profileName = (id?: string | null) => profiles.find(p => p["id"] === id)?.["display_name"] || (id ? `${id.slice(0, 8)}…` : "Sin asignar");
+  const roleName = (id: string) => roles.filter(r => r["user_id"] === id).map(r => r["role"]).join(", ") || "customer";
+  const liveFor = (id: string) => locations.find(l => l["driver_user_id"] === id);
   const status = (value?: string) => <span className={`ober-status ${value === "approved" || value === "completed" || value === "available" ? "is-good" : value === "pending" || value === "searching" || value === "requested" ? "is-wait" : value === "suspended" || value === "rejected" || value === "cancelled" ? "is-bad" : ""}`}>{statusLabel[value || ""] || value || "Sin estado"}</span>;
 
   if (!session) return <div className="ober-admin-shell"><div className="ober-admin-empty">Inicia sesión con una cuenta administradora para acceder al back office.</div></div>;
@@ -124,61 +124,61 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
     <aside className="ober-admin-sidebar">
       <div className="ober-admin-brand"><span className="ober-admin-mark">O</span><div><b>OBER</b><small>ADMIN CONTROL CENTER</small></div></div>
       <div className="ober-admin-nav-label">OPERACIONES</div>
-      {navigation.map(item => <button key={item.id} className={section === item.id ? "ober-admin-nav active" : "ober-admin-nav"} onClick={() => setSection(item.id)}><span>{item.icon}</span>{item.label}{item.id === "drivers" && (data.applications ?? []).filter(a => a.status === "pending").length > 0 && <i>{(data.applications ?? []).filter(a => a.status === "pending").length}</i>}</button>)}
-      <div className="ober-admin-sidebar-foot"><span className="ober-live-dot"/> Sistema conectado <small>Actualización automática · 20 s</small></div>
+      {navigation.map(item => <button key={item.id} className={section === item.id ? "ober-admin-nav active" : "ober-admin-nav"} onClick={() => setSection(item.id)}><span>{item.icon}</span>{item.label}{item.id === "drivers" && (data["applications"] ?? []).filter(a => a["status"] === "pending").length > 0 && <i>{(data["applications"] ?? []).filter(a => a["status"] === "pending").length}</i>}</button>)}
+      <div className="ober-admin-sidebar-foot"><span className="ober-live-dot"></span> Sistema conectado <small>Actualización automática · 20 s</small></div>
     </aside>
     <div className="ober-admin-main">
       <header className="ober-admin-topbar">
         <div><span className="ober-admin-kicker">PANEL DE ADMINISTRACIÓN</span><h1>{navigation.find(n => n.id === section)?.label || "Resumen"}</h1></div>
-        <div className="ober-admin-top-actions"><span className="ober-admin-online"><i/> OBER operativo</span><button onClick={() => void load()} disabled={loading}>↻ Actualizar</button></div>
+        <div className="ober-admin-top-actions"><span className="ober-admin-online"><i></i> OBER operativo</span><button onClick={() => void load()} disabled={loading}>↻ Actualizar</button></div>
       </header>
-      <div className="ober-admin-toolbar"><label>⌕ <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar usuarios, choferes, viajes o identificadores…"/></label><span>Última actualización: {lastUpdated ? lastUpdated.toLocaleTimeString("es-NI") : "—"}</span></div>
+      <div className="ober-admin-toolbar"><label>⌕ <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar usuarios, choferes, viajes o identificadores…"></input></label><span>Última actualización: {lastUpdated ? lastUpdated.toLocaleTimeString("es-NI") : "—"}</span></div>
       {error && <div className="ober-admin-alert" role="alert">{error}<button onClick={() => void load()}>Reintentar</button></div>}
       {loading && !Object.keys(data).length && <div className="ober-admin-empty">Cargando datos operativos…</div>}
       {section === "overview" && <>
         <div className="ober-admin-welcome"><div><span>VISIÓN GENERAL · {new Date().toLocaleDateString("es-NI", { weekday: "long", day: "numeric", month: "long" })}</span><h2>Centro de operaciones OBER</h2><p>Supervisa movilidad, flota, conductores, usuarios y movimientos financieros desde un solo lugar.</p></div><div className="ober-admin-welcome-icon">✦</div></div>
         <div className="ober-admin-metrics">
-          <Metric label="Usuarios registrados" value={profiles.length} detail="Perfiles en la plataforma" icon="◎"/>
-          <Metric label="Choferes aprobados" value={approvedDrivers} detail={`${drivers.length} perfiles de conductor`} icon="♙"/>
-          <Metric label="Choferes conectados" value={onlineDrivers} detail="Disponibilidad reportada" icon="⌁"/>
-          <Metric label="Vehículos habilitados" value={availableVehicles} detail={`${vehicles.length} vehículos registrados`} icon="▱"/>
-          <Metric label="Viajes activos" value={activeRides.length} detail="Solicitudes y servicios en curso" icon="↗"/>
-          <Metric label="Documentos pendientes" value={pendingDocs} detail="Expedientes por revisar" icon="▤"/>
-          <Metric label="Recargas pendientes" value={pendingTopups.length} detail="Comprobantes por verificar" icon="$"/>
+          <Metric label="Usuarios registrados" value={profiles.length} detail="Perfiles en la plataforma" icon="◎"></Metric>
+          <Metric label="Choferes aprobados" value={approvedDrivers} detail={`${drivers.length} perfiles de conductor`} icon="♙"></Metric>
+          <Metric label="Choferes conectados" value={onlineDrivers} detail="Disponibilidad reportada" icon="⌁"></Metric>
+          <Metric label="Vehículos habilitados" value={availableVehicles} detail={`${vehicles.length} vehículos registrados`} icon="▱"></Metric>
+          <Metric label="Viajes activos" value={activeRides.length} detail="Solicitudes y servicios en curso" icon="↗"></Metric>
+          <Metric label="Documentos pendientes" value={pendingDocs} detail="Expedientes por revisar" icon="▤"></Metric>
+          <Metric label="Recargas pendientes" value={pendingTopups.length} detail="Comprobantes por verificar" icon="$"></Metric>
         </div>
         <div className="ober-admin-grid">
           <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">CENTRO DE DESPACHO</span><h3>Actividad de viajes</h3></div><button onClick={() => setSection("trips")}>Ver todos ↗</button></div>
-            <div className="ober-admin-status-grid"><div><b>{rides.length}</b><small>Viajes totales</small></div><div><b>{activeRides.length}</b><small>Activos</small></div><div><b>{rides.filter(r=>r.status==="completed").length}</b><small>Completados</small></div><div><b>{rides.filter(r=>r.status==="cancelled").length}</b><small>Cancelados</small></div></div>
-            {activeRides.slice(0,5).map(r=><div className="ober-admin-list-row" key={r.id}><div><b>{serviceLabel[r.service_code] || r.service_code}</b><small>{r.pickup_label} → {r.destination_label}</small></div><div>{status(r.status)}<small>{date(r.requested_at)}</small></div></div>)}
-            {!activeRides.length && <Empty text="No hay viajes activos en este momento."/>}
+            <div className="ober-admin-status-grid"><div><b>{rides.length}</b><small>Viajes totales</small></div><div><b>{activeRides.length}</b><small>Activos</small></div><div><b>{rides.filter(r=>r["status"]==="completed").length}</b><small>Completados</small></div><div><b>{rides.filter(r=>r["status"]==="cancelled").length}</b><small>Cancelados</small></div></div>
+            {activeRides.slice(0,5).map(r=><div className="ober-admin-list-row" key={r["id"]}><div><b>{serviceLabel[r["service_code"]] || r["service_code"]}</b><small>{r["pickup_label"]} → {r["destination_label"]}</small></div><div>{status(r["status"])}<small>{date(r["requested_at"])}</small></div></div>)}
+            {!activeRides.length && <Empty text="No hay viajes activos en este momento."></Empty>}
           </article>
           <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">CONTROL DE ACCESO</span><h3>Solicitudes de conductor</h3></div><button onClick={() => setSection("drivers")}>Gestionar ↗</button></div>
-            {(data.applications ?? []).filter(a=>a.status==="pending" || a.status==="under_review").slice(0,5).map(a=><div className="ober-admin-list-row" key={a.id}><div><b>{a.legal_name || profileName(a.user_id)}</b><small>{a.country_code} · {serviceLabel[a.requested_service] || a.requested_service}</small></div>{status(a.status)}</div>)}
-            {!(data.applications ?? []).some(a=>a.status==="pending" || a.status==="under_review") && <Empty text="No hay solicitudes pendientes de revisión."/>}
+            {(data["applications"] ?? []).filter(a=>a["status"]==="pending" || a["status"]==="under_review").slice(0,5).map(a=><div className="ober-admin-list-row" key={a["id"]}><div><b>{a["legal_name"] || profileName(a["user_id"])}</b><small>{a["country_code"]} · {serviceLabel[a["requested_service"]] || a["requested_service"]}</small></div>{status(a["status"])}</div>)}
+            {!(data["applications"] ?? []).some(a=>a["status"]==="pending" || a["status"]==="under_review") && <Empty text="No hay solicitudes pendientes de revisión."></Empty>}
           </article>
         </div>
         <div className="ober-admin-grid">
           <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">SALDOS DE CONDUCTORES</span><h3>Crédito en circulación</h3></div><button onClick={() => setSection("finance")}>Ver finanzas ↗</button></div><div className="ober-admin-balance"><b>{walletTotals || "—"}</b><small>Saldos agrupados por moneda · Sin conversiones</small></div><p className="ober-admin-muted">{wallets.length} billeteras registradas · {pendingTopups.length} recargas por verificar</p></article>
-          <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">FLOTA</span><h3>Disponibilidad actual</h3></div><button onClick={() => setSection("fleet")}>Abrir flota ↗</button></div><div className="ober-admin-status-grid"><div><b>{onlineDrivers}</b><small>Choferes en línea</small></div><div><b>{availableVehicles}</b><small>Unidades habilitadas</small></div><div><b>{locations.filter(l=>Date.now()-new Date(l.recorded_at).getTime()<120000 && onlineDriverRows.some(d=>d.user_id===l.driver_user_id)).length}</b><small>GPS recientes</small></div></div></article>
+          <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">FLOTA</span><h3>Disponibilidad actual</h3></div><button onClick={() => setSection("fleet")}>Abrir flota ↗</button></div><div className="ober-admin-status-grid"><div><b>{onlineDrivers}</b><small>Choferes en línea</small></div><div><b>{availableVehicles}</b><small>Unidades habilitadas</small></div><div><b>{locations.filter(l=>Date.now()-new Date(l["recorded_at"]).getTime()<120000 && onlineDriverRows.some(d=>d["user_id"]===l["driver_user_id"])).length}</b><small>GPS recientes</small></div></div></article>
         </div>
       </>}
-      {section === "drivers" && <AdminControlCenter key={section} session={session} initialSection="drivers" hideNavigation />}
-      {section === "fleet" && <AdminControlCenter key={section} session={session} initialSection="vehicles" hideNavigation />}
+      {section === "drivers" && <AdminControlCenter key={section} session={session} initialSection="drivers" hideNavigation></AdminControlCenter>}
+      {section === "fleet" && <AdminControlCenter key={section} session={session} initialSection="vehicles" hideNavigation></AdminControlCenter>}
       {section === "trips" && <>
-        <AdminControlCenter key={section} session={session} initialSection="dispatch" hideNavigation />
+        <AdminControlCenter key={section} session={session} initialSection="dispatch" hideNavigation></AdminControlCenter>
         <div className="ober-admin-section-intro"><h2>Historial de viajes y rutas</h2><p>Últimos 100 servicios, incluidos completados y cancelados, con sus puntos de recogida y destino.</p></div>
-        <div className="ober-admin-table-wrap"><table><thead><tr><th>Servicio / fecha</th><th>Pasajero</th><th>Conductor</th><th>Ruta</th><th>Estado</th><th>Tarifa</th></tr></thead><tbody>{historyRides.map(r=><tr key={r.id}><td><b>{serviceLabel[r.service_code] || r.service_code}</b><small>{date(r.requested_at)}</small></td><td>{profileName(r.customer_user_id)}</td><td>{profileName(r.driver_user_id)}</td><td>{r.pickup_label}<small>↓ {r.destination_label}</small></td><td>{status(r.status)}</td><td>{r.final_fare_minor != null ? money(r.final_fare_minor,r.currency_code,Number(r.currency_exponent ?? exponentFor(r.currency_code))) : r.estimated_fare_minor != null ? money(r.estimated_fare_minor,r.currency_code,Number(r.currency_exponent ?? exponentFor(r.currency_code))) : "Por calcular"}</td></tr>)}</tbody></table>{!historyRides.length && <Empty text="No hay viajes que coincidan con la búsqueda."/ >}</div>
+        <div className="ober-admin-table-wrap"><table><thead><tr><th>Servicio / fecha</th><th>Pasajero</th><th>Conductor</th><th>Ruta</th><th>Estado</th><th>Tarifa</th></tr></thead><tbody>{historyRides.map(r=><tr key={r["id"]}><td><b>{serviceLabel[r["service_code"]] || r["service_code"]}</b><small>{date(r["requested_at"])}</small></td><td>{profileName(r["customer_user_id"])}</td><td>{profileName(r["driver_user_id"])}</td><td>{r["pickup_label"]}<small>↓ {r["destination_label"]}</small></td><td>{status(r["status"])}</td><td>{r["final_fare_minor"] != null ? money(r["final_fare_minor"],r["currency_code"],Number(r["currency_exponent"] ?? exponentFor(r["currency_code"]))) : r["estimated_fare_minor"] != null ? money(r["estimated_fare_minor"],r["currency_code"],Number(r["currency_exponent"] ?? exponentFor(r["currency_code"]))) : "Por calcular"}</td></tr>)}</tbody></table>{!historyRides.length && <Empty text="No hay viajes que coincidan con la búsqueda."></Empty>}</div>
       </>}
-      {section === "users" && <><div className="ober-admin-section-intro"><h2>Directorio de usuarios</h2><p>Todos los perfiles registrados en OBER, con datos de contacto disponibles, país y roles asignados.</p></div><div className="ober-admin-table-wrap"><table><thead><tr><th>Usuario</th><th>Teléfono</th><th>País</th><th>Rol</th><th>Moneda</th><th>Registro</th></tr></thead><tbody>{filteredProfiles.map(p=><tr key={p.id}><td><b>{p.display_name || "Usuario OBER"}</b><small>{p.id}</small></td><td>{p.phone_e164 || "No indicado"}</td><td>{p.country_code || "—"}</td><td>{roleName(p.id)}</td><td>{p.preferred_currency_code || "—"}</td><td>{date(p.created_at)}</td></tr>)}</tbody></table>{!filteredProfiles.length && <Empty text="No hay usuarios que coincidan con la búsqueda."/ >}</div></>}
+      {section === "users" && <><div className="ober-admin-section-intro"><h2>Directorio de usuarios</h2><p>Todos los perfiles registrados en OBER, con datos de contacto disponibles, país y roles asignados.</p></div><div className="ober-admin-table-wrap"><table><thead><tr><th>Usuario</th><th>Teléfono</th><th>País</th><th>Rol</th><th>Moneda</th><th>Registro</th></tr></thead><tbody>{filteredProfiles.map(p=><tr key={p["id"]}><td><b>{p["display_name"] || "Usuario OBER"}</b><small>{p["id"]}</small></td><td>{p["phone_e164"] || "No indicado"}</td><td>{p["country_code"] || "—"}</td><td>{roleName(p["id"])}</td><td>{p["preferred_currency_code"] || "—"}</td><td>{date(p["created_at"])}</td></tr>)}</tbody></table>{!filteredProfiles.length && <Empty text="No hay usuarios que coincidan con la búsqueda."></Empty>}</div></>}
       {section === "finance" && <>
         <div className="ober-admin-section-intro"><h2>Finanzas y crédito OBER</h2><p>Supervisa saldos, recargas, comprobantes, comisiones y métodos de pago configurados por administración.</p></div>
-        <div className="ober-admin-metrics"><Metric label="Billeteras registradas" value={wallets.length} detail="Cuentas de crédito de conductores" icon="$"/><Metric label="Saldos por moneda" value={walletTotals || "—"} detail="Sin conversiones entre monedas" icon="◈"/><Metric label="Recargas pendientes" value={pendingTopups.length} detail="Requieren revisión" icon="◷"/><Metric label="Movimientos" value={ledger.length} detail="Registros contables disponibles" icon="↕"/></div>
+        <div className="ober-admin-metrics"><Metric label="Billeteras registradas" value={wallets.length} detail="Cuentas de crédito de conductores" icon="$"></Metric><Metric label="Saldos por moneda" value={walletTotals || "—"} detail="Sin conversiones entre monedas" icon="◈"></Metric><Metric label="Recargas pendientes" value={pendingTopups.length} detail="Requieren revisión" icon="◷"></Metric><Metric label="Movimientos" value={ledger.length} detail="Registros contables disponibles" icon="↕"></Metric></div>
         <article className="ober-admin-card"><h3>Últimos movimientos del libro de crédito</h3>
-          {ledger.slice(0,12).map(t=><div className="ober-admin-list-row" key={t.id}><div><b>{t.type} · {money(t.amount_minor,t.currency_code,exponentFor(t.currency_code))}</b><small>{profileName(t.driver_user_id)} · {t.description || t.reference || "—"} · {date(t.created_at)}</small></div>{status(t.status)}</div>)}
-          {!ledger.length && <Empty text="Todavía no hay movimientos contables registrados."/>}
+          {ledger.slice(0,12).map(t=><div className="ober-admin-list-row" key={t["id"]}><div><b>{t["type"]} · {money(t["amount_minor"],t["currency_code"],exponentFor(t["currency_code"]))}</b><small>{profileName(t["driver_user_id"])} · {t["description"] || t["reference"] || "—"} · {date(t["created_at"])}</small></div>{status(t["status"])}</div>)}
+          {!ledger.length && <Empty text="Todavía no hay movimientos contables registrados."></Empty>}
         </article>
         <div className="ober-admin-section-intro"><h3>Métodos de pago y comisiones</h3><p>Agrega los bancos, billeteras, agentes y cuentas donde los conductores depositarán sus recargas.</p></div>
-        <DriverOperations mode="admin" session={session}/>
+        <DriverOperations mode="admin" session={session}></DriverOperations>
       </>}
       <footer className="ober-admin-footer"><span>OBER · Back Office</span><span>Acceso restringido a administradores autorizados</span></footer>
     </div>

@@ -201,7 +201,7 @@ export function LiveMap({ origin = null, destination = null }: Props) {
   return (
     <section className="live-map-shell" aria-label="Mapa interactivo de OBER">
       <div className="live-map-heading">
-        <span className="live-map-kicker"><i /> MAPA EN VIVO</span>
+        <span className="live-map-kicker"><i></i> MAPA EN VIVO</span>
         <span className="live-map-provider">OpenStreetMap · OpenFreeMap</span>
       </div>
       <div className="live-map-canvas" ref={containerRef}>

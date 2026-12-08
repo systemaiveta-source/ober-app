@@ -249,19 +249,20 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
   });
   const data = await response.json().catch(() => ({})) as Partial<DriverDashboard> & { error?: string };
   if (!response.ok) throw new Error(data.error || "No se pudo cargar tu panel de chofer.");
-  return {
+  const dashboard: DriverDashboard = {
     approved: Boolean(data.approved),
     profile: data.profile ?? null,
     vehicles: Array.isArray(data.vehicles) ? data.vehicles : [],
     active_ride: data.active_ride ?? null,
     available_rides: Array.isArray(data.available_rides) ? data.available_rides : [],
     wallet_balance_minor: Number(data.wallet_balance_minor ?? 0),
-    wallet_currency_code: data.wallet_currency_code ?? undefined,
     can_receive_rides: Boolean(data.can_receive_rides),
-    wallet_message: data.wallet_message,
     driver_dispatch_radius_km: Number(data.driver_dispatch_radius_km ?? 25),
     driver_location_recorded_at: data.driver_location_recorded_at ?? null,
   };
+  if (data.wallet_currency_code !== undefined) dashboard.wallet_currency_code = data.wallet_currency_code;
+  if (data.wallet_message !== undefined) dashboard.wallet_message = data.wallet_message;
+  return dashboard;
 }
 
 export async function setDriverAvailability(
