@@ -283,11 +283,11 @@ function OberApp() {
         return;
       }
       const result = authMode === "signup"
-        ? await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim(), phone: phone.trim() }, emailRedirectTo: window.location.origin + "/" } })
+        ? await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim(), username: fullName.trim() } } })
         : await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (result.error) throw result.error;
       if (authMode === "signup" && !result.data.session) {
-        setNotice("Revisa tu correo para confirmar la cuenta y después inicia sesión.");
+        setAuthError("El registro quedó pendiente porque Supabase todavía exige confirmar el correo. Hay que desactivar la confirmación de correo en la configuración de Authentication para permitir el acceso inmediato.");
         setAuthMode("login");
       }
     } catch (error) {
@@ -474,8 +474,8 @@ function AuthScreen(props:any) {
   const reset = props.authMode === "reset";
   const signup = props.authMode === "signup";
   return <main className="ober-auth-shell"><section className="ober-auth-art"><span className="ober-brand-mark">O</span><span className="ober-kicker">MOVE THE CITY</span><h1>La ciudad<br/>se mueve contigo.</h1><p>Tu próximo viaje, entrega o envío empieza aquí.</p><div className="ober-auth-art-footer"><CarFront/><Bike/><PackageCheck/><span>Ober · MOVILIDAD EN TIEMPO REAL</span></div></section><section className="ober-auth-panel"><div className="ober-auth-form-wrap"><span className="ober-kicker">BIENVENIDO A Ober</span><h2>{recovery ? "Nueva contraseña" : reset ? "Recupera tu cuenta" : signup ? "Crea tu cuenta" : "Inicia sesión"}</h2><p>{recovery ? "Elige una contraseña segura para volver a entrar." : reset ? "Te enviaremos un enlace seguro a tu correo." : "Accede a tus servicios y mantente en movimiento."}</p>{props.notice && <div className="ober-notice" role="status">{props.notice}</div>}{props.authError && <div className="ober-error" role="alert">{props.authError}</div>}<form onSubmit={props.authenticate}>
-    {signup && <><label>Nombre completo<input value={props.fullName} onChange={(e)=>props.setFullName(e.target.value)} required autoComplete="name"/></label><label>Teléfono<input value={props.phone} onChange={(e)=>props.setPhone(e.target.value)} placeholder="+505" autoComplete="tel"/></label></>}
-    {!reset && !recovery && <><button type="button" className="ober-google-button" onClick={props.signInWithGoogle} disabled={props.busy}><span className="ober-google-mark">G</span> Continuar con Google</button><div className="ober-auth-divider"><span>o continúa con tu correo</span></div></>}
+    {signup && <label>Nombre de usuario<input value={props.fullName} onChange={(e)=>props.setFullName(e.target.value)} required minLength={3} maxLength={40} autoComplete="username" placeholder="Tu nombre de usuario"/></label>}
+    {!reset && !recovery && signup === false && <div className="ober-auth-divider"><span>Accede con tu correo</span></div>}
     {!recovery && <label>Correo electrónico<input type="email" value={props.email} onChange={(e)=>props.setEmail(e.target.value)} required autoComplete="email"/></label>}
     {!reset && <label>{recovery ? "Nueva contraseña" : "Contraseña"}<input type="password" value={props.password} onChange={(e)=>props.setPassword(e.target.value)} minLength={8} required autoComplete={recovery || signup ? "new-password" : "current-password"}/></label>}
     {recovery && <label>Confirmar contraseña<input type="password" value={props.confirmPassword} onChange={(e)=>props.setConfirmPassword(e.target.value)} minLength={8} required autoComplete="new-password"/></label>}
