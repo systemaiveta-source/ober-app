@@ -450,10 +450,11 @@ function OberHome() {
               </label>
               <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Currency
                 <select value={currencyCode} onChange={(event) => { setCurrencyCode(event.target.value); setFareQuote(null); }} disabled={marketCatalog.currencies.length === 0 || Boolean(marketContext?.market_enabled && marketContext.country_code === countryCode)} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
-                  {marketCatalog.currencies.filter((currency) => currency.code === currencyCode || (!marketContext?.market_enabled && currency.code === marketCatalog.countries.find((country) => country.code === countryCode)?.default_currency_code)).map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}
+                  {marketCatalog.currencies.filter((currency) => currency.code === currencyCode || ((!marketContext?.market_enabled || marketContext.country_code !== countryCode) && currency.code === marketCatalog.countries.find((country) => country.code === countryCode)?.default_currency_code)).map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}
                 </select>
               </label>
             </div>
+            {!activeFareCard && countryCode && <p role="status" style={{ margin: "2px 0 14px", padding: 12, borderRadius: 10, background: "rgba(255,190,90,.09)", border: "1px solid rgba(255,190,90,.3)", color: "#ffd18a", fontSize: 13 }}>OBER detectó este país, pero todavía no hay una tarifa activa para {selected.name} en {marketCatalog.countries.find((country) => country.code === countryCode)?.name || countryCode}. El administrador debe configurar y activar los precios antes de aceptar viajes. No mostraremos precios inventados.</p>}
             {activeFareCard && <article style={{ margin: "2px 0 14px", padding: 14, borderRadius: 12, background: "#0b1420", border: "1px solid rgba(139,211,255,.22)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
                 <strong style={{ fontSize: 13 }}>Tarifa vigente · {selected.name}</strong>
