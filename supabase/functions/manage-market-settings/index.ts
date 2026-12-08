@@ -44,8 +44,14 @@ Deno.serve(async (req: Request) => {
       const currency = String(body.default_currency_code || "").toUpperCase();
       const settlement = String(body.settlement_currency_code || "").toUpperCase();
       const accepted = Array.isArray(body.accepted_driver_currency_codes) ? [...new Set(body.accepted_driver_currency_codes.map((v: unknown) => String(v).toUpperCase()))] : [];
+      const allowedServices = ["taxi", "moto_taxi", "delivery", "package"];
+      const enabledServices = Array.isArray(body.enabled_service_codes)
+        ? [...new Set(body.enabled_service_codes.map((v: unknown) => String(v)))]
+        : (Boolean(body.is_enabled) ? ["taxi"] : []);
       const dispatchRadius = Number(body.driver_dispatch_radius_km ?? 25);
       if (!/^[A-Z]{2}$/.test(country) || !/^[A-Z]{3}$/.test(currency) || !/^[A-Z]{3}$/.test(settlement) || accepted.some((v: string) => !/^[A-Z]{3}$/.test(v))) return json({ error: "Invalid country or currency code." }, 400);
+      if (enabledServices.some((service: string) => !allowedServices.includes(service))) return json({ error: "One or more services are invalid." }, 400);
+      if (Boolean(body.is_enabled) && enabledServices.length === 0) return json({ error: "Enable at least one service before activating this country." }, 400);
       if (!Number.isFinite(dispatchRadius) || dispatchRadius < 1 || dispatchRadius > 100) return json({ error: "El radio de asignación debe estar entre 1 y 100 km." }, 400);
       const { data: countryRow } = await admin.from("countries").select("code").eq("code", country).maybeSingle();
       if (!countryRow) return json({ error: "Country is not in the detected country catalog yet. Open the app from that country first or add it to the catalog." }, 404);
@@ -54,12 +60,20 @@ Deno.serve(async (req: Request) => {
       if ((validCurrencies || []).length !== requiredCurrencies.length) return json({ error: "One or more selected currencies are not enabled." }, 400);
       if (!accepted.includes(currency)) return json({ error: "The national market currency must also be enabled for drivers." }, 400);
       if (Boolean(body.is_enabled)) {
-        const { count } = await admin.from("fare_rate_cards").select("id", { count: "exact", head: true }).eq("country_code", country).eq("currency_code", currency).eq("service_code", "taxi").eq("is_active", true);
-        if (!count) return json({ error: "Create and activate at least one Taxi fare card in the market currency before activating this market." }, 409);
+        const { data: activeRates, error: ratesError } = await admin.from("fare_rate_cards")
+          .select("service_code")
+          .eq("country_code", country)
+          .eq("currency_code", currency)
+          .eq("is_active", true)
+          .in("service_code", enabledServices);
+        if (ratesError) return json({ error: "Could not validate service fare cards." }, 500);
+        const configuredServices = new Set((activeRates || []).map((rate) => rate.service_code));
+        const missingServices = enabledServices.filter((service: string) => !configuredServices.has(service));
+        if (missingServices.length) return json({ error: "Add and activate a fare card for each selected service before enabling this country: " + missingServices.join(", ") + "." }, 409);
       }
       const { data, error: saveError } = await admin.from("market_settings").upsert({
-        country_code: country, is_enabled: Boolean(body.is_enabled), default_currency_code: currency,
-        settlement_currency_code: settlement, accepted_driver_currency_codes: accepted,
+        country_code: country, is_enabled: Boolean(body.is_enabled), enabled_service_codes: enabledServices,
+        default_currency_code: currency, settlement_currency_code: settlement, accepted_driver_currency_codes: accepted,
         driver_dispatch_radius_km: dispatchRadius,
         default_locale: String(body.default_locale || "es"), updated_by: user.id, updated_at: new Date().toISOString(),
       }, { onConflict: "country_code" }).select("*").single();
