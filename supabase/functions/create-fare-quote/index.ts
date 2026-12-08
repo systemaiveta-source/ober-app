@@ -99,6 +99,37 @@ Deno.serve(async (req: Request) => {
       longitude: coordinate(body.destination?.longitude, "destination.longitude", -180, 180),
     };
 
+    const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const [countryResult, currencyResult, serviceResult] = await Promise.all([
+      admin.from("countries").select("code,default_currency_code").eq("code", countryCode).eq("is_enabled", true).maybeSingle(),
+      admin.from("currencies").select("code,minor_unit").eq("code", currencyCode).eq("is_enabled", true).maybeSingle(),
+      admin.from("service_types").select("code").eq("code", serviceCode).eq("is_enabled", true).maybeSingle(),
+    ]);
+    if (countryResult.error || currencyResult.error || serviceResult.error) {
+      console.error("Market validation failed", countryResult.error?.message, currencyResult.error?.message, serviceResult.error?.message);
+      return json({ error: "Unable to validate the selected market." }, 500);
+    }
+    if (!countryResult.data) return json({ error: "This country is not enabled on OBER." }, 409);
+    if (!currencyResult.data) return json({ error: "This currency is not enabled on OBER." }, 409);
+    if (!serviceResult.data) return json({ error: "This service is not enabled on OBER." }, 409);
+
+    let cityCurrency: string | null = null;
+    if (cityId) {
+      const { data: city, error: cityError } = await admin.from("cities")
+        .select("id,country_code,currency_code")
+        .eq("id", cityId).eq("country_code", countryCode).eq("is_enabled", true).maybeSingle();
+      if (cityError) {
+        console.error("City validation failed", cityError.message);
+        return json({ error: "Unable to validate the selected city." }, 500);
+      }
+      if (!city) return json({ error: "The selected city is not enabled for this country." }, 409);
+      cityCurrency = city.currency_code;
+    }
+    const expectedCurrency = cityCurrency || countryResult.data.default_currency_code;
+    if (expectedCurrency && expectedCurrency !== currencyCode) {
+      return json({ error: "The selected currency does not match this market." }, 400);
+    }
+
     // Open-source routing via OSRM. Coordinates are longitude,latitude per OSRM API.
     const routeUrl = new URL(
       `${routingBaseUrl}/route/v1/driving/${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}`
@@ -124,17 +155,25 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Routing provider returned an invalid duration." }, 502);
     }
 
-    const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    let rateQuery = admin.from("fare_rate_cards").select("*")
-      .eq("country_code", countryCode)
-      .eq("service_code", serviceCode)
-      .eq("currency_code", currencyCode)
-      .eq("is_active", true)
-      .lte("effective_from", new Date().toISOString())
-      .order("effective_from", { ascending: false })
-      .limit(2);
-    rateQuery = cityId ? rateQuery.eq("city_id", cityId) : rateQuery.is("city_id", null);
-    const { data: rates, error: rateError } = await rateQuery;
+    const nowIso = new Date().toISOString();
+    async function findRate(city: string | null) {
+      let query = admin.from("fare_rate_cards").select("*")
+        .eq("country_code", countryCode)
+        .eq("service_code", serviceCode)
+        .eq("currency_code", currencyCode)
+        .eq("is_active", true)
+        .lte("effective_from", nowIso)
+        .order("effective_from", { ascending: false })
+        .limit(10);
+      query = city ? query.eq("city_id", city) : query.is("city_id", null);
+      return await query;
+    }
+    let { data: rates, error: rateError } = await findRate(cityId);
+    if (!rateError && (!rates || rates.length === 0) && cityId) {
+      const fallback = await findRate(null);
+      rates = fallback.data;
+      rateError = fallback.error;
+    }
     if (rateError) {
       console.error("Rate lookup failed", rateError.message);
       return json({ error: "Unable to load the active fare configuration." }, 500);
@@ -145,6 +184,10 @@ Deno.serve(async (req: Request) => {
     if (!rate) return json({ error: "No active fare configuration exists for this market and service." }, 409);
 
     const currencyExponent = integer(rate.currency_exponent, "currency_exponent", 4);
+    if (currencyExponent !== Number(currencyResult.data.minor_unit)) {
+      console.error("Rate card currency exponent does not match currency metadata", rate.id);
+      return json({ error: "The fare configuration has an invalid currency precision." }, 500);
+    }
     const amountMinor = calculateFare(rate, distanceMeters, durationSeconds);
     const expiresAt = new Date(Date.now() + 3 * 60 * 1000).toISOString();
     const { data: quote, error: quoteError } = await admin.from("fare_quotes").insert({
