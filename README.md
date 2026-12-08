@@ -92,3 +92,18 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+
+## Integraciones de Google y notificaciones
+
+El flujo de acceso incluye **Continuar con Google** mediante Supabase Auth OAuth. En el proyecto Supabase independiente de Ober, activa el proveedor Google en Authentication → Sign In / Providers y registra en Google Cloud OAuth 2.0 el URI de callback:
+
+`https://xttnnyykvhbajfkqjuxx.supabase.co/auth/v1/callback`
+
+En Supabase → Authentication → URL Configuration, agrega como Redirect URL el origen de producción de Ober y los orígenes de desarrollo que realmente utilices. No publiques el Client Secret de Google en el frontend.
+
+Para Google Maps, configura `VITE_GOOGLE_MAPS_API_KEY` en el entorno de compilación del frontend. La clave debe tener habilitadas Maps JavaScript API, Places API y Geocoding API, y estar restringida por los dominios web reales de Ober.
+
+Web Push utiliza `VITE_VAPID_PUBLIC_KEY` en el frontend y los secretos `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` en Supabase Edge Functions. La clave privada nunca debe tener prefijo `VITE_` ni enviarse al navegador. La función `send-push` requiere una sesión autenticada y está desplegada con verificación JWT.
+
+Estas credenciales deben configurarse en los paneles correspondientes antes de considerar las tres integraciones operativas en producción. No se deben guardar secretos en Git.
