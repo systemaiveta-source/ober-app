@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+:root { font-family: system-ui, sans-serif; color: #202020; background: #fafafa; }
+body { margin: 0; }
+main { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 1rem; padding: 2rem; box-sizing: border-box; }
+h1 { font-size: 2.5rem; font-weight: 700; }
+p { max-width: 32rem; }
+button, a { text-decoration: underline; cursor: pointer; }

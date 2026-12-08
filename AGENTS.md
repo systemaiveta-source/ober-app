@@ -1,0 +1,7 @@
+# Ober project rules
+
+- Keep the intentionally reset application minimal until the owner requests feature restoration; this avoids reviving removed functionality.
+- Use TanStack Start with the shared Lovable Vite configuration and package scripts for dev, build, and build:dev; the platform needs these entry points to preview and publish.
+- Keep the root document in src/routes/__root.tsx, the home page in src/routes/index.tsx, and generate routeTree.gen.ts through TanStack tooling; this preserves file-based routing.
+- Do not enable Lovable Cloud or Lovable authentication; the owner requires independent external Supabase.
+- Keep environment credentials out of new commits; runtime configuration is not part of source recovery.

@@ -1,0 +1,28 @@
+import { createRootRoute, HeadContent, Link, Outlet, Scripts, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import appCss from "../styles.css?url";
+
+export const Route = createRootRoute({
+  head: () => ({
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: "Ober" },
+      { name: "description", content: "Ober: proyecto listo para un nuevo comienzo." },
+    ],
+    links: [{ rel: "stylesheet", href: appCss }, { rel: "icon", href: "/favicon.png", type: "image/png" }],
+  }),
+  shellComponent: RootShell,
+  component: Outlet,
+  notFoundComponent: () => <main><h1>Página no encontrada</h1><Link to="/">Volver al inicio</Link></main>,
+  errorComponent: ErrorPage,
+});
+
+function RootShell({ children }: { children: ReactNode }) {
+  return <html lang="es"><head><HeadContent /></head><body>{children}<Scripts /></body></html>;
+}
+
+function ErrorPage({ reset }: ErrorComponentProps) {
+  const router = useRouter();
+  return <main><h1>No se pudo cargar Ober</h1><button onClick={async () => { await router.invalidate(); reset(); }}>Reintentar</button></main>;
+}
