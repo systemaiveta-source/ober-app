@@ -61,6 +61,10 @@ Deno.serve(async (req: Request) => {
   const hasFreshLocation = Number.isFinite(locationAgeMs) && locationAgeMs >= -30000 && locationAgeMs <= 90000;
   const radius = Math.min(100, Math.max(1, Number(marketSettings?.driver_dispatch_radius_km ?? 25)));
   const walletCurrency = wallet?.currency_code ?? profile.payout_currency_code ?? "NIO";
+  const { data: walletCurrencyRow, error: currencyError } = await admin.from("currencies")
+    .select("minor_unit").eq("code", walletCurrency).maybeSingle();
+  if (currencyError) return json({ error: "Unable to load wallet currency settings." }, 500);
+  const walletCurrencyExponent = Number(walletCurrencyRow?.minor_unit ?? 2);
 
   let availableRides: Record<string, unknown>[] = [];
   let canReceiveRides = false;
@@ -121,6 +125,7 @@ Deno.serve(async (req: Request) => {
     available_rides: availableRides,
     wallet_balance_minor: balance,
     wallet_currency_code: walletCurrency,
+    wallet_currency_exponent: walletCurrencyExponent,
     can_receive_rides: canReceiveRides,
     wallet_message: walletMessage || undefined,
     driver_dispatch_radius_km: radius,
