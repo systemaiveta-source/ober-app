@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, type OberSession } from "../lib/auth";
+import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
@@ -112,6 +112,37 @@ function OberHome() {
   const [adminRatesError, setAdminRatesError] = useState("");
   const [adminSavingId, setAdminSavingId] = useState("");
 
+  async function detectMarketFromCoordinates(latitude: number, longitude: number) {
+    try {
+      const url = new URL("https://photon.komoot.io/reverse");
+      url.searchParams.set("lat", String(latitude));
+      url.searchParams.set("lon", String(longitude));
+      url.searchParams.set("lang", locale.split("-")[0] || "es");
+      const response = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!response.ok) return;
+      const data = await response.json();
+      const properties = data.features?.[0]?.properties as Record<string, string> | undefined;
+      if (!properties) return;
+      const countryName = properties.country?.trim().toLocaleLowerCase();
+      const detectedCountry = countryName
+        ? marketCatalog.countries.find((country) => country.name.toLocaleLowerCase() === countryName || country.code.toLocaleLowerCase() === countryName)
+        : undefined;
+      const nextCountryCode = detectedCountry?.code || countryCode;
+      if (detectedCountry) {
+        setCountryCode(detectedCountry.code);
+        if (detectedCountry.default_currency_code) setCurrencyCode(detectedCountry.default_currency_code);
+      }
+      const cityName = (properties.city || properties.county || properties.district || "").trim().toLocaleLowerCase();
+      const detectedCity = cityName
+        ? marketCatalog.cities.find((city) => city.country_code === nextCountryCode && city.name.toLocaleLowerCase() === cityName)
+        : undefined;
+      setCityId(detectedCity?.id || "");
+      setFareQuote(null);
+    } catch {
+      // GPS and address selection remain usable even if reverse geocoding is unavailable.
+    }
+  }
+
   async function locateCurrentPickup() {
     if (!("geolocation" in navigator)) {
       setNotice("Este navegador no permite acceder al GPS. Escribe tu dirección manualmente.");
@@ -139,12 +170,14 @@ function OberHome() {
           .join(", ") || "Mi ubicación actual";
         setPickup(label);
         setPickupCoordinates({ label, latitude, longitude });
+        await detectMarketFromCoordinates(latitude, longitude);
         setFareQuote(null);
         setNotice("Punto de recogida establecido con tu ubicación actual.");
       } catch {
         const label = "Mi ubicación actual";
         setPickup(label);
         setPickupCoordinates({ label, latitude, longitude });
+        void detectMarketFromCoordinates(latitude, longitude);
         setNotice("Usaremos tu ubicación GPS como punto de recogida. Puedes completar la dirección si lo necesitas.");
       } finally {
         setLocatingPickup(false);
@@ -389,7 +422,6 @@ function OberHome() {
   }
 
   const selected = serviceItems.find((item) => item.id === service)!;
-  const availableCities = marketCatalog.cities.filter((city) => city.country_code === countryCode);
   const selectedCurrency = marketCatalog.currencies.find((currency) => currency.code === currencyCode);
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
   const activeFareCard = publicFareCards.find((rate) => rate.country_code === countryCode && rate.service_code === serviceCode && cityId !== "" && rate.city_id === cityId) ?? publicFareCards.find((rate) => rate.country_code === countryCode && rate.service_code === serviceCode && rate.city_id === null);
@@ -399,7 +431,7 @@ function OberHome() {
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="OBER home"><span className="wordmark-symbol">O</span><span>OBER<span className="wordmark-dot">.</span></span></a>
         <nav className="desktop-nav"><a href="#services">Services</a><a href="#promise">Why OBER</a><a href="#partner" onClick={() => setView("driver")}>Become a partner</a></nav>
-        <div className="header-actions"><label aria-label="Language" style={{ display: "flex", alignItems: "center", gap: 6, color: "#b9c4d0", fontSize: 12 }}>🌐 <select value={locale} onChange={(event) => void changeLocale(event.target.value)} style={{ padding: 7, borderRadius: 8, border: "1px solid #425264", background: "#0b1420", color: "white" }}><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option></select></label><button className="market-button"><Icon name="globe" size={16}/> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"} <span className="chevron">⌄</span></button>{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}/> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}/> Sign in</button>}</div>
+        <div className="header-actions"><label aria-label="Language" style={{ display: "flex", alignItems: "center", gap: 6, color: "#b9c4d0", fontSize: 12 }}>🌐 <select value={locale} onChange={(event) => void changeLocale(event.target.value)} style={{ padding: 7, borderRadius: 8, border: "1px solid #425264", background: "#0b1420", color: "white" }}><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option></select></label><span className="market-indicator"><Icon name="globe" size={16}/> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"}</span>{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}/> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}/> Sign in</button>}</div>
       </header>
 
       {authOpen && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(5,12,20,.72)", display: "grid", placeItems: "center", padding: 20 }}>
@@ -435,24 +467,8 @@ function OberHome() {
                 <span className="service-symbol"><Icon name={item.icon} size={21}/></span><span className="service-copy"><strong>{item.name}</strong><small>{item.subtitle}</small></span>{service === item.id && <span className="selected-check"><Icon name="check" size={13}/></span>}
               </button>)}
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10, margin: "4px 0 14px" }}>
-              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Country
-                <select value={countryCode} onChange={(event) => { setCountryCode(event.target.value); setCityId(""); setFareQuote(null); const next = marketCatalog.countries.find((country) => country.code === event.target.value); if (next?.default_currency_code) setCurrencyCode(next.default_currency_code); }} disabled={marketLoading || marketCatalog.countries.length === 0} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
-                  {marketCatalog.countries.length === 0 && <option value="">No markets configured</option>}
-                  {marketCatalog.countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
-                </select>
-              </label>
-              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>City
-                <select value={cityId} onChange={(event) => { setCityId(event.target.value); setFareQuote(null); const next = availableCities.find((city) => city.id === event.target.value); if (next?.currency_code) setCurrencyCode(next.currency_code); }} disabled={availableCities.length === 0} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
-                  <option value="">Country-wide / select city</option>
-                  {availableCities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}
-                </select>
-              </label>
-              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Currency
-                <select value={currencyCode} onChange={(event) => { setCurrencyCode(event.target.value); setFareQuote(null); }} disabled={marketCatalog.currencies.length === 0 || Boolean(marketContext?.market_enabled && marketContext.country_code === countryCode)} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
-                  {marketCatalog.currencies.filter((currency) => currency.code === currencyCode || ((!marketContext?.market_enabled || marketContext.country_code !== countryCode) && currency.code === marketCatalog.countries.find((country) => country.code === countryCode)?.default_currency_code)).map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}
-                </select>
-              </label>
+            <div className="market-detected" role="status" aria-live="polite">
+              <Icon name="globe" size={14}/> {marketLoading ? "Detectando tu mercado…" : [marketCatalog.cities.find((city) => city.id === cityId)?.name, marketContext?.country?.name || marketCatalog.countries.find((country) => country.code === countryCode)?.name, selectedCurrency ? selectedCurrency.code : currencyCode].filter(Boolean).join(" · ") || "Mercado automático"}
             </div>
             {!activeFareCard && countryCode && <p role="status" style={{ margin: "2px 0 14px", padding: 12, borderRadius: 10, background: "rgba(255,190,90,.09)", border: "1px solid rgba(255,190,90,.3)", color: "#ffd18a", fontSize: 13 }}>OBER detectó este país, pero todavía no hay una tarifa activa para {selected.name} en {marketCatalog.countries.find((country) => country.code === countryCode)?.name || countryCode}. El administrador debe configurar y activar los precios antes de aceptar viajes. No mostraremos precios inventados.</p>}
             {activeFareCard && <article style={{ margin: "2px 0 14px", padding: 14, borderRadius: 12, background: "#0b1420", border: "1px solid rgba(139,211,255,.22)" }}>
@@ -474,7 +490,7 @@ function OberHome() {
                 value={pickup}
                 marker="start"
                 onChange={(value) => { setPickup(value); setPickupCoordinates(null); setFareQuote(null); }}
-                onSelect={(location) => { setPickupCoordinates(location); setLocationBias({ latitude: location.latitude, longitude: location.longitude }); setFareQuote(null); }}
+                onSelect={(location) => { setPickupCoordinates(location); setLocationBias({ latitude: location.latitude, longitude: location.longitude }); void detectMarketFromCoordinates(location.latitude, location.longitude); setFareQuote(null); }}
                 locationBias={locationBias}
                 onUseCurrentLocation={locateCurrentPickup}
                 locating={locatingPickup}
@@ -545,17 +561,7 @@ function OberHome() {
               <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Legal name
                 <input value={driverLegalName} onChange={(event) => setDriverLegalName(event.target.value)} maxLength={120} placeholder="Your full legal name" style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }} />
               </label>
-              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Operating country
-                <select value={countryCode} onChange={(event) => { setCountryCode(event.target.value); setCityId(""); }} disabled={!marketCatalog.countries.length} style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
-                  {marketCatalog.countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
-                </select>
-              </label>
-              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>City (optional)
-                <select value={cityId} onChange={(event) => setCityId(event.target.value)} style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
-                  <option value="">Country-wide / not selected</option>
-                  {availableCities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}
-                </select>
-              </label>
+              <div className="market-detected" role="status"><Icon name="globe" size={14}/> Mercado detectado: {marketCatalog.cities.find((city) => city.id === cityId)?.name ? `${marketCatalog.cities.find((city) => city.id === cityId)?.name}, ` : ""}{marketContext?.country?.name || countryCode} · {currencyCode}</div>
               <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Service
                 <select value={driverService} onChange={(event) => setDriverService(event.target.value as OberServiceCode)} style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
                   <option value="taxi">OBER Taxi</option><option value="moto_taxi">OBER Moto</option><option value="delivery">OBER Delivery</option><option value="package">OBER Envíos</option>
@@ -566,10 +572,10 @@ function OberHome() {
               if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Sign in to submit a driver application."); return; }
               setDriverApplicationBusy(true); setNotice("");
               try {
-                const baseUrl = (import.meta.env["VITE_SUPABASE_URL"] as string).replace(/\/$/, "");
+                const { url: baseUrl, key: publicKey } = supabaseConfig();
                 const response = await fetch(baseUrl + "/functions/v1/submit-driver-application", {
                   method: "POST",
-                  headers: { "Content-Type": "application/json", apikey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string, Authorization: "Bearer " + session.access_token },
+                  headers: { "Content-Type": "application/json", apikey: publicKey, Authorization: "Bearer " + session.access_token },
                   body: JSON.stringify({ legal_name: driverLegalName, country_code: countryCode, city_id: cityId || null, service_code: driverService }),
                 });
                 const result = await response.json().catch(() => ({}));
