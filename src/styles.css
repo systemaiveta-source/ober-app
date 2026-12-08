@@ -179,3 +179,27 @@
 .dark-mode{--ink:#edf4ee;--muted:#a9b8ad;--paper:#101a15;--surface:#19271f;--line:#2b3a30;background:var(--paper);color:var(--ink)}.dark-mode .ober-header,.dark-mode .service-option,.dark-mode .safety-strip{color:var(--ink)}.dark-mode .theme-toggle,.dark-mode .service-option,.dark-mode .safety-strip{background:#19271f;border-color:#2b3a30}.dark-mode .ober-nav,.dark-mode .login-link{color:#c3d0c6}.dark-mode .service-option.selected{background:#243824;border-color:#496b43}.dark-mode .service-feature{filter:brightness(.83)}.dark-mode .ober-footer{border-color:#2b3a30}.dark-mode .header-cta{background:#b9ed8d;color:#183322!important}.dark-mode .hero-visual{filter:brightness(.83)}
 @media(max-width:850px){.ober-nav{gap:18px}.ober-hero{gap:30px;padding-top:55px}.hero-copy h1{letter-spacing:-2.8px}.hero-visual{height:370px}.ride-card{left:12px}.delivery-card{right:10px}.benefits-section{gap:35px}.safety-strip{margin:40px 25px}}
 @media(max-width:640px){.ober-header{height:70px;padding:0 19px}.ober-brand img{width:92px}.ober-nav{display:none;position:absolute;top:65px;left:14px;right:14px;padding:18px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 15px 35px #0001;flex-direction:column;gap:17px}.ober-nav.open{display:flex}.ober-header-actions{gap:10px}.login-link,.header-cta{display:none}.mobile-menu{display:grid}.ober-hero{grid-template-columns:1fr;padding:48px 21px 65px;gap:35px}.hero-copy h1{font-size:48px;letter-spacing:-2.7px;margin-top:19px}.hero-description{font-size:14px}.hero-actions{gap:18px;margin-top:25px}.primary-button{font-size:11px;padding:14px 16px}.hero-trust{margin-top:32px}.hero-visual{height:330px;border-radius:27px}.hero-center-mark{width:145px;height:145px}.hero-center-mark img{width:105px}.visual-orbit{width:280px;height:280px}.orbit-two{width:370px;height:370px}.route-line{left:45px;width:250px}.ride-card{top:28px;padding:10px}.delivery-card{bottom:38px;padding:10px}.service-section{padding:15px 20px 70px}.section-heading{align-items:start}.section-heading h2{font-size:31px}.section-heading p{font-size:11px;max-width:260px;line-height:1.6}.section-index{display:none}.service-layout{grid-template-columns:1fr;gap:14px}.service-option{padding:14px 12px;gap:10px}.service-option-icon{width:39px;height:39px}.service-feature{min-height:255px;padding:22px}.service-feature h3{font-size:21px}.benefits-section{padding:65px 21px;grid-template-columns:1fr;gap:30px}.benefits-intro h2{font-size:38px}.benefit-grid{gap:9px}.benefit-card{padding:15px;min-height:155px}.benefit-card p{font-size:9px}.safety-strip{margin:30px 20px;padding:17px;align-items:flex-start;flex-wrap:wrap}.safety-strip>a{margin-left:62px}.ober-footer{padding:23px 20px;flex-wrap:wrap;gap:10px}.ober-footer small{width:100%;margin:0}.footer-brand img{width:65px}}
+
+
+/* OBER logo: hide the dark raster background and adapt contrast to the active theme. */
+.ober-brand img,
+.hero-center-mark img,
+.footer-brand img {
+  background: transparent !important;
+  mix-blend-mode: multiply;
+  filter: invert(1);
+}
+.dark-mode .ober-brand img,
+.dark-mode .hero-center-mark img,
+.dark-mode .footer-brand img {
+  mix-blend-mode: screen;
+  filter: none;
+}
+.ober-brand,
+.footer-brand,
+.hero-center-mark {
+  background: transparent;
+}
+.dark-mode .hero-center-mark {
+  background: #ffffff12;
+}
