@@ -12,6 +12,7 @@ type Props = {
   locationBias?: { latitude: number; longitude: number } | null;
   countryName?: string | null;
   countryCode?: string | null;
+  municipalityOptions?: string[];
   onUseCurrentLocation?: () => void; locating?: boolean;
 };
 
@@ -75,12 +76,15 @@ async function searchLocations(query: string, bias: Props["locationBias"], count
   return uniqueFeatures(inCountry).slice(0, 20);
 }
 
-export function AddressSearch({ label, placeholder, value, onChange, onSelect, marker, locationBias, countryName, countryCode, onUseCurrentLocation, locating = false }: Props) {
+export function AddressSearch({ label, placeholder, value, onChange, onSelect, marker, locationBias, countryName, countryCode, municipalityOptions = [], onUseCurrentLocation, locating = false }: Props) {
   const [results, setResults] = useState<PhotonFeature[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
+  const [municipalityLoading, setMunicipalityLoading] = useState(false);
   const requestId = useRef(0);
+  const normalize = (input: string) => input.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
+  const municipalityMatches = municipalityOptions.filter((name) => !value.trim() || normalize(name).includes(normalize(value.trim()))).slice(0, 153);
 
   useEffect(() => {
     const query = value.trim();
@@ -119,19 +123,38 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
     <div className="address-search">
       <label className="address-search-field">
         <span className={marker === "start" ? "location-marker start-marker" : "location-marker end-marker"} />
-        <input aria-label={label} aria-autocomplete="list" aria-expanded={open && results.length > 0}
+        <input aria-label={label} aria-autocomplete="list" aria-expanded={open && (results.length > 0 || municipalityMatches.length > 0)}
           autoComplete="off" placeholder={placeholder} value={value}
           onChange={(event) => { onChange(event.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)} onBlur={() => window.setTimeout(() => setOpen(false), 180)} />
-        {loading && <span className="address-search-loading" aria-label="Buscando" />}
+        {(loading || municipalityLoading) && <span className="address-search-loading" aria-label="Buscando" />}
       </label>
       {marker === "start" && onUseCurrentLocation && (
         <button type="button" className="address-use-location" onClick={onUseCurrentLocation} disabled={locating}>
           <span aria-hidden="true">◎</span>{locating ? "Obteniendo ubicación…" : "Usar mi ubicación actual"}
         </button>
       )}
-      {open && results.length > 0 && (
+      {open && (municipalityMatches.length > 0 || results.length > 0) && (
         <ul className="address-search-results" role="listbox">
+          {municipalityMatches.map((name) => <li key={"municipality-" + name}>
+            <button type="button" role="option" disabled={municipalityLoading} onMouseDown={(event) => event.preventDefault()} onClick={async () => {
+              const controller = new AbortController();
+              setMunicipalityLoading(true); setError("");
+              try {
+                const features = await searchLocations(name, locationBias, countryName, countryCode, controller.signal);
+                const normalized = normalize(name);
+                const match = features.find((feature) => normalize(feature.properties?.name || "") === normalized || normalize(feature.properties?.city || "") === normalized) || features[0];
+                const coordinates = match?.geometry?.coordinates;
+                if (!coordinates) throw new Error("No pudimos ubicar ese municipio en el mapa. Prueba con el nombre del departamento.");
+                const selectedLabel = [name, countryName].filter(Boolean).join(", ");
+                onChange(selectedLabel);
+                onSelect({ label: selectedLabel, longitude: coordinates[0], latitude: coordinates[1] });
+                setOpen(false); setResults([]); setError("");
+              } catch (cause) {
+                setError(cause instanceof Error ? cause.message : "No se pudo ubicar el municipio.");
+              } finally { setMunicipalityLoading(false); }
+            }}><span className="address-result-pin">⌖</span><span>{name}{countryName ? ", " + countryName : ""}</span></button>
+          </li>)}
           {results.map((feature, index) => {
             const coordinates = feature.geometry?.coordinates;
             const text = featureLabel(feature);
