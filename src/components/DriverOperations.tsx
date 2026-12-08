@@ -87,6 +87,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
         api(session, "/rest/v1/wallet_topup_requests?select=*&order=created_at.desc"),
         api(session, "/rest/v1/platform_commissions?select=*&order=country_code.asc"),
         api(session, "/rest/v1/platform_payment_methods?select=*&order=sort_order.asc"),
+        api(session, "/rest/v1/driver_vehicles?select=*&order=created_at.desc"),
       ]);
       setDrivers(d ?? []); setDocuments(docs ?? []); setTopups(t ?? []); setCommissions(c ?? []); setAdminMethods(m ?? []);
     }
@@ -292,6 +293,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
         <button className="main-cta" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d.user_id,p_status:"approved",p_reason:null})}>Aprobar chofer</button>
         <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d.user_id,p_status:"suspended",p_reason:"Suspendido por administración"})}>Banear / suspender</button>
         <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d.user_id,p_status:"pending",p_reason:null})}>Reactivar revisión</button>
+        <button className="sign-in" disabled={busy || d.onboarding_status === "rejected"} onClick={()=>{ if (window.confirm("¿Retirar este conductor de la flota activa? Se conservarán su cuenta y el historial de viajes.")) void adminRpc("ober_admin_remove_driver",{p_driver_user_id:d.user_id,p_reason:"Registro retirado por administración"}); }}>Retirar del sistema</button>
         <button className="sign-in" onClick={()=>setSelectedDriver(selectedDriver===d.user_id?"":d.user_id)}>Ver documentos</button>
       </div>
       {selectedDriver===d.user_id && documents.filter(doc=>doc.driver_user_id===d.user_id).map(doc=><p key={doc.id} className="inline-notice">{doc.document_type} · {doc.status}<span style={{ display:"flex",gap:6,marginTop:5 }}><button className="sign-in" onClick={()=>void openPrivateFile(doc.storage_path)}>Ver archivo</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc.id,"approved")}>Aprobar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc.id,"rejected")}>Rechazar</button></span></p>)}
