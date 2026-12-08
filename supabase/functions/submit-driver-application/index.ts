@@ -1,0 +1,68 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  if (!url || !anonKey) return json({ error: "Supabase server configuration is incomplete." }, 503);
+
+  const authorization = req.headers.get("Authorization") ?? "";
+  if (!authorization.startsWith("Bearer ")) return json({ error: "Authentication required." }, 401);
+  const client = createClient(url, anonKey, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: { user }, error: authError } = await client.auth.getUser();
+  if (authError || !user) return json({ error: "Invalid or expired session." }, 401);
+
+  try {
+    const body = await req.json();
+    const countryCode = String(body.country_code ?? "").trim().toUpperCase();
+    const cityId = body.city_id ? String(body.city_id) : null;
+    const serviceCode = String(body.service_code ?? "").trim();
+    const legalName = String(body.legal_name ?? "").trim();
+    if (!/^[A-Z]{2}$/.test(countryCode) || !["taxi", "moto_taxi", "delivery", "package"].includes(serviceCode)) {
+      return json({ error: "Select a valid country and service." }, 400);
+    }
+    if (legalName.length < 2 || legalName.length > 120) return json({ error: "Enter your legal name (2–120 characters)." }, 400);
+
+    const { data: country } = await client.from("countries").select("code").eq("code", countryCode).eq("is_enabled", true).maybeSingle();
+    if (!country) return json({ error: "This country is not yet an active OBER market." }, 409);
+    if (cityId) {
+      const { data: city } = await client.from("cities").select("id").eq("id", cityId).eq("country_code", countryCode).eq("is_enabled", true).maybeSingle();
+      if (!city) return json({ error: "Select a city belonging to the chosen active country." }, 400);
+    }
+    const { data: service } = await client.from("service_types").select("code").eq("code", serviceCode).eq("is_enabled", true).maybeSingle();
+    if (!service) return json({ error: "This driver service is not available." }, 409);
+
+    const { data, error } = await client.from("driver_applications").insert({
+      user_id: user.id,
+      country_code: countryCode,
+      city_id: cityId,
+      requested_service: serviceCode,
+      legal_name: legalName,
+      status: "pending",
+    }).select("id,status,submitted_at").single();
+    if (error) {
+      if (error.code === "23505") return json({ error: "You already have a driver application awaiting review." }, 409);
+      console.error("Driver application insert failed", error.message);
+      return json({ error: "Could not submit your driver application." }, 500);
+    }
+    return json({ application: data }, 201);
+  } catch {
+    return json({ error: "Invalid application request." }, 400);
+  }
+});
