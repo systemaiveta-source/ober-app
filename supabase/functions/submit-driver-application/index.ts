@@ -48,6 +48,18 @@ Deno.serve(async (req: Request) => {
     const { data: service } = await client.from("service_types").select("code").eq("code", serviceCode).eq("is_enabled", true).maybeSingle();
     if (!service) return json({ error: "This driver service is not available." }, 409);
 
+    const { error: driverProfileError } = await client.from("driver_profiles").upsert({
+      user_id: user.id,
+      country_code: countryCode,
+      city_id: cityId,
+      onboarding_status: "pending",
+      availability_status: "offline",
+    }, { onConflict: "user_id" });
+    if (driverProfileError) {
+      console.error("Driver profile initialization failed", driverProfileError.message);
+      return json({ error: "Could not initialize your driver profile." }, 500);
+    }
+
     const { data, error } = await client.from("driver_applications").insert({
       user_id: user.id,
       country_code: countryCode,
