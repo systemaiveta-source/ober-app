@@ -71,7 +71,9 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);\n  const [selectedDriverId, setSelectedDriverId] = useState<string | null>(null);\n  const [reviewNote, setReviewNote] = useState("");
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [selectedDriverId, setSelectedDriverId] = useState<string | null>(null);
+  const [reviewNote, setReviewNote] = useState("");
 
   const refresh = useCallback(async () => {
     if (!session) return;
@@ -86,7 +88,8 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
         "/rest/v1/driver_live_locations?select=*&order=recorded_at.desc",
         "/rest/v1/wallet_topup_requests?select=*&order=created_at.desc",
         "/rest/v1/driver_wallets?select=*",
-        "/rest/v1/currencies?select=code,minor_unit&is_enabled=eq.true"
+        "/rest/v1/currencies?select=code,minor_unit&is_enabled=eq.true",
+        "/rest/v1/platform_payment_methods?select=id,name,payment_type,currency_code,account_name,account_number,instructions,country_code&order=sort_order.asc"
       ];
       const rows = await Promise.all(paths.map((path) => request(session, path)));
       setData({ drivers: rows[0] || [], applications: rows[1] || [], vehicles: rows[2] || [], documents: rows[3] || [], profiles: rows[4] || [], rides: rows[5] || [], locations: rows[6] || [], topups: rows[7] || [], wallets: rows[8] || [], currencies: rows[9] || [], paymentMethods: rows[10] || [] });
