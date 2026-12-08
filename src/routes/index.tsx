@@ -558,7 +558,20 @@ function OberHome() {
               <h3 style={{ margin: "6px 0 10px" }}>{customerRide.status.replace("_", " ")}</h3>
               <p style={{ fontSize: 13, margin: "4px 0" }}>Pickup: {customerRide.pickup_label}</p>
               <p style={{ fontSize: 13, margin: "4px 0 12px" }}>Destination: {customerRide.destination_label}</p>
-              <small style={{ color: "#b9c4d0" }}>Status refreshes automatically every 10 seconds.</small>
+              {customerRide.driver_details && <div style={{ margin: "14px 0", padding: 14, borderRadius: 12, background: "#101b27", border: "1px solid rgba(139,211,255,.25)" }}>
+                {customerRide.driver_details.cover_photo_url && <img src={customerRide.driver_details.cover_photo_url} alt="Portada del chofer" style={{ width: "100%", height: 110, objectFit: "cover", borderRadius: 9, marginBottom: 10 }}/>}
+                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  {customerRide.driver_details.profile_photo_url && <img src={customerRide.driver_details.profile_photo_url} alt="Foto del chofer" style={{ width: 58, height: 58, borderRadius: "50%", objectFit: "cover" }}/>}
+                  <div><strong>{customerRide.driver_details.display_name}</strong><small style={{ display: "block", color: "#b9c4d0" }}>Chofer OBER · ★ {customerRide.driver_details.rating ?? "Nuevo"} · {customerRide.driver_details.completed_trips} viajes</small></div>
+                </div>
+                {customerRide.driver_details.vehicle && <div style={{ display: "flex", gap: 10, marginTop: 12, alignItems: "center" }}>
+                  {customerRide.driver_details.vehicle_photo_url && <img src={customerRide.driver_details.vehicle_photo_url} alt="Vehículo asignado" style={{ width: 84, height: 62, borderRadius: 8, objectFit: "cover" }}/>}
+                  <div><b>{[customerRide.driver_details.vehicle.make, customerRide.driver_details.vehicle.model, customerRide.driver_details.vehicle.model_year].filter(Boolean).join(" ")}</b><small style={{ display: "block", color: "#b9c4d0" }}>{customerRide.driver_details.vehicle.color} · {customerRide.driver_details.vehicle.registration_number}</small></div>
+                </div>}
+                {customerRide.eta_minutes != null && <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>Llegada estimada al punto de recogida: {customerRide.eta_minutes} min</p>}
+                {(customerRide.driver_details.payment_methods ?? []).length > 0 && <div style={{ marginTop: 10 }}><b>Métodos de pago del chofer</b>{customerRide.driver_details.payment_methods!.map(method=><small key={method.id} style={{ display: "block", color: "#cbd5e1", marginTop: 4 }}>{method.name}{method.account_number ? ` · ${method.account_number}` : ""}</small>)}</div>}
+              </div>}
+              <small style={{ color: "#b9c4d0" }}>El estado se actualiza automáticamente cada 10 segundos.</small>
               {["requested", "searching"].includes(customerRide.status) && <div style={{ marginTop: 12 }}><button className="sign-in" disabled={driverActionBusy} onClick={async () => {
                 if (!session) return;
                 setDriverActionBusy(true);
