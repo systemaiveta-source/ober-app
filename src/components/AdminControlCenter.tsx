@@ -61,8 +61,8 @@ function profileName(userId: string, profiles: Row[], applications: Row[]) {
   return app?.legal_name || profile?.display_name || "Chofer " + userId.slice(0, 8);
 }
 
-export function AdminControlCenter({ session }: { session: OberSession | null }) {
-  const [section, setSection] = useState<Section>("overview");
+export function AdminControlCenter({ session, initialSection = "overview", hideNavigation = false }: { session: OberSession | null; initialSection?: Section; hideNavigation?: boolean }) {
+  const [section, setSection] = useState<Section>(initialSection);
   const [data, setData] = useState<Snapshot>(emptySnapshot);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
@@ -84,7 +84,8 @@ export function AdminControlCenter({ session }: { session: OberSession | null })
         "/rest/v1/ride_requests?select=*&order=requested_at.desc&limit=100",
         "/rest/v1/driver_live_locations?select=*&order=recorded_at.desc",
         "/rest/v1/wallet_topup_requests?select=*&order=created_at.desc",
-        "/rest/v1/driver_wallets?select=*"
+        "/rest/v1/driver_wallets?select=*",
+        "/rest/v1/currencies?select=code,minor_unit&is_enabled=eq.true"
       ];
       const rows = await Promise.all(paths.map((path) => request(session, path)));
       setData({ drivers: rows[0] || [], applications: rows[1] || [], vehicles: rows[2] || [], documents: rows[3] || [], profiles: rows[4] || [], rides: rows[5] || [], locations: rows[6] || [], topups: rows[7] || [], wallets: rows[8] || [], currencies: rows[9] || [] });
@@ -156,9 +157,9 @@ export function AdminControlCenter({ session }: { session: OberSession | null })
       <div style={{ display: "grid", justifyItems: "end", gap: 7 }}><Status value="live_monitoring"/><small style={{ color: "#71869c" }}>Actualizado: {updatedAt ? time(updatedAt.toISOString()) : "cargando"}</small><button style={secondary} onClick={() => void refresh()} disabled={loading}>Actualizar ahora</button></div>
     </header>
 
-    <nav style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 3 }} aria-label="Secciones del panel administrativo">
+    {!hideNavigation && <nav style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 3 }} aria-label="Secciones del panel administrativo">
       {(Object.keys(labels) as Section[]).map((key) => <button key={key} onClick={() => setSection(key)} style={{ ...secondary, whiteSpace: "nowrap", background: section === key ? "#16405a" : "#142235", borderColor: section === key ? "#38bdf8" : "#33475b" }}>{labels[key]}</button>)}
-    </nav>
+    </nav>}
 
     {error && <div role="alert" style={{ ...panel, color: "#fda4af", borderColor: "#7f1d1d" }}>{error}</div>}
     {notice && <div role="status" style={{ ...panel, color: "#86efac" }}>{notice}</div>}
