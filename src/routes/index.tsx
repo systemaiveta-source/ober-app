@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { fetchIsSuperAdmin, resolveView, type AdminStatus } from "../lib/roles";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { createFileRoute } from "@tanstack/react-router";
@@ -62,6 +62,7 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 }
 
 function OberHome() {
+  const seenDriverOfferIds = useRef<Set<string>>(new Set());
   const [view, setView] = useState<View>("rider");
   const [adminStatus, setAdminStatus] = useState<AdminStatus>("none");
   const [adminPreview, setAdminPreview] = useState(false);
@@ -374,6 +375,13 @@ function OberHome() {
       try {
         const dashboard = await loadDriverDashboard(session);
         if (active) {
+          const newOffers = dashboard.available_rides.filter((ride) => !seenDriverOfferIds.current.has(ride.id));
+          dashboard.available_rides.forEach((ride) => seenDriverOfferIds.current.add(ride.id));
+          if (newOffers.length) {
+            setNotice(newOffers.length === 1
+              ? "Nueva solicitud prioritaria de OBER: eres el conductor más cercano. Responde antes de que venza la oferta."
+              : `Tienes ${newOffers.length} nuevas solicitudes prioritarias de OBER.`);
+          }
           setDriverDashboard(dashboard);
           if (!selectedVehicleId) {
             const usable = dashboard.vehicles.find((vehicle) => vehicle.is_active && vehicle.verification_status === "approved");
