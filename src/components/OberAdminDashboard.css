@@ -173,3 +173,39 @@
  .ober-admin-main{padding:0;background:#fff;color:#111}
  .ober-admin-card,.ober-admin-metric,.ober-admin-table-wrap{break-inside:avoid;background:#fff;color:#111;border-color:#ddd}
 }
+/* Cross-device hardening: keep the admin workspace inside the viewport. */
+.ober-admin-workspace{width:100%;max-width:100%;min-width:0;overflow-x:clip}
+.ober-admin-shell{width:100%;max-width:100%;min-width:0}
+.ober-admin-main,.ober-admin-sidebar,.ober-admin-card,.ober-admin-grid,.ober-admin-metrics{min-width:0}
+.ober-admin-main{overflow-wrap:anywhere}
+.ober-admin-shell :where(button,input,select,textarea){min-width:0;max-width:100%}
+.ober-admin-shell :where(article,section,header,footer,nav){max-width:100%}
+.ober-admin-table-wrap{-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.ober-admin-table-wrap table{table-layout:auto}
+.ober-admin-list-row>div{overflow-wrap:anywhere}
+@media (min-width:641px) and (max-width:1024px){
+  .ober-admin-shell{grid-template-columns:68px minmax(0,1fr);min-height:0}
+  .ober-admin-sidebar{align-items:center;padding:18px 7px}
+  .ober-admin-brand{justify-content:center;padding:0 0 20px}
+  .ober-admin-brand div,.ober-admin-nav-label,.ober-admin-sidebar-foot{display:none}
+  .ober-admin-nav{justify-content:center;width:46px;min-height:46px;padding:8px;font-size:0}
+  .ober-admin-nav>span{flex-basis:auto;width:auto}
+  .ober-admin-main{padding:22px clamp(14px,2.5vw,24px)}
+  .ober-admin-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:640px){
+  .ober-admin-workspace{padding-inline:0}
+  .ober-admin-shell{margin-inline:0}
+  .ober-admin-sidebar{max-width:100%;overscroll-behavior-x:contain}
+  .ober-admin-brand{position:sticky;left:0;z-index:2;background:#0d1727}
+  .ober-admin-nav{flex-shrink:0}
+  .ober-admin-card,.ober-admin-metric{overflow-wrap:anywhere}
+  .ober-admin-status{white-space:normal;text-align:center}
+}
+@media (max-width:390px){
+  .ober-admin-welcome{padding:14px}
+  .ober-admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ober-admin-metric b{font-size:19px}
+  .ober-admin-card-head{flex-wrap:wrap}
+  .ober-admin-list-row{flex-wrap:wrap}
+}
