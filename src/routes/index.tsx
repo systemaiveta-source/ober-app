@@ -188,7 +188,7 @@ function OberApp() {
     if (!supabase || profile?.role !== "admin") return;
     setBusy(true); setNotice("");
     const { error } = await supabase.from("ober_driver_profiles")
-      .update({ is_verified: verified, is_available: false }).eq("user_id", userId);
+      .upsert({ user_id: userId, is_verified: verified, is_available: false }, { onConflict: "user_id" });
     if (error) setNotice(error.message);
     else setNotice(verified ? "Conductor verificado. Ya puede ponerse disponible." : "Verificación retirada y conductor desconectado.");
     setBusy(false);
@@ -437,10 +437,10 @@ function OberApp() {
         <p className="ober-admin-help">Asigna roles desde la cuenta administrativa. La verificación de conductores se controla en la base de datos y no puede aprobarla el propio conductor.</p>
         {managedUsers.length === 0 ? <div className="ober-empty"><UserRound size={28}/><b>No hay usuarios para mostrar</b><p>Los perfiles registrados aparecerán aquí.</p></div> : managedUsers.map((user) => <article className="ober-admin-user-row" key={user.id}>
           <div className="ober-admin-user-main"><b>{user.full_name || "Usuario Ober"}</b><small>{user.phone || "Sin teléfono"} · {user.id.slice(0,8)}</small>{(user.role === "driver" || user.role === "courier") && <small>{user.driver_verified ? "Conductor verificado" : "Pendiente de verificación"} · {user.driver_available ? "Disponible" : "Desconectado"}</small>}</div>
-          <label>Rol<select value={user.role} disabled={busy} onChange={(event) => setManagedUsers((old) => old.map((item) => item.id === user.id ? { ...item, role: event.target.value as Role } : item))}>
+          <label>Rol<select value={user.role} disabled={busy || user.id === profile.id} onChange={(event) => setManagedUsers((old) => old.map((item) => item.id === user.id ? { ...item, role: event.target.value as Role } : item))}>
             <option value="customer">Cliente</option><option value="driver">Conductor</option><option value="courier">Repartidor</option><option value="dispatcher">Despachador</option><option value="admin">Administrador</option>
           </select></label>
-          {user.role !== user.original_role && <button className="ober-outline" disabled={busy} onClick={() => void saveManagedRole(user)}>Guardar rol</button>}
+          {user.role !== user.original_role && user.id !== profile.id && <button className="ober-outline" disabled={busy} onClick={() => void saveManagedRole(user)}>Guardar rol</button>}
           {(user.role === "driver" || user.role === "courier") && <button className="ober-outline" disabled={busy || user.role !== user.original_role} onClick={() => void setDriverVerification(user.id, !user.driver_verified)}>{user.driver_verified ? "Retirar verificación" : "Aprobar conductor"}</button>}
         </article>)}
       </section>}
