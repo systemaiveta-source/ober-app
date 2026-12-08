@@ -389,23 +389,33 @@ function OberHome() {
       return;
     }
     let active = true;
-    let lastSentAt = 0;
+    let latestPosition: GeolocationPosition | null = null;
+    let sending = false;
     const watchId = navigator.geolocation.watchPosition((position) => {
-      if (!active || Date.now() - lastSentAt < 4000) return;
-      lastSentAt = Date.now();
-      void updateDriverLocation(session, {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-        headingDegrees: position.coords.heading,
-        speedMps: position.coords.speed,
-      }, rideId).catch((error) => {
-        if (active && online) setNotice(error instanceof Error ? error.message : "No se pudo actualizar tu ubicación.");
-      });
+      latestPosition = position;
     }, () => {
       if (active && online) setNotice("Permite el acceso a la ubicación para seguir recibiendo solicitudes cercanas.");
-    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+    }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
+    const locationTimer = window.setInterval(async () => {
+      if (!active || !latestPosition || sending) return;
+      sending = true;
+      const position = latestPosition;
+      try {
+        await updateDriverLocation(session, {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          headingDegrees: position.coords.heading,
+          speedMps: position.coords.speed,
+        }, rideId);
+      } catch (error) {
+        if (active && online) setNotice(error instanceof Error ? error.message : "No se pudo actualizar tu ubicación.");
+      } finally {
+        sending = false;
+      }
+    }, 4000);
     return () => {
       active = false;
+      window.clearInterval(locationTimer);
       navigator.geolocation.clearWatch(watchId);
     };
   }, [activeView, session?.user.id, driverDashboard?.approved, driverDashboard?.profile?.availability_status, driverDashboard?.active_ride?.id]);
