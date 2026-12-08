@@ -48,17 +48,49 @@ Deno.serve(async (req: Request) => {
     const { data: service } = await client.from("service_types").select("code").eq("code", serviceCode).eq("is_enabled", true).maybeSingle();
     if (!service) return json({ error: "This driver service is not available." }, 409);
 
-    const { error: driverProfileError } = await client.from("driver_profiles").upsert({
-      user_id: user.id,
-      country_code: countryCode,
-      city_id: cityId,
-      onboarding_status: "pending",
-      availability_status: "offline",
-    }, { onConflict: "user_id" });
-    if (driverProfileError) {
-      console.error("Driver profile initialization failed", driverProfileError.message);
-      return json({ error: "Could not initialize your driver profile." }, 500);
+    const { data: existingProfile, error: profileLookupError } = await client
+      .from("driver_profiles").select("user_id").eq("user_id", user.id).maybeSingle();
+    if (profileLookupError) {
+      console.error("Driver profile lookup failed", profileLookupError.message);
+      return json({ error: "Could not verify your driver profile. Please retry." }, 500);
     }
+    if (existingProfile) {
+      const { error: profileUpdateError } = await client.from("driver_profiles")
+        .update({ country_code: countryCode, city_id: cityId })
+        .eq("user_id", user.id);
+      if (profileUpdateError) {
+        console.error("Driver profile update failed", profileUpdateError.message);
+        return json({ error: "Could not update your driver profile. Please retry." }, 500);
+      }
+    } else {
+      const { error: profileInsertError } = await client.from("driver_profiles").insert({
+        user_id: user.id,
+        country_code: countryCode,
+        city_id: cityId,
+        onboarding_status: "pending",
+        availability_status: "offline",
+      });
+      if (profileInsertError) {
+        console.error("Driver profile initialization failed", profileInsertError.message);
+        return json({ error: "Could not initialize your driver profile." }, 500);
+      }
+    }
+
+    // Make retries idempotent: a lost response or a returning applicant should
+    // resume the same open application instead of hitting the unique index.
+    const { data: openApplication, error: openApplicationError } = await client
+      .from("driver_applications")
+      .select("id,status,submitted_at")
+      .eq("user_id", user.id)
+      .in("status", ["pending", "under_review"])
+      .order("submitted_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (openApplicationError) {
+      console.error("Open driver application lookup failed", openApplicationError.message);
+      return json({ error: "Could not verify your existing application. Please retry." }, 500);
+    }
+    if (openApplication) return json({ application: openApplication, resumed: true }, 200);
 
     const { data, error } = await client.from("driver_applications").insert({
       user_id: user.id,
@@ -69,9 +101,8 @@ Deno.serve(async (req: Request) => {
       status: "pending",
     }).select("id,status,submitted_at").single();
     if (error) {
-      if (error.code === "23505") return json({ error: "You already have a driver application awaiting review." }, 409);
       console.error("Driver application insert failed", error.message);
-      return json({ error: "Could not submit your driver application." }, 500);
+      return json({ error: "Could not submit your driver application. Please retry." }, 500);
     }
     return json({ application: data }, 201);
   } catch {

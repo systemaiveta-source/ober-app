@@ -40,6 +40,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
   const [methods, setMethods] = useState<Row[]>([]);
   const [ownDocs, setOwnDocs] = useState<Row[]>([]);
   const [ownPayouts, setOwnPayouts] = useState<Row[]>([]);
+  const [applicationNote, setApplicationNote] = useState("");
   const [topups, setTopups] = useState<Row[]>([]);
   const [drivers, setDrivers] = useState<Row[]>([]);
   const [vehicles, setVehicles] = useState<Row[]>([]);
@@ -72,7 +73,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
   async function refresh() {
     if (!session) return;
     if (mode === "driver") {
-      const [w, m, d, p, t, v] = await Promise.all([
+      const [w, m, d, p, t, v, a] = await Promise.all([
         api(session, `/rest/v1/driver_wallets?select=*&driver_user_id=eq.${session.user.id}`),
         api(session, `/rest/v1/platform_payment_methods?select=*&is_active=eq.true&order=sort_order.asc`),
         api(session, `/rest/v1/driver_documents?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
@@ -211,7 +212,8 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
   if (mode === "driver") return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
     <span className="panel-eyebrow">OBER DRIVER · VERIFICACIÓN Y CRÉDITO</span>
     <h2>Documentos y cuenta de conductor</h2>
-    <p>Para activar tu cuenta debes enviar identidad, licencia, documentos y fotografías del vehículo. Los archivos se almacenan de forma privada.</p>
+    <p>Completa tu expediente desde este panel: datos del vehículo, identidad, documentos personales, fotografías y pago de activación/recarga. Todo se almacena de forma privada.</p>
+    {applicationNote && <div role="alert" style={{ padding: 13, borderRadius: 10, border: "1px solid #f59e0b", background: "#78350f30", color: "#fde68a", margin: "12px 0" }}><b>OBER solicita correcciones o documentos adicionales</b><p style={{ margin: "6px 0 0", lineHeight: 1.6 }}>{applicationNote}</p></div>}
     <article style={{ padding: 14, borderRadius: 12, background: "#0b1420", margin: "12px 0" }}>
       <strong>Saldo disponible</strong>
       <h2>{wallet ? money(Number(wallet["balance_minor"]), wallet["currency_code"]) : money(0, currency)}</h2>
