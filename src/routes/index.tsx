@@ -571,6 +571,17 @@ function OberHome() {
               {!driverDashboard?.approved && <p className="inline-notice">Your driver profile is not approved yet. OBER must review your application and verify your vehicle before you can receive trips.</p>}
               {driverDashboard?.approved && <>
                 <p className="inline-notice">Status: {driverDashboard.profile?.availability_status} · Completed trips: {driverDashboard.profile?.completed_trips ?? 0}</p>
+                {marketContext?.accepted_driver_currency_codes && marketContext.accepted_driver_currency_codes.length > 0 && <label style={{ display: "grid", gap: 6, color: "#b9c4d0", fontSize: 12, margin: "12px 0" }}>Moneda en la que puedes cobrar
+                  <select value={driverDashboard.profile?.payout_currency_code || marketContext.accepted_driver_currency_codes[0]} onChange={async (event) => {
+                    try {
+                      await setDriverCurrency(session!, event.target.value);
+                      setDriverDashboard((current) => current?.profile ? { ...current, profile: { ...current.profile, payout_currency_code: event.target.value, accepted_currency_codes: [event.target.value] } } : current);
+                      setNotice("Moneda de cobro actualizada.");
+                    } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo guardar la moneda."); }
+                  }} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
+                    {marketContext.accepted_driver_currency_codes.map((code) => <option key={code} value={code}>{code}</option>)}
+                  </select>
+                </label>}
                 {driverDashboard.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved").length > 0 && <label style={{ display: "grid", gap: 6, color: "#b9c4d0", fontSize: 12, margin: "12px 0" }}>Vehicle for accepting trips
                   <select value={selectedVehicleId} onChange={(event) => setSelectedVehicleId(event.target.value)} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
                     {driverDashboard.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved").map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{[vehicle.make, vehicle.model, vehicle.vehicle_type].filter(Boolean).join(" · ")}</option>)}
