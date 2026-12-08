@@ -270,3 +270,10 @@
 .ober-google-mark{font:800 21px/1 Arial,sans-serif;background:conic-gradient(from -45deg,#4285f4 0 25%,#34a853 25% 48%,#fbbc05 48% 72%,#ea4335 72% 88%,#4285f4 88%);background-clip:text;-webkit-background-clip:text;color:transparent}
 .ober-auth-divider{display:flex;align-items:center;gap:12px;color:#78847d;font-size:11px;margin:18px 0}
 .ober-auth-divider:before,.ober-auth-divider:after{content:"";height:1px;background:#e5ebe7;flex:1}
+
+.ober-service-card{min-width:0;background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.ober-service-card .ober-service-row{border:0;border-radius:0}
+.ober-service-tracking{padding:0 16px 16px;color:var(--muted-foreground)}
+.ober-service-tracking p{font-size:12px;margin:10px 0 5px}
+.ober-service-tracking small{display:block;font-size:11px;line-height:1.6}
+.ober-service-tracking .ober-map-wrap{height:260px}

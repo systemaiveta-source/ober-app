@@ -3,10 +3,11 @@ import { MapPin } from "lucide-react";
 import { loadGoogleMaps } from "@/lib/google-maps";
 
 type Point = { lat: number; lng: number; label?: string };
-export function OberMap({ pickup, destination, className = "" }: { pickup?: Point | null; destination?: Point | null; className?: string }) {
+export function OberMap({ pickup, destination, driver, className = "" }: { pickup?: Point | null; destination?: Point | null; driver?: Point | null; className?: string }) {
   const element = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const markers = useRef<any[]>([]);
+  const framed = useRef(false);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
@@ -20,14 +21,17 @@ export function OberMap({ pickup, destination, className = "" }: { pickup?: Poin
       });
       markers.current.forEach((marker) => marker.setMap(null));
       markers.current = [];
-      [pickup, destination].filter(Boolean).forEach((point: any, index) => {
+      [pickup, destination, driver].forEach((point, index) => {
+        if (!point) return;
         const marker = new window.google.maps.Marker({
           map: map.current, position: point, title: point.label || (index === 0 ? "Recogida" : "Destino"),
-          label: index === 0 ? "A" : "B",
+          label: ["A", "B", "C"][index],
         });
         markers.current.push(marker);
       });
-      const points = [pickup, destination].filter(Boolean) as Point[];
+      const points = [pickup, destination, driver].filter(Boolean) as Point[];
+      if (framed.current) return;
+      framed.current = points.length > 0;
       if (points.length > 1) {
         const bounds = new window.google.maps.LatLngBounds();
         points.forEach((point) => bounds.extend(point));
@@ -35,9 +39,9 @@ export function OberMap({ pickup, destination, className = "" }: { pickup?: Poin
       } else if (points.length === 1) map.current.setCenter(points[0]);
     }).catch((err) => { if (active) setError(err instanceof Error ? err.message : "Error al cargar Google Maps."); });
     return () => { active = false; };
-  }, [pickup?.lat, pickup?.lng, destination?.lat, destination?.lng]);
+  }, [pickup?.lat, pickup?.lng, destination?.lat, destination?.lng, driver?.lat, driver?.lng]);
   return <div className={"ober-map-wrap " + className}>
-    <div ref={element} className="ober-map-canvas" aria-label="Mapa de recogida y destino"/>
+    <div ref={element} className="ober-map-canvas" aria-label="Mapa de recogida, destino y chofer"/>
     {error && <div className="ober-map-overlay"><MapPin size={18}/><span>{error}</span></div>}
   </div>;
 }

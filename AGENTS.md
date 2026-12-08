@@ -33,3 +33,6 @@ use the editor.
 - Backend will be an external Supabase project added later via GitHub; do not enable Lovable Cloud or Lovable auth (user requirement).
 - Logo is a CDN asset (src/assets/ober-logo.jpg.asset.json): white-on-black; light mode uses invert + mix-blend-multiply, dark uses screen.
 - Dark mode follows the OS via prefers-color-scheme overrides in styles.css.
+- Render ServiceTrackingMap in the shared service list so customer and driver views use the same per-service tracking subscription and persisted coordinates.
+- Publish driver GPS only for their assigned active services, independently of availability for new requests; completed and cancelled services stop sharing.
+- Live marker updates preserve the map viewport so zoom and pan are not overridden during a journey.

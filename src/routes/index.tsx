@@ -8,6 +8,8 @@ import {
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { enableOberPush } from "@/lib/push";
 import { OberMap } from "@/components/OberMap";
+import { ServiceTrackingMap } from "@/components/ServiceTrackingMap";
+import { shouldPublishLocation } from "@/lib/tracking";
 import { googleGeocode } from "@/lib/maps.functions";
 
 type Role = "customer" | "driver" | "courier" | "admin" | "dispatcher";
@@ -94,10 +96,10 @@ function OberApp() {
       }
       const metadata = user.user_metadata ?? {};
       const full_name = String(
-        metadata.full_name || metadata.name || user.email?.split("@")[0] || "Usuario Ober",
+        metadata["full_name"] || metadata["name"] || user.email?.split("@")[0] || "Usuario Ober",
       ).slice(0, 120);
-      const phone = typeof metadata.phone === "string" && metadata.phone.trim()
-        ? metadata.phone.trim().slice(0, 40)
+      const phone = typeof metadata["phone"] === "string" && metadata["phone"].trim()
+        ? metadata["phone"].trim().slice(0, 40)
         : null;
       const { error: createError } = await supabase
         .from("ober_profiles")
@@ -158,7 +160,6 @@ function OberApp() {
     void loadServices().finally(() => setLoading(false));
     const channel = supabase!.channel("ober-live-" + session.user.id)
       .on("postgres_changes", { event: "*", schema: "public", table: "ober_service_requests" }, () => void loadServices())
-      .on("postgres_changes", { event: "*", schema: "public", table: "ober_driver_locations" }, () => void loadServices())
       .subscribe();
     return () => { void supabase!.removeChannel(channel); };
   }, [session, profile, loadServices]);
@@ -173,16 +174,18 @@ function OberApp() {
     return () => navigator.geolocation.clearWatch(id);
   }, []);
 
+  const publishLocation = !!profile && shouldPublishLocation(profile.id, services);
   useEffect(() => {
-    if (!profile || !supabase || (profile.role !== "driver" && profile.role !== "courier")) return;
-    const channel = supabase.channel("ober-driver-location-" + profile.id);
-    if (position && available) {
-      void supabase.from("ober_driver_locations").upsert({
-        driver_id: profile.id, latitude: position.lat, longitude: position.lng, recorded_at: new Date().toISOString(),
-      });
-    }
-    return () => { void supabase!.removeChannel(channel); };
-  }, [position, available, profile]);
+    if (!profile || !supabase || !position || !publishLocation ||
+      (profile.role !== "driver" && profile.role !== "courier")) return;
+    let alive = true;
+    void supabase.from("ober_driver_locations").upsert({
+      driver_id: profile.id, latitude: position.lat, longitude: position.lng, recorded_at: new Date().toISOString(),
+    }).then(({ error }) => {
+      if (alive && error) setNotice("No se pudo compartir tu ubicación. Revisa tu conexión y los permisos de Ober.");
+    });
+    return () => { alive = false; };
+  }, [position, publishLocation, profile]);
 
   const activeServices = useMemo(() => services.filter((s) => !["completed","cancelled"].includes(s.status)), [services]);
   const isDriver = profile?.role === "driver" || profile?.role === "courier";
@@ -339,7 +342,7 @@ function Stat({ icon, label, value, detail }: {icon:React.ReactNode;label:string
 
 function ServiceList({items,isDriver,isAdmin,onAction,busy}:{items:Service[];isDriver:boolean;isAdmin:boolean;onAction:(s:Service,a:"accept"|"arriving"|"start"|"complete")=>void;busy:boolean}) {
   if (!items.length) return <div className="ober-empty"><PackageCheck size={30}/><b>Aún no hay servicios</b><p>Cuando se creen solicitudes, aparecerán aquí.</p></div>;
-  return <div className="ober-service-list">{items.map((service) => <article className="ober-service-row" key={service.id}>
+  return <div className="ober-service-list">{items.map((service) => <article className="ober-service-card" key={service.id}><div className="ober-service-row">
     <span className={"ober-service-icon " + service.service_type}>{service.service_type === "taxi" ? <CarFront/> : service.service_type === "delivery" ? <Bike/> : <Package/>}</span>
     <div className="ober-service-detail"><b>{serviceLabels[service.service_type]} · {money(Number(service.estimated_fare),service.currency)}</b><span><MapPin size={13}/>{service.pickup_label}</span><span><ArrowDownLeft size={13}/>{service.destination_label}</span><small>{new Date(service.requested_at).toLocaleString("es-NI")}</small></div>
     <div className="ober-service-state"><span className={"ober-status " + service.status}>{statusLabels[service.status] || service.status}</span>
@@ -349,7 +352,7 @@ function ServiceList({items,isDriver,isAdmin,onAction,busy}:{items:Service[];isD
       {isDriver && service.status === "in_progress" && <button disabled={busy} onClick={()=>onAction(service,"complete")}>Completar</button>}
       {isAdmin && <small>Cliente: {service.customer_id.slice(0,8)}</small>}
     </div>
-  </article>)}</div>;
+  </div><ServiceTrackingMap service={service}/></article>)}</div>;
 }
 
 function AuthScreen(props:any) {
