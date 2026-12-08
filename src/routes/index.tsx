@@ -74,9 +74,54 @@ function OberApp() {
 
   const loadProfile = useCallback(async (userId: string) => {
     if (!supabase) return;
-    const { data, error } = await supabase.from("ober_profiles").select("id,full_name,phone,role").eq("id", userId).maybeSingle();
-    if (error) { setAuthError("No se pudo leer tu perfil. Verifica que el esquema de Ober esté instalado."); return; }
-    if (data) setProfile(data as Profile);
+    const { data: existing, error: readError } = await supabase
+      .from("ober_profiles")
+      .select("id,full_name,phone,role")
+      .eq("id", userId)
+      .maybeSingle();
+    if (readError) {
+      setAuthError("No se pudo leer tu perfil. Verifica que el esquema de Ober esté instalado.");
+      return;
+    }
+
+    // Google OAuth can create an auth.users row without creating the matching
+    // Ober profile. Create a least-privilege customer profile on first login.
+    if (!existing) {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user || user.id !== userId) {
+        setAuthError("No se pudo verificar tu cuenta para preparar el perfil de Ober.");
+        return;
+      }
+      const metadata = user.user_metadata ?? {};
+      const full_name = String(
+        metadata.full_name || metadata.name || user.email?.split("@")[0] || "Usuario Ober",
+      ).slice(0, 120);
+      const phone = typeof metadata.phone === "string" && metadata.phone.trim()
+        ? metadata.phone.trim().slice(0, 40)
+        : null;
+      const { error: createError } = await supabase
+        .from("ober_profiles")
+        .upsert(
+          { id: userId, full_name, phone, role: "customer" },
+          { onConflict: "id", ignoreDuplicates: true },
+        );
+      if (createError) {
+        setAuthError("No se pudo crear tu perfil de Ober. Intenta cerrar sesión y volver a entrar.");
+        return;
+      }
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("ober_profiles")
+      .select("id,full_name,phone,role")
+      .eq("id", userId)
+      .single();
+    if (profileError || !profile) {
+      setAuthError("No se pudo preparar tu perfil de Ober. Intenta nuevamente.");
+      return;
+    }
+    setProfile(profile as Profile);
+    setAuthError("");
   }, []);
 
   const loadServices = useCallback(async () => {
