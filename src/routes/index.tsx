@@ -16,6 +16,7 @@ import { googleGeocode } from "@/lib/maps.functions";
 type Role = "customer" | "driver" | "courier" | "admin" | "dispatcher";
 type ServiceType = "taxi" | "delivery" | "parcel";
 type Profile = { id: string; full_name: string; phone: string | null; role: Role };
+type ManagedUser = Profile & { original_role: Role; driver_verified: boolean; driver_available: boolean; driver_rating: number };
 type Service = {
   id: string; customer_id: string; driver_id: string | null; service_type: ServiceType;
   status: string; pickup_label: string; pickup_lat: number; pickup_lng: number;
@@ -63,7 +64,8 @@ function OberApp() {
   const [authError, setAuthError] = useState("");
   const [notice, setNotice] = useState("");
   const [services, setServices] = useState<Service[]>([]);
-  const [tab, setTab] = useState<"overview" | "services" | "profile">("overview");
+  const [managedUsers, setManagedUsers] = useState<ManagedUser[]>([]);
+  const [tab, setTab] = useState<"overview" | "services" | "profile" | "users">("overview");
   const [kind, setKind] = useState<ServiceType>("taxi");
   const [pickup, setPickup] = useState("Mi ubicación actual");
   const [destination, setDestination] = useState("");
@@ -138,6 +140,64 @@ function OberApp() {
         : await query.eq("customer_id", session.user.id);
     if (!error && data) setServices(data as Service[]);
   }, [session, profile]);
+
+  const loadUsers = useCallback(async () => {
+    if (!supabase || profile?.role !== "admin") return;
+    const [profilesResult, driversResult] = await Promise.all([
+      supabase.from("ober_profiles").select("id,full_name,phone,role").order("created_at", { ascending: false }).limit(200),
+      supabase.from("ober_driver_profiles").select("user_id,is_verified,is_available,rating"),
+    ]);
+    if (profilesResult.error || driversResult.error) {
+      setNotice("No se pudo cargar la administración de usuarios. Verifica los permisos del administrador.");
+      return;
+    }
+    const drivers = new Map((driversResult.data ?? []).map((driver) => [driver.user_id, driver]));
+    setManagedUsers((profilesResult.data ?? []).map((item) => {
+      const driver = drivers.get(item.id);
+      return {
+        ...(item as Profile),
+        original_role: item.role as Role,
+        driver_verified: driver?.is_verified ?? false,
+        driver_available: driver?.is_available ?? false,
+        driver_rating: Number(driver?.rating ?? 5),
+      };
+    }));
+  }, [profile?.role]);
+
+  async function saveManagedRole(user: ManagedUser) {
+    if (!supabase || profile?.role !== "admin" || user.role === user.original_role) return;
+    setBusy(true); setNotice("");
+    const { error } = await supabase.from("ober_profiles").update({ role: user.role }).eq("id", user.id);
+    if (!error && (user.role === "driver" || user.role === "courier")) {
+      const { error: driverError } = await supabase.from("ober_driver_profiles")
+        .upsert({ user_id: user.id }, { onConflict: "user_id" });
+      if (driverError) {
+        setNotice("El rol se guardó, pero no se pudo crear el perfil operativo del conductor: " + driverError.message);
+        setBusy(false);
+        await loadUsers();
+        return;
+      }
+    }
+    if (error) setNotice(error.message);
+    else setNotice("Rol actualizado. Los permisos se aplican desde Supabase.");
+    setBusy(false);
+    await loadUsers();
+  }
+
+  async function setDriverVerification(userId: string, verified: boolean) {
+    if (!supabase || profile?.role !== "admin") return;
+    setBusy(true); setNotice("");
+    const { error } = await supabase.from("ober_driver_profiles")
+      .update({ is_verified: verified, is_available: false }).eq("user_id", userId);
+    if (error) setNotice(error.message);
+    else setNotice(verified ? "Conductor verificado. Ya puede ponerse disponible." : "Verificación retirada y conductor desconectado.");
+    setBusy(false);
+    await loadUsers();
+  }
+
+  useEffect(() => {
+    if (tab === "users" && profile?.role === "admin") void loadUsers();
+  }, [tab, profile?.role, loadUsers]);
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -339,6 +399,7 @@ function OberApp() {
       <button className={tab === "overview" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("overview")}><Activity size={18}/> Resumen</button>
       <button className={tab === "services" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("services")}><CarFront size={18}/> {isDriver ? "Solicitudes" : "Mis servicios"}<span>{activeServices.length}</span></button>
       <button className={tab === "profile" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("profile")}><UserRound size={18}/> Mi cuenta</button>
+      {profile.role === "admin" && <button className={tab === "users" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("users")}><ShieldCheck size={18}/> Usuarios y conductores</button>}
       <div className="ober-side-bottom"><div className="ober-user-chip"><span>{(profile.full_name || "O").slice(0,1).toUpperCase()}</span><div><b>{profile.full_name || "Usuario Ober"}</b><small>{profile.role}</small></div></div><button className="ober-side-link" onClick={signOut}><LogOut size={18}/> Cerrar sesión</button></div>
     </aside>
     <section className="ober-main">
@@ -371,6 +432,18 @@ function OberApp() {
         <ServiceList items={services.slice(0,4)} isDriver={!!isDriver} isAdmin={!!isAdmin} onAction={driverAction} busy={busy}/>
       </>}
       {tab === "services" && <><div className="ober-section-title"><div><span className="ober-kicker">ACTUALIZACIÓN EN VIVO</span><h3>{isAdmin ? "Todas las operaciones" : isDriver ? "Solicitudes disponibles y asignadas" : "Historial de servicios"}</h3></div><button onClick={() => void loadServices()}><RefreshCw size={15}/> Actualizar</button></div><ServiceList items={services} isDriver={!!isDriver} isAdmin={!!isAdmin} onAction={driverAction} busy={busy}/></>}
+      {tab === "users" && profile.role === "admin" && <section className="ober-admin-users">
+        <div className="ober-section-title"><div><span className="ober-kicker">CONTROL DE ACCESO</span><h3>Usuarios y conductores</h3></div><button onClick={() => void loadUsers()}><RefreshCw size={15}/> Actualizar</button></div>
+        <p className="ober-admin-help">Asigna roles desde la cuenta administrativa. La verificación de conductores se controla en la base de datos y no puede aprobarla el propio conductor.</p>
+        {managedUsers.length === 0 ? <div className="ober-empty"><UserRound size={28}/><b>No hay usuarios para mostrar</b><p>Los perfiles registrados aparecerán aquí.</p></div> : managedUsers.map((user) => <article className="ober-admin-user-row" key={user.id}>
+          <div className="ober-admin-user-main"><b>{user.full_name || "Usuario Ober"}</b><small>{user.phone || "Sin teléfono"} · {user.id.slice(0,8)}</small>{(user.role === "driver" || user.role === "courier") && <small>{user.driver_verified ? "Conductor verificado" : "Pendiente de verificación"} · {user.driver_available ? "Disponible" : "Desconectado"}</small>}</div>
+          <label>Rol<select value={user.role} disabled={busy} onChange={(event) => setManagedUsers((old) => old.map((item) => item.id === user.id ? { ...item, role: event.target.value as Role } : item))}>
+            <option value="customer">Cliente</option><option value="driver">Conductor</option><option value="courier">Repartidor</option><option value="dispatcher">Despachador</option><option value="admin">Administrador</option>
+          </select></label>
+          {user.role !== user.original_role && <button className="ober-outline" disabled={busy} onClick={() => void saveManagedRole(user)}>Guardar rol</button>}
+          {(user.role === "driver" || user.role === "courier") && <button className="ober-outline" disabled={busy || user.role !== user.original_role} onClick={() => void setDriverVerification(user.id, !user.driver_verified)}>{user.driver_verified ? "Retirar verificación" : "Aprobar conductor"}</button>}
+        </article>)}
+      </section>}
       {tab === "profile" && <div className="ober-profile-card"><div className="ober-profile-avatar">{(profile.full_name || "O").slice(0,1).toUpperCase()}</div><h2>{profile.full_name || "Usuario Ober"}</h2><p>{session.user.email}</p><div className="ober-profile-details"><span>Rol</span><b>{profile.role}</b><span>Teléfono</span><b>{profile.phone || "No agregado"}</b><span>Identificador</span><b>{profile.id.slice(0,8)}…</b></div><button className="ober-outline" onClick={signOut}><LogOut size={16}/> Cerrar sesión</button></div>}
     </section>
   </main>;
