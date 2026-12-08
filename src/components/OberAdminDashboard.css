@@ -209,3 +209,39 @@
   .ober-admin-card-head{flex-wrap:wrap}
   .ober-admin-list-row{flex-wrap:wrap}
 }
+
+/* OBER admin: isolate the back office from the public landing/map layout. */
+.ober-app-admin{width:100%;max-width:none;margin:0;padding:0 clamp(16px,2.4vw,40px);overflow-x:clip}
+.ober-app-admin>.site-header,
+.ober-app-admin>.promise-strip,
+.ober-app-admin>.site-footer{display:none}
+.ober-app-admin>.hero-section.admin-mode{display:block;min-height:0;padding:18px 0 28px}
+.ober-app-admin>.hero-section.admin-mode>.hero-content{width:100%;max-width:none;min-width:0;grid-column:1/-1}
+.ober-app-admin>.hero-section.admin-mode>.hero-content>.overline,
+.ober-app-admin>.hero-section.admin-mode>.hero-content>h1,
+.ober-app-admin>.hero-section.admin-mode>.hero-content>.hero-lede,
+.ober-app-admin>.hero-section.admin-mode>.hero-content>.view-tabs{display:none}
+.ober-app-admin .ober-admin-workspace{width:100%;max-width:none;margin:0;padding:0}
+@media(max-width:760px){
+ .ober-app-admin{padding:0 12px}
+ .ober-app-admin>.hero-section.admin-mode{padding:10px 0 20px}
+}
+
+/* Laptop layout: retain the readable full sidebar instead of collapsing it prematurely. */
+@media (min-width:821px) and (max-width:1180px){
+ .ober-admin-shell{grid-template-columns:220px minmax(0,1fr);min-height:0}
+ .ober-admin-sidebar{align-items:stretch;padding:22px 14px}
+ .ober-admin-brand{justify-content:flex-start;padding:2px 8px 22px}
+ .ober-admin-brand div{display:grid}
+ .ober-admin-nav-label,.ober-admin-sidebar-foot{display:block}
+ .ober-admin-nav{justify-content:flex-start;width:100%;min-height:43px;padding:10px 11px;font-size:12px}
+ .ober-admin-nav>span{flex:0 0 22px;width:22px;font-size:17px}
+ .ober-admin-main{padding:22px clamp(16px,2.2vw,26px)}
+ .ober-admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ober-admin-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media (min-width:1181px){
+ .ober-admin-shell{grid-template-columns:252px minmax(0,1fr)}
+ .ober-admin-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ober-admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
