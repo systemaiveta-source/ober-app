@@ -30,12 +30,13 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = await req.json();
-    const rideId = String(body.ride_id ?? "").trim();
+    const rideId = body.ride_id == null || body.ride_id === "" ? null : String(body.ride_id).trim();
     const latitude = Number(body.latitude);
     const longitude = Number(body.longitude);
     const heading = body.heading_degrees == null ? null : Number(body.heading_degrees);
     const speed = body.speed_mps == null ? null : Number(body.speed_mps);
-    if (!rideId || rideId.length > 64) return json({ error: "A valid active ride is required." }, 400);
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (rideId && !uuidPattern.test(rideId)) return json({ error: "Invalid ride_id." }, 400);
     if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
         !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
       return json({ error: "Invalid GPS coordinates." }, 400);
@@ -48,14 +49,22 @@ Deno.serve(async (req: Request) => {
     }
 
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-    const [{ data: driver, error: driverError }, { data: ride, error: rideError }] = await Promise.all([
-      admin.from("driver_profiles").select("onboarding_status").eq("user_id", user.id).maybeSingle(),
-      admin.from("ride_requests").select("id,status,driver_user_id").eq("id", rideId).eq("driver_user_id", user.id).maybeSingle(),
-    ]);
-    if (driverError || rideError) return json({ error: "Could not validate driver or ride." }, 500);
-    if (!driver || driver.onboarding_status !== "approved") return json({ error: "Driver is not approved." }, 403);
-    if (!ride || !["accepted", "driver_arriving", "in_progress"].includes(ride.status)) {
-      return json({ error: "This ride is not assigned and active for this driver." }, 403);
+    const { data: driver, error: driverError } = await admin.from("driver_profiles")
+      .select("onboarding_status,availability_status,archived_at")
+      .eq("user_id", user.id).maybeSingle();
+    if (driverError) return json({ error: "Could not validate driver profile." }, 500);
+    if (!driver || driver.onboarding_status !== "approved" || driver.archived_at) return json({ error: "Driver is not approved." }, 403);
+
+    if (rideId) {
+      const { data: ride, error: rideError } = await admin.from("ride_requests")
+        .select("id,status,driver_user_id")
+        .eq("id", rideId).eq("driver_user_id", user.id).maybeSingle();
+      if (rideError) return json({ error: "Could not validate active ride." }, 500);
+      if (!ride || !["accepted", "driver_arriving", "in_progress"].includes(ride.status)) {
+        return json({ error: "This ride is not assigned and active for this driver." }, 403);
+      }
+    } else if (driver.availability_status !== "available") {
+      return json({ error: "Only an approved online driver can publish an idle location." }, 403);
     }
 
     const { data: previous } = await admin.from("driver_live_locations")
@@ -64,6 +73,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Location update is arriving too frequently." }, 429);
     }
 
+    const recordedAt = new Date().toISOString();
     const { error: writeError } = await admin.from("driver_live_locations").upsert({
       driver_user_id: user.id,
       ride_id: rideId,
@@ -71,14 +81,14 @@ Deno.serve(async (req: Request) => {
       longitude,
       heading_degrees: heading,
       speed_mps: speed,
-      recorded_at: new Date().toISOString(),
+      recorded_at: recordedAt,
     }, { onConflict: "driver_user_id" });
     if (writeError) {
       console.error("Driver GPS upsert failed", writeError.code, writeError.message);
       return json({ error: "Could not save driver location." }, 500);
     }
-    return json({ success: true, recorded_at: new Date().toISOString() });
-  } catch (error) {
-    return json({ error: error instanceof Error ? error.message : "Invalid location update." }, 400);
+    return json({ success: true, recorded_at: recordedAt });
+  } catch {
+    return json({ error: "Invalid location update." }, 400);
   }
 });
