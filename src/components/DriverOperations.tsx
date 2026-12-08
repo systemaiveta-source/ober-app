@@ -284,6 +284,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
       <b>{d.user_id}</b><p style={{ margin: "4px 0" }}>Estado: {d.onboarding_status} · Disponibilidad: {d.availability_status}</p>
       {d.moderation_reason && <small>{d.moderation_reason}</small>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+        <button className="main-cta" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d.user_id,p_status:"approved",p_reason:null})}>Aprobar chofer</button>
         <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d.user_id,p_status:"suspended",p_reason:"Suspendido por administración"})}>Banear / suspender</button>
         <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d.user_id,p_status:"pending",p_reason:null})}>Reactivar revisión</button>
         <button className="sign-in" onClick={()=>setSelectedDriver(selectedDriver===d.user_id?"":d.user_id)}>Ver documentos</button>
