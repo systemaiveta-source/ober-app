@@ -317,6 +317,8 @@ function OberHome() {
     }
   }
 
+  const quoteServiceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
+
   useEffect(() => {
     if (!session || !pickupCoordinates || !destinationCoordinates || !countryCode || !currencyCode || marketLoading) {
       setQuoteLoading(false);
@@ -328,7 +330,7 @@ function OberHome() {
       setNotice("");
       try {
         const quote = await requestFareQuote({
-          session, countryCode, cityId: cityId || null, serviceCode, currencyCode,
+          session, countryCode, cityId: cityId || null, serviceCode: quoteServiceCode, currencyCode,
           pickup: pickupCoordinates, destination: destinationCoordinates,
         });
         if (active) setFareQuote(quote);
@@ -342,7 +344,7 @@ function OberHome() {
       }
     }, 350);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, serviceCode, marketLoading]);
+  }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, quoteServiceCode, marketLoading]);
 
   useEffect(() => {
     if (activeView !== "driver" || !session) {
