@@ -5,7 +5,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -91,6 +91,7 @@ function OberHome() {
   const [adminMarketCurrency, setAdminMarketCurrency] = useState("NIO");
   const [adminMarketSettlement, setAdminMarketSettlement] = useState("NIO");
   const [adminDriverCurrencies, setAdminDriverCurrencies] = useState<string[]>(["NIO"]);
+  const [adminDriverDispatchRadius, setAdminDriverDispatchRadius] = useState("25");
   const [adminMarketEnabled, setAdminMarketEnabled] = useState(true);
   const [adminSettingsBusy, setAdminSettingsBusy] = useState(false);
   const [newRateCountry, setNewRateCountry] = useState("NI");
@@ -109,6 +110,7 @@ function OberHome() {
   const [driverDashboard, setDriverDashboard] = useState<DriverDashboard | null>(null);
   const [driverDashboardBusy, setDriverDashboardBusy] = useState(false);
   const [driverActionBusy, setDriverActionBusy] = useState(false);
+  const [driverAvailabilityBusy, setDriverAvailabilityBusy] = useState(false);
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [customerRide, setCustomerRide] = useState<import("../lib/ride").DriverRide | null>(null);
   const [adminRates, setAdminRates] = useState<AdminFareRate[]>([]);
@@ -294,6 +296,7 @@ function OberHome() {
       setAdminMarketSettlement(initialMarket?.settlement_currency_code || settings.platform?.settlement_currency_code || "NIO");
       setAdminDriverCurrencies(initialMarket?.accepted_driver_currency_codes || [initialMarket?.default_currency_code || initialCountryRow?.default_currency_code || "NIO"]);
       setAdminMarketEnabled(Boolean(initialMarket?.is_enabled));
+      setAdminDriverDispatchRadius(String(initialMarket?.driver_dispatch_radius_km ?? 25));
       setNewRateCountry(initialCountry);
       setNewRateCurrency(initialMarket?.default_currency_code || initialCountryRow?.default_currency_code || "NIO");
     }).catch((error) => {
@@ -718,6 +721,7 @@ function OberHome() {
                   setAdminMarketSettlement(market?.settlement_currency_code || adminPlatformCurrency);
                   setAdminDriverCurrencies(market?.accepted_driver_currency_codes || [market?.default_currency_code || country?.default_currency_code || "NIO"]);
                   setAdminMarketEnabled(Boolean(market?.is_enabled));
+                  setAdminDriverDispatchRadius(String(market?.driver_dispatch_radius_km ?? 25));
                 }} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.countries.map((country) => <option key={country.code} value={country.code}>{country.name} ({country.code})</option>)}</select>
               </label>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginTop: 10 }}>
@@ -728,6 +732,9 @@ function OberHome() {
                   <select value={adminMarketSettlement} onChange={(event) => setAdminMarketSettlement(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.currencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}</select>
                 </label>
               </div>
+              <label style={{ display: "grid", gap: 5, marginTop: 12, color: "#b9c4d0", fontSize: 12 }}>Radio máximo para asignar solicitudes (km)
+                <input type="number" min="1" max="100" step="1" value={adminDriverDispatchRadius} onChange={(event) => setAdminDriverDispatchRadius(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white", width: "100%" }} />
+              </label>
               <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12, color: "#b9c4d0", fontSize: 13 }}><input type="checkbox" checked={adminMarketEnabled} onChange={(event) => setAdminMarketEnabled(event.target.checked)}/> Mercado operativo</label>
               <div style={{ marginTop: 12, color: "#b9c4d0", fontSize: 12 }}>Monedas que los conductores pueden aceptar:</div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 8 }}>{adminMarketSettings.currencies.map((currency) => <label key={currency.code} style={{ display: "flex", gap: 5, alignItems: "center", fontSize: 12, color: "#dce5ee" }}><input type="checkbox" checked={adminDriverCurrencies.includes(currency.code)} onChange={(event) => setAdminDriverCurrencies((current) => event.target.checked ? [...current, currency.code] : current.filter((code) => code !== currency.code))}/>{currency.code}</label>)}</div>
@@ -735,9 +742,11 @@ function OberHome() {
                 if (!session) return;
                 setAdminSettingsBusy(true);
                 try {
-                  await saveAdminMarketSettings(session, { action: "market", country_code: adminMarketCountry, is_enabled: adminMarketEnabled, default_currency_code: adminMarketCurrency, settlement_currency_code: adminMarketSettlement, accepted_driver_currency_codes: adminDriverCurrencies, default_locale: locale });
+                  await saveAdminMarketSettings(session, { action: "market", country_code: adminMarketCountry, is_enabled: adminMarketEnabled, default_currency_code: adminMarketCurrency, settlement_currency_code: adminMarketSettlement, accepted_driver_currency_codes: adminDriverCurrencies, driver_dispatch_radius_km: Number(adminDriverDispatchRadius), default_locale: locale });
                   const refreshed = await loadAdminMarketSettings(session); setAdminMarketSettings(refreshed);
-                  setNotice("Configuración del mercado y monedas de conductores guardada.");
+                  const savedMarket = refreshed.markets.find((item) => item.country_code === adminMarketCountry);
+                  setAdminDriverDispatchRadius(String(savedMarket?.driver_dispatch_radius_km ?? 25));
+                  setNotice("Configuración del mercado, radio de asignación y monedas de conductores guardada.");
                 } catch (error) { setAdminRatesError(error instanceof Error ? error.message : "No se pudo guardar el mercado."); }
                 finally { setAdminSettingsBusy(false); }
               }}>{adminSettingsBusy ? "Guardando…" : "Guardar configuración del país"}</button>
