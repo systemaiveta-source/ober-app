@@ -1,0 +1,84 @@
+import type { OberSession } from "./auth";
+import type { SelectedLocation } from "../components/AddressSearch";
+
+export type OberServiceCode = "taxi" | "moto_taxi" | "delivery" | "package";
+
+export type FareQuote = {
+  id: string;
+  amount_minor: number;
+  currency_code: string;
+  currency_exponent: number;
+  distance_meters: number;
+  duration_seconds: number;
+  expires_at: string;
+};
+
+export type RideBookingResult = {
+  ride_id: string;
+  status: "requested";
+};
+
+function supabaseConfig() {
+  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+  if (!url || !key) throw new Error("OBER no tiene configurada la conexión pública con Supabase.");
+  return { url: url.replace(/\/$/, ""), key };
+}
+
+async function invoke<T>(name: string, session: OberSession, body: Record<string, unknown>): Promise<T> {
+  const { url, key } = supabaseConfig();
+  const response = await fetch(`${url}/functions/v1/${name}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: key,
+      Authorization: `Bearer ${session.access_token}`,
+    },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({})) as { error?: string; quote?: FareQuote; ride_id?: string; status?: string };
+  if (!response.ok) throw new Error(data.error || `No se pudo completar ${name}.`);
+  return data as T;
+}
+
+export async function requestFareQuote(input: {
+  session: OberSession;
+  countryCode: string;
+  cityId?: string | null;
+  serviceCode: OberServiceCode;
+  currencyCode: string;
+  pickup: SelectedLocation;
+  destination: SelectedLocation;
+}): Promise<FareQuote> {
+  const result = await invoke<{ quote?: FareQuote }>("create-fare-quote", input.session, {
+    country_code: input.countryCode,
+    city_id: input.cityId ?? null,
+    service_code: input.serviceCode,
+    currency_code: input.currencyCode,
+    origin: { latitude: input.pickup.latitude, longitude: input.pickup.longitude },
+    destination: { latitude: input.destination.latitude, longitude: input.destination.longitude },
+  });
+  if (!result.quote?.id) throw new Error("El servicio de tarifas no devolvió una cotización válida.");
+  return result.quote;
+}
+
+export async function createRideFromQuote(input: {
+  session: OberSession;
+  quoteId: string;
+  pickup: SelectedLocation;
+  destination: SelectedLocation;
+  passengerCount?: number;
+}): Promise<RideBookingResult> {
+  const result = await invoke<RideBookingResult>("create-ride", input.session, {
+    fare_quote_id: input.quoteId,
+    pickup_label: input.pickup.label,
+    pickup: { latitude: input.pickup.latitude, longitude: input.pickup.longitude },
+    destination_label: input.destination.label,
+    destination: { latitude: input.destination.latitude, longitude: input.destination.longitude },
+    passenger_count: input.passengerCount ?? 1,
+  });
+  if (!result.ride_id || result.status !== "requested") {
+    throw new Error("La reserva no devolvió un viaje válido.");
+  }
+  return result;
+}
