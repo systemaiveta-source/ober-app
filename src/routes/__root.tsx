@@ -83,12 +83,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Ober — Taxi, Delivery y Envíos" },
       { name: "description", content: "Ober: transporte, delivery y envíos en una sola plataforma." },
-      { name: "author", content: "Lovable" },
+      { name: "author", content: "OBER" },
       { property: "og:title", content: "Ober — Taxi, Delivery y Envíos" },
       { property: "og:description", content: "Ober: transporte, delivery y envíos en una sola plataforma." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
+      { name: "theme-color", content: "#14271e" },
     ],
     links: [
       {
