@@ -240,8 +240,8 @@ create table if not exists public.ober_push_subscriptions (
   updated_at timestamptz not null default now()
 );
 alter table public.ober_push_subscriptions enable row level security;
-drop policy if exists "Users manage their own Ober push subscriptions" on public.ober_push_subscriptions;
-create policy "Users manage their own Ober push subscriptions"
+drop policy if exists "push owner manage" on public.ober_push_subscriptions;
+create policy "push owner manage"
 on public.ober_push_subscriptions for all to authenticated
 using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, update, delete on public.ober_push_subscriptions to authenticated;
