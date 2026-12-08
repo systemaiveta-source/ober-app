@@ -74,10 +74,29 @@ function DriverAppPage() {
 
   useEffect(() => {
     let active = true;
-    import("../lib/auth").then(({ getCurrentSession }) => getCurrentSession()).then((value) => {
-      if (active && value) setSession(value);
-    }).catch(() => undefined);
-    return () => { active = false; };
+    let refreshing = false;
+    const syncSession = async () => {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const { getCurrentSession } = await import("../lib/auth");
+        const value = await getCurrentSession();
+        if (active) setSession(value);
+      } catch {
+        if (active) setSession(null);
+      } finally {
+        refreshing = false;
+      }
+    };
+    void syncSession();
+    const timer = window.setInterval(() => void syncSession(), 30000);
+    const onVisible = () => { if (document.visibilityState === "visible") void syncSession(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
 
   const availableCities = cities.filter((city) => city.country_code === countryCode);
@@ -185,6 +204,7 @@ function DriverAppPage() {
           socket.send(JSON.stringify({
             topic: "realtime:driver:" + session.user.id,
             event: "phx_join",
+            join_ref: String(heartbeatRef),
             payload: {
               access_token: session.access_token,
               config: {
@@ -210,6 +230,8 @@ function DriverAppPage() {
           try {
             const event = JSON.parse(String(message.data));
             if (event.event === "postgres_changes" || event.event === "system") void refresh();
+            if (event.event === "phx_reply" && event.payload?.status === "error") socket?.close(4000, "Realtime channel join failed");
+            if (event.event === "phx_error" || event.event === "phx_close") socket?.close(4000, "Realtime channel closed");
           } catch { /* Ignore malformed realtime frames and retain the polling fallback. */ }
         };
         socket.onclose = () => {
@@ -375,7 +397,7 @@ function DriverAppPage() {
         <section className="driver-workspace">
           <div className="driver-workspace-top">
             <div><span className="driver-kicker">PANEL DEL CONDUCTOR</span><h2>Hola, {session.user.email || "conductor"}</h2><p>Tu cuenta y tus operaciones de OBER.</p></div>
-            <span className="driver-refresh">{dashboardLoading ? "Actualizando…" : "Actualización automática · 10 s"}</span>
+            <span className="driver-refresh">{dashboardLoading ? "Actualizando…" : "Sincronización en vivo · respaldo cada 3 s"}</span>
           </div>
 
           {!dashboard?.profile && !applicationSent && <div className="driver-auth driver-application">
