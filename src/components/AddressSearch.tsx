@@ -193,7 +193,7 @@ export function AddressSearch({
           window.clearTimeout(timeout);
           if (currentRequest === requestId.current) setLoading(false);
         });
-    }, 650);
+    }, 1000);
 
     return () => {
       window.clearTimeout(debounce);
