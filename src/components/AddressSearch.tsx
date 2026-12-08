@@ -67,8 +67,12 @@ async function searchLocations(query: string, bias: Props["locationBias"], count
 
   // Use the fast primary geocoder first; do not wait for a slower second provider
   // when Photon already returned suitable national results.
+  const photonController = new AbortController();
+  const abortPhoton = () => photonController.abort();
+  signal.addEventListener("abort", abortPhoton, { once: true });
+  const photonTimeout = window.setTimeout(() => photonController.abort(), 2800);
   try {
-    const response = await fetch(photonUrl, { signal, headers: { Accept: "application/json" } });
+    const response = await fetch(photonUrl, { signal: photonController.signal, headers: { Accept: "application/json" } });
     if (response.ok) {
       const data = await response.json();
       const primary = keepCurrentCountry(Array.isArray(data.features) ? data.features as PhotonFeature[] : []);
@@ -76,6 +80,10 @@ async function searchLocations(query: string, bias: Props["locationBias"], count
     }
   } catch (error) {
     if (signal.aborted) throw error;
+    // A slow or unavailable primary provider must not block the national fallback.
+  } finally {
+    window.clearTimeout(photonTimeout);
+    signal.removeEventListener("abort", abortPhoton);
   }
 
   // Open-Meteo is a fallback for municipalities and settlements not found by Photon.
@@ -114,7 +122,7 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
     }
     const currentRequest = ++requestId.current;
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 6500);
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
     const timer = window.setTimeout(async () => {
       setLoading(true); setError(""); setOpen(true);
       try {
