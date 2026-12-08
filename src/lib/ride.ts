@@ -158,7 +158,7 @@ export async function loadCustomerActiveRide(session: OberSession): Promise<Driv
   const query = new URLSearchParams({
     select: "id,status,service_code,driver_user_id,vehicle_id,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at",
     customer_user_id: "eq." + session.user.id,
-    status: "in.(requested,searching,accepted,driver_arriving,in_progress)",
+    status: "in.(requested,searching,no_driver,accepted,driver_arriving,in_progress)",
     order: "requested_at.desc",
     limit: "1",
   });
@@ -193,6 +193,8 @@ export type DriverRide = {
   currency_exponent: number | null;
   passenger_count: number | null;
   requested_at: string;
+  offer_expires_at?: string | null;
+  offer_distance_km?: number | null;
   city_id?: string | null;
   driver_user_id?: string | null;
   vehicle_id?: string | null;
@@ -266,7 +268,7 @@ export type DriverDashboard = {
   driver_location_recorded_at?: string | null;
 };
 
-export type RideAction = "accept" | "arrive" | "start" | "complete" | "cancel";
+export type RideAction = "accept" | "decline" | "arrive" | "start" | "complete" | "cancel";
 
 export async function loadDriverDashboard(session: OberSession): Promise<DriverDashboard> {
   const { url, key } = supabaseConfig();
