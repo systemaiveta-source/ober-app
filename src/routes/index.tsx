@@ -1,119 +1,286 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowRight, CarFront, Clock3, MapPin, PackageCheck, ShieldCheck,
-  ShoppingBag, Sparkles, Sun, Moon, Menu, ChevronRight, Navigation,
-  WalletCards, Star, Truck, Zap,
+  Activity, ArrowDownLeft, ArrowRight, Bike, CarFront, Check, Clock3,
+  Compass, CreditCard, LocateFixed, LogOut, MapPin, Package, PackageCheck,
+  RefreshCw, ShieldCheck, Truck, UserRound, Wallet, X,
 } from "lucide-react";
-import logo from "@/assets/ober-logo.jpg.asset.json";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+
+type Role = "customer" | "driver" | "courier" | "admin" | "dispatcher";
+type ServiceType = "taxi" | "delivery" | "parcel";
+type Profile = { id: string; full_name: string; phone: string | null; role: Role };
+type Service = {
+  id: string; customer_id: string; driver_id: string | null; service_type: ServiceType;
+  status: string; pickup_label: string; pickup_lat: number; pickup_lng: number;
+  destination_label: string; destination_lat: number; destination_lng: number;
+  estimated_fare: number; currency: string; requested_at: string;
+};
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "OBER — Muévete. Recibe. Envía." },
-      { name: "description", content: "Tu ciudad se mueve con OBER. Taxi, delivery y envíos en una sola experiencia." },
-    ],
-  }),
-  component: Home,
+  head: () => ({ meta: [
+    { title: "OBER — Plataforma de movilidad" },
+    { name: "description", content: "Taxi, delivery y envíos con seguimiento en tiempo real." },
+  ] }),
+  component: OberApp,
 });
 
-const services = [
-  { id: "taxi", label: "OBER TAXI", subtitle: "Muévete a tu manera", description: "Pide un viaje seguro, conoce tu tarifa y sigue a tu conductor en tiempo real.", icon: CarFront, color: "mint", tag: "Viajes bajo demanda", action: "Solicitar un viaje" },
-  { id: "delivery", label: "OBER DELIVERY", subtitle: "Lo que te gusta, en tu puerta", description: "Compra en tus comercios favoritos de WhatsShop y recibe sin complicaciones.", icon: ShoppingBag, color: "violet", tag: "Tiendas de WhatsShop", action: "Explorar delivery" },
-  { id: "envios", label: "OBER ENVÍOS", subtitle: "Envía con confianza", description: "Documentos, paquetes y mercancías con seguimiento desde la recogida.", icon: PackageCheck, color: "amber", tag: "Paquetería local", action: "Enviar un paquete" },
-];
+const serviceLabels: Record<ServiceType, string> = {
+  taxi: "Taxi", delivery: "Delivery", parcel: "Envíos",
+};
+const statusLabels: Record<string, string> = {
+  requested: "Buscando conductor", accepted: "Conductor asignado", arriving: "En camino a recogerte",
+  in_progress: "Servicio en curso", completed: "Completado", cancelled: "Cancelado",
+};
+const money = (amount: number, currency = "NIO") =>
+  new Intl.NumberFormat("es-NI", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
+const distanceKm = (a: number, b: number, c: number, d: number) => {
+  const rad = (n: number) => n * Math.PI / 180;
+  const x = Math.sin(rad(c-a)/2)**2 + Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(rad(d-b)/2)**2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+};
 
-function Home() {
-  const [active, setActive] = useState("taxi");
-  const [dark, setDark] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const current = services.find((s) => s.id === active) ?? services[0];
-  const ActiveIcon = current.icon;
+function OberApp() {
+  const [session, setSession] = useState<any>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [services, setServices] = useState<Service[]>([]);
+  const [tab, setTab] = useState<"overview" | "services" | "profile">("overview");
+  const [kind, setKind] = useState<ServiceType>("taxi");
+  const [pickup, setPickup] = useState("Mi ubicación actual");
+  const [destination, setDestination] = useState("");
+  const [recipient, setRecipient] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
+  const [packageInfo, setPackageInfo] = useState("");
+  const [notes, setNotes] = useState("");
+  const [position, setPosition] = useState<{lat:number;lng:number} | null>(null);
+  const [geoMessage, setGeoMessage] = useState("Activa tu ubicación para solicitar un servicio.");
+  const [busy, setBusy] = useState(false);
+  const [available, setAvailable] = useState(false);
 
-  return (
-    <main className={dark ? "ober-app dark-mode" : "ober-app"}>
-      <div className="ober-glow ober-glow-one" />
-      <div className="ober-glow ober-glow-two" />
-      <header className="ober-header">
-        <a className="ober-brand" href="/" aria-label="OBER inicio">
-          <img src={logo.url} alt="OBER" />
-        </a>
-        <nav className={menuOpen ? "ober-nav open" : "ober-nav"}>
-          <a href="#servicios" onClick={() => setMenuOpen(false)}>Servicios</a>
-          <a href="#como-funciona" onClick={() => setMenuOpen(false)}>Cómo funciona</a>
-          <a href="#seguridad" onClick={() => setMenuOpen(false)}>Seguridad</a>
-        </nav>
-        <div className="ober-header-actions">
-          <button className="theme-toggle" onClick={() => setDark(!dark)} aria-label="Cambiar tema">{dark ? <Sun size={18}/> : <Moon size={18}/>}</button>
-          <a className="login-link" href="#acceso">Iniciar sesión</a>
-          <a className="header-cta" href="#servicios">Comenzar <ArrowRight size={16}/></a>
-          <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Abrir menú"><Menu/></button>
+  const loadProfile = useCallback(async (userId: string) => {
+    if (!supabase) return;
+    const { data, error } = await supabase.from("ober_profiles").select("id,full_name,phone,role").eq("id", userId).maybeSingle();
+    if (error) { setAuthError("No se pudo leer tu perfil. Verifica que el esquema de OBER esté instalado."); return; }
+    if (data) setProfile(data as Profile);
+  }, []);
+
+  const loadServices = useCallback(async () => {
+    if (!supabase || !session?.user?.id) return;
+    const query = supabase.from("ober_service_requests").select("*").order("created_at", { ascending: false }).limit(40);
+    const { data, error } = profile?.role === "admin" || profile?.role === "dispatcher"
+      ? await query
+      : profile?.role === "driver" || profile?.role === "courier"
+        ? await query.or("status.eq.requested,driver_id.eq." + session.user.id)
+        : await query.eq("customer_id", session.user.id);
+    if (!error && data) setServices(data as Service[]);
+  }, [session, profile]);
+
+  useEffect(() => {
+    if (!supabase) { setLoading(false); return; }
+    let alive = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!alive) return;
+      setSession(data.session);
+      if (data.session?.user) void loadProfile(data.session.user.id);
+      else setLoading(false);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      if (nextSession?.user) {
+        window.setTimeout(() => void loadProfile(nextSession.user.id), 0);
+      } else { setProfile(null); setServices([]); setLoading(false); }
+    });
+    return () => { alive = false; listener.subscription.unsubscribe(); };
+  }, [loadProfile]);
+
+  useEffect(() => {
+    if (!session?.user || !profile) { setLoading(false); return; }
+    void loadServices().finally(() => setLoading(false));
+    const channel = supabase!.channel("ober-live-" + session.user.id)
+      .on("postgres_changes", { event: "*", schema: "public", table: "ober_service_requests" }, () => void loadServices())
+      .on("postgres_changes", { event: "*", schema: "public", table: "ober_driver_locations" }, () => void loadServices())
+      .subscribe();
+    return () => { void supabase!.removeChannel(channel); };
+  }, [session, profile, loadServices]);
+
+  useEffect(() => {
+    if (!navigator.geolocation) { setGeoMessage("Este navegador no permite geolocalización."); return; }
+    const id = navigator.geolocation.watchPosition(
+      ({ coords }) => { setPosition({ lat: coords.latitude, lng: coords.longitude }); setGeoMessage("Ubicación detectada."); },
+      () => setGeoMessage("No pudimos acceder a tu ubicación. Revisa los permisos del navegador."),
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 },
+    );
+    return () => navigator.geolocation.clearWatch(id);
+  }, []);
+
+  useEffect(() => {
+    if (!profile || !supabase || (profile.role !== "driver" && profile.role !== "courier")) return;
+    const channel = supabase.channel("ober-driver-location-" + profile.id);
+    if (position && available) {
+      void supabase.from("ober_driver_locations").upsert({
+        driver_id: profile.id, latitude: position.lat, longitude: position.lng, recorded_at: new Date().toISOString(),
+      });
+    }
+    return () => { void supabase!.removeChannel(channel); };
+  }, [position, available, profile]);
+
+  const activeServices = useMemo(() => services.filter((s) => !["completed","cancelled"].includes(s.status)), [services]);
+  const isDriver = profile?.role === "driver" || profile?.role === "courier";
+  const isAdmin = profile?.role === "admin" || profile?.role === "dispatcher";
+
+  async function authenticate(event: React.FormEvent) {
+    event.preventDefault(); setBusy(true); setAuthError("");
+    if (!supabase) return;
+    const result = authMode === "signup"
+      ? await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName, phone } } })
+      : await supabase.auth.signInWithPassword({ email, password });
+    setBusy(false);
+    if (result.error) setAuthError(result.error.message);
+    else if (authMode === "signup" && !result.data.session) setNotice("Revisa tu correo para confirmar la cuenta y después inicia sesión.");
+  }
+
+  async function signOut() { await supabase?.auth.signOut(); setSession(null); setProfile(null); }
+
+  async function geocode(query: string) {
+    const response = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(query + ", Nicaragua"));
+    if (!response.ok) throw new Error("No pudimos localizar el destino. Intenta con una dirección más precisa.");
+    const results = await response.json();
+    if (!results[0]) throw new Error("No encontramos esa dirección. Agrega ciudad, barrio o punto de referencia.");
+    return { lat: Number(results[0].lat), lng: Number(results[0].lon), label: String(results[0].display_name) };
+  }
+
+  async function createService(event: React.FormEvent) {
+    event.preventDefault();
+    if (!supabase || !session?.user || !position) { setNotice("Necesitamos tu ubicación actual para continuar."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const dest = await geocode(destination);
+      const km = distanceKm(position.lat, position.lng, dest.lat, dest.lng);
+      const base = kind === "taxi" ? 45 : kind === "delivery" ? 55 : 65;
+      const fare = Math.max(base, base + km * (kind === "taxi" ? 12 : 10));
+      const { data, error } = await supabase.from("ober_service_requests").insert({
+        customer_id: session.user.id, service_type: kind, status: "requested",
+        pickup_label: pickup, pickup_lat: position.lat, pickup_lng: position.lng,
+        destination_label: dest.label, destination_lat: dest.lat, destination_lng: dest.lng,
+        recipient_name: recipient || null, recipient_phone: recipientPhone || null,
+        package_description: packageInfo || null, notes: notes || null,
+        estimated_fare: Number(fare.toFixed(2)), currency: "NIO",
+      }).select().single();
+      if (error) throw error;
+      setServices((old) => [data as Service, ...old]);
+      setDestination(""); setRecipient(""); setRecipientPhone(""); setPackageInfo(""); setNotes("");
+      setNotice("Solicitud creada. OBER está buscando un conductor disponible.");
+      setTab("services");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo crear la solicitud."); }
+    finally { setBusy(false); }
+  }
+
+  async function driverAction(service: Service, action: "accept" | "arriving" | "start" | "complete") {
+    if (!supabase || !profile) return;
+    setBusy(true); setNotice("");
+    const updates: Record<string, any> = {
+      accept: { driver_id: profile.id, status: "accepted", accepted_at: new Date().toISOString() },
+      arriving: { status: "arriving" }, start: { status: "in_progress", started_at: new Date().toISOString() },
+      complete: { status: "completed", completed_at: new Date().toISOString() },
+    };
+    const { error } = await supabase.from("ober_service_requests").update(updates[action]).eq("id", service.id);
+    if (error) setNotice(error.message);
+    else {
+      await supabase.from("ober_service_events").insert({ service_id: service.id, actor_id: profile.id, event_type: action, message: statusLabels[updates[action].status] ?? "Conductor asignado" });
+      setNotice("Estado actualizado.");
+      await loadServices();
+    }
+    setBusy(false);
+  }
+
+  async function toggleAvailability() {
+    if (!supabase || !profile) return;
+    const next = !available; setAvailable(next);
+    const { error } = await supabase.from("ober_driver_profiles").upsert({ user_id: profile.id, is_available: next });
+    if (error) { setAvailable(!next); setNotice(error.message); }
+  }
+
+  if (!isSupabaseConfigured) return <SetupScreen />;
+  if (loading) return <div className="ober-loading"><div className="ober-spinner"/>Cargando OBER…</div>;
+  if (!session) return <AuthScreen {...{ authMode,setAuthMode,email,setEmail,password,setPassword,fullName,setFullName,phone,setPhone,authenticate,busy,authError,notice }} />;
+  if (!profile) return <div className="ober-loading"><div className="ober-spinner"/>Preparando tu perfil… {authError && <p>{authError}</p>}</div>;
+
+  return <main className="ober-console">
+    <aside className="ober-sidebar">
+      <a className="ober-console-brand" href="/"><span className="ober-brand-mark">O</span><span>OBER<small>MOVE THE CITY</small></span></a>
+      <div className="ober-side-label">ESPACIO DE TRABAJO</div>
+      <button className={tab === "overview" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("overview")}><Activity size={18}/> Resumen</button>
+      <button className={tab === "services" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("services")}><CarFront size={18}/> {isDriver ? "Solicitudes" : "Mis servicios"}<span>{activeServices.length}</span></button>
+      <button className={tab === "profile" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("profile")}><UserRound size={18}/> Mi cuenta</button>
+      <div className="ober-side-bottom"><div className="ober-user-chip"><span>{(profile.full_name || "O").slice(0,1).toUpperCase()}</span><div><b>{profile.full_name || "Usuario OBER"}</b><small>{profile.role}</small></div></div><button className="ober-side-link" onClick={signOut}><LogOut size={18}/> Cerrar sesión</button></div>
+    </aside>
+    <section className="ober-main">
+      <header className="ober-topbar"><div><span className="ober-kicker">PLATAFORMA DE MOVILIDAD</span><h1>{tab === "overview" ? "Tu espacio OBER" : tab === "services" ? (isDriver ? "Centro de solicitudes" : "Tus servicios") : "Mi cuenta"}</h1></div><div className="ober-top-actions"><span className="ober-live-indicator"><i/> Sistema conectado</span><span className="ober-avatar">{(profile.full_name || "O").slice(0,1).toUpperCase()}</span></div></header>
+      {notice && <div className="ober-notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={16}/></button></div>}
+      {tab === "overview" && <>
+        <div className="ober-welcome"><div><span className="ober-kicker">HOLA, {(profile.full_name || "USUARIO").split(" ")[0].toUpperCase()}</span><h2>¿Qué hacemos por ti hoy?</h2><p>Solicita un viaje, envía un paquete o gestiona tus servicios desde un solo lugar.</p></div><div className="ober-welcome-icon"><Compass size={42}/></div></div>
+        <div className="ober-stat-grid">
+          <Stat icon={<Activity/>} label="Servicios activos" value={String(activeServices.length)} detail="En seguimiento"/>
+          <Stat icon={<Clock3/>} label="Servicios registrados" value={String(services.length)} detail="Últimos movimientos"/>
+          <Stat icon={<ShieldCheck/>} label="Tu perfil" value={profile.role === "customer" ? "Cliente" : profile.role === "admin" ? "Administrador" : profile.role === "dispatcher" ? "Despachador" : "Conductor"} detail="Acceso verificado"/>
         </div>
-      </header>
-
-      <section className="ober-hero">
-        <div className="hero-copy">
-          <div className="eyebrow"><span className="live-dot"/> TU CIUDAD, EN MOVIMIENTO</div>
-          <h1>Todo lo que necesitas.<br/><span>En un solo viaje.</span></h1>
-          <p className="hero-description">Muévete, recibe tus compras o envía lo que importa. Una experiencia sencilla, confiable y hecha para tu día a día.</p>
-          <div className="hero-actions">
-            <a href="#servicios" className="primary-button">Descubrir OBER <ArrowRight size={18}/></a>
-            <a href="#como-funciona" className="secondary-button">Así funciona <span>↗</span></a>
+        {isDriver && <div className="ober-availability"><div><b>Disponibilidad de conductor</b><p>Activa tu estado para recibir nuevas solicitudes.</p></div><button className={available ? "ober-toggle on" : "ober-toggle"} onClick={toggleAvailability}>{available ? "En línea" : "Desconectado"}</button></div>}
+        {isAdmin && <div className="ober-admin-banner"><ShieldCheck/><div><b>Consola de operaciones</b><p>Vista operativa de solicitudes y servicios registrados en OBER.</p></div><button onClick={() => setTab("services")}>Ver operaciones <ArrowRight size={16}/></button></div>}
+        {!isDriver && !isAdmin && <div className="ober-booking">
+          <div className="ober-booking-heading"><div><span className="ober-kicker">SERVICIOS OBER</span><h3>¿A dónde vamos?</h3></div><span className="ober-secure"><ShieldCheck size={15}/> Solicitud segura</span></div>
+          <div className="ober-service-choices">
+            {(["taxi","delivery","parcel"] as ServiceType[]).map((type) => <button key={type} className={kind === type ? "ober-choice selected" : "ober-choice"} onClick={() => setKind(type)}>{type === "taxi" ? <CarFront/> : type === "delivery" ? <Bike/> : <Package/>}<span>{serviceLabels[type]}</span></button>)}
           </div>
-          <div className="hero-trust">
-            <div className="trust-avatars"><span>O</span><span>B</span><span>E</span></div>
-            <div><strong>Una sola plataforma</strong><small>Tres formas de hacer más fácil tu día</small></div>
-          </div>
-        </div>
-        <div className="hero-visual">
-          <div className="visual-orbit orbit-one"/><div className="visual-orbit orbit-two"/>
-          <div className="map-grid"/>
-          <div className="map-pin pin-a"><MapPin size={17}/></div>
-          <div className="map-pin pin-b"><Navigation size={16}/></div>
-          <div className="route-line"/>
-          <div className="floating-card ride-card"><div className="ride-icon"><CarFront/></div><div><strong>Tu próximo destino</strong><small>Tu ciudad está más cerca</small></div><span className="online-pill">En línea</span></div>
-          <div className="floating-card delivery-card"><div className="delivery-icon"><PackageCheck/></div><div><strong>Todo va en camino</strong><small>Seguimiento en tiempo real</small></div><ChevronRight size={17}/></div>
-          <div className="hero-center-mark"><img src={logo.url} alt="OBER"/></div>
-          <div className="visual-caption"><Sparkles size={14}/> MUÉVETE CON LIBERTAD</div>
-        </div>
-      </section>
+          <form onSubmit={createService} className="ober-booking-form">
+            <label>Punto de recogida<input value={pickup} onChange={(e) => setPickup(e.target.value)} required/></label>
+            <label>Destino<input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Dirección, barrio o lugar de referencia" required/></label>
+            {kind !== "taxi" && <div className="ober-form-grid"><label>Nombre de quien recibe<input value={recipient} onChange={(e)=>setRecipient(e.target.value)} placeholder="Nombre"/></label><label>Teléfono de contacto<input value={recipientPhone} onChange={(e)=>setRecipientPhone(e.target.value)} placeholder="+505…" /></label><label className="span-two">Descripción del paquete<input value={packageInfo} onChange={(e)=>setPackageInfo(e.target.value)} placeholder="Qué debemos recoger o entregar"/></label></div>}
+            <label>Indicaciones adicionales<input value={notes} onChange={(e)=>setNotes(e.target.value)} placeholder="Punto de referencia, detalles…"/></label>
+            <div className="ober-booking-footer"><span className="ober-location-state"><LocateFixed size={15}/>{geoMessage}</span><button className="ober-primary" disabled={busy || !position}>{busy ? "Procesando…" : "Solicitar " + serviceLabels[kind]} <ArrowRight size={17}/></button></div>
+          </form>
+        </div>}
+        <div className="ober-section-title"><div><span className="ober-kicker">ACTIVIDAD RECIENTE</span><h3>Servicios recientes</h3></div><button onClick={() => setTab("services")}>Ver todos <ArrowRight size={15}/></button></div>
+        <ServiceList items={services.slice(0,4)} isDriver={!!isDriver} isAdmin={!!isAdmin} onAction={driverAction} busy={busy}/>
+      </>}
+      {tab === "services" && <><div className="ober-section-title"><div><span className="ober-kicker">ACTUALIZACIÓN EN VIVO</span><h3>{isAdmin ? "Todas las operaciones" : isDriver ? "Solicitudes disponibles y asignadas" : "Historial de servicios"}</h3></div><button onClick={() => void loadServices()}><RefreshCw size={15}/> Actualizar</button></div><ServiceList items={services} isDriver={!!isDriver} isAdmin={!!isAdmin} onAction={driverAction} busy={busy}/></>}
+      {tab === "profile" && <div className="ober-profile-card"><div className="ober-profile-avatar">{(profile.full_name || "O").slice(0,1).toUpperCase()}</div><h2>{profile.full_name || "Usuario OBER"}</h2><p>{session.user.email}</p><div className="ober-profile-details"><span>Rol</span><b>{profile.role}</b><span>Teléfono</span><b>{profile.phone || "No agregado"}</b><span>Identificador</span><b>{profile.id.slice(0,8)}…</b></div><button className="ober-outline" onClick={signOut}><LogOut size={16}/> Cerrar sesión</button></div>}
+    </section>
+  </main>;
+}
 
-      <section className="service-section" id="servicios">
-        <div className="section-heading">
-          <div><div className="eyebrow">UNA APP. TRES SOLUCIONES.</div><h2>¿Qué necesitas hoy?</h2><p>Elige tu servicio y nosotros nos encargamos del resto.</p></div>
-          <span className="section-index">01 <i/> 03</span>
-        </div>
-        <div className="service-layout">
-          <div className="service-list">
-            {services.map((service, i) => {
-              const Icon = service.icon;
-              return <button key={service.id} className={active === service.id ? "service-option selected " + service.color : "service-option"} onClick={() => setActive(service.id)}>
-                <span className="service-number">0{i+1}</span><span className="service-option-icon"><Icon size={22}/></span><span className="service-option-copy"><strong>{service.label}</strong><small>{service.subtitle}</small></span><ArrowRight className="service-arrow" size={19}/>
-              </button>;
-            })}
-          </div>
-          <article className={"service-feature " + current.color}>
-            <div className="feature-topline"><span>{current.tag}</span><span className="feature-spark"><Sparkles size={16}/></span></div>
-            <div className="feature-icon"><ActiveIcon size={35}/></div>
-            <h3>{current.subtitle}</h3><p>{current.description}</p>
-            <a href="#acceso" className="feature-button">{current.action}<ArrowRight size={17}/></a>
-            <div className="feature-watermark"><ActiveIcon size={170}/></div>
-          </article>
-        </div>
-      </section>
+function Stat({ icon, label, value, detail }: {icon:React.ReactNode;label:string;value:string;detail:string}) {
+  return <article className="ober-stat"><span>{icon}</span><small>{label}</small><strong>{value}</strong><em>{detail}</em></article>;
+}
 
-      <section className="benefits-section" id="como-funciona">
-        <div className="benefits-intro"><div className="eyebrow">DISEÑADO PARA TI</div><h2>Más simple.<br/><span>Más conectado.</span></h2><p>La tecnología trabaja detrás de escena para que tú solo disfrutes el camino.</p></div>
-        <div className="benefit-grid">
-          <div className="benefit-card"><span className="benefit-icon"><MapPin/></span><strong>Seguimiento en vivo</strong><p>Ubica tu viaje o pedido en el mapa y mantente al tanto de cada paso.</p></div>
-          <div className="benefit-card"><span className="benefit-icon"><ShieldCheck/></span><strong>Confianza primero</strong><p>Perfiles, información del servicio y herramientas para viajar con tranquilidad.</p></div>
-          <div className="benefit-card"><span className="benefit-icon"><WalletCards/></span><strong>Todo más claro</strong><p>Consulta tarifas, movimientos y el historial de tus servicios.</p></div>
-          <div className="benefit-card"><span className="benefit-icon"><Zap/></span><strong>Una experiencia fluida</strong><p>Una plataforma pensada para funcionar bien desde tu teléfono o computadora.</p></div>
-        </div>
-      </section>
+function ServiceList({items,isDriver,isAdmin,onAction,busy}:{items:Service[];isDriver:boolean;isAdmin:boolean;onAction:(s:Service,a:"accept"|"arriving"|"start"|"complete")=>void;busy:boolean}) {
+  if (!items.length) return <div className="ober-empty"><PackageCheck size={30}/><b>Aún no hay servicios</b><p>Cuando se creen solicitudes, aparecerán aquí.</p></div>;
+  return <div className="ober-service-list">{items.map((service) => <article className="ober-service-row" key={service.id}>
+    <span className={"ober-service-icon " + service.service_type}>{service.service_type === "taxi" ? <CarFront/> : service.service_type === "delivery" ? <Bike/> : <Package/>}</span>
+    <div className="ober-service-detail"><b>{serviceLabels[service.service_type]} · {money(Number(service.estimated_fare),service.currency)}</b><span><MapPin size={13}/>{service.pickup_label}</span><span><ArrowDownLeft size={13}/>{service.destination_label}</span><small>{new Date(service.requested_at).toLocaleString("es-NI")}</small></div>
+    <div className="ober-service-state"><span className={"ober-status " + service.status}>{statusLabels[service.status] || service.status}</span>
+      {isDriver && service.status === "requested" && <button disabled={busy} onClick={()=>onAction(service,"accept")}>Aceptar</button>}
+      {isDriver && service.status === "accepted" && <button disabled={busy} onClick={()=>onAction(service,"arriving")}>Voy en camino</button>}
+      {isDriver && service.status === "arriving" && <button disabled={busy} onClick={()=>onAction(service,"start")}>Iniciar</button>}
+      {isDriver && service.status === "in_progress" && <button disabled={busy} onClick={()=>onAction(service,"complete")}>Completar</button>}
+      {isAdmin && <small>Cliente: {service.customer_id.slice(0,8)}</small>}
+    </div>
+  </article>)}</div>;
+}
 
-      <section className="safety-strip" id="seguridad"><div className="safety-symbol"><ShieldCheck size={25}/></div><div><strong>Tu tranquilidad también es parte del viaje.</strong><p>Estamos construyendo una experiencia con seguimiento, información clara y soporte para cada servicio.</p></div><a href="#acceso">Conoce OBER <ArrowRight size={16}/></a></section>
-      <footer className="ober-footer"><a className="footer-brand" href="/"><img src={logo.url} alt="OBER"/></a><span>Muévete. Recibe. Envía.</span><small>© {new Date().getFullYear()} OBER. Todos los derechos reservados.</small></footer>
-    </main>
-  );
+function AuthScreen(props:any) {
+  return <main className="ober-auth-shell"><section className="ober-auth-art"><span className="ober-brand-mark">O</span><span className="ober-kicker">MOVE THE CITY</span><h1>La ciudad<br/>se mueve contigo.</h1><p>Tu próximo viaje, entrega o envío empieza aquí.</p><div className="ober-auth-art-footer"><CarFront/><Bike/><PackageCheck/><span>OBER · MOVILIDAD EN TIEMPO REAL</span></div></section><section className="ober-auth-panel"><div className="ober-auth-form-wrap"><span className="ober-kicker">BIENVENIDO A OBER</span><h2>{props.authMode === "login" ? "Inicia sesión" : "Crea tu cuenta"}</h2><p>Accede a tus servicios y mantente en movimiento.</p>{props.notice && <div className="ober-notice">{props.notice}</div>}{props.authError && <div className="ober-error">{props.authError}</div>}<form onSubmit={props.authenticate}>
+    {props.authMode === "signup" && <><label>Nombre completo<input value={props.fullName} onChange={(e)=>props.setFullName(e.target.value)} required/></label><label>Teléfono<input value={props.phone} onChange={(e)=>props.setPhone(e.target.value)} placeholder="+505" /></label></>}
+    <label>Correo electrónico<input type="email" value={props.email} onChange={(e)=>props.setEmail(e.target.value)} required autoComplete="email"/></label><label>Contraseña<input type="password" value={props.password} onChange={(e)=>props.setPassword(e.target.value)} minLength={8} required autoComplete={props.authMode === "login" ? "current-password" : "new-password"}/></label><button className="ober-primary full" disabled={props.busy}>{props.busy ? "Un momento…" : props.authMode === "login" ? "Entrar a OBER" : "Crear cuenta"} <ArrowRight size={17}/></button></form><button className="ober-auth-switch" onClick={()=>{props.setAuthMode(props.authMode === "login" ? "signup" : "login");}}> {props.authMode === "login" ? "¿No tienes cuenta? Regístrate" : "¿Ya tienes cuenta? Inicia sesión"}</button><small>Al continuar aceptas los términos y la política de privacidad de OBER.</small></div></section></main>;
+}
+
+function SetupScreen() {
+  return <main className="ober-setup"><div className="ober-brand-mark">O</div><span className="ober-kicker">OBER · CONFIGURACIÓN INICIAL</span><h1>Conectemos OBER con su backend.</h1><p>La aplicación ya tiene el cliente de Supabase preparado. Para activar cuentas, solicitudes y seguimiento en vivo, configura las variables del proyecto independiente de OBER.</p><div className="ober-setup-steps"><b>1. Crea o selecciona el proyecto Supabase exclusivo de OBER.</b><b>2. Ejecuta <code>database/ober-schema.sql</code> en su SQL Editor.</b><b>3. Copia <code>.env.example</code> a <code>.env</code> y agrega la URL y la clave pública.</b><b>4. Despliega de nuevo desde GitHub con esas variables configuradas.</b></div><p className="ober-setup-warning">No conectes aquí la base de datos de Let's Go ni la de WhatsShop. La clave service_role nunca debe exponerse en el navegador.</p></main>;
 }
