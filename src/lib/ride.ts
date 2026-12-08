@@ -200,6 +200,32 @@ export type DriverRide = {
   driver_details?: { display_name: string; rating: number | null; completed_trips: number; profile_photo_url: string | null; cover_photo_url: string | null; vehicle_photo_url: string | null; vehicle: { vehicle_type: string; make: string; model: string; model_year: number; color: string; registration_number: string } | null; payment_methods?: { id: string; name: string; payment_type: string; account_name: string | null; account_number: string | null; instructions: string | null }[] } | null;
 };
 
+/**
+ * Google Maps universal directions URL. Google Maps opens the installed app
+ * when available and otherwise falls back to its web navigation experience.
+ * Before pickup, navigate to the pickup point; once the trip starts, navigate
+ * to the passenger's final destination.
+ */
+export function getGoogleMapsNavigationUrl(ride: Pick<DriverRide,
+  "status" | "pickup_latitude" | "pickup_longitude" | "destination_latitude" | "destination_longitude" | "pickup_label" | "destination_label"
+>): string {
+  const useFinalDestination = ride.status === "in_progress";
+  const latitude = Number(useFinalDestination ? ride.destination_latitude : ride.pickup_latitude);
+  const longitude = Number(useFinalDestination ? ride.destination_longitude : ride.pickup_longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    throw new Error("Las coordenadas de navegación no son válidas.");
+  }
+  const params = new URLSearchParams({
+    api: "1",
+    destination: latitude + "," + longitude,
+    travelmode: "driving",
+    dir_action: "navigate",
+  });
+  return "https://www.google.com/maps/dir/?" + params.toString();
+}
+
+
 export type DriverVehicle = {
   id: string;
   service_code: string;
