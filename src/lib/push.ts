@@ -1,6 +1,6 @@
 import { supabase } from "@/lib/supabase";
 
-const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
+const vapidKey = import.meta.env['VITE_VAPID_PUBLIC_KEY'] as string | undefined;
 
 function decodeBase64Url(value: string) {
   const padded = value + "=".repeat((4 - (value.length % 4)) % 4);
@@ -22,14 +22,14 @@ export async function enableOberPush(userId: string) {
   });
   const json = subscription.toJSON();
   const keys = json.keys;
-  if (!json.endpoint || !keys?.p256dh || !keys.auth || !supabase) {
+  if (!json.endpoint || !keys?.['p256dh'] || !keys['auth'] || !supabase) {
     throw new Error("No se pudo registrar este dispositivo.");
   }
   const { error } = await supabase.from("ober_push_subscriptions").upsert({
     user_id: userId,
     endpoint: json.endpoint,
-    p256dh: keys.p256dh,
-    auth_secret: keys.auth,
+    p256dh: keys['p256dh'],
+    auth_secret: keys['auth'],
     device_label: navigator.userAgent.slice(0, 180),
     updated_at: new Date().toISOString(),
   }, { onConflict: "endpoint" });

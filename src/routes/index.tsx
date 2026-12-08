@@ -8,7 +8,7 @@ import {
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { enableOberPush } from "@/lib/push";
 import { OberMap } from "@/components/OberMap";
-import { geocodeWithGoogle } from "@/lib/google-maps";
+import { googleGeocode } from "@/lib/maps.functions";
 
 type Role = "customer" | "driver" | "courier" | "admin" | "dispatcher";
 type ServiceType = "taxi" | "delivery" | "parcel";
@@ -24,6 +24,10 @@ export const Route = createFileRoute("/")({
   head: () => ({ meta: [
     { title: "Ober — Plataforma de movilidad" },
     { name: "description", content: "Taxi, delivery y envíos con seguimiento en tiempo real." },
+    { property: "og:title", content: "Ober — Plataforma de movilidad" },
+    { property: "og:description", content: "Solicita un taxi, una entrega o un envío y sigue cada servicio en un mapa." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: OberApp,
 });
@@ -172,7 +176,10 @@ function OberApp() {
   }
 
   async function geocode(query: string) {
-    if (import.meta.env.VITE_GOOGLE_MAPS_API_KEY) return geocodeWithGoogle(query);
+    const accessToken = (await supabase?.auth.getSession())?.data.session?.access_token ?? "";
+    const result = await googleGeocode({ data: { address: query, accessToken } });
+    if (result.status === "ok") return { lat: result.lat, lng: result.lng, label: result.label };
+    if (result.status === "not_found") throw new Error("Google Maps no encontró esa dirección. Agrega ciudad, barrio o punto de referencia.");
     const response = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(query + ", Nicaragua"));
     if (!response.ok) throw new Error("No pudimos localizar el destino. Intenta con una dirección más precisa.");
     const results = await response.json();
@@ -250,7 +257,7 @@ function OberApp() {
       <header className="ober-topbar"><div><span className="ober-kicker">PLATAFORMA DE MOVILIDAD</span><h1>{tab === "overview" ? "Tu espacio Ober" : tab === "services" ? (isDriver ? "Centro de solicitudes" : "Tus servicios") : "Mi cuenta"}</h1></div><div className="ober-top-actions"><span className="ober-live-indicator"><i/> Sistema conectado</span><button className="ober-notification-button" onClick={enableNotifications} title="Activar notificaciones push"><Bell size={17}/></button><span className="ober-avatar">{(profile.full_name || "O").slice(0,1).toUpperCase()}</span></div></header>
       {notice && <div className="ober-notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={16}/></button></div>}
       {tab === "overview" && <>
-        <div className="ober-welcome"><div><span className="ober-kicker">HOLA, {(profile.full_name || "USUARIO").split(" ")[0].toUpperCase()}</span><h2>¿Qué hacemos por ti hoy?</h2><p>Solicita un viaje, envía un paquete o gestiona tus servicios desde un solo lugar.</p></div><div className="ober-welcome-icon"><Compass size={42}/></div></div>
+        <div className="ober-welcome"><div><span className="ober-kicker">HOLA, {((profile.full_name || "USUARIO").split(" ")[0] ?? "").toUpperCase()}</span><h2>¿Qué hacemos por ti hoy?</h2><p>Solicita un viaje, envía un paquete o gestiona tus servicios desde un solo lugar.</p></div><div className="ober-welcome-icon"><Compass size={42}/></div></div>
         <div className="ober-stat-grid">
           <Stat icon={<Activity/>} label="Servicios activos" value={String(activeServices.length)} detail="En seguimiento"/>
           <Stat icon={<Clock3/>} label="Servicios registrados" value={String(services.length)} detail="Últimos movimientos"/>
