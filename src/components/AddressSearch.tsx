@@ -28,7 +28,7 @@ function normalizeNominatim(items: Array<Record<string, any>>): PhotonFeature[] 
     return [{
       geometry: { coordinates: [longitude, latitude] as [number, number] },
       properties: {
-        name: item.name || a.city || a.town || a.village || a.municipality || a.road || item.display_name?.split(",")[0],
+        name: item["name"] || a.city || a.town || a.village || a.municipality || a.road || item["display_name"]?.split(",")[0],
         street: a.road, housenumber: a.house_number, district: a.suburb || a.neighbourhood,
         city: a.city || a.town || a.village || a.municipality, county: a.county, state: a.state, country: a.country,
       },
@@ -75,7 +75,7 @@ async function searchLocations(query: string, bias: Props["locationBias"], count
   if (uniqueFeatures(collected).length) return uniqueFeatures(collected).slice(0, 12);
 
   const nominatim = new URL("https://nominatim.openstreetmap.org/search");
-  nominatim.searchParams.set("q", queries[1]);
+  nominatim.searchParams.set("q", queries[1] ?? queries[0] ?? "");
   nominatim.searchParams.set("format", "jsonv2");
   nominatim.searchParams.set("addressdetails", "1");
   nominatim.searchParams.set("limit", "15");
