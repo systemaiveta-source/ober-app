@@ -178,11 +178,11 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
     if (marketEnabled && next.length === 0) setMarketEnabled(false);
   }
 
+  const countryDriverIds = new Set(snapshot.drivers.map(d => d.user_id));
   const countryVehicles = snapshot.vehicles.filter(v => countryDriverIds.has(v.driver_user_id));
   const countryTopups = snapshot.topups.filter(t => countryDriverIds.has(t.driver_user_id));
   const activeRides = snapshot.rides.filter(r => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r.status));
   const onlineDrivers = snapshot.drivers.filter(d => d.onboarding_status === "approved" && d.availability_status === "available" && !d.archived_at);
-  const countryDriverIds = new Set(snapshot.drivers.map(d => d.user_id));
   const activeLocations = snapshot.locations.filter(l => countryDriverIds.has(l.driver_user_id) && Date.now() - new Date(l.recorded_at).getTime() < 120000).length;
   const serviceStats = serviceItems.map(s => ({ ...s, count: snapshot.rides.filter(r => r.service_code === s.code).length, active: snapshot.rides.filter(r => r.service_code === s.code && ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r.status)).length }));
 
