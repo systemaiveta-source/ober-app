@@ -1,28 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
-
-declare global {
-  interface Window { google?: any; __oberGoogleMapsPromise?: Promise<void>; }
-}
+import { loadGoogleMaps } from "@/lib/google-maps";
 
 type Point = { lat: number; lng: number; label?: string };
-const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
-
-function loadGoogleMaps() {
-  if (window.google?.maps) return Promise.resolve();
-  if (window.__oberGoogleMapsPromise) return window.__oberGoogleMapsPromise;
-  window.__oberGoogleMapsPromise = new Promise<void>((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(apiKey || "") + "&libraries=places&language=es&region=NI";
-    script.async = true;
-    script.defer = true;
-    script.onload = () => window.google?.maps ? resolve() : reject(new Error("Google Maps no se inicializó."));
-    script.onerror = () => reject(new Error("No se pudo cargar Google Maps. Revisa la API key y sus restricciones."));
-    document.head.appendChild(script);
-  });
-  return window.__oberGoogleMapsPromise;
-}
-
 export function OberMap({ pickup, destination, className = "" }: { pickup?: Point | null; destination?: Point | null; className?: string }) {
   const element = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
