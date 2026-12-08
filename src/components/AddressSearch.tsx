@@ -209,6 +209,7 @@ export function AddressSearch({
           aria-label={label}
           aria-autocomplete="list"
           aria-expanded={open && results.length > 0}
+          name={marker === "start" ? "ober-pickup-location" : "ober-destination-location"}
           autoComplete="off"
           placeholder={placeholder}
           value={value}

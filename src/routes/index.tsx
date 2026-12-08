@@ -71,7 +71,9 @@ function OberHome() {
   const [destination, setDestination] = useState("");
   const [pickupCoordinates, setPickupCoordinates] = useState<SelectedLocation | null>(null);
   const [destinationCoordinates, setDestinationCoordinates] = useState<SelectedLocation | null>(null);
-  const [locationBias, setLocationBias] = useState<{ latitude: number; longitude: number } | null>(null);
+  // Separate search biases keep pickup and destination inputs independent.
+  const [pickupSearchBias, setPickupSearchBias] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [destinationSearchBias, setDestinationSearchBias] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locatingPickup, setLocatingPickup] = useState(false);
   const [notice, setNotice] = useState("");
   const [session, setSession] = useState<OberSession | null>(null);
@@ -163,7 +165,7 @@ function OberHome() {
     navigator.geolocation.getCurrentPosition(async (position) => {
       const latitude = position.coords.latitude;
       const longitude = position.coords.longitude;
-      setLocationBias({ latitude, longitude });
+      setPickupSearchBias({ latitude, longitude });
       try {
         const url = new URL("https://photon.komoot.io/reverse");
         url.searchParams.set("lat", String(latitude));
@@ -329,6 +331,15 @@ function OberHome() {
   useEffect(() => {
     if (!session || !pickupCoordinates || !destinationCoordinates || !countryCode || !currencyCode || marketLoading) {
       setQuoteLoading(false);
+      return;
+    }
+    const samePoint =
+      Math.abs(pickupCoordinates.latitude - destinationCoordinates.latitude) < 0.00001 &&
+      Math.abs(pickupCoordinates.longitude - destinationCoordinates.longitude) < 0.00001;
+    if (samePoint) {
+      setQuoteLoading(false);
+      setFareQuote(null);
+      setNotice("La recogida y el destino no pueden ser el mismo lugar. Selecciona dos ubicaciones diferentes.");
       return;
     }
     let active = true;
@@ -692,13 +703,20 @@ function OberHome() {
             </div>
             <div className="location-fields">
               <AddressSearch
+                key="ober-pickup-address"
                 label="Lugar de recogida"
                 placeholder="Escribe dónde te recogemos"
                 value={pickup}
                 marker="start"
                 onChange={(value) => { setPickup(value); setPickupCoordinates(null); setFareQuote(null); }}
-                onSelect={(location) => { setPickupCoordinates(location); setLocationBias({ latitude: location.latitude, longitude: location.longitude }); void detectMarketFromCoordinates(location.latitude, location.longitude); setFareQuote(null); }}
-                locationBias={locationBias}
+                onSelect={(location) => {
+                  setPickup(location.label);
+                  setPickupCoordinates(location);
+                  setPickupSearchBias({ latitude: location.latitude, longitude: location.longitude });
+                  void detectMarketFromCoordinates(location.latitude, location.longitude);
+                  setFareQuote(null);
+                }}
+                locationBias={pickupSearchBias}
                 countryName={marketCatalog.countries.find((country) => country.code === countryCode)?.name || "Nicaragua"}
                 countryCode={countryCode || "NI"}
                 municipalityOptions={marketCatalog.cities.filter((city) => city.country_code === (countryCode || "NI")).map((city) => city.name)}
@@ -706,13 +724,19 @@ function OberHome() {
                 locating={locatingPickup}></AddressSearch>
               <span className="location-connector"></span>
               <AddressSearch
+                key="ober-destination-address"
                 label="Destino"
                 placeholder="Escribe el nombre del lugar o destino"
                 value={destination}
                 marker="end"
                 onChange={(value) => { setDestination(value); setDestinationCoordinates(null); setFareQuote(null); }}
-                onSelect={(location) => { setDestinationCoordinates(location); setFareQuote(null); }}
-                locationBias={locationBias}
+                onSelect={(location) => {
+                  setDestination(location.label);
+                  setDestinationCoordinates(location);
+                  setDestinationSearchBias({ latitude: location.latitude, longitude: location.longitude });
+                  setFareQuote(null);
+                }}
+                locationBias={destinationSearchBias || (pickupCoordinates ? { latitude: pickupCoordinates.latitude, longitude: pickupCoordinates.longitude } : null)}
                 countryName={marketCatalog.countries.find((country) => country.code === countryCode)?.name || "Nicaragua"}
                 countryCode={countryCode || "NI"}
                 municipalityOptions={marketCatalog.cities.filter((city) => city.country_code === (countryCode || "NI")).map((city) => city.name)}></AddressSearch>
