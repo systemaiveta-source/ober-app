@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
+import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -48,6 +49,8 @@ function OberHome() {
   const [service, setService] = useState<Service>("taxi");
   const [pickup, setPickup] = useState("");
   const [destination, setDestination] = useState("");
+  const [pickupCoordinates, setPickupCoordinates] = useState<SelectedLocation | null>(null);
+  const [destinationCoordinates, setDestinationCoordinates] = useState<SelectedLocation | null>(null);
   const [notice, setNotice] = useState("");
 
   const selected = serviceItems.find((item) => item.id === service)!;
@@ -79,12 +82,27 @@ function OberHome() {
               </button>)}
             </div>
             <div className="location-fields">
-              <label><span className="location-marker start-marker"/><input aria-label="Pickup location" placeholder="Pickup location" value={pickup} onChange={(event) => setPickup(event.target.value)}/></label>
+              <AddressSearch
+                label="Pickup location"
+                placeholder="Pickup location"
+                value={pickup}
+                marker="start"
+                onChange={(value) => { setPickup(value); setPickupCoordinates(null); }}
+                onSelect={setPickupCoordinates}
+              />
               <span className="location-connector"/>
-              <label><span className="location-marker end-marker"/><input aria-label="Destination" placeholder="Where are you going?" value={destination} onChange={(event) => setDestination(event.target.value)}/></label>
+              <AddressSearch
+                label="Destination"
+                placeholder="Where are you going?"
+                value={destination}
+                marker="end"
+                onChange={(value) => { setDestination(value); setDestinationCoordinates(null); }}
+                onSelect={setDestinationCoordinates}
+              />
             </div>
-            <button className="main-cta" onClick={() => setNotice("The booking flow will activate when maps, authentication and dispatch are connected. This preview does not create a real trip.")}>Continue with {selected.name}<Icon name="arrow" size={18}/></button>
+            <button className="main-cta" onClick={() => setNotice("Select a pickup and destination from the address suggestions to prepare a route. Secure booking and driver dispatch are still being connected.")}>Continue with {selected.name}<Icon name="arrow" size={18}/></button>
             <div className="panel-foot"><Icon name="shield" size={14}/> Upfront clarity. Verified partners. Support that stays with you.</div>
+            {(pickupCoordinates || destinationCoordinates) && <p className="inline-notice">{pickupCoordinates ? "Pickup selected" : "Choose pickup"} · {destinationCoordinates ? "Destination selected" : "Choose destination"}</p> }
             {notice && <p className="inline-notice" role="status">{notice}</p>}
           </div>}
 
