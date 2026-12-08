@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, type OberSession } from "../lib/auth";
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
@@ -52,6 +53,56 @@ function OberHome() {
   const [pickupCoordinates, setPickupCoordinates] = useState<SelectedLocation | null>(null);
   const [destinationCoordinates, setDestinationCoordinates] = useState<SelectedLocation | null>(null);
   const [notice, setNotice] = useState("");
+  const [session, setSession] = useState<OberSession | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMessage, setAuthMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getCurrentSession().then((value) => { if (active) setSession(value); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAuthBusy(true);
+    setAuthMessage("");
+    try {
+      if (authMode === "signin") {
+        const next = await signInWithPassword(authEmail, authPassword);
+        setSession(next);
+        setAuthOpen(false);
+        setAuthPassword("");
+      } else {
+        const result = await signUpWithPassword(authEmail, authPassword);
+        if (result.session) {
+          setSession(result.session);
+          setAuthOpen(false);
+          setAuthPassword("");
+        } else {
+          setAuthMessage("Cuenta creada. Si la confirmación por correo está activada en Supabase, revisa tu bandeja antes de iniciar sesión.");
+        }
+      }
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : "No se pudo completar el acceso.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleSignOut() {
+    try {
+      await signOut();
+      setSession(null);
+      setNotice("Sesión cerrada.");
+    } catch {
+      setNotice("No se pudo cerrar la sesión en el servidor. Vuelve a intentarlo.");
+    }
+  }
 
   const selected = serviceItems.find((item) => item.id === service)!;
 
@@ -60,9 +111,24 @@ function OberHome() {
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="OBER home"><span className="wordmark-symbol">O</span><span>OBER<span className="wordmark-dot">.</span></span></a>
         <nav className="desktop-nav"><a href="#services">Services</a><a href="#promise">Why OBER</a><a href="#partner" onClick={() => setView("driver")}>Become a partner</a></nav>
-        <div className="header-actions"><button className="market-button"><Icon name="globe" size={16}/> Global <span className="chevron">⌄</span></button><button className="sign-in" onClick={() => setNotice("Account access will be enabled after the authentication module is connected.")}><Icon name="user" size={16}/> Sign in</button></div>
+        <div className="header-actions"><button className="market-button"><Icon name="globe" size={16}/> Global <span className="chevron">⌄</span></button>{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}/> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}/> Sign in</button>}</div>
       </header>
 
+      {authOpen && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(5,12,20,.72)", display: "grid", placeItems: "center", padding: 20 }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="ober-auth-title" style={{ width: "min(100%, 430px)", background: "#101b27", color: "#f5f7fa", border: "1px solid rgba(255,255,255,.14)", borderRadius: 20, padding: 26, boxShadow: "0 24px 80px rgba(0,0,0,.4)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
+            <div><span className="panel-eyebrow">OBER ACCOUNT</span><h2 id="ober-auth-title" style={{ margin: "8px 0 4px" }}>{authMode === "signin" ? "Welcome back" : "Create your account"}</h2></div>
+            <button type="button" aria-label="Close" onClick={() => setAuthOpen(false)} style={{ background: "transparent", color: "inherit", border: 0, fontSize: 25, cursor: "pointer" }}>×</button>
+          </div>
+          <form onSubmit={submitAuth} style={{ display: "grid", gap: 12, marginTop: 18 }}>
+            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>Email<input type="email" autoComplete="email" required value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }} /></label>
+            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>Password<input type="password" autoComplete={authMode === "signin" ? "current-password" : "new-password"} minLength={6} required value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }} /></label>
+            <button className="main-cta" type="submit" disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "signin" ? "Sign in" : "Create account"}<Icon name="arrow" size={18}/></button>
+          </form>
+          {authMessage && <p role="status" style={{ color: "#f5c66b", fontSize: 13, lineHeight: 1.5 }}>{authMessage}</p>}
+          <p style={{ fontSize: 13, color: "#b9c4d0", marginTop: 18 }}>{authMode === "signin" ? "New to OBER?" : "Already have an account?"} <button type="button" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMessage(""); }} style={{ color: "#8bd3ff", background: "none", border: 0, padding: 0, cursor: "pointer" }}>{authMode === "signin" ? "Create account" : "Sign in"}</button></p>
+        </section>
+      </div>}
       <section className="hero-section">
         <div className="hero-content">
           <div className="overline"><span className="overline-line"/> MOBILITY, WITHOUT LIMITS</div>
