@@ -11,6 +11,7 @@ type Props = {
   onSelect: (location: SelectedLocation) => void; marker: "start" | "end";
   locationBias?: { latitude: number; longitude: number } | null;
   countryName?: string | null;
+  countryCode?: string | null;
   onUseCurrentLocation?: () => void; locating?: boolean;
 };
 
@@ -47,7 +48,7 @@ function uniqueFeatures(features: PhotonFeature[]): PhotonFeature[] {
     return true;
   });
 }
-async function searchLocations(query: string, bias: Props["locationBias"], countryName: string | null | undefined, signal: AbortSignal): Promise<PhotonFeature[]> {
+async function searchLocations(query: string, bias: Props["locationBias"], countryName: string | null | undefined, countryCode: string | null | undefined, signal: AbortSignal): Promise<PhotonFeature[]> {
   const term = countryName && !query.toLocaleLowerCase().includes(countryName.toLocaleLowerCase()) ? query + ", " + countryName : query;
   const photonUrl = new URL("https://photon.komoot.io/api/");
   photonUrl.searchParams.set("q", term); photonUrl.searchParams.set("limit", "20"); photonUrl.searchParams.set("lang", "es");
@@ -59,10 +60,15 @@ async function searchLocations(query: string, bias: Props["locationBias"], count
     fetch(cityUrl, { signal, headers: { Accept: "application/json" } }).then(async (r) => { if (!r.ok) throw new Error("Geocoding " + r.status); const d = await r.json(); return (Array.isArray(d.results) ? d.results : []).map((item: Record<string, any>) => ({ geometry: { coordinates: [Number(item["longitude"]), Number(item["latitude"])] as [number, number] }, properties: { name: item["name"], city: item["name"], state: item["admin1"], country: item["country"] } } as PhotonFeature)); })
   ]);
   const combined = requests.flatMap((result) => result.status === "fulfilled" ? result.value : []);
-  return uniqueFeatures(combined).slice(0, 20);
+  const normalizedCountry = countryName?.trim().toLocaleLowerCase();
+  const inCountry = normalizedCountry ? combined.filter((feature) => {
+    const country = feature.properties?.country?.trim().toLocaleLowerCase();
+    return !country || country === normalizedCountry;
+  }) : combined;
+  return uniqueFeatures(inCountry.length ? inCountry : combined).slice(0, 16);
 }
 
-export function AddressSearch({ label, placeholder, value, onChange, onSelect, marker, locationBias, countryName, onUseCurrentLocation, locating = false }: Props) {
+export function AddressSearch({ label, placeholder, value, onChange, onSelect, marker, locationBias, countryName, countryCode, onUseCurrentLocation, locating = false }: Props) {
   const [results, setResults] = useState<PhotonFeature[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
@@ -78,11 +84,11 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
     }
     const currentRequest = ++requestId.current;
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    const timeout = window.setTimeout(() => controller.abort(), 6500);
     const timer = window.setTimeout(async () => {
-      setLoading(true); setError(""); setResults([]);
+      setLoading(true); setError(""); setOpen(true);
       try {
-        const features = await searchLocations(query, locationBias, countryName, controller.signal);
+        const features = await searchLocations(query, locationBias, countryName, countryCode, controller.signal);
         if (currentRequest === requestId.current) {
           setResults(features); setOpen(true);
           if (!features.length) setError("No encontramos lugares para esa búsqueda. Prueba agregando departamento o país.");
@@ -100,7 +106,7 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
       }
     }, 250);
     return () => { window.clearTimeout(timer); window.clearTimeout(timeout); controller.abort(); };
-  }, [value, countryName, locationBias?.latitude, locationBias?.longitude]);
+  }, [value, countryName, countryCode, locationBias?.latitude, locationBias?.longitude]);
 
   return (
     <div className="address-search">
