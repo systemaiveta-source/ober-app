@@ -298,6 +298,12 @@ export async function loadAdminFareRates(session: OberSession): Promise<AdminFar
   }));
 }
 
+export async function createAdminFareRate(session: OberSession, rate: Omit<AdminFareRate, "id">): Promise<AdminFareRate> {
+  const result = await invoke<{ rate?: AdminFareRate }>("manage-fare-rates", session, rate as unknown as Record<string, unknown>);
+  if (!result.rate) throw new Error("El servidor no devolvió la nueva tarifa.");
+  return result.rate;
+}
+
 export async function saveAdminFareRate(session: OberSession, rate: AdminFareRate): Promise<AdminFareRate> {
   const result = await invoke<{ rate?: AdminFareRate }>("manage-fare-rates", session, rate as unknown as Record<string, unknown>);
   if (!result.rate) throw new Error("El servidor no devolvió la tarifa actualizada.");
