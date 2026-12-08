@@ -150,6 +150,19 @@ function OberApp() {
     else if (authMode === "signup" && !result.data.session) setNotice("Revisa tu correo para confirmar la cuenta y después inicia sesión.");
   }
 
+  async function signInWithGoogle() {
+    if (!supabase) return;
+    setBusy(true); setAuthError(""); setNotice("");
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin + "/",
+        queryParams: { prompt: "select_account" },
+      },
+    });
+    if (error) { setAuthError(error.message); setBusy(false); }
+  }
+
   async function signOut() { await supabase?.auth.signOut(); setSession(null); setProfile(null); }
 
   async function enableNotifications() {
@@ -221,7 +234,7 @@ function OberApp() {
 
   if (!isSupabaseConfigured) return <SetupScreen />;
   if (loading) return <div className="ober-loading"><div className="ober-spinner"/>Cargando Ober…</div>;
-  if (!session) return <AuthScreen {...{ authMode,setAuthMode,email,setEmail,password,setPassword,fullName,setFullName,phone,setPhone,authenticate,busy,authError,notice }} />;
+  if (!session) return <AuthScreen {...{ authMode,setAuthMode,email,setEmail,password,setPassword,fullName,setFullName,phone,setPhone,authenticate,signInWithGoogle,busy,authError,notice }} />;
   if (!profile) return <div className="ober-loading"><div className="ober-spinner"/>Preparando tu perfil… {authError && <p>{authError}</p>}</div>;
 
   return <main className="ober-console">
@@ -290,6 +303,8 @@ function ServiceList({items,isDriver,isAdmin,onAction,busy}:{items:Service[];isD
 function AuthScreen(props:any) {
   return <main className="ober-auth-shell"><section className="ober-auth-art"><span className="ober-brand-mark">O</span><span className="ober-kicker">MOVE THE CITY</span><h1>La ciudad<br/>se mueve contigo.</h1><p>Tu próximo viaje, entrega o envío empieza aquí.</p><div className="ober-auth-art-footer"><CarFront/><Bike/><PackageCheck/><span>Ober · MOVILIDAD EN TIEMPO REAL</span></div></section><section className="ober-auth-panel"><div className="ober-auth-form-wrap"><span className="ober-kicker">BIENVENIDO A Ober</span><h2>{props.authMode === "login" ? "Inicia sesión" : "Crea tu cuenta"}</h2><p>Accede a tus servicios y mantente en movimiento.</p>{props.notice && <div className="ober-notice">{props.notice}</div>}{props.authError && <div className="ober-error">{props.authError}</div>}<form onSubmit={props.authenticate}>
     {props.authMode === "signup" && <><label>Nombre completo<input value={props.fullName} onChange={(e)=>props.setFullName(e.target.value)} required/></label><label>Teléfono<input value={props.phone} onChange={(e)=>props.setPhone(e.target.value)} placeholder="+505" /></label></>}
+    <button type="button" className="ober-google-button" onClick={props.signInWithGoogle} disabled={props.busy}><span className="ober-google-mark">G</span> Continuar con Google</button>
+    <div className="ober-auth-divider"><span>o continúa con tu correo</span></div>
     <label>Correo electrónico<input type="email" value={props.email} onChange={(e)=>props.setEmail(e.target.value)} required autoComplete="email"/></label><label>Contraseña<input type="password" value={props.password} onChange={(e)=>props.setPassword(e.target.value)} minLength={8} required autoComplete={props.authMode === "login" ? "current-password" : "new-password"}/></label><button className="ober-primary full" disabled={props.busy}>{props.busy ? "Un momento…" : props.authMode === "login" ? "Entrar a Ober" : "Crear cuenta"} <ArrowRight size={17}/></button></form><button className="ober-auth-switch" onClick={()=>{props.setAuthMode(props.authMode === "login" ? "signup" : "login");}}> {props.authMode === "login" ? "¿No tienes cuenta? Regístrate" : "¿Ya tienes cuenta? Inicia sesión"}</button><small>Al continuar aceptas los términos y la política de privacidad de Ober.</small></div></section></main>;
 }
 
