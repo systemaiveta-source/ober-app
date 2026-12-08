@@ -8,7 +8,7 @@ import { getPreferredLocale } from "../lib/locale";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -116,6 +116,7 @@ function OberHome() {
   const [driverAvailabilityBusy, setDriverAvailabilityBusy] = useState(false);
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [customerRide, setCustomerRide] = useState<import("../lib/ride").DriverRide | null>(null);
+  const [customerDriverLocation, setCustomerDriverLocation] = useState<{ latitude: number; longitude: number; recorded_at: string } | null>(null);
   const [adminRates, setAdminRates] = useState<AdminFareRate[]>([]);
   const [adminRatesLoading, setAdminRatesLoading] = useState(false);
   const [adminRatesError, setAdminRatesError] = useState("");
@@ -388,23 +389,33 @@ function OberHome() {
       return;
     }
     let active = true;
-    let lastSentAt = 0;
+    let latestPosition: GeolocationPosition | null = null;
+    let sending = false;
     const watchId = navigator.geolocation.watchPosition((position) => {
-      if (!active || Date.now() - lastSentAt < 4000) return;
-      lastSentAt = Date.now();
-      void updateDriverLocation(session, {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-        headingDegrees: position.coords.heading,
-        speedMps: position.coords.speed,
-      }, rideId).catch((error) => {
-        if (active && online) setNotice(error instanceof Error ? error.message : "No se pudo actualizar tu ubicación.");
-      });
+      latestPosition = position;
     }, () => {
       if (active && online) setNotice("Permite el acceso a la ubicación para seguir recibiendo solicitudes cercanas.");
-    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+    }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
+    const locationTimer = window.setInterval(async () => {
+      if (!active || !latestPosition || sending) return;
+      sending = true;
+      const position = latestPosition;
+      try {
+        await updateDriverLocation(session, {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          headingDegrees: position.coords.heading,
+          speedMps: position.coords.speed,
+        }, rideId);
+      } catch (error) {
+        if (active && online) setNotice(error instanceof Error ? error.message : "No se pudo actualizar tu ubicación.");
+      } finally {
+        sending = false;
+      }
+    }, 4000);
     return () => {
       active = false;
+      window.clearInterval(locationTimer);
       navigator.geolocation.clearWatch(watchId);
     };
   }, [activeView, session?.user.id, driverDashboard?.approved, driverDashboard?.profile?.availability_status, driverDashboard?.active_ride?.id]);
@@ -412,21 +423,119 @@ function OberHome() {
   useEffect(() => {
     if (activeView !== "rider" || !session) {
       setCustomerRide(null);
+      setCustomerDriverLocation(null);
       return;
     }
     let active = true;
+    let stopped = false;
+    let socket: WebSocket | null = null;
+    let reconnectTimer: number | undefined;
+    let heartbeatTimer: number | undefined;
+    let ref = 1;
+    let delay = 1000;
     const refresh = async () => {
       try {
         const ride = await loadCustomerActiveRide(session);
         if (active) setCustomerRide(ride);
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "Unable to refresh your ride status.");
+        if (active) setNotice(error instanceof Error ? error.message : "No se pudo actualizar el estado de tu viaje.");
       }
     };
-    refresh();
-    const timer = window.setInterval(refresh, 10000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [activeView, session]);
+    const connect = () => {
+      if (stopped) return;
+      try {
+        const { url, key } = supabaseConfig();
+        const wsUrl = url.replace(/^https:/, "wss:").replace(/^http:/, "ws:") +
+          "/realtime/v1/websocket?apikey=" + encodeURIComponent(key) + "&vsn=1.0.0";
+        socket = new WebSocket(wsUrl);
+        socket.onopen = () => {
+          if (stopped || !socket) return;
+          socket.send(JSON.stringify({
+            topic: "realtime:customer:" + session.user.id,
+            event: "phx_join",
+            join_ref: String(ref),
+            payload: {
+              access_token: session.access_token,
+              config: {
+                broadcast: { ack: false, self: false },
+                presence: { key: session.user.id },
+                postgres_changes: [
+                  { event: "*", schema: "public", table: "ride_requests", filter: "customer_user_id=eq." + session.user.id },
+                  ...(customerRide?.driver_user_id ? [{ event: "*", schema: "public", table: "driver_live_locations", filter: "driver_user_id=eq." + customerRide.driver_user_id }] : [])
+                ]
+              }
+            },
+            ref: String(ref++)
+          }));
+          heartbeatTimer = window.setInterval(() => {
+            if (socket?.readyState === WebSocket.OPEN) {
+              socket.send(JSON.stringify({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(ref++) }));
+            }
+          }, 25000);
+          delay = 1000;
+        };
+        socket.onmessage = (message) => {
+          try {
+            const event = JSON.parse(String(message.data));
+            if (event.event === "postgres_changes" || event.event === "system") {
+              const payload = event.payload?.data;
+              const record = payload?.record ?? payload?.new;
+              if (payload?.table === "driver_live_locations" && record &&
+                  Number.isFinite(Number(record.latitude)) && Number.isFinite(Number(record.longitude))) {
+                setCustomerDriverLocation({
+                  latitude: Number(record.latitude),
+                  longitude: Number(record.longitude),
+                  recorded_at: String(record.recorded_at ?? new Date().toISOString())
+                });
+              } else {
+                void refresh();
+              }
+            }
+            if (event.event === "phx_reply" && event.payload?.status === "error") socket?.close(4000, "Realtime subscription failed");
+            if (event.event === "phx_error" || event.event === "phx_close") socket?.close(4000, "Realtime channel closed");
+          } catch { /* The polling fallback keeps ride status current. */ }
+        };
+        socket.onclose = () => {
+          if (heartbeatTimer !== undefined) window.clearInterval(heartbeatTimer);
+          heartbeatTimer = undefined;
+          if (stopped) return;
+          reconnectTimer = window.setTimeout(connect, delay);
+          delay = Math.min(delay * 2, 15000);
+        };
+        socket.onerror = () => socket?.close();
+      } catch {
+        reconnectTimer = window.setTimeout(connect, delay);
+        delay = Math.min(delay * 2, 15000);
+      }
+    };
+    void refresh();
+    if (customerRide?.driver_user_id) {
+      const { url, key } = supabaseConfig();
+      const query = new URLSearchParams({
+        select: "latitude,longitude,recorded_at",
+        driver_user_id: "eq." + customerRide.driver_user_id,
+        limit: "1"
+      });
+      void fetch(url + "/rest/v1/driver_live_locations?" + query.toString(), {
+        headers: { apikey: key, Authorization: "Bearer " + session.access_token }
+      }).then(async (response) => {
+        if (!response.ok) return;
+        const rows = await response.json() as { latitude: number; longitude: number; recorded_at: string }[];
+        if (active && rows[0]) setCustomerDriverLocation(rows[0]);
+      }).catch(() => undefined);
+    }
+    connect();
+    // Fallback for browsers with suspended or unavailable Realtime sockets.
+    const timer = window.setInterval(() => void refresh(), 3000);
+    return () => {
+      active = false;
+      stopped = true;
+      window.clearInterval(timer);
+      if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
+      if (heartbeatTimer !== undefined) window.clearInterval(heartbeatTimer);
+      socket?.close(1000, "Customer page closed");
+    };
+  }, [activeView, session?.user.id, session?.access_token, customerRide?.driver_user_id]);
 
   async function runDriverAction(rideId: string, action: "accept" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) { setAuthMode("signin"); setAuthOpen(true); return; }
@@ -563,7 +672,7 @@ function OberHome() {
           <p className="hero-lede">Get there, send it, or bring it closer. One thoughtful experience for every journey and every delivery.</p>
           <div className="view-tabs" role="tablist" aria-label="OBER experiences">
             <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setNotice(""); }}><Icon name="user" size={16}></Icon> Ride & send</button>
-            <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}></Icon> Drive</button>
+            <a className="view-tab" href="/chofer" style={{ textDecoration: "none" }}><Icon name="bike" size={16}></Icon> App de choferes</a>
             {adminStatus === "admin" && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Admin</button>}
           </div>
           {adminStatus === "admin" && adminPreview && activeView !== "admin" && <div role="status" aria-label="Modo de prueba de administrador" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "0 0 14px", padding: "10px 14px", borderRadius: 12, background: "rgba(139,211,255,.12)", border: "1px solid rgba(139,211,255,.45)", color: "#dff3ff", fontSize: 13 }}>
@@ -651,7 +760,7 @@ function OberHome() {
                 {customerRide.eta_minutes != null && <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>Llegada estimada al punto de recogida: {customerRide.eta_minutes} min</p>}
                 {(customerRide.driver_details.payment_methods ?? []).length > 0 && <div style={{ marginTop: 10 }}><b>Métodos de pago del chofer</b>{customerRide.driver_details.payment_methods!.map(method=><small key={method.id} style={{ display: "block", color: "#cbd5e1", marginTop: 4 }}>{method.name}{method.account_number ? ` · ${method.account_number}` : ""}</small>)}</div>}
               </div>}
-              <small style={{ color: "#b9c4d0" }}>El estado se actualiza automáticamente cada 10 segundos.</small>
+              <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, OBER vuelve a consultar automáticamente.</small>
               {["requested", "searching"].includes(customerRide.status) && <div style={{ marginTop: 12 }}><button className="sign-in" disabled={driverActionBusy} onClick={async () => {
                 if (!session) return;
                 setDriverActionBusy(true);
@@ -736,14 +845,21 @@ function OberHome() {
                   </select>
                 </label>}
                 {driverDashboard.active_ride ? <article style={{ padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)", margin: "12px 0" }}>
-                  <strong>Active trip · {driverDashboard.active_ride.status.replace("_", " ")}</strong>
-                  <p style={{ margin: "10px 0 4px", fontSize: 13 }}>Pickup: {driverDashboard.active_ride.pickup_label}</p>
-                  <p style={{ margin: "4px 0 12px", fontSize: 13 }}>Destination: {driverDashboard.active_ride.destination_label}</p>
+                  <strong>Viaje activo · {driverDashboard.active_ride.status.replaceAll("_", " ")}</strong>
+                  <p style={{ margin: "10px 0 4px", fontSize: 13 }}>Recogida: {driverDashboard.active_ride.pickup_label}</p>
+                  <p style={{ margin: "4px 0 12px", fontSize: 13 }}>Destino: {driverDashboard.active_ride.destination_label}</p>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    {driverDashboard.active_ride.status === "accepted" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "arrive")}>I arrived</button>}
-                    {driverDashboard.active_ride.status === "driver_arriving" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "start")}>Start trip</button>}
-                    {driverDashboard.active_ride.status === "in_progress" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "complete")}>Complete trip</button>}
-                    {["accepted", "driver_arriving"].includes(driverDashboard.active_ride.status) && <button className="sign-in" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "cancel")}>Cancel</button>}
+                    {["accepted", "driver_arriving", "in_progress"].includes(driverDashboard.active_ride.status) && <button className="main-cta" onClick={() => {
+                      try {
+                        window.open(getGoogleMapsNavigationUrl(driverDashboard.active_ride!), "_blank", "noopener,noreferrer");
+                      } catch (error) {
+                        setNotice(error instanceof Error ? error.message : "No se pudo abrir Google Maps.");
+                      }
+                    }}>↗ {driverDashboard.active_ride.status === "in_progress" ? "Navegar al destino" : "Navegar al punto de recogida"}</button>}
+                    {driverDashboard.active_ride.status === "accepted" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "arrive")}>Llegué al punto</button>}
+                    {driverDashboard.active_ride.status === "driver_arriving" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "start")}>Iniciar viaje</button>}
+                    {driverDashboard.active_ride.status === "in_progress" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "complete")}>Completar viaje</button>}
+                    {["accepted", "driver_arriving"].includes(driverDashboard.active_ride.status) && <button className="sign-in" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "cancel")}>Cancelar</button>}
                   </div>
                 </article> : <div>
                   <strong>Available trips ({driverDashboard.available_rides.length})</strong>
@@ -894,7 +1010,11 @@ function OberHome() {
           </div>}
         </div>
 
-        {activeView !== "admin" && <LiveMap origin={pickupCoordinates} destination={destinationCoordinates}></LiveMap>}
+        {activeView !== "admin" && <LiveMap
+          origin={customerRide ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) } : pickupCoordinates}
+          destination={customerRide ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) } : destinationCoordinates}
+          driver={customerDriverLocation ? { label: "Conductor OBER", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude } : null}
+        ></LiveMap>}
       </section>
 
       <section className="promise-strip" id="promise">
