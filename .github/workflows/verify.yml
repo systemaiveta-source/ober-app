@@ -1,7 +1,7 @@
 name: Verify Ober
 on:
   push:
-    branches: ["main", "feat/ober-mobility-platform"]
+    branches: ["main", "feat/ober-mobility-platform", "fix/auth-recovery-and-platform-checks"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:

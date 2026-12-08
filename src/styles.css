@@ -277,3 +277,15 @@
 .ober-service-tracking p{font-size:12px;margin:10px 0 5px}
 .ober-service-tracking small{display:block;font-size:11px;line-height:1.6}
 .ober-service-tracking .ober-map-wrap{height:260px}
+
+
+/* Ober administrator access and driver verification */
+.ober-admin-users{display:grid;gap:12px;margin:18px 0 30px}
+.ober-admin-help{font-size:12px;line-height:1.6;color:var(--muted-foreground);margin:0 0 5px}
+.ober-admin-user-row{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;align-items:center;gap:12px;padding:15px;background:var(--card);border:1px solid var(--border);border-radius:13px}
+.ober-admin-user-main{display:grid;gap:4px;min-width:0}
+.ober-admin-user-main b{font-size:13px;color:var(--foreground);overflow-wrap:anywhere}
+.ober-admin-user-main small{font-size:10px;color:var(--muted-foreground)}
+.ober-admin-user-row label{display:grid;gap:5px;font-size:10px;color:var(--muted-foreground)}
+.ober-admin-user-row select{width:100%;min-width:0;border:1px solid var(--border);border-radius:8px;background:var(--background);color:var(--foreground);padding:9px;font:inherit;font-size:11px}
+@media(max-width:760px){.ober-admin-user-row{grid-template-columns:1fr 1fr}.ober-admin-user-main{grid-column:1/-1}.ober-admin-user-row>.ober-outline{justify-content:center}}

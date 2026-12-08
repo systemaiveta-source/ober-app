@@ -16,6 +16,7 @@ import { googleGeocode } from "@/lib/maps.functions";
 type Role = "customer" | "driver" | "courier" | "admin" | "dispatcher";
 type ServiceType = "taxi" | "delivery" | "parcel";
 type Profile = { id: string; full_name: string; phone: string | null; role: Role };
+type ManagedUser = Profile & { original_role: Role; driver_verified: boolean; driver_available: boolean; driver_rating: number };
 type Service = {
   id: string; customer_id: string; driver_id: string | null; service_type: ServiceType;
   status: string; pickup_label: string; pickup_lat: number; pickup_lng: number;
@@ -54,7 +55,8 @@ function OberApp() {
   const [session, setSession] = useState<any>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [authMode, setAuthMode] = useState<"login" | "signup" | "reset" | "recovery">("login");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -62,7 +64,8 @@ function OberApp() {
   const [authError, setAuthError] = useState("");
   const [notice, setNotice] = useState("");
   const [services, setServices] = useState<Service[]>([]);
-  const [tab, setTab] = useState<"overview" | "services" | "profile">("overview");
+  const [managedUsers, setManagedUsers] = useState<ManagedUser[]>([]);
+  const [tab, setTab] = useState<"overview" | "services" | "profile" | "users">("overview");
   const [kind, setKind] = useState<ServiceType>("taxi");
   const [pickup, setPickup] = useState("Mi ubicación actual");
   const [destination, setDestination] = useState("");
@@ -138,6 +141,64 @@ function OberApp() {
     if (!error && data) setServices(data as Service[]);
   }, [session, profile]);
 
+  const loadUsers = useCallback(async () => {
+    if (!supabase || profile?.role !== "admin") return;
+    const [profilesResult, driversResult] = await Promise.all([
+      supabase.from("ober_profiles").select("id,full_name,phone,role").order("created_at", { ascending: false }).limit(200),
+      supabase.from("ober_driver_profiles").select("user_id,is_verified,is_available,rating"),
+    ]);
+    if (profilesResult.error || driversResult.error) {
+      setNotice("No se pudo cargar la administración de usuarios. Verifica los permisos del administrador.");
+      return;
+    }
+    const drivers = new Map((driversResult.data ?? []).map((driver) => [driver.user_id, driver]));
+    setManagedUsers((profilesResult.data ?? []).map((item) => {
+      const driver = drivers.get(item.id);
+      return {
+        ...(item as Profile),
+        original_role: item.role as Role,
+        driver_verified: driver?.is_verified ?? false,
+        driver_available: driver?.is_available ?? false,
+        driver_rating: Number(driver?.rating ?? 5),
+      };
+    }));
+  }, [profile?.role]);
+
+  async function saveManagedRole(user: ManagedUser) {
+    if (!supabase || profile?.role !== "admin" || user.role === user.original_role) return;
+    setBusy(true); setNotice("");
+    const { error } = await supabase.from("ober_profiles").update({ role: user.role }).eq("id", user.id);
+    if (!error && (user.role === "driver" || user.role === "courier")) {
+      const { error: driverError } = await supabase.from("ober_driver_profiles")
+        .upsert({ user_id: user.id }, { onConflict: "user_id" });
+      if (driverError) {
+        setNotice("El rol se guardó, pero no se pudo crear el perfil operativo del conductor: " + driverError.message);
+        setBusy(false);
+        await loadUsers();
+        return;
+      }
+    }
+    if (error) setNotice(error.message);
+    else setNotice("Rol actualizado. Los permisos se aplican desde Supabase.");
+    setBusy(false);
+    await loadUsers();
+  }
+
+  async function setDriverVerification(userId: string, verified: boolean) {
+    if (!supabase || profile?.role !== "admin") return;
+    setBusy(true); setNotice("");
+    const { error } = await supabase.from("ober_driver_profiles")
+      .upsert({ user_id: userId, is_verified: verified, is_available: false }, { onConflict: "user_id" });
+    if (error) setNotice(error.message);
+    else setNotice(verified ? "Conductor verificado. Ya puede ponerse disponible." : "Verificación retirada y conductor desconectado.");
+    setBusy(false);
+    await loadUsers();
+  }
+
+  useEffect(() => {
+    if (tab === "users" && profile?.role === "admin") void loadUsers();
+  }, [tab, profile?.role, loadUsers]);
+
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
     let alive = true;
@@ -147,7 +208,12 @@ function OberApp() {
       if (data.session?.user) void loadProfile(data.session.user.id);
       else setLoading(false);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setAuthMode("recovery");
+        setNotice("Crea una contraseña nueva para tu cuenta Ober.");
+        setBusy(false);
+      }
       setSession(nextSession);
       if (nextSession?.user) {
         window.setTimeout(() => void loadProfile(nextSession.user.id), 0);
@@ -193,14 +259,40 @@ function OberApp() {
   const isAdmin = profile?.role === "admin" || profile?.role === "dispatcher";
 
   async function authenticate(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setAuthError("");
-    if (!supabase) return;
-    const result = authMode === "signup"
-      ? await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName, phone } } })
-      : await supabase.auth.signInWithPassword({ email, password });
-    setBusy(false);
-    if (result.error) setAuthError(result.error.message);
-    else if (authMode === "signup" && !result.data.session) setNotice("Revisa tu correo para confirmar la cuenta y después inicia sesión.");
+    event.preventDefault();
+    if (!supabase) { setAuthError("Ober no está conectado con su servicio de cuentas."); return; }
+    setBusy(true); setAuthError(""); setNotice("");
+    try {
+      if (authMode === "reset") {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: window.location.origin + "/",
+        });
+        if (error) throw error;
+        setNotice("Si existe una cuenta con ese correo, recibirás un enlace para restablecer tu contraseña.");
+        setAuthMode("login");
+        return;
+      }
+      if (authMode === "recovery") {
+        if (password.length < 8) throw new Error("La contraseña debe tener al menos 8 caracteres.");
+        if (password !== confirmPassword) throw new Error("Las contraseñas no coinciden.");
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        await supabase.auth.signOut();
+        setPassword(""); setConfirmPassword(""); setAuthMode("login");
+        setNotice("Contraseña actualizada. Ya puedes iniciar sesión con tu nueva contraseña.");
+        return;
+      }
+      const result = authMode === "signup"
+        ? await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim(), phone: phone.trim() }, emailRedirectTo: window.location.origin + "/" } })
+        : await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (result.error) throw result.error;
+      if (authMode === "signup" && !result.data.session) {
+        setNotice("Revisa tu correo para confirmar la cuenta y después inicia sesión.");
+        setAuthMode("login");
+      }
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "No se pudo completar la operación. Intenta nuevamente.");
+    } finally { setBusy(false); }
   }
 
   async function signInWithGoogle() {
@@ -268,13 +360,14 @@ function OberApp() {
     finally { setBusy(false); }
   }
 
-  async function driverAction(service: Service, action: "accept" | "arriving" | "start" | "complete") {
+  async function driverAction(service: Service, action: "accept" | "arriving" | "start" | "complete" | "cancel") {
     if (!supabase || !profile) return;
     setBusy(true); setNotice("");
     const updates: Record<string, any> = {
       accept: { driver_id: profile.id, status: "accepted", accepted_at: new Date().toISOString() },
       arriving: { status: "arriving" }, start: { status: "in_progress", started_at: new Date().toISOString() },
       complete: { status: "completed", completed_at: new Date().toISOString() },
+      cancel: { status: "cancelled", cancelled_at: new Date().toISOString() },
     };
     const { error } = await supabase.from("ober_service_requests").update(updates[action]).eq("id", service.id);
     if (error) setNotice(error.message);
@@ -296,7 +389,7 @@ function OberApp() {
 
   if (!isSupabaseConfigured) return <SetupScreen />;
   if (loading) return <div className="ober-loading"><div className="ober-spinner"/>Cargando Ober…</div>;
-  if (!session) return <AuthScreen {...{ authMode,setAuthMode,email,setEmail,password,setPassword,fullName,setFullName,phone,setPhone,authenticate,signInWithGoogle,busy,authError,notice }} />;
+  if (!session || authMode === "recovery") return <AuthScreen {...{ authMode,setAuthMode,email,setEmail,password,setPassword,confirmPassword,setConfirmPassword,fullName,setFullName,phone,setPhone,authenticate,signInWithGoogle,busy,authError,notice }} />;
   if (!profile) return <div className="ober-loading"><div className="ober-spinner"/>Preparando tu perfil… {authError && <p>{authError}</p>}</div>;
 
   return <main className="ober-console">
@@ -306,10 +399,11 @@ function OberApp() {
       <button className={tab === "overview" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("overview")}><Activity size={18}/> Resumen</button>
       <button className={tab === "services" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("services")}><CarFront size={18}/> {isDriver ? "Solicitudes" : "Mis servicios"}<span>{activeServices.length}</span></button>
       <button className={tab === "profile" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("profile")}><UserRound size={18}/> Mi cuenta</button>
+      {profile.role === "admin" && <button className={tab === "users" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("users")}><ShieldCheck size={18}/> Usuarios y conductores</button>}
       <div className="ober-side-bottom"><div className="ober-user-chip"><span>{(profile.full_name || "O").slice(0,1).toUpperCase()}</span><div><b>{profile.full_name || "Usuario Ober"}</b><small>{profile.role}</small></div></div><button className="ober-side-link" onClick={signOut}><LogOut size={18}/> Cerrar sesión</button></div>
     </aside>
     <section className="ober-main">
-      <header className="ober-topbar"><div><span className="ober-kicker">PLATAFORMA DE MOVILIDAD</span><h1>{tab === "overview" ? "Tu espacio Ober" : tab === "services" ? (isDriver ? "Centro de solicitudes" : "Tus servicios") : "Mi cuenta"}</h1></div><div className="ober-top-actions"><span className="ober-live-indicator"><i/> Sistema conectado</span><button className="ober-notification-button" onClick={enableNotifications} title="Activar notificaciones push"><Bell size={17}/></button><span className="ober-avatar">{(profile.full_name || "O").slice(0,1).toUpperCase()}</span></div></header>
+      <header className="ober-topbar"><div><span className="ober-kicker">PLATAFORMA DE MOVILIDAD</span><h1>{tab === "overview" ? "Tu espacio Ober" : tab === "services" ? (isDriver ? "Centro de solicitudes" : "Tus servicios") : tab === "users" ? "Administración" : "Mi cuenta"}</h1></div><div className="ober-top-actions"><span className="ober-live-indicator"><i/> Sistema conectado</span><button className="ober-notification-button" onClick={enableNotifications} title="Activar notificaciones push"><Bell size={17}/></button><span className="ober-avatar">{(profile.full_name || "O").slice(0,1).toUpperCase()}</span></div></header>
       {notice && <div className="ober-notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={16}/></button></div>}
       {tab === "overview" && <>
         <div className="ober-welcome"><div><span className="ober-kicker">HOLA, {((profile.full_name || "USUARIO").split(" ")[0] ?? "").toUpperCase()}</span><h2>¿Qué hacemos por ti hoy?</h2><p>Solicita un viaje, envía un paquete o gestiona tus servicios desde un solo lugar.</p></div><div className="ober-welcome-icon"><Compass size={42}/></div></div>
@@ -338,6 +432,18 @@ function OberApp() {
         <ServiceList items={services.slice(0,4)} isDriver={!!isDriver} isAdmin={!!isAdmin} onAction={driverAction} busy={busy}/>
       </>}
       {tab === "services" && <><div className="ober-section-title"><div><span className="ober-kicker">ACTUALIZACIÓN EN VIVO</span><h3>{isAdmin ? "Todas las operaciones" : isDriver ? "Solicitudes disponibles y asignadas" : "Historial de servicios"}</h3></div><button onClick={() => void loadServices()}><RefreshCw size={15}/> Actualizar</button></div><ServiceList items={services} isDriver={!!isDriver} isAdmin={!!isAdmin} onAction={driverAction} busy={busy}/></>}
+      {tab === "users" && profile.role === "admin" && <section className="ober-admin-users">
+        <div className="ober-section-title"><div><span className="ober-kicker">CONTROL DE ACCESO</span><h3>Usuarios y conductores</h3></div><button onClick={() => void loadUsers()}><RefreshCw size={15}/> Actualizar</button></div>
+        <p className="ober-admin-help">Asigna roles desde la cuenta administrativa. La verificación de conductores se controla en la base de datos y no puede aprobarla el propio conductor.</p>
+        {managedUsers.length === 0 ? <div className="ober-empty"><UserRound size={28}/><b>No hay usuarios para mostrar</b><p>Los perfiles registrados aparecerán aquí.</p></div> : managedUsers.map((user) => <article className="ober-admin-user-row" key={user.id}>
+          <div className="ober-admin-user-main"><b>{user.full_name || "Usuario Ober"}</b><small>{user.phone || "Sin teléfono"} · {user.id.slice(0,8)}</small>{(user.role === "driver" || user.role === "courier") && <small>{user.driver_verified ? "Conductor verificado" : "Pendiente de verificación"} · {user.driver_available ? "Disponible" : "Desconectado"}</small>}</div>
+          <label>Rol<select value={user.role} disabled={busy || user.id === profile.id} onChange={(event) => setManagedUsers((old) => old.map((item) => item.id === user.id ? { ...item, role: event.target.value as Role } : item))}>
+            <option value="customer">Cliente</option><option value="driver">Conductor</option><option value="courier">Repartidor</option><option value="dispatcher">Despachador</option><option value="admin">Administrador</option>
+          </select></label>
+          {user.role !== user.original_role && user.id !== profile.id && <button className="ober-outline" disabled={busy} onClick={() => void saveManagedRole(user)}>Guardar rol</button>}
+          {(user.role === "driver" || user.role === "courier") && <button className="ober-outline" disabled={busy || user.role !== user.original_role} onClick={() => void setDriverVerification(user.id, !user.driver_verified)}>{user.driver_verified ? "Retirar verificación" : "Aprobar conductor"}</button>}
+        </article>)}
+      </section>}
       {tab === "profile" && <div className="ober-profile-card"><div className="ober-profile-avatar">{(profile.full_name || "O").slice(0,1).toUpperCase()}</div><h2>{profile.full_name || "Usuario Ober"}</h2><p>{session.user.email}</p><div className="ober-profile-details"><span>Rol</span><b>{profile.role}</b><span>Teléfono</span><b>{profile.phone || "No agregado"}</b><span>Identificador</span><b>{profile.id.slice(0,8)}…</b></div><button className="ober-outline" onClick={signOut}><LogOut size={16}/> Cerrar sesión</button></div>}
     </section>
   </main>;
@@ -347,7 +453,7 @@ function Stat({ icon, label, value, detail }: {icon:React.ReactNode;label:string
   return <article className="ober-stat"><span>{icon}</span><small>{label}</small><strong>{value}</strong><em>{detail}</em></article>;
 }
 
-function ServiceList({items,isDriver,isAdmin,onAction,busy}:{items:Service[];isDriver:boolean;isAdmin:boolean;onAction:(s:Service,a:"accept"|"arriving"|"start"|"complete")=>void;busy:boolean}) {
+function ServiceList({items,isDriver,isAdmin,onAction,busy}:{items:Service[];isDriver:boolean;isAdmin:boolean;onAction:(s:Service,a:"accept"|"arriving"|"start"|"complete"|"cancel")=>void;busy:boolean}) {
   if (!items.length) return <div className="ober-empty"><PackageCheck size={30}/><b>Aún no hay servicios</b><p>Cuando se creen solicitudes, aparecerán aquí.</p></div>;
   return <div className="ober-service-list">{items.map((service) => <article className="ober-service-card" key={service.id}><div className="ober-service-row">
     <span className={"ober-service-icon " + service.service_type}>{service.service_type === "taxi" ? <CarFront/> : service.service_type === "delivery" ? <Bike/> : <Package/>}</span>
@@ -358,16 +464,25 @@ function ServiceList({items,isDriver,isAdmin,onAction,busy}:{items:Service[];isD
       {isDriver && service.status === "arriving" && <button disabled={busy} onClick={()=>onAction(service,"start")}>Iniciar</button>}
       {isDriver && service.status === "in_progress" && <button disabled={busy} onClick={()=>onAction(service,"complete")}>Completar</button>}
       {isAdmin && <small>Cliente: {service.customer_id.slice(0,8)}</small>}
+      {!isDriver && !isAdmin && service.status === "requested" && <button disabled={busy} onClick={()=>onAction(service,"cancel")}>Cancelar solicitud</button>}
     </div>
   </div><ServiceTrackingMap service={service}/></article>)}</div>;
 }
 
 function AuthScreen(props:any) {
-  return <main className="ober-auth-shell"><section className="ober-auth-art"><span className="ober-brand-mark">O</span><span className="ober-kicker">MOVE THE CITY</span><h1>La ciudad<br/>se mueve contigo.</h1><p>Tu próximo viaje, entrega o envío empieza aquí.</p><div className="ober-auth-art-footer"><CarFront/><Bike/><PackageCheck/><span>Ober · MOVILIDAD EN TIEMPO REAL</span></div></section><section className="ober-auth-panel"><div className="ober-auth-form-wrap"><span className="ober-kicker">BIENVENIDO A Ober</span><h2>{props.authMode === "login" ? "Inicia sesión" : "Crea tu cuenta"}</h2><p>Accede a tus servicios y mantente en movimiento.</p>{props.notice && <div className="ober-notice">{props.notice}</div>}{props.authError && <div className="ober-error">{props.authError}</div>}<form onSubmit={props.authenticate}>
-    {props.authMode === "signup" && <><label>Nombre completo<input value={props.fullName} onChange={(e)=>props.setFullName(e.target.value)} required/></label><label>Teléfono<input value={props.phone} onChange={(e)=>props.setPhone(e.target.value)} placeholder="+505" /></label></>}
-    <button type="button" className="ober-google-button" onClick={props.signInWithGoogle} disabled={props.busy}><span className="ober-google-mark">G</span> Continuar con Google</button>
-    <div className="ober-auth-divider"><span>o continúa con tu correo</span></div>
-    <label>Correo electrónico<input type="email" value={props.email} onChange={(e)=>props.setEmail(e.target.value)} required autoComplete="email"/></label><label>Contraseña<input type="password" value={props.password} onChange={(e)=>props.setPassword(e.target.value)} minLength={8} required autoComplete={props.authMode === "login" ? "current-password" : "new-password"}/></label><button className="ober-primary full" disabled={props.busy}>{props.busy ? "Un momento…" : props.authMode === "login" ? "Entrar a Ober" : "Crear cuenta"} <ArrowRight size={17}/></button></form><button className="ober-auth-switch" onClick={()=>{props.setAuthMode(props.authMode === "login" ? "signup" : "login");}}> {props.authMode === "login" ? "¿No tienes cuenta? Regístrate" : "¿Ya tienes cuenta? Inicia sesión"}</button><small>Al continuar aceptas los términos y la política de privacidad de Ober.</small></div></section></main>;
+  const recovery = props.authMode === "recovery";
+  const reset = props.authMode === "reset";
+  const signup = props.authMode === "signup";
+  return <main className="ober-auth-shell"><section className="ober-auth-art"><span className="ober-brand-mark">O</span><span className="ober-kicker">MOVE THE CITY</span><h1>La ciudad<br/>se mueve contigo.</h1><p>Tu próximo viaje, entrega o envío empieza aquí.</p><div className="ober-auth-art-footer"><CarFront/><Bike/><PackageCheck/><span>Ober · MOVILIDAD EN TIEMPO REAL</span></div></section><section className="ober-auth-panel"><div className="ober-auth-form-wrap"><span className="ober-kicker">BIENVENIDO A Ober</span><h2>{recovery ? "Nueva contraseña" : reset ? "Recupera tu cuenta" : signup ? "Crea tu cuenta" : "Inicia sesión"}</h2><p>{recovery ? "Elige una contraseña segura para volver a entrar." : reset ? "Te enviaremos un enlace seguro a tu correo." : "Accede a tus servicios y mantente en movimiento."}</p>{props.notice && <div className="ober-notice" role="status">{props.notice}</div>}{props.authError && <div className="ober-error" role="alert">{props.authError}</div>}<form onSubmit={props.authenticate}>
+    {signup && <><label>Nombre completo<input value={props.fullName} onChange={(e)=>props.setFullName(e.target.value)} required autoComplete="name"/></label><label>Teléfono<input value={props.phone} onChange={(e)=>props.setPhone(e.target.value)} placeholder="+505" autoComplete="tel"/></label></>}
+    {!reset && !recovery && <><button type="button" className="ober-google-button" onClick={props.signInWithGoogle} disabled={props.busy}><span className="ober-google-mark">G</span> Continuar con Google</button><div className="ober-auth-divider"><span>o continúa con tu correo</span></div></>}
+    {!recovery && <label>Correo electrónico<input type="email" value={props.email} onChange={(e)=>props.setEmail(e.target.value)} required autoComplete="email"/></label>}
+    {!reset && <label>{recovery ? "Nueva contraseña" : "Contraseña"}<input type="password" value={props.password} onChange={(e)=>props.setPassword(e.target.value)} minLength={8} required autoComplete={recovery || signup ? "new-password" : "current-password"}/></label>}
+    {recovery && <label>Confirmar contraseña<input type="password" value={props.confirmPassword} onChange={(e)=>props.setConfirmPassword(e.target.value)} minLength={8} required autoComplete="new-password"/></label>}
+    <button className="ober-primary full" disabled={props.busy}>{props.busy ? "Un momento…" : recovery ? "Guardar contraseña" : reset ? "Enviar enlace seguro" : signup ? "Crear cuenta" : "Entrar a Ober"} <ArrowRight size={17}/></button></form>
+    {props.authMode === "login" && <button className="ober-auth-switch" onClick={()=>props.setAuthMode("reset")}>¿Olvidaste tu contraseña?</button>}
+    {(reset || recovery) ? <button className="ober-auth-switch" onClick={()=>{props.setAuthMode("login");props.setPassword("");props.setConfirmPassword("");}}>Volver a iniciar sesión</button> : <button className="ober-auth-switch" onClick={()=>{props.setAuthMode(signup ? "login" : "signup");props.setPassword("");}}> {signup ? "¿Ya tienes cuenta? Inicia sesión" : "¿No tienes cuenta? Regístrate"}</button>}
+    <small>Al continuar aceptas los términos y la política de privacidad de Ober.</small></div></section></main>;
 }
 
 function SetupScreen() {
