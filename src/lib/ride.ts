@@ -105,3 +105,21 @@ export async function loadMarketCatalog(): Promise<MarketCatalog> {
   ]);
   return { countries, cities, currencies };
 }
+
+
+export async function loadCustomerActiveRide(session: OberSession): Promise<DriverRide | null> {
+  const { url, key } = supabaseConfig();
+  const query = new URLSearchParams({
+    select: "id,status,service_code,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at",
+    customer_user_id: "eq." + session.user.id,
+    status: "in.(requested,searching,accepted,driver_arriving,in_progress)",
+    order: "requested_at.desc",
+    limit: "1",
+  });
+  const response = await fetch(`${url}/rest/v1/ride_requests?${query.toString()}`, {
+    headers: { apikey: key, Authorization: `Bearer ${session.access_token}` },
+  });
+  if (!response.ok) throw new Error("No se pudo consultar el estado de tu viaje.");
+  const rides = await response.json() as DriverRide[];
+  return rides[0] ?? null;
+}
