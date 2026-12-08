@@ -165,9 +165,78 @@ function DriverAppPage() {
     };
     setDashboardLoading(true);
     refresh().finally(() => { if (active) setDashboardLoading(false); });
-    const timer = window.setInterval(refresh, 10000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [session?.user.id]);
+    // Supabase Realtime keeps assigned rides, approvals and fleet changes synchronized.
+    const { url, key } = supabaseConfig();
+    const socketUrl = url.replace(/^https:/, "wss:").replace(/^http:/, "ws:") +
+      "/realtime/v1/websocket?apikey=" + encodeURIComponent(key) + "&vsn=1.0.0";
+    let socket: WebSocket | null = null;
+    let reconnectTimer: number | undefined;
+    let heartbeatTimer: number | undefined;
+    let reconnectDelay = 1000;
+    let stopped = false;
+    let heartbeatRef = 1;
+    const connect = () => {
+      if (stopped) return;
+      try {
+        socket = new WebSocket(socketUrl);
+        socket.onopen = () => {
+          if (!socket || socket.readyState !== WebSocket.OPEN) return;
+          reconnectDelay = 1000;
+          socket.send(JSON.stringify({
+            topic: "realtime:driver:" + session.user.id,
+            event: "phx_join",
+            payload: {
+              access_token: session.access_token,
+              config: {
+                broadcast: { ack: false, self: false },
+                presence: { key: session.user.id },
+                postgres_changes: [
+                  { event: "*", schema: "public", table: "driver_profiles", filter: "user_id=eq." + session.user.id },
+                  { event: "*", schema: "public", table: "driver_vehicles", filter: "driver_user_id=eq." + session.user.id },
+                  { event: "*", schema: "public", table: "ride_requests", filter: "driver_user_id=eq." + session.user.id },
+                  { event: "*", schema: "public", table: "driver_live_locations", filter: "driver_user_id=eq." + session.user.id }
+                ]
+              }
+            },
+            ref: String(heartbeatRef++)
+          }));
+          heartbeatTimer = window.setInterval(() => {
+            if (socket?.readyState === WebSocket.OPEN) {
+              socket.send(JSON.stringify({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(heartbeatRef++) }));
+            }
+          }, 25000);
+        };
+        socket.onmessage = (message) => {
+          try {
+            const event = JSON.parse(String(message.data));
+            if (event.event === "postgres_changes" || event.event === "system") void refresh();
+          } catch { /* Ignore malformed realtime frames and retain the polling fallback. */ }
+        };
+        socket.onclose = () => {
+          if (heartbeatTimer !== undefined) window.clearInterval(heartbeatTimer);
+          heartbeatTimer = undefined;
+          if (stopped) return;
+          reconnectTimer = window.setTimeout(connect, reconnectDelay);
+          reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+        };
+        socket.onerror = () => socket?.close();
+      } catch {
+        reconnectTimer = window.setTimeout(connect, reconnectDelay);
+        reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+      }
+    };
+    connect();
+    // Polling is a resilience fallback for new, unassigned ride offers not visible through row-level RLS.
+    const timer = window.setInterval(refresh, 3000);
+    return () => {
+      active = false;
+      stopped = true;
+      window.clearInterval(timer);
+      if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
+      if (heartbeatTimer !== undefined) window.clearInterval(heartbeatTimer);
+      socket?.close(1000, "Driver page closed");
+    };
+  }, [session?.user.id, session?.access_token]);
 
   useEffect(() => {
     if (!session || !dashboard?.approved || dashboard.profile?.availability_status !== "available") return;
