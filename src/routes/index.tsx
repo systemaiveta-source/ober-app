@@ -3,7 +3,7 @@ import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, typ
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, loadMarketCatalog, requestFareQuote, type FareQuote, type MarketCatalog, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, loadMarketCatalog, loadDriverDashboard, requestFareQuote, transitionRide, type DriverDashboard, type FareQuote, type MarketCatalog, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -71,12 +71,58 @@ function OberHome() {
   const [driverLegalName, setDriverLegalName] = useState("");
   const [driverService, setDriverService] = useState<OberServiceCode>("taxi");
   const [driverApplicationBusy, setDriverApplicationBusy] = useState(false);
+  const [driverDashboard, setDriverDashboard] = useState<DriverDashboard | null>(null);
+  const [driverDashboardBusy, setDriverDashboardBusy] = useState(false);
+  const [driverActionBusy, setDriverActionBusy] = useState(false);
+  const [selectedVehicleId, setSelectedVehicleId] = useState("");
 
   useEffect(() => {
     let active = true;
     getCurrentSession().then((value) => { if (active) setSession(value); }).catch(() => undefined);
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (view !== "driver" || !session) {
+      setDriverDashboard(null);
+      return;
+    }
+    let active = true;
+    const refresh = async () => {
+      try {
+        const dashboard = await loadDriverDashboard(session);
+        if (active) {
+          setDriverDashboard(dashboard);
+          if (!selectedVehicleId) {
+            const usable = dashboard.vehicles.find((vehicle) => vehicle.is_active && vehicle.verification_status === "approved");
+            if (usable) setSelectedVehicleId(usable.id);
+          }
+        }
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message : "Unable to refresh driver dashboard.");
+      }
+    };
+    setDriverDashboardBusy(true);
+    refresh().finally(() => { if (active) setDriverDashboardBusy(false); });
+    const timer = window.setInterval(refresh, 10000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [view, session, selectedVehicleId]);
+
+  async function runDriverAction(rideId: string, action: "accept" | "arrive" | "start" | "complete" | "cancel") {
+    if (!session) { setAuthMode("signin"); setAuthOpen(true); return; }
+    setDriverActionBusy(true);
+    setNotice("");
+    try {
+      await transitionRide({ session, rideId, action, vehicleId: action === "accept" ? selectedVehicleId : null });
+      const refreshed = await loadDriverDashboard(session);
+      setDriverDashboard(refreshed);
+      setNotice("Ride updated: " + refreshed.active_ride?.status);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not update this ride.");
+    } finally {
+      setDriverActionBusy(false);
+    }
+  }
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -264,6 +310,42 @@ function OberHome() {
               finally { setDriverApplicationBusy(false); }
             }}>{driverApplicationBusy ? "Submitting…" : "Apply to drive"}<Icon name="arrow" size={18}/></button>
             {!session && <p className="inline-notice">Sign in is required to apply.</p>}
+            {!session && <p className="inline-notice">Sign in to access your driver workspace.</p>}
+            {session && <section style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgba(255,255,255,.12)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                <div><span className="panel-eyebrow">DRIVER WORKSPACE</span><h3 style={{ margin: "6px 0 12px" }}>Your trips</h3></div>
+                <span className="inline-notice">{driverDashboardBusy ? "Loading…" : "Auto refresh · 10 sec"}</span>
+              </div>
+              {!driverDashboard?.approved && <p className="inline-notice">Your driver profile is not approved yet. OBER must review your application and verify your vehicle before you can receive trips.</p>}
+              {driverDashboard?.approved && <>
+                <p className="inline-notice">Status: {driverDashboard.profile?.availability_status} · Completed trips: {driverDashboard.profile?.completed_trips ?? 0}</p>
+                {driverDashboard.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved").length > 0 && <label style={{ display: "grid", gap: 6, color: "#b9c4d0", fontSize: 12, margin: "12px 0" }}>Vehicle for accepting trips
+                  <select value={selectedVehicleId} onChange={(event) => setSelectedVehicleId(event.target.value)} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
+                    {driverDashboard.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved").map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{[vehicle.make, vehicle.model, vehicle.vehicle_type].filter(Boolean).join(" · ")}</option>)}
+                  </select>
+                </label>}
+                {driverDashboard.active_ride ? <article style={{ padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)", margin: "12px 0" }}>
+                  <strong>Active trip · {driverDashboard.active_ride.status.replace("_", " ")}</strong>
+                  <p style={{ margin: "10px 0 4px", fontSize: 13 }}>Pickup: {driverDashboard.active_ride.pickup_label}</p>
+                  <p style={{ margin: "4px 0 12px", fontSize: 13 }}>Destination: {driverDashboard.active_ride.destination_label}</p>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {driverDashboard.active_ride.status === "accepted" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "arrive")}>I arrived</button>}
+                    {driverDashboard.active_ride.status === "driver_arriving" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "start")}>Start trip</button>}
+                    {driverDashboard.active_ride.status === "in_progress" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "complete")}>Complete trip</button>}
+                    {["accepted", "driver_arriving"].includes(driverDashboard.active_ride.status) && <button className="sign-in" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "cancel")}>Cancel</button>}
+                  </div>
+                </article> : <div>
+                  <strong>Available trips ({driverDashboard.available_rides.length})</strong>
+                  {driverDashboard.available_rides.length === 0 && <p className="inline-notice">No trips available in your approved market and services right now.</p>}
+                  {driverDashboard.available_rides.map((ride) => <article key={ride.id} style={{ padding: 14, borderRadius: 12, background: "#0b1420", border: "1px solid rgba(255,255,255,.1)", marginTop: 10 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><strong>{ride.service_code}</strong><small>{new Date(ride.requested_at).toLocaleTimeString()}</small></div>
+                    <p style={{ fontSize: 13, margin: "8px 0 4px" }}>Pickup: {ride.pickup_label}</p>
+                    <p style={{ fontSize: 13, margin: "4px 0 12px" }}>Destination: {ride.destination_label}</p>
+                    <button className="main-cta" disabled={driverActionBusy || !selectedVehicleId} onClick={() => runDriverAction(ride.id, "accept")}>Accept trip<Icon name="arrow" size={16}/></button>
+                  </article>)}
+                </div>}
+              </>}
+            </section>}
             {notice && <p className="inline-notice" role="status">{notice}</p>}
           </div>}
 
