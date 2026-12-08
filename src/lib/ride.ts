@@ -95,7 +95,7 @@ export type AdminMarketSettings = {
   platform: { settlement_currency_code: string; default_locale: string } | null;
   countries: (MarketCountry & { default_locale: string; is_enabled: boolean })[];
   currencies: MarketCurrency[];
-  markets: { country_code: string; is_enabled: boolean; default_currency_code: string; settlement_currency_code: string; accepted_driver_currency_codes: string[]; default_locale: string }[];
+  markets: { country_code: string; is_enabled: boolean; default_currency_code: string; settlement_currency_code: string; accepted_driver_currency_codes: string[]; default_locale: string; driver_dispatch_radius_km?: number }[];
 };
 
 export async function loadMarketContext(session?: OberSession | null): Promise<MarketContext> {
@@ -235,6 +235,8 @@ export type DriverDashboard = {
   wallet_currency_code?: string;
   can_receive_rides?: boolean;
   wallet_message?: string;
+  driver_dispatch_radius_km?: number;
+  driver_location_recorded_at?: string | null;
 };
 
 export type RideAction = "accept" | "arrive" | "start" | "complete" | "cancel";
@@ -258,6 +260,36 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
     can_receive_rides: Boolean(data.can_receive_rides),
     wallet_message: data.wallet_message,
   };
+}
+
+export async function setDriverAvailability(
+  session: OberSession,
+  available: boolean,
+  location?: { latitude: number; longitude: number; headingDegrees?: number | null; speedMps?: number | null },
+): Promise<void> {
+  await invoke("set-driver-availability", session, {
+    available,
+    ...(location ? {
+      latitude: location.latitude,
+      longitude: location.longitude,
+      heading_degrees: location.headingDegrees ?? null,
+      speed_mps: location.speedMps ?? null,
+    } : {}),
+  });
+}
+
+export async function updateDriverLocation(
+  session: OberSession,
+  location: { latitude: number; longitude: number; headingDegrees?: number | null; speedMps?: number | null },
+  rideId?: string | null,
+): Promise<void> {
+  await invoke("update-driver-location", session, {
+    ride_id: rideId ?? null,
+    latitude: location.latitude,
+    longitude: location.longitude,
+    heading_degrees: location.headingDegrees ?? null,
+    speed_mps: location.speedMps ?? null,
+  });
 }
 
 export async function transitionRide(input: {
