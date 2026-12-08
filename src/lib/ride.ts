@@ -216,6 +216,8 @@ export type DriverProfile = {
   availability_status: string;
   completed_trips: number | null;
   rating: number | null;
+  payout_currency_code?: string | null;
+  accepted_currency_codes?: string[];
 };
 
 export type DriverDashboard = {
