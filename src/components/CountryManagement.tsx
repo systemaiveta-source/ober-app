@@ -66,6 +66,7 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
   const [radius, setRadius] = useState("25");
   const [locale, setLocale] = useState("es");
   const [selectedService, setSelectedService] = useState<ServiceCode>("taxi");
+  const [countryTab, setCountryTab] = useState<"configuration" | "pricing" | "monitoring">("configuration");
   const [fare, setFare] = useState<Record<string, string>>({ base: "70", booking: "0", km: "15", minute: "1", minimum: "100", rounding: "1", surge: "1" });
   const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot);
   const [loading, setLoading] = useState(true);
@@ -195,7 +196,7 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
     </header>
     {error && <div role="alert" style={{ ...card, color: "#fda4af", borderColor: "#7f1d1d" }}>{error}</div>}
     {notice && <div role="status" style={{ ...card, color: "#86efac", borderColor: "#166534" }}>{notice}</div>}
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 300px) minmax(0,1fr)", gap: 14, alignItems: "start" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 14, alignItems: "start" }}>
       <aside style={{ ...card, display: "grid", gap: 10 }}>
         <b>Buscar país</b>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Ej. Nicaragua, Costa Rica…" style={field} />
@@ -211,7 +212,10 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
       </aside>
       <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
         {selectedCountry ? <>
-          <article style={{ ...card, display: "grid", gap: 13 }}>
+          <nav aria-label="Secciones del país" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {([{ id: "configuration", label: "Configuración" }, { id: "pricing", label: "Tarifas por servicio" }, { id: "monitoring", label: "Monitoreo del país" }] as const).map(tab => <button key={tab.id} onClick={() => setCountryTab(tab.id)} style={{ ...secondary, borderColor: countryTab === tab.id ? "#38bdf8" : "#34495e", background: countryTab === tab.id ? "#12314a" : "#17283a" }}>{tab.label}</button>)}
+          </nav>
+          {countryTab === "configuration" && <article style={{ ...card, display: "grid", gap: 13 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
               <div><span style={{ color: "#38bdf8", fontSize: 10, fontWeight: 900, letterSpacing: 1.5 }}>CONFIGURACIÓN DEL MERCADO</span><h2 style={{ margin: "5px 0" }}>{selectedCountry.name}</h2><small style={{ color: "#94a3b8" }}>Código {selectedCode} · Configuración aislada por país</small></div>
               <label style={{ display: "flex", alignItems: "center", gap: 9, fontWeight: 800 }}><input type="checkbox" checked={marketEnabled} onChange={e => setMarketEnabled(e.target.checked)} style={{ width: 20, height: 20, accentColor: "#22c55e" }} /> País habilitado</label>
@@ -226,9 +230,9 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
               {serviceItems.map(s => <button key={s.code} onClick={() => void toggleService(s.code)} style={{ ...secondary, display: "flex", gap: 10, alignItems: "center", textAlign: "left", borderColor: serviceActive(s.code) ? "#22c55e" : "#34495e", background: serviceActive(s.code) ? "#123126" : "#17283a" }}><span style={{ fontSize: 23 }}>{s.icon}</span><span><b>{s.title}</b><small style={{ display: "block", color: "#94a3b8" }}>{serviceActive(s.code) ? "Activado" : "Desactivado"} · {s.subtitle}</small></span></button>)}
             </div></div>
             <div style={{ display: "flex", justifyContent: "flex-end" }}><button style={primary} onClick={() => void saveMarket()} disabled={busy === "market" || loading}>{busy === "market" ? "Guardando…" : "Guardar configuración del país"}</button></div>
-          </article>
+          </article>}
 
-          <article style={{ ...card, display: "grid", gap: 12 }}>
+          {countryTab === "pricing" && <article style={{ ...card, display: "grid", gap: 12 }}>
             <div><span style={{ color: "#38bdf8", fontSize: 10, fontWeight: 900, letterSpacing: 1.5 }}>TARIFAS POR SERVICIO</span><h3 style={{ margin: "5px 0" }}>Configurar precios de {selectedCountry.name}</h3><p style={{ margin: 0, color: "#94a3b8", fontSize: 12 }}>Abre una categoría para administrar exclusivamente sus precios.</p></div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
               {serviceItems.map(s => <button key={s.code} onClick={() => setSelectedService(s.code)} style={{ ...secondary, borderColor: selectedService === s.code ? "#38bdf8" : "#34495e", background: selectedService === s.code ? "#12314a" : "#17283a", display: "grid", gap: 5, justifyItems: "start" }}><span style={{ fontSize: 22 }}>{s.icon}</span><b>{s.title}</b><small style={{ color: serviceActive(s.code) ? "#86efac" : "#94a3b8" }}>{serviceActive(s.code) ? "Servicio habilitado" : "Servicio deshabilitado"}</small></button>)}
@@ -241,9 +245,9 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}><small style={{ color: "#94a3b8" }}>{currentRate ? "Actual: " + money(currentRate.base_fare_minor, currency, exponent) + " base" : "Todavía no hay tarifa para esta categoría."}</small><button style={primary} onClick={() => void saveFare()} disabled={busy === "fare"}>{busy === "fare" ? "Guardando tarifa…" : currentRate ? "Actualizar tarifa" : "Crear tarifa"}</button></div>
             </div>
-          </article>
+          </article>}
 
-          <article style={{ ...card, display: "grid", gap: 12 }}>
+          {countryTab === "monitoring" && <article style={{ ...card, display: "grid", gap: 12 }}>
             <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, alignItems: "center" }}><div><span style={{ color: "#38bdf8", fontSize: 10, fontWeight: 900, letterSpacing: 1.5 }}>MONITOREO DEL PAÍS</span><h3 style={{ margin: "5px 0" }}>Operaciones en {selectedCountry.name}</h3></div><button style={secondary} onClick={() => void loadMonitor(selectedCode)} disabled={monitorLoading}>↻ Actualizar monitoreo</button></div>
             {monitorLoading && <small style={{ color: "#94a3b8" }}>Actualizando indicadores…</small>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(135px,1fr))", gap: 9 }}>
@@ -259,7 +263,7 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
               {serviceStats.map(s => <div key={s.code} style={{ ...card, padding: 12 }}><b>{s.icon} {s.title}</b><div style={{ fontSize: 22, fontWeight: 900, marginTop: 6 }}>{s.count}</div><small style={{ color: "#94a3b8" }}>{s.active} activos</small></div>)}
             </div>
             <div style={{ borderTop: "1px solid #26384b", paddingTop: 10, display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}><small style={{ color: "#94a3b8" }}>Monitoreo separado por país · Última consulta: {updatedAt ? updatedAt.toLocaleTimeString("es-NI") : "—"}</small><span style={{ color: marketEnabled ? "#86efac" : "#fbbf24", fontWeight: 800 }}>{marketEnabled ? "Mercado habilitado" : "Mercado deshabilitado"}</span></div>
-          </article>
+          </article>}
         </> : <div style={card}>{loading ? "Cargando países…" : "Selecciona un país para abrir su tablero independiente."}</div>}
       </div>
     </div>
