@@ -61,6 +61,13 @@ Deno.serve(async (req: Request) => {
         default_locale: String(body.default_locale || "es"), updated_by: user.id, updated_at: new Date().toISOString(),
       }, { onConflict: "country_code" }).select("*").single();
       if (saveError) return json({ error: "Could not save market settings." }, 500);
+      if (Boolean(body.is_enabled)) {
+        await admin.from("driver_profiles").update({
+          payout_currency_code: currency,
+          accepted_currency_codes: accepted,
+          updated_at: new Date().toISOString(),
+        }).eq("country_code", country).is("payout_currency_code", null);
+      }
       return json({ market: data });
     }
     return json({ error: "Unknown settings action." }, 400);
