@@ -436,7 +436,7 @@ function DriverAppPage() {
           {dashboard?.approved && <>
             <div className="driver-stats">
               <article><small>Viajes completados</small><b>{dashboard.profile?.completed_trips ?? 0}</b></article>
-              <article><small>Saldo disponible</small><b>{new Intl.NumberFormat("es-NI", { style: "currency", currency: dashboard.wallet_currency_code || "NIO" }).format((dashboard.wallet_balance_minor || 0) / 100)}</b></article>
+              <article><small>Saldo disponible</small><b>{new Intl.NumberFormat("es-NI", { style: "currency", currency: dashboard.wallet_currency_code || "NIO" }).format((dashboard.wallet_balance_minor || 0) / Math.pow(10, dashboard.wallet_currency_exponent ?? 2))}</b></article>
               <article><small>Vehículos aprobados</small><b>{approvedVehicles.length}</b></article>
             </div>
             <div className="driver-online-card">
