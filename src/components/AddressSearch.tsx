@@ -47,41 +47,17 @@ function uniqueFeatures(features: PhotonFeature[]): PhotonFeature[] {
     return true;
   });
 }
-async function fetchJson(url: URL, signal: AbortSignal): Promise<any> {
-  const response = await fetch(url, { signal, headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error("Geocoder HTTP " + response.status);
-  return response.json();
-}
 async function searchLocations(query: string, bias: Props["locationBias"], countryName: string | null | undefined, signal: AbortSignal): Promise<PhotonFeature[]> {
-  const queries = [query, countryName && !query.toLocaleLowerCase().includes(countryName.toLocaleLowerCase()) ? query + ", " + countryName : query];
-  const collected: PhotonFeature[] = [];
-  for (const term of queries) {
-    const photon = new URL("https://photon.komoot.io/api/");
-    photon.searchParams.set("q", term);
-    photon.searchParams.set("limit", "15");
-    photon.searchParams.set("lang", "es");
-    if (bias) {
-      photon.searchParams.set("lat", String(bias.latitude));
-      photon.searchParams.set("lon", String(bias.longitude));
-    }
-    try {
-      const data = await fetchJson(photon, signal);
-      if (Array.isArray(data.features)) collected.push(...data.features);
-    } catch (error) {
-      if (signal.aborted) throw error;
-    }
-    if (uniqueFeatures(collected).length >= 8) break;
-  }
-  if (uniqueFeatures(collected).length) return uniqueFeatures(collected).slice(0, 12);
-
-  const nominatim = new URL("https://nominatim.openstreetmap.org/search");
-  nominatim.searchParams.set("q", queries[1] ?? queries[0] ?? "");
-  nominatim.searchParams.set("format", "jsonv2");
-  nominatim.searchParams.set("addressdetails", "1");
-  nominatim.searchParams.set("limit", "15");
-  nominatim.searchParams.set("accept-language", "es");
-  const data = await fetchJson(nominatim, signal);
-  return uniqueFeatures(normalizeNominatim(Array.isArray(data) ? data : [])).slice(0, 12);
+  const url = new URL("https://photon.komoot.io/api/");
+  const term = countryName && !query.toLocaleLowerCase().includes(countryName.toLocaleLowerCase()) ? query + ", " + countryName : query;
+  url.searchParams.set("q", term);
+  url.searchParams.set("limit", "20");
+  url.searchParams.set("lang", "es");
+  if (bias) { url.searchParams.set("lat", String(bias.latitude)); url.searchParams.set("lon", String(bias.longitude)); }
+  const response = await fetch(url, { signal, headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("Servicio de mapas no disponible (" + response.status + ").");
+  const data = await response.json();
+  return uniqueFeatures(Array.isArray(data.features) ? data.features : []).slice(0, 20);
 }
 
 export function AddressSearch({ label, placeholder, value, onChange, onSelect, marker, locationBias, countryName, onUseCurrentLocation, locating = false }: Props) {
@@ -94,14 +70,15 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
   useEffect(() => {
     const query = value.trim();
     if (query.length < 2) {
+      requestId.current += 1;
       setResults([]); setLoading(false); setError("");
       return;
     }
     const currentRequest = ++requestId.current;
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 10000);
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
     const timer = window.setTimeout(async () => {
-      setLoading(true); setError("");
+      setLoading(true); setError(""); setResults([]);
       try {
         const features = await searchLocations(query, locationBias, countryName, controller.signal);
         if (currentRequest === requestId.current) {
@@ -114,7 +91,7 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
           setError(cause instanceof Error ? cause.message : "No se pudo completar la búsqueda. Intenta nuevamente.");
         } else if (controller.signal.aborted && currentRequest === requestId.current) {
           setResults([]);
-          setError("La búsqueda tardó demasiado. Comprueba tu conexión e inténtalo otra vez.");
+          setError("No se pudo conectar con el servicio de mapas. Intenta de nuevo en unos segundos.");
         }
       } finally {
         if (currentRequest === requestId.current) setLoading(false);
