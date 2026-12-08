@@ -469,9 +469,9 @@ function OberHome() {
       setDriverDashboard(refreshed);
       setNotice(currentlyAvailable ? "Has quedado desconectado. Ya no recibirás nuevas solicitudes." : "Estás en línea. OBER buscará solicitudes dentro del radio configurado.");
     } catch (error) {
-      const message = error instanceof GeolocationPositionError
-        ? error.code === error.PERMISSION_DENIED ? "Debes permitir el acceso al GPS para conectarte."
-          : "No se pudo obtener tu ubicación. Inténtalo de nuevo."
+      const geoCode = error && typeof error === "object" && "code" in error ? Number((error as { code?: number }).code) : 0;
+      const message = geoCode === 1 ? "Debes permitir el acceso al GPS para conectarte."
+        : geoCode === 2 || geoCode === 3 ? "No se pudo obtener tu ubicación. Inténtalo de nuevo."
         : error instanceof Error ? error.message : "No se pudo cambiar tu disponibilidad.";
       setNotice(message);
     } finally {
