@@ -300,13 +300,14 @@ function OberApp() {
     finally { setBusy(false); }
   }
 
-  async function driverAction(service: Service, action: "accept" | "arriving" | "start" | "complete") {
+  async function driverAction(service: Service, action: "accept" | "arriving" | "start" | "complete" | "cancel") {
     if (!supabase || !profile) return;
     setBusy(true); setNotice("");
     const updates: Record<string, any> = {
       accept: { driver_id: profile.id, status: "accepted", accepted_at: new Date().toISOString() },
       arriving: { status: "arriving" }, start: { status: "in_progress", started_at: new Date().toISOString() },
       complete: { status: "completed", completed_at: new Date().toISOString() },
+      cancel: { status: "cancelled", cancelled_at: new Date().toISOString() },
     };
     const { error } = await supabase.from("ober_service_requests").update(updates[action]).eq("id", service.id);
     if (error) setNotice(error.message);
@@ -379,7 +380,7 @@ function Stat({ icon, label, value, detail }: {icon:React.ReactNode;label:string
   return <article className="ober-stat"><span>{icon}</span><small>{label}</small><strong>{value}</strong><em>{detail}</em></article>;
 }
 
-function ServiceList({items,isDriver,isAdmin,onAction,busy}:{items:Service[];isDriver:boolean;isAdmin:boolean;onAction:(s:Service,a:"accept"|"arriving"|"start"|"complete")=>void;busy:boolean}) {
+function ServiceList({items,isDriver,isAdmin,onAction,busy}:{items:Service[];isDriver:boolean;isAdmin:boolean;onAction:(s:Service,a:"accept"|"arriving"|"start"|"complete"|"cancel")=>void;busy:boolean}) {
   if (!items.length) return <div className="ober-empty"><PackageCheck size={30}/><b>Aún no hay servicios</b><p>Cuando se creen solicitudes, aparecerán aquí.</p></div>;
   return <div className="ober-service-list">{items.map((service) => <article className="ober-service-card" key={service.id}><div className="ober-service-row">
     <span className={"ober-service-icon " + service.service_type}>{service.service_type === "taxi" ? <CarFront/> : service.service_type === "delivery" ? <Bike/> : <Package/>}</span>
@@ -390,6 +391,7 @@ function ServiceList({items,isDriver,isAdmin,onAction,busy}:{items:Service[];isD
       {isDriver && service.status === "arriving" && <button disabled={busy} onClick={()=>onAction(service,"start")}>Iniciar</button>}
       {isDriver && service.status === "in_progress" && <button disabled={busy} onClick={()=>onAction(service,"complete")}>Completar</button>}
       {isAdmin && <small>Cliente: {service.customer_id.slice(0,8)}</small>}
+      {!isDriver && !isAdmin && service.status === "requested" && <button disabled={busy} onClick={()=>onAction(service,"cancel")}>Cancelar solicitud</button>}
     </div>
   </div><ServiceTrackingMap service={service}/></article>)}</div>;
 }
