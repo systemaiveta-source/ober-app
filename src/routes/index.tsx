@@ -68,6 +68,9 @@ function OberHome() {
   const [currencyCode, setCurrencyCode] = useState("");
   const [fareQuote, setFareQuote] = useState<FareQuote | null>(null);
   const [bookingBusy, setBookingBusy] = useState(false);
+  const [driverLegalName, setDriverLegalName] = useState("");
+  const [driverService, setDriverService] = useState<OberServiceCode>("taxi");
+  const [driverApplicationBusy, setDriverApplicationBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -223,7 +226,44 @@ function OberHome() {
             <span className="panel-eyebrow">YOUR ROAD. YOUR RULES.</span><h2>Make every mile count.</h2>
             <p>Join a platform built to help independent drivers work flexibly, see their earnings clearly and grow across more than one service.</p>
             <div className="benefit-rows"><span><Icon name="check" size={16}/> Choose the services you offer</span><span><Icon name="check" size={16}/> Track trips and earnings transparently</span><span><Icon name="check" size={16}/> One profile, multiple vehicle types</span></div>
-            <button className="main-cta" onClick={() => setNotice("Driver registration will open when secure sign-up and document verification are ready.")}>Explore driving with OBER<Icon name="arrow" size={18}/></button>
+            <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
+              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Legal name
+                <input value={driverLegalName} onChange={(event) => setDriverLegalName(event.target.value)} maxLength={120} placeholder="Your full legal name" style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }} />
+              </label>
+              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Operating country
+                <select value={countryCode} onChange={(event) => { setCountryCode(event.target.value); setCityId(""); }} disabled={!marketCatalog.countries.length} style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
+                  {marketCatalog.countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
+                </select>
+              </label>
+              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>City (optional)
+                <select value={cityId} onChange={(event) => setCityId(event.target.value)} style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
+                  <option value="">Country-wide / not selected</option>
+                  {availableCities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}
+                </select>
+              </label>
+              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Service
+                <select value={driverService} onChange={(event) => setDriverService(event.target.value as OberServiceCode)} style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
+                  <option value="taxi">OBER Taxi</option><option value="moto_taxi">OBER Moto</option><option value="delivery">OBER Delivery</option><option value="package">OBER Envíos</option>
+                </select>
+              </label>
+            </div>
+            <button className="main-cta" disabled={driverApplicationBusy || !session || !countryCode || !driverLegalName.trim()} onClick={async () => {
+              if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Sign in to submit a driver application."); return; }
+              setDriverApplicationBusy(true); setNotice("");
+              try {
+                const baseUrl = (import.meta.env.VITE_SUPABASE_URL as string).replace(/\/$/, "");
+                const response = await fetch(baseUrl + "/functions/v1/submit-driver-application", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string, Authorization: "Bearer " + session.access_token },
+                  body: JSON.stringify({ legal_name: driverLegalName, country_code: countryCode, city_id: cityId || null, service_code: driverService }),
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || "Could not submit driver application.");
+                setNotice("Application submitted. Your profile remains inactive until OBER reviews and approves it.");
+              } catch (error) { setNotice(error instanceof Error ? error.message : "Could not submit driver application."); }
+              finally { setDriverApplicationBusy(false); }
+            }}>{driverApplicationBusy ? "Submitting…" : "Apply to drive"}<Icon name="arrow" size={18}/></button>
+            {!session && <p className="inline-notice">Sign in is required to apply.</p>}
             {notice && <p className="inline-notice" role="status">{notice}</p>}
           </div>}
 
