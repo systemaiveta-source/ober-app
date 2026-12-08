@@ -100,16 +100,18 @@ Deno.serve(async (req: Request) => {
     };
 
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const [countryResult, currencyResult, serviceResult] = await Promise.all([
+    const [countryResult, currencyResult, serviceResult, marketResult] = await Promise.all([
       admin.from("countries").select("code,default_currency_code").eq("code", countryCode).eq("is_enabled", true).maybeSingle(),
       admin.from("currencies").select("code,minor_unit").eq("code", currencyCode).eq("is_enabled", true).maybeSingle(),
       admin.from("service_types").select("code").eq("code", serviceCode).eq("is_enabled", true).maybeSingle(),
+      admin.from("market_settings").select("is_enabled,default_currency_code").eq("country_code", countryCode).maybeSingle(),
     ]);
-    if (countryResult.error || currencyResult.error || serviceResult.error) {
-      console.error("Market validation failed", countryResult.error?.message, currencyResult.error?.message, serviceResult.error?.message);
+    if (countryResult.error || currencyResult.error || serviceResult.error || marketResult.error) {
+      console.error("Market validation failed", countryResult.error?.message, currencyResult.error?.message, serviceResult.error?.message, marketResult.error?.message);
       return json({ error: "Unable to validate the selected market." }, 500);
     }
     if (!countryResult.data) return json({ error: "This country is not enabled on OBER." }, 409);
+    if (!marketResult.data?.is_enabled) return json({ error: "OBER has detected your country, but this market is not active yet. Please choose an active market or contact support." }, 409);
     if (!currencyResult.data) return json({ error: "This currency is not enabled on OBER." }, 409);
     if (!serviceResult.data) return json({ error: "This service is not enabled on OBER." }, 409);
 
@@ -125,7 +127,7 @@ Deno.serve(async (req: Request) => {
       if (!city) return json({ error: "The selected city is not enabled for this country." }, 409);
       cityCurrency = city.currency_code;
     }
-    const expectedCurrency = cityCurrency || countryResult.data.default_currency_code;
+    const expectedCurrency = cityCurrency || marketResult.data.default_currency_code || countryResult.data.default_currency_code;
     if (expectedCurrency && expectedCurrency !== currencyCode) {
       return json({ error: "The selected currency does not match this market." }, 400);
     }

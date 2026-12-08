@@ -89,8 +89,15 @@ export async function signInWithPassword(email: string, password: string) {
   return session;
 }
 
-export async function signUpWithPassword(email: string, password: string) {
-  const data = await request("signup", { email: email.trim(), password });
+export async function signUpWithPassword(email: string, password: string, market?: { country_code?: string; preferred_currency_code?: string; locale?: string }) {
+  const data = await request("signup", {
+    email: email.trim(), password,
+    ...(market ? { data: {
+      ...(market.country_code ? { country_code: market.country_code } : {}),
+      ...(market.preferred_currency_code ? { preferred_currency_code: market.preferred_currency_code } : {}),
+      ...(market.locale ? { locale: market.locale } : {}),
+    } } : {}),
+  });
   const session = toSession(data);
   if (session) saveSession(session);
   return { session, user: data.user ?? null };

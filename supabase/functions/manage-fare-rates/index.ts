@@ -77,7 +77,7 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json();
     const id = String(body.id ?? "");
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "A valid fare card is required." }, 400);
+    if (id && !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "A valid fare card is required." }, 400);
     const values = {
       base_fare_minor: safeAmount(body.base_fare_minor, "Base fare"),
       booking_fee_minor: safeAmount(body.booking_fee_minor, "Booking fee"),
@@ -89,6 +89,35 @@ Deno.serve(async (req: Request) => {
     if (values.rounding_increment_minor < 1) return json({ error: "Rounding increment must be greater than zero." }, 400);
     const surge = Number(body.surge_multiplier);
     if (!Number.isFinite(surge) || surge < 1 || surge > 10) return json({ error: "Multiplier must be between 1 and 10." }, 400);
+
+    if (!id) {
+      const countryCode = String(body.country_code || "").toUpperCase();
+      const currencyCode = String(body.currency_code || "").toUpperCase();
+      const serviceCode = String(body.service_code || "");
+      const cityId = body.city_id ? String(body.city_id) : null;
+      if (!/^[A-Z]{2}$/.test(countryCode) || !/^[A-Z]{3}$/.test(currencyCode) || !["taxi", "moto_taxi", "delivery", "package"].includes(serviceCode)) {
+        return json({ error: "Choose a valid country, service and currency." }, 400);
+      }
+      if (!isGlobal) {
+        const countryAllowed = countryScopes.some((r) => r.country_code === countryCode);
+        const cityAllowed = cityScopes.some((r) => r.country_code === countryCode && r.city_id === cityId);
+        if (!countryAllowed && !cityAllowed) return json({ error: "This market is outside your administrator scope." }, 403);
+      }
+      const [{ data: country }, { data: currency }, { data: city }] = await Promise.all([
+        admin.from("countries").select("code").eq("code", countryCode).maybeSingle(),
+        admin.from("currencies").select("code,minor_unit").eq("code", currencyCode).eq("is_enabled", true).maybeSingle(),
+        cityId ? admin.from("cities").select("id,country_code").eq("id", cityId).maybeSingle() : Promise.resolve({ data: null }),
+      ]);
+      if (!country || !currency) return json({ error: "Country or currency is not configured." }, 400);
+      if (cityId && (!city || city.country_code !== countryCode)) return json({ error: "City does not belong to the selected country." }, 400);
+      const { data: created, error: createError } = await admin.from("fare_rate_cards").insert({
+        country_code: countryCode, city_id: cityId, service_code: serviceCode, currency_code: currencyCode,
+        currency_exponent: currency.minor_unit, ...values, surge_multiplier: surge,
+        is_active: Boolean(body.is_active), effective_from: new Date().toISOString(),
+      }).select("*").single();
+      if (createError || !created) return json({ error: createError?.code === "23505" ? "An active fare card already exists for this market, service and currency." : "Could not create fare card." }, 500);
+      return json({ rate: created }, 201);
+    }
 
     let existingQuery = admin.from("fare_rate_cards").select("id,country_code,city_id").eq("id", id);
     existingQuery = applyScope(existingQuery);

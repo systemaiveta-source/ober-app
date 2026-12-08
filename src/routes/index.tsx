@@ -3,18 +3,18 @@ import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, typ
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, loadMarketCatalog, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, type AdminFareRate, type PublicFareCard, type DriverDashboard, type FareQuote, type MarketCatalog, type OberServiceCode, loadPublicFareCards } from "../lib/ride";
+import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, type AdminFareRate, type PublicFareCard, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode, loadPublicFareCards } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
 
 const fareFieldLabels: { key: "base_fare_minor" | "booking_fee_minor" | "per_kilometer_minor" | "per_minute_minor" | "minimum_fare_minor" | "rounding_increment_minor"; label: string }[] = [
-  { key: "base_fare_minor", label: "Base (C$)" },
-  { key: "booking_fee_minor", label: "Cargo por reserva (C$)" },
-  { key: "per_kilometer_minor", label: "Por kilómetro (C$)" },
-  { key: "per_minute_minor", label: "Por minuto (C$)" },
-  { key: "minimum_fare_minor", label: "Mínimo del viaje (C$)" },
-  { key: "rounding_increment_minor", label: "Redondeo (C$)" },
+  { key: "base_fare_minor", label: "Base" },
+  { key: "booking_fee_minor", label: "Cargo por reserva" },
+  { key: "per_kilometer_minor", label: "Por kilómetro" },
+  { key: "per_minute_minor", label: "Por minuto" },
+  { key: "minimum_fare_minor", label: "Mínimo del viaje" },
+  { key: "rounding_increment_minor", label: "Redondeo" },
 ];
 
 const serviceItems: { id: Service; name: string; subtitle: string; icon: string; badge: string }[] = [
@@ -76,9 +76,26 @@ function OberHome() {
   const [authMessage, setAuthMessage] = useState("");
   const [marketCatalog, setMarketCatalog] = useState<MarketCatalog>({ countries: [], cities: [], currencies: [] });
   const [marketLoading, setMarketLoading] = useState(true);
+  const [marketContext, setMarketContext] = useState<MarketContext | null>(null);
   const [countryCode, setCountryCode] = useState("");
   const [cityId, setCityId] = useState("");
   const [currencyCode, setCurrencyCode] = useState("");
+  const [locale, setLocale] = useState("es");
+  const [adminMarketSettings, setAdminMarketSettings] = useState<AdminMarketSettings | null>(null);
+  const [adminPlatformCurrency, setAdminPlatformCurrency] = useState("NIO");
+  const [adminMarketCountry, setAdminMarketCountry] = useState("NI");
+  const [adminMarketCurrency, setAdminMarketCurrency] = useState("NIO");
+  const [adminMarketSettlement, setAdminMarketSettlement] = useState("NIO");
+  const [adminDriverCurrencies, setAdminDriverCurrencies] = useState<string[]>(["NIO"]);
+  const [adminMarketEnabled, setAdminMarketEnabled] = useState(true);
+  const [adminSettingsBusy, setAdminSettingsBusy] = useState(false);
+  const [newRateCountry, setNewRateCountry] = useState("NI");
+  const [newRateService, setNewRateService] = useState<OberServiceCode>("taxi");
+  const [newRateCurrency, setNewRateCurrency] = useState("NIO");
+  const [newRateBase, setNewRateBase] = useState("70");
+  const [newRatePerKm, setNewRatePerKm] = useState("15");
+  const [newRatePerMinute, setNewRatePerMinute] = useState("1");
+  const [newRateMinimum, setNewRateMinimum] = useState("100");
   const [fareQuote, setFareQuote] = useState<FareQuote | null>(null);
   const [publicFareCards, setPublicFareCards] = useState<PublicFareCard[]>([]);
   const [bookingBusy, setBookingBusy] = useState(false);
@@ -110,7 +127,7 @@ function OberHome() {
         const url = new URL("https://photon.komoot.io/reverse");
         url.searchParams.set("lat", String(latitude));
         url.searchParams.set("lon", String(longitude));
-        url.searchParams.set("lang", "es");
+        url.searchParams.set("lang", locale.split("-")[0] || "es");
         const response = await fetch(url, { headers: { Accept: "application/json" } });
         if (!response.ok) throw new Error("No se pudo convertir la ubicación en una dirección.");
         const data = await response.json();
@@ -151,28 +168,61 @@ function OberHome() {
 
   useEffect(() => {
     let active = true;
-    getCurrentSession().then((value) => { if (active) setSession(value); }).catch(() => undefined);
+    getCurrentSession().then((value) => {
+      if (!active) return;
+      setSession(value);
+      if (value) void loadMarketContext(value).then(setMarketContext).catch(() => undefined);
+    }).catch(() => undefined);
     return () => { active = false; };
   }, []);
 
   useEffect(() => {
     let active = true;
-    loadMarketCatalog().then((catalog) => {
-      if (!active) return;
-      setMarketCatalog(catalog);
-      const nicaragua = catalog.countries.find((country) => country.code === "NI");
-      const defaultCountry = nicaragua ?? catalog.countries[0];
-      if (defaultCountry) {
-        setCountryCode((current) => current || defaultCountry.code);
-        if (defaultCountry.default_currency_code) setCurrencyCode((current) => current || defaultCountry.default_currency_code!);
-        const defaultCity = catalog.cities.find((city) => city.country_code === defaultCountry.code && city.name.toLowerCase() === "managua");
-        if (defaultCity) setCityId((current) => current || defaultCity.id);
+    (async () => {
+      try {
+        const detected = await loadMarketContext();
+        if (!active) return;
+        setMarketContext(detected);
+        if (detected.detected && !detected.market_enabled) {
+          setNotice(`OBER detectó ${detected.country?.name || detected.country_code}, pero ese mercado aún no tiene tarifas aprobadas por el administrador.`);
+        }
+        const savedLocale = typeof window !== "undefined" ? window.localStorage.getItem("ober.locale") : null;
+        const initialLocale = savedLocale || detected.locale || "es";
+        setLocale(initialLocale);
+        if (detected.country_code) setCountryCode(detected.country_code);
+        if (detected.currency_code) setCurrencyCode(detected.currency_code);
+        const catalog = await loadMarketCatalog();
+        if (!active) return;
+        setMarketCatalog(catalog);
+        const detectedCountry = catalog.countries.find((country) => country.code === detected.country_code);
+        const defaultCountry = detectedCountry ?? catalog.countries.find((country) => country.code === "NI") ?? catalog.countries[0];
+        if (!detected.country_code && defaultCountry) setCountryCode(defaultCountry.code);
+        if (!detected.currency_code && defaultCountry?.default_currency_code) setCurrencyCode(defaultCountry.default_currency_code);
+        if (defaultCountry) {
+          const defaultCity = catalog.cities.find((city) => city.country_code === defaultCountry.code && city.name.toLowerCase() === "managua");
+          if (defaultCity && defaultCountry.code === "NI") setCityId(defaultCity.id);
+        }
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message : "No se pudo detectar el mercado.");
+      } finally {
+        if (active) setMarketLoading(false);
       }
-    }).catch((error) => {
-      if (active) setNotice(error instanceof Error ? error.message : "No se pudo cargar el mercado.");
-    }).finally(() => { if (active) setMarketLoading(false); });
+    })();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") document.documentElement.lang = locale.split("-")[0] || "es";
+    if (typeof window !== "undefined") window.localStorage.setItem("ober.locale", locale);
+  }, [locale]);
+
+  async function changeLocale(nextLocale: string) {
+    setLocale(nextLocale);
+    if (session) {
+      try { await saveProfileLocale(session, nextLocale); }
+      catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo guardar el idioma."); }
+    }
+  }
 
   useEffect(() => {
     if (view !== "admin" || !session) {
@@ -183,10 +233,23 @@ function OberHome() {
     let active = true;
     setAdminRatesLoading(true);
     setAdminRatesError("");
-    loadAdminFareRates(session).then((rates) => {
-      if (active) setAdminRates(rates);
+    Promise.all([loadAdminFareRates(session), loadAdminMarketSettings(session)]).then(([rates, settings]) => {
+      if (!active) return;
+      setAdminRates(rates);
+      setAdminMarketSettings(settings);
+      setAdminPlatformCurrency(settings.platform?.settlement_currency_code || "NIO");
+      const initialCountry = settings.markets[0]?.country_code || settings.countries[0]?.code || "NI";
+      const initialMarket = settings.markets.find((item) => item.country_code === initialCountry);
+      const initialCountryRow = settings.countries.find((item) => item.code === initialCountry);
+      setAdminMarketCountry(initialCountry);
+      setAdminMarketCurrency(initialMarket?.default_currency_code || initialCountryRow?.default_currency_code || "NIO");
+      setAdminMarketSettlement(initialMarket?.settlement_currency_code || settings.platform?.settlement_currency_code || "NIO");
+      setAdminDriverCurrencies(initialMarket?.accepted_driver_currency_codes || [initialMarket?.default_currency_code || initialCountryRow?.default_currency_code || "NIO"]);
+      setAdminMarketEnabled(Boolean(initialMarket?.is_enabled));
+      setNewRateCountry(initialCountry);
+      setNewRateCurrency(initialMarket?.default_currency_code || initialCountryRow?.default_currency_code || "NIO");
     }).catch((error) => {
-      if (active) setAdminRatesError(error instanceof Error ? error.message : "No se pudieron cargar las tarifas.");
+      if (active) setAdminRatesError(error instanceof Error ? error.message : "No se pudo cargar la configuración de mercados.");
     }).finally(() => { if (active) setAdminRatesLoading(false); });
     return () => { active = false; };
   }, [view, session]);
@@ -289,16 +352,18 @@ function OberHome() {
       if (authMode === "signin") {
         const next = await signInWithPassword(authEmail, authPassword);
         setSession(next);
+        void loadMarketContext(next).then(setMarketContext).catch(() => undefined);
         setAuthOpen(false);
         setAuthPassword("");
       } else {
-        const result = await signUpWithPassword(authEmail, authPassword);
+        const result = await signUpWithPassword(authEmail, authPassword, { country_code: countryCode, preferred_currency_code: currencyCode, locale });
         // If signup did not return a session, try password sign-in immediately.
         // This supports projects where email confirmation is disabled but the
         // signup response does not include the session for a transient reason.
         const nextSession = result.session ?? await signInWithPassword(authEmail, authPassword).catch(() => null);
         if (nextSession) {
           setSession(nextSession);
+          void loadMarketContext(nextSession).then(setMarketContext).catch(() => undefined);
           setAuthOpen(false);
           setAuthPassword("");
           setAuthMessage("");
@@ -327,14 +392,14 @@ function OberHome() {
   const availableCities = marketCatalog.cities.filter((city) => city.country_code === countryCode);
   const selectedCurrency = marketCatalog.currencies.find((currency) => currency.code === currencyCode);
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
-  const activeFareCard = publicFareCards.find((rate) => rate.service_code === serviceCode && cityId !== "" && rate.city_id === cityId) ?? publicFareCards.find((rate) => rate.service_code === serviceCode && rate.city_id === null);
+  const activeFareCard = publicFareCards.find((rate) => rate.country_code === countryCode && rate.service_code === serviceCode && cityId !== "" && rate.city_id === cityId) ?? publicFareCards.find((rate) => rate.country_code === countryCode && rate.service_code === serviceCode && rate.city_id === null);
 
   return (
     <main className="ober-app">
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="OBER home"><span className="wordmark-symbol">O</span><span>OBER<span className="wordmark-dot">.</span></span></a>
         <nav className="desktop-nav"><a href="#services">Services</a><a href="#promise">Why OBER</a><a href="#partner" onClick={() => setView("driver")}>Become a partner</a></nav>
-        <div className="header-actions"><button className="market-button"><Icon name="globe" size={16}/> Global <span className="chevron">⌄</span></button>{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}/> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}/> Sign in</button>}</div>
+        <div className="header-actions"><label aria-label="Language" style={{ display: "flex", alignItems: "center", gap: 6, color: "#b9c4d0", fontSize: 12 }}>🌐 <select value={locale} onChange={(event) => void changeLocale(event.target.value)} style={{ padding: 7, borderRadius: 8, border: "1px solid #425264", background: "#0b1420", color: "white" }}><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option></select></label><button className="market-button"><Icon name="globe" size={16}/> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"} <span className="chevron">⌄</span></button>{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}/> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}/> Sign in</button>}</div>
       </header>
 
       {authOpen && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(5,12,20,.72)", display: "grid", placeItems: "center", padding: 20 }}>
@@ -384,20 +449,21 @@ function OberHome() {
                 </select>
               </label>
               <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Currency
-                <select value={currencyCode} onChange={(event) => { setCurrencyCode(event.target.value); setFareQuote(null); }} disabled={marketCatalog.currencies.length === 0} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
-                  {marketCatalog.currencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}
+                <select value={currencyCode} onChange={(event) => { setCurrencyCode(event.target.value); setFareQuote(null); }} disabled={marketCatalog.currencies.length === 0 || Boolean(marketContext?.market_enabled && marketContext.country_code === countryCode)} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
+                  {marketCatalog.currencies.filter((currency) => currency.code === currencyCode || ((!marketContext?.market_enabled || marketContext.country_code !== countryCode) && currency.code === marketCatalog.countries.find((country) => country.code === countryCode)?.default_currency_code)).map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}
                 </select>
               </label>
             </div>
+            {!activeFareCard && countryCode && <p role="status" style={{ margin: "2px 0 14px", padding: 12, borderRadius: 10, background: "rgba(255,190,90,.09)", border: "1px solid rgba(255,190,90,.3)", color: "#ffd18a", fontSize: 13 }}>OBER detectó este país, pero todavía no hay una tarifa activa para {selected.name} en {marketCatalog.countries.find((country) => country.code === countryCode)?.name || countryCode}. El administrador debe configurar y activar los precios antes de aceptar viajes. No mostraremos precios inventados.</p>}
             {activeFareCard && <article style={{ margin: "2px 0 14px", padding: 14, borderRadius: 12, background: "#0b1420", border: "1px solid rgba(139,211,255,.22)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
                 <strong style={{ fontSize: 13 }}>Tarifa vigente · {selected.name}</strong>
                 <span style={{ color: "#8bd3ff", fontSize: 12 }}>Precio administrable</span>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(105px,1fr))", gap: 10, marginTop: 10 }}>
-                <div><small style={{ color: "#b9c4d0" }}>Mínimo</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.minimum_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
-                <div><small style={{ color: "#b9c4d0" }}>Base</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.base_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
-                <div><small style={{ color: "#b9c4d0" }}>Por km</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.per_kilometer_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
+                <div><small style={{ color: "#b9c4d0" }}>Mínimo</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat(locale, { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.minimum_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
+                <div><small style={{ color: "#b9c4d0" }}>Base</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat(locale, { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.base_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
+                <div><small style={{ color: "#b9c4d0" }}>Por km</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat(locale, { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.per_kilometer_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
               </div>
               <small style={{ display: "block", marginTop: 8, color: "#b9c4d0" }}>El precio final se calcula según la distancia y el tiempo reales de la ruta.</small>
             </article>}
@@ -426,7 +492,7 @@ function OberHome() {
             </div>
             {fareQuote && <article style={{ margin: "14px 0", padding: 18, borderRadius: 14, background: "rgba(139,211,255,.08)", border: "1px solid rgba(139,211,255,.35)" }}>
               <span className="panel-eyebrow">PRECIO RECOMENDADO OBER</span>
-              <div style={{ fontSize: 30, fontWeight: 750, letterSpacing: "-.04em", margin: "6px 0" }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: fareQuote.currency_code, maximumFractionDigits: fareQuote.currency_exponent }).format(fareQuote.amount_minor / (10 ** fareQuote.currency_exponent))}</div>
+              <div style={{ fontSize: 30, fontWeight: 750, letterSpacing: "-.04em", margin: "6px 0" }}>{new Intl.NumberFormat(locale, { style: "currency", currency: fareQuote.currency_code, maximumFractionDigits: fareQuote.currency_exponent }).format(fareQuote.amount_minor / (10 ** fareQuote.currency_exponent))}</div>
               <p style={{ margin: 0, color: "#b9c4d0", fontSize: 12 }}>{(fareQuote.distance_meters / 1000).toFixed(1)} km estimados · {Math.max(1, Math.round(fareQuote.duration_seconds / 60))} min · válido por 3 minutos</p>
               <small style={{ display: "block", marginTop: 8, color: "#b9c4d0" }}>Tarifa calculada con los precios vigentes configurados por OBER. Puede cambiar si la ruta cambia.</small>
             </article>}
@@ -437,7 +503,7 @@ function OberHome() {
                 if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
                   const quote = await requestFareQuote({ session, countryCode, cityId: cityId || null, serviceCode, currencyCode, pickup: pickupCoordinates!, destination: destinationCoordinates! });
                   setFareQuote(quote);
-                  setNotice(`Precio recomendado: ${new Intl.NumberFormat("es-NI", { style: "currency", currency: quote.currency_code }).format(quote.amount_minor / (10 ** quote.currency_exponent))}. Revisa el monto y confirma tu viaje.`);
+                  setNotice(`Precio recomendado: ${new Intl.NumberFormat(locale, { style: "currency", currency: quote.currency_code }).format(quote.amount_minor / (10 ** quote.currency_exponent))}. Revisa el monto y confirma tu viaje.`);
                 } else {
                   const result = await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates!, destination: destinationCoordinates! });
                   setNotice(`Ride requested successfully. Reference: ${result.ride_id}`);
@@ -522,6 +588,17 @@ function OberHome() {
               {!driverDashboard?.approved && <p className="inline-notice">Your driver profile is not approved yet. OBER must review your application and verify your vehicle before you can receive trips.</p>}
               {driverDashboard?.approved && <>
                 <p className="inline-notice">Status: {driverDashboard.profile?.availability_status} · Completed trips: {driverDashboard.profile?.completed_trips ?? 0}</p>
+                {marketContext?.accepted_driver_currency_codes && marketContext.accepted_driver_currency_codes.length > 0 && <label style={{ display: "grid", gap: 6, color: "#b9c4d0", fontSize: 12, margin: "12px 0" }}>Moneda en la que puedes cobrar
+                  <select value={driverDashboard.profile?.payout_currency_code || marketContext.accepted_driver_currency_codes[0]} onChange={async (event) => {
+                    try {
+                      await setDriverCurrency(session!, event.target.value);
+                      setDriverDashboard((current) => current?.profile ? { ...current, profile: { ...current.profile, payout_currency_code: event.target.value, accepted_currency_codes: [event.target.value] } } : current);
+                      setNotice("Moneda de cobro actualizada.");
+                    } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo guardar la moneda."); }
+                  }} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
+                    {marketContext.accepted_driver_currency_codes.map((code) => <option key={code} value={code}>{code}</option>)}
+                  </select>
+                </label>}
                 {driverDashboard.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved").length > 0 && <label style={{ display: "grid", gap: 6, color: "#b9c4d0", fontSize: 12, margin: "12px 0" }}>Vehicle for accepting trips
                   <select value={selectedVehicleId} onChange={(event) => setSelectedVehicleId(event.target.value)} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
                     {driverDashboard.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved").map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{[vehicle.make, vehicle.model, vehicle.vehicle_type].filter(Boolean).join(" · ")}</option>)}
@@ -556,6 +633,84 @@ function OberHome() {
             <span className="panel-eyebrow">OBER CONTROL CENTER</span>
             <h2>Tarifas y precios</h2>
             <p>Administra los precios recomendados que ven los pasajeros. Los cambios se aplican desde el servidor sin actualizar la aplicación.</p>
+            {adminMarketSettings && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(255,255,255,.12)" }}>
+              <strong>Moneda oficial y mercados</strong>
+              <p style={{ color: "#b9c4d0", fontSize: 12 }}>Define la moneda en la que OBER consolida sus cobros y qué monedas pueden aceptar los conductores en cada país.</p>
+              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Moneda de liquidación de OBER
+                <select value={adminPlatformCurrency} onChange={(event) => setAdminPlatformCurrency(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.currencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}</select>
+              </label>
+              <button className="main-cta" style={{ marginTop: 10 }} disabled={adminSettingsBusy} onClick={async () => {
+                if (!session) return;
+                setAdminSettingsBusy(true);
+                try { await saveAdminMarketSettings(session, { action: "platform", settlement_currency_code: adminPlatformCurrency, default_locale: locale }); setNotice("Moneda oficial de OBER actualizada."); }
+                catch (error) { setAdminRatesError(error instanceof Error ? error.message : "No se pudo guardar la moneda oficial."); }
+                finally { setAdminSettingsBusy(false); }
+              }}>{adminSettingsBusy ? "Guardando…" : "Guardar moneda oficial"}</button>
+              <div style={{ height: 1, background: "rgba(255,255,255,.12)", margin: "18px 0" }}/>
+              <strong>Configuración por país</strong>
+              <label style={{ display: "grid", gap: 5, marginTop: 10, color: "#b9c4d0", fontSize: 12 }}>País
+                <select value={adminMarketCountry} onChange={(event) => {
+                  const code = event.target.value; setAdminMarketCountry(code);
+                  const market = adminMarketSettings.markets.find((item) => item.country_code === code);
+                  const country = adminMarketSettings.countries.find((item) => item.code === code);
+                  setAdminMarketCurrency(market?.default_currency_code || country?.default_currency_code || adminPlatformCurrency);
+                  setAdminMarketSettlement(market?.settlement_currency_code || adminPlatformCurrency);
+                  setAdminDriverCurrencies(market?.accepted_driver_currency_codes || [market?.default_currency_code || country?.default_currency_code || "NIO"]);
+                  setAdminMarketEnabled(Boolean(market?.is_enabled));
+                }} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.countries.map((country) => <option key={country.code} value={country.code}>{country.name} ({country.code})</option>)}</select>
+              </label>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginTop: 10 }}>
+                <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Moneda nacional
+                  <select value={adminMarketCurrency} onChange={(event) => setAdminMarketCurrency(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.currencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}</select>
+                </label>
+                <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Moneda de liquidación
+                  <select value={adminMarketSettlement} onChange={(event) => setAdminMarketSettlement(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.currencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}</select>
+                </label>
+              </div>
+              <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12, color: "#b9c4d0", fontSize: 13 }}><input type="checkbox" checked={adminMarketEnabled} onChange={(event) => setAdminMarketEnabled(event.target.checked)}/> Mercado operativo</label>
+              <div style={{ marginTop: 12, color: "#b9c4d0", fontSize: 12 }}>Monedas que los conductores pueden aceptar:</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 8 }}>{adminMarketSettings.currencies.map((currency) => <label key={currency.code} style={{ display: "flex", gap: 5, alignItems: "center", fontSize: 12, color: "#dce5ee" }}><input type="checkbox" checked={adminDriverCurrencies.includes(currency.code)} onChange={(event) => setAdminDriverCurrencies((current) => event.target.checked ? [...current, currency.code] : current.filter((code) => code !== currency.code))}/>{currency.code}</label>)}</div>
+              <button className="main-cta" style={{ marginTop: 14 }} disabled={adminSettingsBusy} onClick={async () => {
+                if (!session) return;
+                setAdminSettingsBusy(true);
+                try {
+                  await saveAdminMarketSettings(session, { action: "market", country_code: adminMarketCountry, is_enabled: adminMarketEnabled, default_currency_code: adminMarketCurrency, settlement_currency_code: adminMarketSettlement, accepted_driver_currency_codes: adminDriverCurrencies, default_locale: locale });
+                  const refreshed = await loadAdminMarketSettings(session); setAdminMarketSettings(refreshed);
+                  setNotice("Configuración del mercado y monedas de conductores guardada.");
+                } catch (error) { setAdminRatesError(error instanceof Error ? error.message : "No se pudo guardar el mercado."); }
+                finally { setAdminSettingsBusy(false); }
+              }}>{adminSettingsBusy ? "Guardando…" : "Guardar configuración del país"}</button>
+            </article>}
+            {adminMarketSettings && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(255,255,255,.12)" }}>
+              <strong>Crear tarifa para un mercado</strong>
+              <p style={{ color: "#b9c4d0", fontSize: 12 }}>Configura precios locales por país y servicio. No se habilitará una tarifa inventada: los montos los define el administrador.</p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10, marginTop: 10 }}>
+                <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>País
+                  <select value={newRateCountry} onChange={(event) => { setNewRateCountry(event.target.value); const country = adminMarketSettings.countries.find((item) => item.code === event.target.value); if (country?.default_currency_code) setNewRateCurrency(country.default_currency_code); }} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}</select>
+                </label>
+                <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Servicio
+                  <select value={newRateService} onChange={(event) => setNewRateService(event.target.value as OberServiceCode)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}><option value="taxi">Taxi</option><option value="moto_taxi">Moto</option><option value="delivery">Delivery</option><option value="package">Envíos</option></select>
+                </label>
+                <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Moneda
+                  <select value={newRateCurrency} onChange={(event) => setNewRateCurrency(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.currencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.code}</option>)}</select>
+                </label>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 10, marginTop: 10 }}>
+                {([{label:"Base",value:newRateBase,set:setNewRateBase},{label:"Por km",value:newRatePerKm,set:setNewRatePerKm},{label:"Por minuto",value:newRatePerMinute,set:setNewRatePerMinute},{label:"Mínimo",value:newRateMinimum,set:setNewRateMinimum}] as const).map((field) => <label key={field.label} style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>{field.label}<input type="number" min="0" step="1" value={field.value} onChange={(event) => field.set(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}/></label>)}
+              </div>
+              <button className="main-cta" style={{ marginTop: 12 }} disabled={adminSettingsBusy || !newRateCountry || !newRateCurrency} onClick={async () => {
+                if (!session) return;
+                setAdminSettingsBusy(true);
+                try {
+                  const currency = adminMarketSettings.currencies.find((item) => item.code === newRateCurrency);
+                  if (!currency) throw new Error("La moneda seleccionada no está habilitada.");
+                  const created = await createAdminFareRate(session, { country_code: newRateCountry, city_id: null, service_code: newRateService, currency_code: newRateCurrency, currency_exponent: currency.minor_unit, base_fare_minor: Number(newRateBase), booking_fee_minor: 0, per_kilometer_minor: Number(newRatePerKm), per_minute_minor: Number(newRatePerMinute), minimum_fare_minor: Number(newRateMinimum), rounding_increment_minor: 1, surge_multiplier: 1, is_active: true });
+                  setAdminRates((current) => [...current.filter((item) => !(item.country_code === created.country_code && item.service_code === created.service_code && item.currency_code === created.currency_code && item.city_id === null)), created]);
+                  setNotice("Nueva tarifa creada y activada para ese mercado.");
+                } catch (error) { setAdminRatesError(error instanceof Error ? error.message : "No se pudo crear la tarifa."); }
+                finally { setAdminSettingsBusy(false); }
+              }}>{adminSettingsBusy ? "Guardando…" : "Crear y activar tarifa"}<Icon name="check" size={16}/></button>
+            </article>}
             <div className="admin-pills"><span><Icon name="globe" size={15}/> Mercados</span><span><Icon name="pin" size={15}/> Ciudades</span><span>↗ Tarifas</span><span><Icon name="shield" size={15}/> Acceso protegido</span></div>
             {!session && <p className="inline-notice">Inicia sesión con una cuenta administradora para gestionar las tarifas.</p>}
             {adminRatesLoading && <p className="inline-notice">Cargando tarifas configuradas…</p>}
