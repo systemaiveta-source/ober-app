@@ -365,7 +365,7 @@ function DriverAppPage() {
       <style>{driverStyles}</style>
       <header className="driver-header">
         <a href="/" className="driver-brand"><span>O</span> OBER <small>CHOFERES</small></a>
-        <nav><a href="/">Inicio OBER</a>{session ? <button onClick={() => void handleSignOut()}>Cerrar sesión</button> : <a href="#registro">Acceso de conductores</a>}</nav>
+        <nav><a href="/?mode=usuario">Cambiar a usuario</a>{session ? <button onClick={() => void handleSignOut()}>Cerrar sesión</button> : <a href="#registro">Acceso de conductores</a>}</nav>
       </header>
 
       <section className="driver-hero">
