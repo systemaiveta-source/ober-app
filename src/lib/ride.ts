@@ -259,6 +259,8 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
     wallet_currency_code: data.wallet_currency_code ?? undefined,
     can_receive_rides: Boolean(data.can_receive_rides),
     wallet_message: data.wallet_message,
+    driver_dispatch_radius_km: Number(data.driver_dispatch_radius_km ?? 25),
+    driver_location_recorded_at: data.driver_location_recorded_at ?? null,
   };
 }
 
