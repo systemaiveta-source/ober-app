@@ -1,0 +1,175 @@
+/* OBER Admin — responsive operations console */
+.ober-admin-shell{
+  --oa-bg:#0b1220;--oa-surface:#111c2d;--oa-surface-2:#162338;--oa-line:#26364d;
+  --oa-text:#edf4ff;--oa-muted:#93a4ba;--oa-accent:#45c5e8;--oa-accent-2:#b7ed68;
+  display:grid;grid-template-columns:252px minmax(0,1fr);min-height:760px;width:100%;
+  margin:24px 0 36px;overflow:hidden;border:1px solid var(--oa-line);border-radius:22px;
+  background:var(--oa-bg);color:var(--oa-text);font-family:Inter,"DM Sans",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  box-shadow:0 24px 70px rgba(2,8,23,.22);isolation:isolate
+}
+.ober-admin-shell *{box-sizing:border-box}
+.ober-admin-sidebar{position:relative;display:flex;flex-direction:column;gap:7px;min-width:0;padding:25px 16px;background:#0d1727;border-right:1px solid var(--oa-line)}
+.ober-admin-brand{display:flex;align-items:center;gap:12px;padding:2px 8px 27px}
+.ober-admin-mark{display:grid;flex:0 0 42px;width:42px;height:42px;place-items:center;border:1px solid rgba(69,197,232,.32);border-radius:14px;background:linear-gradient(145deg,#17435a,#142a43);color:#70ddf5;font:900 26px/1 Inter,system-ui,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,.2)}
+.ober-admin-brand div{display:grid;gap:4px;min-width:0}
+.ober-admin-brand b{font:850 20px/1 Inter,system-ui,sans-serif;letter-spacing:.02em;color:#f5f8ff}
+.ober-admin-brand small{font-size:9px;letter-spacing:1.35px;color:#7f93ac;white-space:nowrap}
+.ober-admin-nav-label,.ober-admin-kicker{font-size:10px;letter-spacing:1.45px;font-weight:800;color:#8195ae}
+.ober-admin-nav-label{padding:5px 10px 9px}
+.ober-admin-nav{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:45px;padding:11px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:#aebdd0;text-align:left;font-family:inherit;font-size:13px;font-weight:650;line-height:1.25;cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease}
+.ober-admin-nav:hover{background:#14243a;color:#f3f8ff}
+.ober-admin-nav>span{display:inline-grid;flex:0 0 22px;width:22px;place-items:center;color:#9ab4c9;font-size:18px}
+.ober-admin-nav.active{border-color:rgba(69,197,232,.22);background:linear-gradient(100deg,rgba(31,111,139,.28),rgba(22,47,70,.42));color:#f3fbff;box-shadow:inset 3px 0 var(--oa-accent)}
+.ober-admin-nav.active>span{color:var(--oa-accent)}
+.ober-admin-nav i{margin-left:auto;border-radius:20px;padding:3px 8px;background:#b7ed68;color:#15210b;font-size:10px;font-style:normal;font-weight:850}
+.ober-admin-sidebar-foot{margin-top:auto;padding:18px 9px 3px;border-top:1px solid var(--oa-line);color:#d4e1f0;font-size:11px}
+.ober-admin-sidebar-foot small{display:block;margin:7px 0 0 15px;color:#7f93aa;font-size:10px}
+.ober-live-dot,.ober-admin-online i{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#8ddd79;box-shadow:0 0 0 4px rgba(141,221,121,.12)}
+.ober-admin-main{min-width:0;padding:30px clamp(18px,3vw,38px);background:radial-gradient(ellipse at 92% 0%,rgba(25,87,116,.2),transparent 34%),#0b1423}
+.ober-admin-topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;min-width:0}
+.ober-admin-topbar h1{margin:6px 0 0;color:#f5f8ff;font:800 clamp(23px,2.2vw,30px)/1.15 Inter,system-ui,sans-serif;letter-spacing:-.8px}
+.ober-admin-top-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ober-admin-online{display:inline-flex;align-items:center;color:#b7d7c2;font-size:11px;font-weight:700;white-space:nowrap}
+.ober-admin-top-actions button,.ober-admin-card-head button{min-height:38px;padding:9px 13px;border:1px solid #344b64;border-radius:10px;background:#16263a;color:#dcecff;font-family:inherit;font-size:11px;font-weight:700;line-height:1.2;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.ober-admin-top-actions button:hover,.ober-admin-card-head button:hover{border-color:#4aa9c9;background:#1b354b}
+.ober-admin-top-actions button:active,.ober-admin-card-head button:active{transform:translateY(1px)}
+.ober-admin-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:22px 0 20px;padding:11px 14px;border:1px solid var(--oa-line);border-radius:12px;background:#111e30;color:var(--oa-muted)}
+.ober-admin-toolbar label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;color:#91a9c2}
+.ober-admin-toolbar input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#f0f6ff;font-family:inherit;font-size:12px;font-weight:500;line-height:1.4}
+.ober-admin-toolbar input::placeholder{color:#71859d}
+.ober-admin-toolbar>span{color:#8297b0;font-size:10px;white-space:nowrap}
+.ober-admin-welcome{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:18px;padding:25px 28px;border:1px solid rgba(69,197,232,.2);border-radius:17px;background:linear-gradient(112deg,#14364a 0%,#14283c 56%,#17263a 100%)}
+.ober-admin-welcome>div:first-child>span{color:#8be1f4;font-size:10px;letter-spacing:1.5px;font-weight:850}
+.ober-admin-welcome h2{margin:9px 0 7px;color:#f4f9ff;font:800 clamp(20px,2vw,26px)/1.2 Inter,system-ui,sans-serif;letter-spacing:-.6px}
+.ober-admin-welcome p{max-width:680px;margin:0;color:#b5c8da;font-size:12px;line-height:1.7}
+.ober-admin-welcome-icon{display:grid;flex:0 0 64px;width:64px;height:64px;place-items:center;border:1px solid rgba(139,225,244,.24);border-radius:19px;background:rgba(12,39,57,.45);color:#8be1f4;font-size:30px}
+.ober-admin-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:15px 0 18px}
+.ober-admin-metric{position:relative;display:grid;gap:7px;min-width:0;padding:17px 18px;border:1px solid #26384e;border-radius:14px;background:linear-gradient(145deg,#142238,#101b2c);box-shadow:0 7px 20px rgba(0,0,0,.12)}
+.ober-admin-metric-icon{position:absolute;top:15px;right:16px;color:#63cce8;font-size:20px}
+.ober-admin-metric small{max-width:calc(100% - 28px);color:#a8b9cc;font-size:11px;line-height:1.4}
+.ober-admin-metric b{overflow-wrap:anywhere;color:#f5f8ff;font:800 26px/1.1 Inter,system-ui,sans-serif;letter-spacing:-.7px}
+.ober-admin-metric em{color:#8196ad;font-size:10px;font-style:normal;line-height:1.4}
+.ober-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:15px 0}
+.ober-admin-card{min-width:0;margin:0;padding:19px;border:1px solid #26384e;border-radius:15px;background:#111e30;box-shadow:0 8px 24px rgba(0,0,0,.1)}
+.ober-admin-card h3{margin:0 0 14px;color:#edf5ff;font:750 15px/1.3 Inter,system-ui,sans-serif}
+.ober-admin-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.ober-admin-card-head h3{margin:5px 0 0}
+.ober-admin-card-head button{flex:0 0 auto;min-height:34px;padding:7px 10px}
+.ober-admin-status-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:13px 0}
+.ober-admin-status-grid>div{display:grid;gap:5px;min-width:0;padding:12px 10px;border:1px solid #2a3c52;border-radius:11px;background:#17263a}
+.ober-admin-status-grid b{overflow-wrap:anywhere;color:#f3f8ff;font:800 20px/1.1 Inter,system-ui,sans-serif}
+.ober-admin-status-grid small{color:#9aadc2;font-size:10px;line-height:1.35}
+.ober-admin-list-row{display:flex;align-items:center;justify-content:space-between;gap:13px;padding:12px 0;border-top:1px solid #26364b;color:#e7f0fc;font-size:11px}
+.ober-admin-list-row>div{display:grid;gap:5px;min-width:0}
+.ober-admin-list-row>div:first-child{flex:1}
+.ober-admin-list-row small{display:block;overflow-wrap:anywhere;color:#91a5bb;font-size:10px;line-height:1.5}
+.ober-admin-list-row a,.ober-admin-table-wrap a{color:#77d9f0;text-decoration:none}
+.ober-admin-list-row a:hover,.ober-admin-table-wrap a:hover{text-decoration:underline}
+.ober-admin-balance b{overflow-wrap:anywhere;color:#c6f18b;font:800 26px/1.2 Inter,system-ui,sans-serif}
+.ober-admin-balance small,.ober-admin-muted{display:block;margin-top:7px;color:#8fa3ba;font-size:10px;line-height:1.5}
+.ober-admin-section-intro{margin:18px 0 14px}
+.ober-admin-section-intro h2{margin:0 0 6px;color:#f0f6ff;font:800 21px/1.2 Inter,system-ui,sans-serif}
+.ober-admin-section-intro p{margin:0;color:#9aadc2;font-size:12px;line-height:1.65}
+.ober-admin-table-wrap{max-width:100%;overflow:auto;margin:14px 0;border:1px solid #2a3b51;border-radius:13px;background:#111e30;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#3d5a73 #142238}
+.ober-admin-table-wrap table{width:100%;min-width:790px;border-collapse:separate;border-spacing:0;text-align:left}
+.ober-admin-table-wrap th{position:sticky;top:0;padding:13px 14px;background:#1a2b40;color:#a9bdd1;font-size:10px;letter-spacing:.75px;text-transform:uppercase;white-space:nowrap}
+.ober-admin-table-wrap td{padding:13px 14px;border-top:1px solid #26384d;color:#dce8f5;font-size:11px;line-height:1.45;vertical-align:middle}
+.ober-admin-table-wrap tbody tr:hover{background:rgba(69,197,232,.045)}
+.ober-admin-table-wrap td small{display:block;max-width:280px;margin-top:5px;overflow-wrap:anywhere;color:#8da2b9;font-size:10px}
+.ober-admin-status{display:inline-flex;align-items:center;max-width:100%;padding:5px 9px;border:1px solid #40546b;border-radius:30px;background:#1b2b40;color:#c4d4e5;font-size:10px;font-weight:750;white-space:nowrap}
+.ober-admin-status.is-good{border-color:#37694d;background:#183529;color:#a9e8bf}
+.ober-admin-status.is-wait{border-color:#77633b;background:#342d1e;color:#f1d38e}
+.ober-admin-status.is-bad{border-color:#75484b;background:#382326;color:#ffb5b8}
+.ober-admin-empty{padding:22px 16px;border:1px dashed #344961;border-radius:12px;color:#96a9bf;text-align:center;font-size:12px;line-height:1.6}
+.ober-admin-alert{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:13px 15px;border:1px solid #80504c;border-radius:11px;background:#352329;color:#ffd0cf;font-size:12px;line-height:1.5}
+.ober-admin-alert button{flex:0 0 auto;border:0;background:transparent;color:#ffe2b0;font-weight:750;text-decoration:underline;cursor:pointer}
+.ober-admin-filters{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:13px 0;color:#9aadc2;font-size:11px}
+.ober-admin-filters select{max-width:100%;padding:10px 12px;border:1px solid #344961;border-radius:10px;background:#142238;color:#edf4ff}
+.ober-admin-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:26px;padding:16px 0;border-top:1px solid #26364b;color:#8195ab;font-size:10px}
+.ober-admin-shell .action-panel{max-width:none}
+.ober-admin-shell .inline-notice{color:#d5e8f5}
+.ober-admin-shell label{color:#c1d0e0}
+.ober-admin-shell input,.ober-admin-shell select,.ober-admin-shell textarea{max-width:100%;font:inherit}
+.ober-admin-shell button{font-family:inherit;transition:filter .16s ease,background .16s ease,border-color .16s ease}
+.ober-admin-shell button:disabled{opacity:.55;cursor:not-allowed}
+.ober-admin-shell button:focus-visible,.ober-admin-shell a:focus-visible,.ober-admin-shell input:focus-visible,.ober-admin-shell select:focus-visible,.ober-admin-shell textarea:focus-visible{outline:2px solid var(--oa-accent);outline-offset:3px}
+@media(max-width:1180px){
+ .ober-admin-shell{grid-template-columns:218px minmax(0,1fr)}
+ .ober-admin-main{padding:25px 22px}
+ .ober-admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+ .ober-admin-shell{grid-template-columns:76px minmax(0,1fr);border-radius:17px}
+ .ober-admin-sidebar{align-items:center;padding:20px 9px}
+ .ober-admin-brand{justify-content:center;padding:0 0 23px}
+ .ober-admin-brand div,.ober-admin-nav-label,.ober-admin-sidebar-foot{display:none}
+ .ober-admin-nav{justify-content:center;width:48px;min-height:46px;padding:9px}
+ .ober-admin-nav>span{flex-basis:auto;width:auto;font-size:20px}
+ .ober-admin-nav{font-size:0}
+ .ober-admin-nav i{position:absolute;top:2px;right:1px;margin:0;padding:2px 5px;font-size:9px}
+ .ober-admin-main{padding:24px 20px}
+ .ober-admin-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+ .ober-admin-shell{display:block;min-height:0;margin:12px 0 24px;border-radius:14px}
+ .ober-admin-sidebar{display:flex;flex-direction:row;align-items:center;gap:6px;overflow-x:auto;padding:10px 11px;border-right:0;border-bottom:1px solid var(--oa-line);scrollbar-width:thin;scrollbar-color:#3d5a73 #0d1727}
+ .ober-admin-brand{flex:0 0 auto;justify-content:flex-start;padding:0 10px 0 0}
+ .ober-admin-mark{width:36px;height:36px;flex-basis:36px;border-radius:11px;font-size:22px}
+ .ober-admin-brand div{display:grid}
+ .ober-admin-brand b{font-size:15px}
+ .ober-admin-brand small{font-size:7px;letter-spacing:.9px}
+ .ober-admin-nav-label,.ober-admin-sidebar-foot{display:none}
+ .ober-admin-nav{flex:0 0 auto;justify-content:center;width:auto;min-height:38px;padding:8px 10px;border:1px solid #263b52;border-radius:9px;font-size:10px;white-space:nowrap}
+ .ober-admin-nav>span{flex-basis:auto;width:auto;font-size:14px}
+ .ober-admin-nav.active{box-shadow:inset 0 -2px var(--oa-accent)}
+ .ober-admin-nav i{position:static;margin-left:3px;padding:2px 6px;font-size:9px}
+ .ober-admin-main{padding:18px 13px 22px}
+ .ober-admin-topbar{align-items:flex-start;flex-direction:column;gap:12px}
+ .ober-admin-topbar h1{font-size:23px}
+ .ober-admin-top-actions{width:100%;justify-content:space-between}
+ .ober-admin-online{font-size:10px}
+ .ober-admin-top-actions button{min-height:36px}
+ .ober-admin-toolbar{align-items:stretch;flex-direction:column;gap:8px;margin:15px 0;padding:11px}
+ .ober-admin-toolbar label{min-height:30px}
+ .ober-admin-toolbar>span{white-space:normal;font-size:10px}
+ .ober-admin-welcome{align-items:flex-start;margin-bottom:13px;padding:17px;border-radius:13px}
+ .ober-admin-welcome h2{font-size:20px}
+ .ober-admin-welcome p{font-size:11px}
+ .ober-admin-welcome-icon{display:none}
+ .ober-admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+ .ober-admin-metric{gap:6px;padding:12px;border-radius:11px}
+ .ober-admin-metric small{font-size:10px}
+ .ober-admin-metric b{font-size:21px}
+ .ober-admin-metric-icon{top:10px;right:11px;font-size:16px}
+ .ober-admin-grid{grid-template-columns:minmax(0,1fr);gap:10px;margin:10px 0}
+ .ober-admin-card{padding:14px;border-radius:12px}
+ .ober-admin-card-head{align-items:flex-start}
+ .ober-admin-card-head h3{font-size:14px}
+ .ober-admin-card-head button{min-height:32px;padding:7px 9px;font-size:10px}
+ .ober-admin-status-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .ober-admin-status-grid>div{padding:10px 9px}
+ .ober-admin-status-grid b{font-size:18px}
+ .ober-admin-list-row{align-items:flex-start;gap:8px}
+ .ober-admin-list-row>div:last-child{text-align:right}
+ .ober-admin-balance b{font-size:22px}
+ .ober-admin-section-intro h2{font-size:19px}
+ .ober-admin-table-wrap{margin:11px -1px;border-radius:10px}
+ .ober-admin-table-wrap table{min-width:740px}
+ .ober-admin-table-wrap th,.ober-admin-table-wrap td{padding:11px 10px}
+ .ober-admin-alert{align-items:flex-start;flex-direction:column}
+ .ober-admin-footer{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:360px){
+ .ober-admin-main{padding-right:10px;padding-left:10px}
+ .ober-admin-metrics{grid-template-columns:minmax(0,1fr)}
+ .ober-admin-top-actions{align-items:flex-start;flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){
+ .ober-admin-shell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+@media print{
+ .ober-admin-sidebar,.ober-admin-top-actions,.ober-admin-toolbar{display:none!important}
+ .ober-admin-shell{display:block;margin:0;border:0;box-shadow:none;background:#fff;color:#111}
+ .ober-admin-main{padding:0;background:#fff;color:#111}
+ .ober-admin-card,.ober-admin-metric,.ober-admin-table-wrap{break-inside:avoid;background:#fff;color:#111;border-color:#ddd}
+}
