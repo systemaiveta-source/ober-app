@@ -48,16 +48,18 @@ function uniqueFeatures(features: PhotonFeature[]): PhotonFeature[] {
   });
 }
 async function searchLocations(query: string, bias: Props["locationBias"], countryName: string | null | undefined, signal: AbortSignal): Promise<PhotonFeature[]> {
-  const url = new URL("https://photon.komoot.io/api/");
   const term = countryName && !query.toLocaleLowerCase().includes(countryName.toLocaleLowerCase()) ? query + ", " + countryName : query;
-  url.searchParams.set("q", term);
-  url.searchParams.set("limit", "20");
-  url.searchParams.set("lang", "es");
-  if (bias) { url.searchParams.set("lat", String(bias.latitude)); url.searchParams.set("lon", String(bias.longitude)); }
-  const response = await fetch(url, { signal, headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error("Servicio de mapas no disponible (" + response.status + ").");
-  const data = await response.json();
-  return uniqueFeatures(Array.isArray(data.features) ? data.features : []).slice(0, 20);
+  const photonUrl = new URL("https://photon.komoot.io/api/");
+  photonUrl.searchParams.set("q", term); photonUrl.searchParams.set("limit", "20"); photonUrl.searchParams.set("lang", "es");
+  if (bias) { photonUrl.searchParams.set("lat", String(bias.latitude)); photonUrl.searchParams.set("lon", String(bias.longitude)); }
+  const cityUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
+  cityUrl.searchParams.set("name", query); cityUrl.searchParams.set("count", "15"); cityUrl.searchParams.set("language", "es"); cityUrl.searchParams.set("format", "json");
+  const requests = await Promise.allSettled([
+    fetch(photonUrl, { signal, headers: { Accept: "application/json" } }).then(async (r) => { if (!r.ok) throw new Error("Photon " + r.status); const d = await r.json(); return Array.isArray(d.features) ? d.features as PhotonFeature[] : []; }),
+    fetch(cityUrl, { signal, headers: { Accept: "application/json" } }).then(async (r) => { if (!r.ok) throw new Error("Geocoding " + r.status); const d = await r.json(); return (Array.isArray(d.results) ? d.results : []).map((item: Record<string, any>) => ({ geometry: { coordinates: [Number(item.longitude), Number(item.latitude)] as [number, number] }, properties: { name: item.name, city: item.name, state: item.admin1, country: item.country } } as PhotonFeature)); })
+  ]);
+  const combined = requests.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+  return uniqueFeatures(combined).slice(0, 20);
 }
 
 export function AddressSearch({ label, placeholder, value, onChange, onSelect, marker, locationBias, countryName, onUseCurrentLocation, locating = false }: Props) {
@@ -91,7 +93,7 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
           setError(cause instanceof Error ? cause.message : "No se pudo completar la búsqueda. Intenta nuevamente.");
         } else if (controller.signal.aborted && currentRequest === requestId.current) {
           setResults([]);
-          setError("No se pudo conectar con el servicio de mapas. Intenta de nuevo en unos segundos.");
+          setError("No encontramos resultados ahora. Comprueba la conexión e inténtalo de nuevo.");
         }
       } finally {
         if (currentRequest === requestId.current) setLoading(false);
