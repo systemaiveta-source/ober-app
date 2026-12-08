@@ -65,7 +65,6 @@ function OberHome() {
   const [destinationCoordinates, setDestinationCoordinates] = useState<SelectedLocation | null>(null);
   const [locationBias, setLocationBias] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locatingPickup, setLocatingPickup] = useState(false);
-  const [gpsRequested, setGpsRequested] = useState(false);
   const [notice, setNotice] = useState("");
   const [session, setSession] = useState<OberSession | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
@@ -192,12 +191,6 @@ function OberHome() {
       setNotice(message);
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   }
-
-  useEffect(() => {
-    if (view !== "rider" || gpsRequested) return;
-    setGpsRequested(true);
-    void locateCurrentPickup();
-  }, [view, gpsRequested]);
 
   useEffect(() => {
     let active = true;
