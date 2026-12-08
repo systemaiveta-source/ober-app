@@ -135,6 +135,7 @@ export function AdminControlCenter({ session }: { session: OberSession | null })
 
   const activeRides = useMemo(() => data.rides.filter((x) => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(x.status)), [data.rides]);
   const onlineDrivers = useMemo(() => data.drivers.filter((x) => x.onboarding_status === "approved" && x.availability_status === "available" && !x.archived_at), [data.drivers]);
+  const availableVehicles = data.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved" && onlineDrivers.some((driver) => driver.user_id === vehicle.driver_user_id));
   const pendingApplications = data.applications.filter((x) => ["pending", "under_review"].includes(x.status));
   const pendingTopups = data.topups.filter((x) => x.status === "pending");
   const pendingVehicles = data.vehicles.filter((x) => x.verification_status === "pending");
@@ -213,8 +214,16 @@ export function AdminControlCenter({ session }: { session: OberSession | null })
     </>}
 
     {section === "dispatch" && <>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 10 }}><Metric title="Viajes en curso" value={activeRides.length} hint="Todos los servicios" /><Metric title="Choferes en línea" value={onlineDrivers.length} hint="Con aprobación vigente" /><Metric title="Ubicaciones recientes" value={activeLocations.length} hint="Últimos 2 minutos" /></div>
-      <h3 style={{ margin: 0 }}>Viajes y rutas activas</h3>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 10 }}><Metric title="Viajes en curso" value={activeRides.length} hint="Todos los servicios" /><Metric title="Choferes disponibles" value={onlineDrivers.length} hint="Con aprobación vigente" /><Metric title="Vehículos disponibles" value={availableVehicles.length} hint="Aprobados y activos" /><Metric title="Ubicaciones recientes" value={activeLocations.length} hint="Últimos 2 minutos" /></div>
+      <h3 style={{ margin: 0 }}>Taxis y vehículos disponibles ahora</h3>
+      {availableVehicles.map((vehicle) => {
+        const driver = onlineDrivers.find((x) => x.user_id === vehicle.driver_user_id);
+        const profile = data.profiles.find((x) => x.id === vehicle.driver_user_id);
+        const location = data.locations.find((x) => x.driver_user_id === vehicle.driver_user_id);
+        return <article key={vehicle.id} style={panel}><div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b>{profileName(vehicle.driver_user_id, data.profiles, data.applications)}</b><Status value="available"/></div><p style={{ color: "#91a4b8", fontSize: 12, margin: "6px 0" }}>{vehicle.make} {vehicle.model} · {vehicle.registration_number} · {services[vehicle.service_code] || vehicle.service_code}</p><small style={{ color: "#71869c" }}>{profile?.phone_e164 || "Sin teléfono"} · {driver?.country_code}</small>{location && <p style={{ fontSize: 12, color: "#93c5fd" }}>GPS {Number(location.latitude).toFixed(5)}, {Number(location.longitude).toFixed(5)} · {time(location.recorded_at)} <a href={"https://www.openstreetmap.org/?mlat=" + location.latitude + "&mlon=" + location.longitude + "#map=16/" + location.latitude + "/" + location.longitude} target="_blank" rel="noreferrer" style={{ color: "#7dd3fc" }}>Ver mapa</a></p>}</article>;
+      })}
+      {availableVehicles.length === 0 && <div style={panel}>No hay vehículos aprobados y disponibles en este momento.</div>}
+      <h3 style={{ margin: "12px 0 0" }}>Viajes y rutas activas</h3>
       {activeRides.map((ride) => {
         const location = data.locations.find((x) => x.driver_user_id === ride.driver_user_id);
         return <article key={ride.id} style={panel}><div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b>{services[ride.service_code] || ride.service_code}</b><Status value={ride.status}/></div><p style={{ margin: "8px 0 3px", fontSize: 13 }}>{ride.pickup_label} → {ride.destination_label}</p><small style={{ color: "#71869c" }}>{ride.country_code} · {time(ride.requested_at)} · {ride.driver_user_id ? profileName(ride.driver_user_id, data.profiles, data.applications) : "Buscando chofer"}</small>{location && <p style={{ fontSize: 12, color: "#93c5fd" }}>GPS {Number(location.latitude).toFixed(5)}, {Number(location.longitude).toFixed(5)} · {time(location.recorded_at)} <a href={"https://www.openstreetmap.org/?mlat=" + location.latitude + "&mlon=" + location.longitude + "#map=16/" + location.latitude + "/" + location.longitude} target="_blank" rel="noreferrer" style={{ color: "#7dd3fc" }}>Ver mapa</a></p>}</article>;
