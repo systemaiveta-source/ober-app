@@ -47,6 +47,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ChoferRoute: typeof ChoferRoute
 }
 
 declare module '@tanstack/react-router' {
