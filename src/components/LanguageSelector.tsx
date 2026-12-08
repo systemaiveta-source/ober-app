@@ -14,6 +14,9 @@ export function LanguageSelector({ value, onChange }: Props) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    const initialCookie = `/en/${value}`;
+    document.cookie = `googtrans=${initialCookie};path=/;max-age=31536000;SameSite=Lax`;
+    document.cookie = `googtrans=${initialCookie};path=/;domain=${window.location.hostname};max-age=31536000;SameSite=Lax`;
     if (document.getElementById("ober-google-translate-script")) {
       if (window.google?.translate?.TranslateElement) setReady(true);
       return;
@@ -51,6 +54,7 @@ export function LanguageSelector({ value, onChange }: Props) {
 
   return (
     <>
+      <style>{".goog-te-banner-frame.skiptranslate{display:none!important}body{top:0!important}.goog-tooltip,.goog-te-balloon-frame{display:none!important}.goog-text-highlight{background:transparent!important;box-shadow:none!important}"}</style>
       <label aria-label="Idioma" title="Cambiar idioma" style={{ display: "flex", alignItems: "center", gap: 6, color: "#b9c4d0", fontSize: 12 }}>
         <span aria-hidden="true">🌐</span>
         <select value={value} onChange={(event) => selectLanguage(event.target.value)} style={{ padding: 7, borderRadius: 8, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
