@@ -40,7 +40,7 @@ Deno.serve(async (req: Request) => {
     const vehicleId = body.vehicle_id == null || body.vehicle_id === "" ? null : String(body.vehicle_id);
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!uuidPattern.test(rideId)) return json({ error: "A valid ride_id is required." }, 400);
-    if (!["accept", "arrive", "start", "complete", "cancel"].includes(action)) {
+    if (!["accept", "decline", "arrive", "start", "complete", "cancel"].includes(action)) {
       return json({ error: "Unsupported ride action." }, 400);
     }
     if (vehicleId && !uuidPattern.test(vehicleId)) return json({ error: "Invalid vehicle_id." }, 400);
