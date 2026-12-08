@@ -5,7 +5,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
 import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, type AdminFareRate, type PublicFareCard, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode, loadPublicFareCards } from "../lib/ride";
+import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -101,7 +101,7 @@ function OberHome() {
   const [newRatePerMinute, setNewRatePerMinute] = useState("1");
   const [newRateMinimum, setNewRateMinimum] = useState("100");
   const [fareQuote, setFareQuote] = useState<FareQuote | null>(null);
-  const [publicFareCards, setPublicFareCards] = useState<PublicFareCard[]>([]);
+  const [quoteLoading, setQuoteLoading] = useState(false);
   const [bookingBusy, setBookingBusy] = useState(false);
   const [driverLegalName, setDriverLegalName] = useState("");
   const [driverService, setDriverService] = useState<OberServiceCode>("taxi");
@@ -318,18 +318,31 @@ function OberHome() {
   }
 
   useEffect(() => {
-    if (!countryCode) {
-      setPublicFareCards([]);
+    if (!session || !pickupCoordinates || !destinationCoordinates || !countryCode || !currencyCode || marketLoading) {
+      setQuoteLoading(false);
       return;
     }
     let active = true;
-    loadPublicFareCards(countryCode).then((rates) => {
-      if (active) setPublicFareCards(rates);
-    }).catch((error) => {
-      if (active) setNotice(error instanceof Error ? error.message : "No se pudieron cargar las tarifas.");
-    });
-    return () => { active = false; };
-  }, [countryCode]);
+    const timer = window.setTimeout(async () => {
+      setQuoteLoading(true);
+      setNotice("");
+      try {
+        const quote = await requestFareQuote({
+          session, countryCode, cityId: cityId || null, serviceCode, currencyCode,
+          pickup: pickupCoordinates, destination: destinationCoordinates,
+        });
+        if (active) setFareQuote(quote);
+      } catch (error) {
+        if (active) {
+          setFareQuote(null);
+          setNotice(error instanceof Error ? error.message : "No se pudo calcular el precio de este recorrido.");
+        }
+      } finally {
+        if (active) setQuoteLoading(false);
+      }
+    }, 350);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, serviceCode, marketLoading]);
 
   useEffect(() => {
     if (activeView !== "driver" || !session) {
@@ -442,7 +455,6 @@ function OberHome() {
   const selected = serviceItems.find((item) => item.id === service)!;
   const selectedCurrency = marketCatalog.currencies.find((currency) => currency.code === currencyCode);
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
-  const activeFareCard = publicFareCards.find((rate) => rate.country_code === countryCode && rate.service_code === serviceCode && cityId !== "" && rate.city_id === cityId) ?? publicFareCards.find((rate) => rate.country_code === countryCode && rate.service_code === serviceCode && rate.city_id === null);
 
   return (
     <main className="ober-app">
@@ -492,19 +504,6 @@ function OberHome() {
             <div className="market-detected" role="status" aria-live="polite">
               <Icon name="globe" size={14}/> {marketLoading ? "Detectando tu mercado…" : [marketCatalog.cities.find((city) => city.id === cityId)?.name, marketContext?.country?.name || marketCatalog.countries.find((country) => country.code === countryCode)?.name, selectedCurrency ? selectedCurrency.code : currencyCode].filter(Boolean).join(" · ") || "Mercado automático"}
             </div>
-            {!activeFareCard && countryCode && <p role="status" style={{ margin: "2px 0 14px", padding: 12, borderRadius: 10, background: "rgba(255,190,90,.09)", border: "1px solid rgba(255,190,90,.3)", color: "#ffd18a", fontSize: 13 }}>OBER detectó este país, pero todavía no hay una tarifa activa para {selected.name} en {marketCatalog.countries.find((country) => country.code === countryCode)?.name || countryCode}. El administrador debe configurar y activar los precios antes de aceptar viajes. No mostraremos precios inventados.</p>}
-            {activeFareCard && <article style={{ margin: "2px 0 14px", padding: 14, borderRadius: 12, background: "#0b1420", border: "1px solid rgba(139,211,255,.22)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                <strong style={{ fontSize: 13 }}>Tarifa vigente · {selected.name}</strong>
-                <span style={{ color: "#8bd3ff", fontSize: 12 }}>Precio administrable</span>
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(105px,1fr))", gap: 10, marginTop: 10 }}>
-                <div><small style={{ color: "#b9c4d0" }}>Mínimo</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat(locale, { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.minimum_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
-                <div><small style={{ color: "#b9c4d0" }}>Base</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat(locale, { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.base_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
-                <div><small style={{ color: "#b9c4d0" }}>Por km</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat(locale, { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.per_kilometer_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
-              </div>
-              <small style={{ display: "block", marginTop: 8, color: "#b9c4d0" }}>El precio final se calcula según la distancia y el tiempo reales de la ruta.</small>
-            </article>}
             <div className="location-fields">
               <AddressSearch
                 label="Pickup location"
@@ -530,29 +529,31 @@ function OberHome() {
                 countryName={marketCatalog.countries.find((country) => country.code === countryCode)?.name || "Nicaragua"}
               />
             </div>
-            {fareQuote && <article style={{ margin: "14px 0", padding: 18, borderRadius: 14, background: "rgba(139,211,255,.08)", border: "1px solid rgba(139,211,255,.35)" }}>
-              <span className="panel-eyebrow">PRECIO RECOMENDADO OBER</span>
-              <div style={{ fontSize: 30, fontWeight: 750, letterSpacing: "-.04em", margin: "6px 0" }}>{new Intl.NumberFormat(locale, { style: "currency", currency: fareQuote.currency_code, maximumFractionDigits: fareQuote.currency_exponent }).format(fareQuote.amount_minor / (10 ** fareQuote.currency_exponent))}</div>
-              <p style={{ margin: 0, color: "#b9c4d0", fontSize: 12 }}>{(fareQuote.distance_meters / 1000).toFixed(1)} km estimados · {Math.max(1, Math.round(fareQuote.duration_seconds / 60))} min · válido por 3 minutos</p>
-              <small style={{ display: "block", marginTop: 8, color: "#b9c4d0" }}>Tarifa calculada con los precios vigentes configurados por OBER. Puede cambiar si la ruta cambia.</small>
+            {(quoteLoading || fareQuote) && <article style={{ margin: "14px 0", padding: 18, borderRadius: 14, background: "rgba(139,211,255,.08)", border: "1px solid rgba(139,211,255,.35)" }}>
+              <span className="panel-eyebrow">{quoteLoading ? "CALCULANDO TU VIAJE" : "PRECIO ESTIMADO DEL VIAJE"}</span>
+              {quoteLoading ? <p style={{ margin: "8px 0 0", color: "#b9c4d0", fontSize: 13 }}>Calculando distancia, duración y tarifa de tu ruta…</p> : fareQuote && <>
+                <div style={{ fontSize: 30, fontWeight: 750, letterSpacing: "-.04em", margin: "6px 0" }}>{new Intl.NumberFormat(locale, { style: "currency", currency: fareQuote.currency_code, maximumFractionDigits: fareQuote.currency_exponent }).format(fareQuote.amount_minor / (10 ** fareQuote.currency_exponent))}</div>
+                <p style={{ margin: 0, color: "#b9c4d0", fontSize: 12 }}>{(fareQuote.distance_meters / 1000).toFixed(1)} km · {Math.max(1, Math.round(fareQuote.duration_seconds / 60))} min estimados</p>
+                <small style={{ display: "block", marginTop: 8, color: "#b9c4d0" }}>Precio calculado para {selected.name}. Se actualizará si cambias la recogida, el destino o la categoría.</small>
+              </>}
             </article>}
-            <button className="main-cta" disabled={bookingBusy || !countryCode || !currencyCode || !pickupCoordinates || !destinationCoordinates || marketCatalog.countries.length === 0} onClick={async () => {
-              if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Sign in to request a fare quote."); return; }
+            {!session && pickupCoordinates && destinationCoordinates && <p role="status" style={{ margin: "12px 0", color: "#b9c4d0", fontSize: 13 }}>Inicia sesión para calcular y confirmar el precio de tu recorrido.</p>}
+            <button className="main-cta" disabled={bookingBusy || quoteLoading || !fareQuote || !countryCode || !currencyCode || !pickupCoordinates || !destinationCoordinates || marketCatalog.countries.length === 0} onClick={async () => {
+              if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Inicia sesión para solicitar este viaje."); return; }
+              if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
+                setFareQuote(null);
+                setNotice("La cotización venció. Espera a que OBER calcule el precio actualizado.");
+                return;
+              }
               setBookingBusy(true); setNotice("");
               try {
-                if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
-                  const quote = await requestFareQuote({ session, countryCode, cityId: cityId || null, serviceCode, currencyCode, pickup: pickupCoordinates!, destination: destinationCoordinates! });
-                  setFareQuote(quote);
-                  setNotice(`Precio recomendado: ${new Intl.NumberFormat(locale, { style: "currency", currency: quote.currency_code }).format(quote.amount_minor / (10 ** quote.currency_exponent))}. Revisa el monto y confirma tu viaje.`);
-                } else {
-                  const result = await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates!, destination: destinationCoordinates! });
-                  setNotice(`Ride requested successfully. Reference: ${result.ride_id}`);
-                  setCustomerRide(await loadCustomerActiveRide(session));
-                  setFareQuote(null);
-                }
-              } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to request this ride."); }
+                const result = await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates!, destination: destinationCoordinates! });
+                setNotice(`Viaje solicitado correctamente. Referencia: ${result.ride_id}`);
+                setCustomerRide(await loadCustomerActiveRide(session));
+                setFareQuote(null);
+              } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo solicitar este viaje."); }
               finally { setBookingBusy(false); }
-            }}>{bookingBusy ? "Please wait…" : fareQuote ? "Book now" : `Calcular precio recomendado · ${selected.name}`}<Icon name="arrow" size={18}/></button>
+            }}>{bookingBusy ? "Solicitando…" : quoteLoading ? "Calculando precio…" : "Confirmar viaje"}<Icon name="arrow" size={18}/></button>
             {session && customerRide && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)" }}>
               <span className="panel-eyebrow">YOUR CURRENT RIDE</span>
               <h3 style={{ margin: "6px 0 10px" }}>{customerRide.status.replace("_", " ")}</h3>
