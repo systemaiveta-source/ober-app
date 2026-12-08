@@ -116,6 +116,7 @@ function OberHome() {
   const [driverAvailabilityBusy, setDriverAvailabilityBusy] = useState(false);
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [customerRide, setCustomerRide] = useState<import("../lib/ride").DriverRide | null>(null);
+  const [customerDriverLocation, setCustomerDriverLocation] = useState<{ latitude: number; longitude: number; recorded_at: string } | null>(null);
   const [adminRates, setAdminRates] = useState<AdminFareRate[]>([]);
   const [adminRatesLoading, setAdminRatesLoading] = useState(false);
   const [adminRatesError, setAdminRatesError] = useState("");
@@ -412,6 +413,7 @@ function OberHome() {
   useEffect(() => {
     if (activeView !== "rider" || !session) {
       setCustomerRide(null);
+      setCustomerDriverLocation(null);
       return;
     }
     let active = true;
@@ -448,7 +450,8 @@ function OberHome() {
                 broadcast: { ack: false, self: false },
                 presence: { key: session.user.id },
                 postgres_changes: [
-                  { event: "*", schema: "public", table: "ride_requests", filter: "customer_user_id=eq." + session.user.id }
+                  { event: "*", schema: "public", table: "ride_requests", filter: "customer_user_id=eq." + session.user.id },
+                  ...(customerRide?.driver_user_id ? [{ event: "*", schema: "public", table: "driver_live_locations", filter: "driver_user_id=eq." + customerRide.driver_user_id }] : [])
                 ]
               }
             },
@@ -464,7 +467,20 @@ function OberHome() {
         socket.onmessage = (message) => {
           try {
             const event = JSON.parse(String(message.data));
-            if (event.event === "postgres_changes" || event.event === "system") void refresh();
+            if (event.event === "postgres_changes" || event.event === "system") {
+              const payload = event.payload?.data;
+              const record = payload?.record ?? payload?.new;
+              if (payload?.table === "driver_live_locations" && record &&
+                  Number.isFinite(Number(record.latitude)) && Number.isFinite(Number(record.longitude))) {
+                setCustomerDriverLocation({
+                  latitude: Number(record.latitude),
+                  longitude: Number(record.longitude),
+                  recorded_at: String(record.recorded_at ?? new Date().toISOString())
+                });
+              } else {
+                void refresh();
+              }
+            }
             if (event.event === "phx_reply" && event.payload?.status === "error") socket?.close(4000, "Realtime subscription failed");
             if (event.event === "phx_error" || event.event === "phx_close") socket?.close(4000, "Realtime channel closed");
           } catch { /* The polling fallback keeps ride status current. */ }
@@ -483,6 +499,21 @@ function OberHome() {
       }
     };
     void refresh();
+    if (customerRide?.driver_user_id) {
+      const { url, key } = supabaseConfig();
+      const query = new URLSearchParams({
+        select: "latitude,longitude,recorded_at",
+        driver_user_id: "eq." + customerRide.driver_user_id,
+        limit: "1"
+      });
+      void fetch(url + "/rest/v1/driver_live_locations?" + query.toString(), {
+        headers: { apikey: key, Authorization: "Bearer " + session.access_token }
+      }).then(async (response) => {
+        if (!response.ok) return;
+        const rows = await response.json() as { latitude: number; longitude: number; recorded_at: string }[];
+        if (active && rows[0]) setCustomerDriverLocation(rows[0]);
+      }).catch(() => undefined);
+    }
     connect();
     // Fallback for browsers with suspended or unavailable Realtime sockets.
     const timer = window.setInterval(() => void refresh(), 3000);
@@ -494,7 +525,7 @@ function OberHome() {
       if (heartbeatTimer !== undefined) window.clearInterval(heartbeatTimer);
       socket?.close(1000, "Customer page closed");
     };
-  }, [activeView, session?.user.id, session?.access_token]);
+  }, [activeView, session?.user.id, session?.access_token, customerRide?.driver_user_id]);
 
   async function runDriverAction(rideId: string, action: "accept" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) { setAuthMode("signin"); setAuthOpen(true); return; }
@@ -955,7 +986,11 @@ function OberHome() {
           </div>}
         </div>
 
-        {activeView !== "admin" && <LiveMap origin={pickupCoordinates} destination={destinationCoordinates}></LiveMap>}
+        {activeView !== "admin" && <LiveMap
+          origin={customerRide ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) } : pickupCoordinates}
+          destination={customerRide ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) } : destinationCoordinates}
+          driver={customerDriverLocation ? { label: "Conductor OBER", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude } : null}
+        ></LiveMap>}
       </section>
 
       <section className="promise-strip" id="promise">
