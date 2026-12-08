@@ -88,6 +88,59 @@ export type MarketCountry = { code: string; name: string; default_currency_code:
 export type MarketCity = { id: string; country_code: string; name: string; currency_code: string | null };
 export type MarketCurrency = { code: string; name: string; symbol: string; minor_unit: number };
 export type MarketCatalog = { countries: MarketCountry[]; cities: MarketCity[]; currencies: MarketCurrency[] };
+export type MarketContext = {
+  detected: boolean;
+  country_code: string | null;
+  country?: MarketCountry | null;
+  market_enabled?: boolean;
+  currency_code?: string | null;
+  locale: string;
+  settlement_currency_code?: string | null;
+  accepted_driver_currency_codes?: string[];
+};
+export type AdminMarketSettings = {
+  platform: { settlement_currency_code: string; default_locale: string } | null;
+  countries: (MarketCountry & { default_locale: string; is_enabled: boolean })[];
+  currencies: MarketCurrency[];
+  markets: { country_code: string; is_enabled: boolean; default_currency_code: string; settlement_currency_code: string; accepted_driver_currency_codes: string[]; default_locale: string }[];
+};
+
+export async function loadMarketContext(session?: OberSession | null): Promise<MarketContext> {
+  const { url, key } = supabaseConfig();
+  const response = await fetch(`${url}/functions/v1/market-context`, {
+    headers: { apikey: key, ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}) },
+  });
+  const data = await response.json().catch(() => ({})) as MarketContext & { error?: string };
+  if (!response.ok) throw new Error(data.error || "No se pudo detectar el mercado.");
+  return data;
+}
+
+export async function saveProfileLocale(session: OberSession, locale: string): Promise<void> {
+  const { url, key } = supabaseConfig();
+  const response = await fetch(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(session.user.id)}`, {
+    method: "PATCH",
+    headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ locale, updated_at: new Date().toISOString() }),
+  });
+  if (!response.ok) throw new Error("No se pudo guardar tu idioma.");
+}
+
+export async function loadAdminMarketSettings(session: OberSession): Promise<AdminMarketSettings> {
+  const { url, key } = supabaseConfig();
+  const response = await fetch(`${url}/functions/v1/manage-market-settings`, { headers: { apikey: key, Authorization: `Bearer ${session.access_token}` } });
+  const data = await response.json().catch(() => ({})) as AdminMarketSettings & { error?: string };
+  if (!response.ok) throw new Error(data.error || "No se pudo cargar la configuración de mercados.");
+  return data;
+}
+
+export async function saveAdminMarketSettings(session: OberSession, payload: Record<string, unknown>): Promise<void> {
+  const result = await invoke<{ error?: string }>("manage-market-settings", session, payload);
+  if (result.error) throw new Error(result.error);
+}
+
+export async function setDriverCurrency(session: OberSession, currencyCode: string): Promise<void> {
+  await invoke("set-driver-currency", session, { currency_code: currencyCode });
+}
 
 export async function loadMarketCatalog(): Promise<MarketCatalog> {
   const { url, key } = supabaseConfig();
