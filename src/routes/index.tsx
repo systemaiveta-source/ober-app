@@ -3,7 +3,7 @@ import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, typ
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, loadMarketCatalog, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, loadMarketCatalog, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, type AdminFareRate, type PublicFareCard, type DriverDashboard, type FareQuote, type MarketCatalog, type OberServiceCode, loadPublicFareCards } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -77,6 +77,7 @@ function OberHome() {
   const [cityId, setCityId] = useState("");
   const [currencyCode, setCurrencyCode] = useState("");
   const [fareQuote, setFareQuote] = useState<FareQuote | null>(null);
+  const [publicFareCards, setPublicFareCards] = useState<PublicFareCard[]>([]);
   const [bookingBusy, setBookingBusy] = useState(false);
   const [driverLegalName, setDriverLegalName] = useState("");
   const [driverService, setDriverService] = useState<OberServiceCode>("taxi");
@@ -147,6 +148,20 @@ function OberHome() {
       setAdminSavingId("");
     }
   }
+
+  useEffect(() => {
+    if (!countryCode) {
+      setPublicFareCards([]);
+      return;
+    }
+    let active = true;
+    loadPublicFareCards(countryCode).then((rates) => {
+      if (active) setPublicFareCards(rates);
+    }).catch((error) => {
+      if (active) setNotice(error instanceof Error ? error.message : "No se pudieron cargar las tarifas.");
+    });
+    return () => { active = false; };
+  }, [countryCode]);
 
   useEffect(() => {
     if (view !== "driver" || !session) {
@@ -250,6 +265,7 @@ function OberHome() {
   const availableCities = marketCatalog.cities.filter((city) => city.country_code === countryCode);
   const selectedCurrency = marketCatalog.currencies.find((currency) => currency.code === currencyCode);
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
+  const activeFareCard = publicFareCards.find((rate) => rate.service_code === serviceCode && cityId && rate.city_id === cityId) ?? publicFareCards.find((rate) => rate.service_code === serviceCode && rate.city_id === null);
 
   return (
     <main className="ober-app">
@@ -311,6 +327,18 @@ function OberHome() {
                 </select>
               </label>
             </div>
+            {activeFareCard && <article style={{ margin: "2px 0 14px", padding: 14, borderRadius: 12, background: "#0b1420", border: "1px solid rgba(139,211,255,.22)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                <strong style={{ fontSize: 13 }}>Tarifa vigente · {selected.name}</strong>
+                <span style={{ color: "#8bd3ff", fontSize: 12 }}>Precio administrable</span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(105px,1fr))", gap: 10, marginTop: 10 }}>
+                <div><small style={{ color: "#b9c4d0" }}>Mínimo</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.minimum_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
+                <div><small style={{ color: "#b9c4d0" }}>Base</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.base_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
+                <div><small style={{ color: "#b9c4d0" }}>Por km</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.per_kilometer_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
+              </div>
+              <small style={{ display: "block", marginTop: 8, color: "#b9c4d0" }}>El precio final se calcula según la distancia y el tiempo reales de la ruta.</small>
+            </article>}
             <div className="location-fields">
               <AddressSearch
                 label="Pickup location"
