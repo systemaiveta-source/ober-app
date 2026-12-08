@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./LiveMap.css";
 
@@ -8,7 +7,6 @@ const DEFAULT_CENTER: [number, number] = [-86.2514, 12.1364];
 
 export function LiveMap() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<MapLibreMap | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState("");
 
@@ -31,7 +29,6 @@ export function LiveMap() {
           attributionControl: true,
           cooperativeGestures: true,
         });
-        mapRef.current = map;
         map.addControl(new maplibre.NavigationControl({ showCompass: true }), "top-right");
         map.addControl(new maplibre.GeolocateControl({
           positionOptions: { enableHighAccuracy: true },
@@ -55,7 +52,6 @@ export function LiveMap() {
     return () => {
       cancelled = true;
       map?.remove();
-      mapRef.current = null;
     };
   }, []);
 
