@@ -119,14 +119,14 @@ Deno.serve(async (req: Request) => {
       return json({ rate: created }, 201);
     }
 
-    let existingQuery = admin.from("fare_rate_cards").select("id,country_code,city_id").eq("id", id);
+    let existingQuery = admin.from("fare_rate_cards").select("id,country_code,city_id,is_active").eq("id", id);
     existingQuery = applyScope(existingQuery);
     const { data: existing, error: existingError } = await existingQuery.maybeSingle();
     if (existingError) return json({ error: "Could not verify fare card scope." }, 500);
     if (!existing) return json({ error: "Fare card not found in your administrator scope." }, 404);
 
     const { data: updated, error: updateError } = await admin.from("fare_rate_cards")
-      .update({ ...values, surge_multiplier: surge, updated_at: new Date().toISOString() })
+      .update({ ...values, surge_multiplier: surge, is_active: body.is_active === undefined ? existing.is_active : Boolean(body.is_active), updated_at: new Date().toISOString() })
       .eq("id", id).select("*").single();
     if (updateError || !updated) return json({ error: "Could not save fare changes." }, 500);
     return json({ rate: updated });
