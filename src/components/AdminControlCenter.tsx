@@ -13,8 +13,9 @@ type Snapshot = {
   locations: Row[];
   topups: Row[];
   wallets: Row[];
+  currencies: Row[];
 };
-const emptySnapshot: Snapshot = { drivers: [], applications: [], vehicles: [], documents: [], profiles: [], rides: [], locations: [], topups: [], wallets: [] };
+const emptySnapshot: Snapshot = { drivers: [], applications: [], vehicles: [], documents: [], profiles: [], rides: [], locations: [], topups: [], wallets: [], currencies: [] };
 const labels: Record<Section, string> = { overview: "Resumen", drivers: "Choferes", vehicles: "Vehículos", dispatch: "Viajes y rutas", payments: "Finanzas" };
 const services: Record<string, string> = { taxi: "Taxi", moto_taxi: "Moto", delivery: "Delivery", package: "Envíos" };
 const field: CSSProperties = { width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 10, border: "1px solid #26384b", background: "#0b1420", color: "#e7eef7" };
@@ -37,14 +38,17 @@ function time(value?: string) {
   if (!value) return "—";
   return new Intl.DateTimeFormat("es-NI", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
 }
-function amount(value: unknown, currency = "NIO") {
-  const n = Number(value || 0) / 100;
-  try { return new Intl.NumberFormat("es-NI", { style: "currency", currency, maximumFractionDigits: 2 }).format(n); }
-  catch { return n.toFixed(2) + " " + currency; }
+function minorUnit(currency: string, currencies: Row[]) {
+  return Number(currencies.find((x) => x.code === currency)?.minor_unit ?? 2);
+}
+function amount(value: unknown, currency = "NIO", exponent = 2) {
+  const n = Number(value || 0) / Math.pow(10, exponent);
+  try { return new Intl.NumberFormat("es-NI", { style: "currency", currency, minimumFractionDigits: exponent, maximumFractionDigits: exponent }).format(n); }
+  catch { return n.toFixed(exponent) + " " + currency; }
 }
 function Status({ value }: { value: string }) {
   const good = ["approved", "completed", "online", "available"].includes(value);
-  const bad = ["rejected", "suspended", "cancelled", "offline"].includes(value);
+  const bad = ["rejected", "suspended", "cancelled", "offline", "archived"].includes(value);
   const color = good ? "#34d399" : bad ? "#fb7185" : "#fbbf24";
   return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999, padding: "4px 9px", background: color + "18", color, fontSize: 11, fontWeight: 800 }}>{value.replaceAll("_", " ")}</span>;
 }
@@ -83,7 +87,7 @@ export function AdminControlCenter({ session }: { session: OberSession | null })
         "/rest/v1/driver_wallets?select=*"
       ];
       const rows = await Promise.all(paths.map((path) => request(session, path)));
-      setData({ drivers: rows[0] || [], applications: rows[1] || [], vehicles: rows[2] || [], documents: rows[3] || [], profiles: rows[4] || [], rides: rows[5] || [], locations: rows[6] || [], topups: rows[7] || [], wallets: rows[8] || [] });
+      setData({ drivers: rows[0] || [], applications: rows[1] || [], vehicles: rows[2] || [], documents: rows[3] || [], profiles: rows[4] || [], rides: rows[5] || [], locations: rows[6] || [], topups: rows[7] || [], wallets: rows[8] || [], currencies: rows[9] || [] });
       setUpdatedAt(new Date());
       setError("");
     } catch (e) {
@@ -135,7 +139,7 @@ export function AdminControlCenter({ session }: { session: OberSession | null })
   const pendingTopups = data.topups.filter((x) => x.status === "pending");
   const pendingVehicles = data.vehicles.filter((x) => x.verification_status === "pending");
   const pendingDocuments = data.documents.filter((x) => x.status === "pending");
-  const activeLocations = data.locations.filter((x) => Date.now() - new Date(x.recorded_at).getTime() < 120000);
+  const activeLocations = data.locations.filter((x) => Date.now() - new Date(x.recorded_at).getTime() < 120000 && data.drivers.some((driver) => driver.user_id === x.driver_user_id && !driver.archived_at && ["available", "on_trip"].includes(driver.availability_status)));
   const filteredDrivers = data.drivers.filter((driver) => {
     const name = profileName(driver.user_id, data.profiles, data.applications).toLowerCase();
     const matchesSearch = !search || name.includes(search.toLowerCase()) || driver.user_id.includes(search);
@@ -188,7 +192,7 @@ export function AdminControlCenter({ session }: { session: OberSession | null })
         const wallet = data.wallets.find((x) => x.driver_user_id === driver.user_id);
         return <article key={driver.user_id} style={panel}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><div><b>{profileName(driver.user_id, data.profiles, data.applications)}</b><small style={{ display: "block", color: "#91a4b8", marginTop: 4 }}>{profile?.phone_e164 || "Sin teléfono"} · {driver.country_code} · {services[app?.requested_service] || app?.requested_service || "Servicio pendiente"}</small><small style={{ color: "#647b91" }}>{driver.user_id}</small></div><Status value={driver.archived_at ? "archived" : driver.onboarding_status}/></div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><span style={{ color: "#9fb2c5", fontSize: 12 }}>Vehículos: {data.vehicles.filter((v) => v.driver_user_id === driver.user_id).length}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Documentos aprobados: {docs.filter((d) => d.status === "approved").length}/{docs.length}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Saldo: {wallet ? amount(wallet.balance_minor, wallet.currency_code) : "Sin billetera"}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Viajes: {driver.completed_trips || 0}</span></div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><span style={{ color: "#9fb2c5", fontSize: 12 }}>Vehículos: {data.vehicles.filter((v) => v.driver_user_id === driver.user_id).length}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Documentos aprobados: {docs.filter((d) => d.status === "approved").length}/{docs.length}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Saldo: {wallet ? amount(wallet.balance_minor, wallet.currency_code, minorUnit(wallet.currency_code, data.currencies)) : "Sin billetera"}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Viajes: {driver.completed_trips || 0}</span></div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
             {app && app.status !== "approved" && !driver.archived_at && <button style={primary} disabled={!!busy} onClick={() => void rpc("ober_admin_review_driver_application", { p_application_id: app.id, p_status: "approved", p_reason: null }, "Solicitud aprobada. La base verificó requisitos obligatorios.")}>Aprobar solicitud</button>}
             {!driver.archived_at && <button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_admin_set_driver_status", { p_driver_user_id: driver.user_id, p_status: "suspended", p_reason: "Suspensión administrativa" }, "Chofer suspendido.")}>Banear / suspender</button>}
@@ -223,7 +227,7 @@ export function AdminControlCenter({ session }: { session: OberSession | null })
     {section === "payments" && <>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 10 }}><Metric title="Recargas pendientes" value={pendingTopups.length} hint="Revisión manual requerida" /><Metric title="Choferes con billetera" value={data.wallets.length} hint="Saldos registrados" /><Metric title="Documentos pendientes" value={pendingDocuments.length} hint="Expedientes por validar" /></div>
       <h3 style={{ margin: 0 }}>Aprobar recargas de crédito</h3>
-      {pendingTopups.map((topup) => <article key={topup.id} style={panel}><b>{amount(topup.amount_minor, topup.currency_code)}</b><small style={{ display: "block", color: "#91a4b8" }}>{profileName(topup.driver_user_id, data.profiles, data.applications)} · {time(topup.created_at)}</small><small style={{ display: "block", color: "#71869c" }}>Referencia: {topup.reference || "No indicada"} · Estado: {topup.status}</small><div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>{topup.proof_path && <button style={secondary} onClick={() => void openPrivateFile(topup.proof_path)}>Ver comprobante</button>}<button style={primary} disabled={!!busy} onClick={() => void rpc("ober_apply_wallet_topup", { p_request_id: topup.id, p_approve: true, p_note: "Pago verificado por administración" }, "Recarga aprobada y saldo acreditado.")}>Aprobar y acreditar</button><button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_apply_wallet_topup", { p_request_id: topup.id, p_approve: false, p_note: "Comprobante rechazado por administración" }, "Recarga rechazada.")}>Rechazar</button></div></article>)}
+      {pendingTopups.map((topup) => <article key={topup.id} style={panel}><b>{amount(topup.amount_minor, topup.currency_code, minorUnit(topup.currency_code, data.currencies))}</b><small style={{ display: "block", color: "#91a4b8" }}>{profileName(topup.driver_user_id, data.profiles, data.applications)} · {time(topup.created_at)}</small><small style={{ display: "block", color: "#71869c" }}>Referencia: {topup.reference || "No indicada"} · Estado: {topup.status}</small><div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>{topup.proof_path && <button style={secondary} onClick={() => void openPrivateFile(topup.proof_path)}>Ver comprobante</button>}<button style={primary} disabled={!!busy} onClick={() => void rpc("ober_apply_wallet_topup", { p_request_id: topup.id, p_approve: true, p_note: "Pago verificado por administración" }, "Recarga aprobada y saldo acreditado.")}>Aprobar y acreditar</button><button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_apply_wallet_topup", { p_request_id: topup.id, p_approve: false, p_note: "Comprobante rechazado por administración" }, "Recarga rechazada.")}>Rechazar</button></div></article>)}
       {pendingTopups.length === 0 && <div style={panel}>No hay solicitudes de recarga pendientes.</div>}
     </>}
   </section>;
