@@ -493,6 +493,7 @@ function OberHome() {
                 onChange={(value) => { setPickup(value); setPickupCoordinates(null); setFareQuote(null); }}
                 onSelect={(location) => { setPickupCoordinates(location); setLocationBias({ latitude: location.latitude, longitude: location.longitude }); void detectMarketFromCoordinates(location.latitude, location.longitude); setFareQuote(null); }}
                 locationBias={locationBias}
+                countryName={marketCatalog.countries.find((country) => country.code === countryCode)?.name || "Nicaragua"}
                 onUseCurrentLocation={locateCurrentPickup}
                 locating={locatingPickup}
               />
@@ -505,6 +506,7 @@ function OberHome() {
                 onChange={(value) => { setDestination(value); setDestinationCoordinates(null); setFareQuote(null); }}
                 onSelect={(location) => { setDestinationCoordinates(location); setFareQuote(null); }}
                 locationBias={locationBias}
+                countryName={marketCatalog.countries.find((country) => country.code === countryCode)?.name || "Nicaragua"}
               />
             </div>
             {fareQuote && <article style={{ margin: "14px 0", padding: 18, borderRadius: 14, background: "rgba(139,211,255,.08)", border: "1px solid rgba(139,211,255,.35)" }}>
