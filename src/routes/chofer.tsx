@@ -7,6 +7,7 @@ import {
   setDriverAvailability,
   updateDriverLocation,
   transitionRide,
+  getGoogleMapsNavigationUrl,
   type DriverDashboard,
   type DriverRide,
   type OberServiceCode,
@@ -448,6 +449,14 @@ function DriverAppPage() {
               <h3>{dashboard.active_ride.service_code === "moto_taxi" ? "OBER Moto" : dashboard.active_ride.service_code === "taxi" ? "OBER Taxi" : dashboard.active_ride.service_code === "delivery" ? "OBER Delivery" : "OBER Envíos"}</h3>
               <p><b>Recogida:</b> {dashboard.active_ride.pickup_label}</p><p><b>Destino:</b> {dashboard.active_ride.destination_label}</p>
               <div className="driver-actions">
+                {["accepted", "driver_arriving", "in_progress"].includes(dashboard.active_ride.status) && <button className="driver-primary" onClick={() => {
+                  try {
+                    const url = getGoogleMapsNavigationUrl(dashboard.active_ride!);
+                    window.open(url, "_blank", "noopener,noreferrer");
+                  } catch (error) {
+                    setNotice(error instanceof Error ? error.message : "No se pudo abrir Google Maps.");
+                  }
+                }}><span>↗</span> {dashboard.active_ride.status === "in_progress" ? "Navegar al destino" : "Navegar al punto de recogida"}</button>}
                 {dashboard.active_ride.status === "accepted" && <button onClick={() => void rideAction(dashboard.active_ride!, "arrive")} disabled={rideBusy}>Llegué al punto</button>}
                 {dashboard.active_ride.status === "driver_arriving" && <button onClick={() => void rideAction(dashboard.active_ride!, "start")} disabled={rideBusy}>Iniciar servicio</button>}
                 {dashboard.active_ride.status === "in_progress" && <button onClick={() => void rideAction(dashboard.active_ride!, "complete")} disabled={rideBusy}>Completar servicio</button>}
