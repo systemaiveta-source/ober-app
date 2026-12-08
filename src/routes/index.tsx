@@ -3,6 +3,7 @@ import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, typ
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
+import { createRideFromQuote, loadMarketCatalog, requestFareQuote, type FareQuote, type MarketCatalog, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -60,6 +61,13 @@ function OberHome() {
   const [authPassword, setAuthPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
+  const [marketCatalog, setMarketCatalog] = useState<MarketCatalog>({ countries: [], cities: [], currencies: [] });
+  const [marketLoading, setMarketLoading] = useState(true);
+  const [countryCode, setCountryCode] = useState("");
+  const [cityId, setCityId] = useState("");
+  const [currencyCode, setCurrencyCode] = useState("");
+  const [fareQuote, setFareQuote] = useState<FareQuote | null>(null);
+  const [bookingBusy, setBookingBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -105,6 +113,9 @@ function OberHome() {
   }
 
   const selected = serviceItems.find((item) => item.id === service)!;
+  const availableCities = marketCatalog.cities.filter((city) => city.country_code === countryCode);
+  const selectedCurrency = marketCatalog.currencies.find((currency) => currency.code === currencyCode);
+  const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
 
   return (
     <main className="ober-app">
@@ -143,9 +154,28 @@ function OberHome() {
           {view === "rider" && <div className="action-panel" id="services">
             <div className="panel-top"><div><span className="panel-eyebrow">START WITH OBER</span><h2>Where to today?</h2></div><span className="availability"><i/> Ready for your city</span></div>
             <div className="service-options">
-              {serviceItems.map((item) => <button key={item.id} onClick={() => setService(item.id)} className={service === item.id ? "service-card chosen" : "service-card"}>
+              {serviceItems.map((item) => <button key={item.id} onClick={() => { setService(item.id); setFareQuote(null); }} className={service === item.id ? "service-card chosen" : "service-card"}>
                 <span className="service-symbol"><Icon name={item.icon} size={21}/></span><span className="service-copy"><strong>{item.name}</strong><small>{item.subtitle}</small></span>{service === item.id && <span className="selected-check"><Icon name="check" size={13}/></span>}
               </button>)}
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10, margin: "4px 0 14px" }}>
+              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Country
+                <select value={countryCode} onChange={(event) => { setCountryCode(event.target.value); setCityId(""); setFareQuote(null); const next = marketCatalog.countries.find((country) => country.code === event.target.value); if (next?.default_currency_code) setCurrencyCode(next.default_currency_code); }} disabled={marketLoading || marketCatalog.countries.length === 0} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
+                  {marketCatalog.countries.length === 0 && <option value="">No markets configured</option>}
+                  {marketCatalog.countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
+                </select>
+              </label>
+              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>City
+                <select value={cityId} onChange={(event) => { setCityId(event.target.value); setFareQuote(null); const next = availableCities.find((city) => city.id === event.target.value); if (next?.currency_code) setCurrencyCode(next.currency_code); }} disabled={availableCities.length === 0} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
+                  <option value="">Country-wide / select city</option>
+                  {availableCities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}
+                </select>
+              </label>
+              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Currency
+                <select value={currencyCode} onChange={(event) => { setCurrencyCode(event.target.value); setFareQuote(null); }} disabled={marketCatalog.currencies.length === 0} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
+                  {marketCatalog.currencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}
+                </select>
+              </label>
             </div>
             <div className="location-fields">
               <AddressSearch
@@ -166,7 +196,24 @@ function OberHome() {
                 onSelect={setDestinationCoordinates}
               />
             </div>
-            <button className="main-cta" onClick={() => setNotice("Select a pickup and destination from the address suggestions to prepare a route. Secure booking and driver dispatch are still being connected.")}>Continue with {selected.name}<Icon name="arrow" size={18}/></button>
+            <button className="main-cta" disabled={bookingBusy || !countryCode || !currencyCode || !pickupCoordinates || !destinationCoordinates || !session || marketCatalog.countries.length === 0} onClick={async () => {
+              if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Sign in to request a fare quote."); return; }
+              setBookingBusy(true); setNotice("");
+              try {
+                if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
+                  const quote = await requestFareQuote({ session, countryCode, cityId: cityId || null, serviceCode, currencyCode, pickup: pickupCoordinates!, destination: destinationCoordinates! });
+                  setFareQuote(quote);
+                  setNotice(`Estimated fare: ${new Intl.NumberFormat(undefined, { style: "currency", currency: quote.currency_code }).format(quote.amount_minor / (10 ** quote.currency_exponent))}. Review the quote and press Book now.`);
+                } else {
+                  const result = await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates!, destination: destinationCoordinates! });
+                  setNotice(`Ride requested successfully. Reference: ${result.ride_id}`);
+                  setFareQuote(null);
+                }
+              } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to request this ride."); }
+              finally { setBookingBusy(false); }
+            }}>{bookingBusy ? "Please wait…" : fareQuote ? "Book now" : `Get fare for ${selected.name}`}<Icon name="arrow" size={18}/></button>
+            {!session && <p className="inline-notice">Sign in is required to request a quote and book.</p>}
+            {marketCatalog.countries.length === 0 && !marketLoading && <p className="inline-notice">No operating markets are configured yet. OBER will not estimate or charge a fare until an approved country, city and price list are configured.</p>}
             <div className="panel-foot"><Icon name="shield" size={14}/> Upfront clarity. Verified partners. Support that stays with you.</div>
             {(pickupCoordinates || destinationCoordinates) && <p className="inline-notice">{pickupCoordinates ? "Pickup selected" : "Choose pickup"} · {destinationCoordinates ? "Destination selected" : "Choose destination"}</p> }
             {notice && <p className="inline-notice" role="status">{notice}</p>}
