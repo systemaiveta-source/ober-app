@@ -386,7 +386,7 @@ function OberHome() {
     };
     setDriverDashboardBusy(true);
     refresh().finally(() => { if (active) setDriverDashboardBusy(false); });
-    const timer = window.setInterval(refresh, 10000);
+    const timer = window.setInterval(refresh, 3000);
     return () => { active = false; window.clearInterval(timer); };
   }, [activeView, session, selectedVehicleId]);
 
@@ -548,7 +548,7 @@ function OberHome() {
     };
   }, [activeView, session?.user.id, session?.access_token, customerRide?.driver_user_id]);
 
-  async function runDriverAction(rideId: string, action: "accept" | "arrive" | "start" | "complete" | "cancel") {
+  async function runDriverAction(rideId: string, action: "accept" | "decline" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) { setAuthMode("signin"); setAuthOpen(true); return; }
     setDriverActionBusy(true);
     setNotice("");
@@ -760,17 +760,20 @@ function OberHome() {
               setBookingBusy(true); setNotice("");
               try {
                 const result = await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates!, destination: destinationCoordinates! });
-                setNotice(`Viaje solicitado correctamente. Referencia: ${result.ride_id}`);
+                setNotice("Estamos buscando al conductor disponible más cercano. Te avisaremos cuando acepte.");
                 setCustomerRide(await loadCustomerActiveRide(session));
                 setFareQuote(null);
               } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo solicitar este viaje."); }
               finally { setBookingBusy(false); }
-            }}>{bookingBusy ? "Solicitando…" : quoteLoading ? "Calculando precio…" : "Confirmar viaje"}<Icon name="arrow" size={18}></Icon></button>
+            }}>{bookingBusy ? "Buscando chofer…" : quoteLoading ? "Calculando precio…" : "Aceptar precio y solicitar chofer"}<Icon name="arrow" size={18}></Icon></button>
             {session && customerRide && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)" }}>
               <span className="panel-eyebrow">YOUR CURRENT RIDE</span>
               <h3 style={{ margin: "6px 0 10px" }}>{customerRide.status.replace("_", " ")}</h3>
               <p style={{ fontSize: 13, margin: "4px 0" }}>Pickup: {customerRide.pickup_label}</p>
-              <p style={{ fontSize: 13, margin: "4px 0 12px" }}>Destination: {customerRide.destination_label}</p>
+              <p style={{ fontSize: 13, margin: "4px 0 8px" }}>Destination: {customerRide.destination_label}</p>
+              {customerRide.estimated_fare_minor != null && <p style={{ fontSize: 14, fontWeight: 750, margin: "4px 0 12px" }}>Precio aceptado: {new Intl.NumberFormat(locale, { style: "currency", currency: customerRide.currency_code || currencyCode, maximumFractionDigits: customerRide.currency_exponent ?? 2 }).format(customerRide.estimated_fare_minor / (10 ** (customerRide.currency_exponent ?? 2)))}</p>}
+              {["requested", "searching"].includes(customerRide.status) && <p role="status" style={{ margin: "10px 0", color: "#b9c4d0", fontSize: 13 }}>Buscando al conductor disponible más cercano. La solicitud se ofrece a un conductor a la vez; si no responde, OBER pasa al siguiente.</p>}
+              {customerRide.status === "no_driver" && <p role="alert" style={{ margin: "10px 0", color: "#f5c66b", fontSize: 13 }}>No encontramos un conductor disponible en este momento. Puedes cancelar esta solicitud e intentarlo nuevamente más tarde.</p>}
               {customerRide.driver_details && <div style={{ margin: "14px 0", padding: 14, borderRadius: 12, background: "#101b27", border: "1px solid rgba(139,211,255,.25)" }}>
                 {customerRide.driver_details.cover_photo_url && <img src={customerRide.driver_details.cover_photo_url} alt="Portada del chofer" style={{ width: "100%", height: 110, objectFit: "cover", borderRadius: 9, marginBottom: 10 }}></img>}
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -785,7 +788,7 @@ function OberHome() {
                 {(customerRide.driver_details.payment_methods ?? []).length > 0 && <div style={{ marginTop: 10 }}><b>Métodos de pago del chofer</b>{customerRide.driver_details.payment_methods!.map(method=><small key={method.id} style={{ display: "block", color: "#cbd5e1", marginTop: 4 }}>{method.name}{method.account_number ? ` · ${method.account_number}` : ""}</small>)}</div>}
               </div>}
               <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, OBER vuelve a consultar automáticamente.</small>
-              {["requested", "searching"].includes(customerRide.status) && <div style={{ marginTop: 12 }}><button className="sign-in" disabled={driverActionBusy} onClick={async () => {
+              {["requested", "searching", "no_driver"].includes(customerRide.status) && <div style={{ marginTop: 12 }}><button className="sign-in" disabled={driverActionBusy} onClick={async () => {
                 if (!session) return;
                 setDriverActionBusy(true);
                 try {
@@ -888,11 +891,15 @@ function OberHome() {
                 </article> : <div>
                   <strong>Available trips ({driverDashboard.available_rides.length})</strong>
                   {driverDashboard.available_rides.length === 0 && <p className="inline-notice">No trips available in your approved market and services right now.</p>}
-                  {driverDashboard.available_rides.map((ride) => <article key={ride.id} style={{ padding: 14, borderRadius: 12, background: "#0b1420", border: "1px solid rgba(255,255,255,.1)", marginTop: 10 }}>
+                  {driverDashboard.available_rides.map((ride) => <article key={ride.id} style={{ padding: 14, borderRadius: 12, background: "#0b1420", border: "1px solid rgba(139,211,255,.28)", marginTop: 10 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><strong>{ride.service_code}</strong><small>{new Date(ride.requested_at).toLocaleTimeString()}</small></div>
                     <p style={{ fontSize: 13, margin: "8px 0 4px" }}>Pickup: {ride.pickup_label}</p>
-                    <p style={{ fontSize: 13, margin: "4px 0 12px" }}>Destination: {ride.destination_label}</p>
-                    <button className="main-cta" disabled={driverActionBusy || !selectedVehicleId} onClick={() => runDriverAction(ride.id, "accept")}>Accept trip<Icon name="arrow" size={16}></Icon></button>
+                    <p style={{ fontSize: 13, margin: "4px 0 8px" }}>Destination: {ride.destination_label}</p>
+                    <p className="inline-notice" style={{ margin: "4px 0 12px" }}>Solicitud prioritaria · {Number(ride.offer_distance_km ?? 0).toFixed(1)} km de distancia · Responde antes de {ride.offer_expires_at ? new Date(ride.offer_expires_at).toLocaleTimeString() : "que venza la oferta"}</p>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      <button className="main-cta" disabled={driverActionBusy || !selectedVehicleId} onClick={() => runDriverAction(ride.id, "accept")}>Aceptar viaje<Icon name="arrow" size={16}></Icon></button>
+                      <button className="sign-in" disabled={driverActionBusy} onClick={() => runDriverAction(ride.id, "decline")}>Rechazar oferta</button>
+                    </div>
                   </article>)}
                 </div>}
               </>}
@@ -1034,9 +1041,9 @@ function OberHome() {
           </div>}
         </div>
 
-        {activeView !== "admin" && <LiveMap
-          origin={customerRide ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) } : pickupCoordinates}
-          destination={customerRide ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) } : destinationCoordinates}
+        {activeView === "rider" && customerRide?.driver_user_id && <LiveMap
+          origin={{ label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) }}
+          destination={{ label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) }}
           driver={customerDriverLocation ? { label: "Conductor OBER", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude } : null}
         ></LiveMap>}
       </section>
