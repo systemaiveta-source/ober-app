@@ -52,7 +52,21 @@ Deno.serve(async (req: Request) => {
     if (profile.city_id) query = query.or("city_id.is.null,city_id.eq." + profile.city_id);
     const { data, error } = await query;
     if (error) return json({ error: "Unable to load available rides." }, 500);
-    availableRides = (data ?? []).filter((ride) => approvedVehicles.some((v) => v.service_code === ride.service_code));
+    const candidates = (data ?? []).filter((ride) => approvedVehicles.some((v) => v.service_code === ride.service_code));
+    if (candidates.length) {
+      const { data: commissionRows } = await admin.from("platform_commissions")
+        .select("service_code,commission_bps,minimum_commission_minor")
+        .eq("country_code", profile.country_code).eq("is_active", true);
+      availableRides = candidates.filter((ride) => {
+        const rate = (commissionRows ?? []).find((item) => item.service_code === ride.service_code);
+        if (!rate || wallet.currency_code !== ride.currency_code) return false;
+        const required = Math.max(Number(rate.minimum_commission_minor), Math.ceil(Number(ride.estimated_fare_minor ?? 0) * Number(rate.commission_bps) / 10000));
+        return Number(wallet.balance_minor) >= required;
+      });
+      if (!availableRides.length) {
+        return json({ approved: true, profile, vehicles: vehicles ?? [], active_ride: activeRide ?? null, available_rides: [], wallet_balance_minor: Number(wallet.balance_minor), wallet_currency_code: wallet.currency_code, can_receive_rides: false, wallet_message: "Tu saldo no cubre la comisión de los viajes disponibles o falta configurar la comisión/moneda. Recarga tu cuenta o contacta a OBER." });
+      }
+    }
   }
   return json({ approved: true, profile, vehicles: vehicles ?? [], active_ride: activeRide ?? null, available_rides: availableRides, wallet_balance_minor: Number(wallet.balance_minor), wallet_currency_code: wallet.currency_code, can_receive_rides: true });
 });
