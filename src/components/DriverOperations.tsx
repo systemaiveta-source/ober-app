@@ -14,6 +14,8 @@ const requiredDocs = [
   ["vehicle_back", "Foto del vehículo (parte trasera)"],
   ["vehicle_side", "Foto lateral del vehículo"],
   ["vehicle_interior", "Foto interior del vehículo"],
+  ["driver_profile_photo", "Foto de perfil del chofer"],
+  ["driver_cover_photo", "Foto de portada del chofer"],
 ] as const;
 
 async function api(session: OberSession, path: string, init: RequestInit = {}) {
@@ -39,6 +41,14 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
   const [ownPayouts, setOwnPayouts] = useState<Row[]>([]);
   const [topups, setTopups] = useState<Row[]>([]);
   const [drivers, setDrivers] = useState<Row[]>([]);
+  const [vehicles, setVehicles] = useState<Row[]>([]);
+  const [vehicleMake, setVehicleMake] = useState("");
+  const [vehicleModel, setVehicleModel] = useState("");
+  const [vehicleYear, setVehicleYear] = useState(String(new Date().getFullYear()));
+  const [vehicleColor, setVehicleColor] = useState("");
+  const [vehiclePlate, setVehiclePlate] = useState("");
+  const [vehicleType, setVehicleType] = useState("car");
+  const [vehicleService, setVehicleService] = useState("taxi");
   const [documents, setDocuments] = useState<Row[]>([]);
   const [commissions, setCommissions] = useState<Row[]>([]);
   const [adminMethods, setAdminMethods] = useState<Row[]>([]);
@@ -67,7 +77,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
       ]);
       setWallet(w?.[0] ?? null); setMethods(m ?? []); setOwnDocs(d ?? []); setOwnPayouts(p ?? []); setTopups(t ?? []);
     } else {
-      const [d, docs, t, c, m] = await Promise.all([
+      const [d, docs, t, c, m, v] = await Promise.all([
         api(session, "/rest/v1/driver_profiles?select=*&order=created_at.desc"),
         api(session, "/rest/v1/driver_documents?select=*&order=created_at.desc"),
         api(session, "/rest/v1/wallet_topup_requests?select=*&order=created_at.desc"),
@@ -96,6 +106,22 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
       setNotice("Documento enviado. Queda pendiente de revisión de OBER.");
       await refresh();
     } catch (e) { setNotice(e instanceof Error ? e.message : "Error al subir documento."); }
+    finally { setBusy(false); }
+  }
+
+  async function addVehicle() {
+    if (!session || !vehicleMake.trim() || !vehicleModel.trim() || !vehiclePlate.trim()) return;
+    setBusy(true);
+    try {
+      await api(session, "/rest/v1/driver_vehicles", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
+        driver_user_id: session.user.id, service_code: vehicleService, vehicle_type: vehicleType,
+        make: vehicleMake.trim(), model: vehicleModel.trim(), model_year: Number(vehicleYear),
+        color: vehicleColor.trim(), registration_country: "NI", registration_number: vehiclePlate.trim(),
+        verification_status: "pending", is_active: false,
+      }) });
+      setNotice("Vehículo registrado. Debe ser verificado por administración antes de recibir viajes.");
+      setVehicleMake(""); setVehicleModel(""); setVehiclePlate(""); await refresh();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "No se pudo registrar el vehículo."); }
     finally { setBusy(false); }
   }
 
@@ -161,6 +187,18 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
       <h2>{wallet ? money(Number(wallet.balance_minor), wallet.currency_code) : money(0, currency)}</h2>
       <small>La comisión se descuenta automáticamente al completar cada viaje. Sin saldo suficiente no podrás aceptar nuevos viajes.</small>
     </article>
+    <h3>Registrar vehículo</h3>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
+      <label>Tipo<select value={vehicleType} onChange={e=>setVehicleType(e.target.value)} style={fieldStyle}><option value="car">Automóvil</option><option value="motorcycle">Motocicleta</option><option value="van">Van</option></select></label>
+      <label>Servicio<select value={vehicleService} onChange={e=>setVehicleService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Delivery</option><option value="package">Envíos</option></select></label>
+      <label>Marca<input value={vehicleMake} onChange={e=>setVehicleMake(e.target.value)} style={fieldStyle}/></label>
+      <label>Modelo<input value={vehicleModel} onChange={e=>setVehicleModel(e.target.value)} style={fieldStyle}/></label>
+      <label>Año<input type="number" value={vehicleYear} onChange={e=>setVehicleYear(e.target.value)} style={fieldStyle}/></label>
+      <label>Color<input value={vehicleColor} onChange={e=>setVehicleColor(e.target.value)} style={fieldStyle}/></label>
+      <label>Placa<input value={vehiclePlate} onChange={e=>setVehiclePlate(e.target.value)} style={fieldStyle}/></label>
+    </div>
+    <button className="sign-in" disabled={busy || !vehicleMake.trim() || !vehicleModel.trim() || !vehiclePlate.trim()} onClick={()=>void addVehicle()}>Registrar vehículo para revisión</button>
+    {vehicles.filter(v=>v.driver_user_id===session.user.id).map(v=><p key={v.id} className="inline-notice">{v.make} {v.model} · {v.registration_number} · {v.verification_status}</p>)}
     <h3>Documentación obligatoria</h3>
     <div style={{ display: "grid", gap: 9 }}>
       {requiredDocs.map(([type,label]) => {
@@ -204,6 +242,11 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     <label>Instrucciones de pago<textarea value={methodInstructions} onChange={e=>setMethodInstructions(e.target.value)} style={fieldStyle}/></label>
     <button className="sign-in" disabled={busy || !methodName.trim() || !methodInstructions.trim()} onClick={()=>void addPlatformMethod()}>Publicar método de pago</button>
     {adminMethods.map(m=><p key={m.id} className="inline-notice">{m.country_code} · {m.name} · {m.currency_code}</p>)}
+    <h3>Vehículos pendientes de verificación</h3>
+    {vehicles.filter(v=>v.verification_status==="pending").map(v=><article key={v.id} style={{padding:12,border:"1px solid #334155",borderRadius:10,marginTop:8}}>
+      <b>{v.make} {v.model} · {v.registration_number}</b><small style={{display:"block"}}>Chofer: {v.driver_user_id} · {v.service_code}</small>
+      <div style={{display:"flex",gap:8,marginTop:8}}><button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_review_driver_vehicle",{p_vehicle_id:v.id,p_status:"approved",p_active:true})}>Aprobar vehículo</button><button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_review_driver_vehicle",{p_vehicle_id:v.id,p_status:"rejected",p_active:false})}>Rechazar</button></div>
+    </article>)}
     <h3>Solicitudes de recarga pendientes</h3>
     {topups.filter(t=>t.status==="pending").map(t=><article key={t.id} style={{ padding: 12, border: "1px solid #334155", borderRadius: 10, marginTop: 8 }}>
       <b>{money(Number(t.amount_minor),t.currency_code)}</b><small style={{ display: "block" }}>Chofer: {t.driver_user_id}</small>
