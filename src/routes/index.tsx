@@ -632,6 +632,7 @@ function OberHome() {
               {!driverDashboard?.approved && <p className="inline-notice">Your driver profile is not approved yet. OBER must review your application and verify your vehicle before you can receive trips.</p>}
               {driverDashboard?.approved && <>
                 <p className="inline-notice">Status: {driverDashboard.profile?.availability_status} · Completed trips: {driverDashboard.profile?.completed_trips ?? 0}</p>
+                {!driverDashboard.can_receive_rides && <p className="inline-notice" role="alert">{driverDashboard.wallet_message || "Tu saldo OBER está agotado. Recarga para volver a recibir viajes."}</p>}
                 {marketContext?.accepted_driver_currency_codes && marketContext.accepted_driver_currency_codes.length > 0 && <label style={{ display: "grid", gap: 6, color: "#b9c4d0", fontSize: 12, margin: "12px 0" }}>Moneda en la que puedes cobrar
                   <select value={driverDashboard.profile?.payout_currency_code || marketContext.accepted_driver_currency_codes[0]} onChange={async (event) => {
                     try {
