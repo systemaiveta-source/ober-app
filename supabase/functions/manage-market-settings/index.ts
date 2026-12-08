@@ -44,7 +44,9 @@ Deno.serve(async (req: Request) => {
       const currency = String(body.default_currency_code || "").toUpperCase();
       const settlement = String(body.settlement_currency_code || "").toUpperCase();
       const accepted = Array.isArray(body.accepted_driver_currency_codes) ? [...new Set(body.accepted_driver_currency_codes.map((v: unknown) => String(v).toUpperCase()))] : [];
+      const dispatchRadius = Number(body.driver_dispatch_radius_km ?? 25);
       if (!/^[A-Z]{2}$/.test(country) || !/^[A-Z]{3}$/.test(currency) || !/^[A-Z]{3}$/.test(settlement) || accepted.some((v: string) => !/^[A-Z]{3}$/.test(v))) return json({ error: "Invalid country or currency code." }, 400);
+      if (!Number.isFinite(dispatchRadius) || dispatchRadius < 1 || dispatchRadius > 100) return json({ error: "El radio de asignación debe estar entre 1 y 100 km." }, 400);
       const { data: countryRow } = await admin.from("countries").select("code").eq("code", country).maybeSingle();
       if (!countryRow) return json({ error: "Country is not in the detected country catalog yet. Open the app from that country first or add it to the catalog." }, 404);
       const requiredCurrencies = [...new Set([currency, settlement, ...accepted])];
@@ -58,6 +60,7 @@ Deno.serve(async (req: Request) => {
       const { data, error: saveError } = await admin.from("market_settings").upsert({
         country_code: country, is_enabled: Boolean(body.is_enabled), default_currency_code: currency,
         settlement_currency_code: settlement, accepted_driver_currency_codes: accepted,
+        driver_dispatch_radius_km: dispatchRadius,
         default_locale: String(body.default_locale || "es"), updated_by: user.id, updated_at: new Date().toISOString(),
       }, { onConflict: "country_code" }).select("*").single();
       if (saveError) return json({ error: "Could not save market settings." }, 500);
