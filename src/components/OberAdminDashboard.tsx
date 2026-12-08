@@ -46,6 +46,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
       profiles: "profiles?select=id,display_name,phone_e164,country_code,preferred_currency_code,created_at&order=created_at.desc&limit=500",
       roles: "user_roles?select=user_id,role,country_code,city_id",
       applications: "driver_applications?select=id,user_id,country_code,city_id,requested_service,status,legal_name,submitted_at&order=submitted_at.desc&limit=300",
+      documents: "driver_documents?select=id,driver_user_id,document_type,status,expires_at,created_at&order=created_at.desc&limit=500",
       drivers: "driver_profiles?select=*&order=created_at.desc&limit=300",
       vehicles: "driver_vehicles?select=*&order=created_at.desc&limit=300",
       locations: "driver_live_locations?select=driver_user_id,latitude,longitude,heading_degrees,speed_mps,recorded_at,ride_id&order=recorded_at.desc&limit=300",
@@ -93,7 +94,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
   const wallets = data.wallets ?? [];
   const ledger = data.ledger ?? [];
   const topups = data.topups ?? [];
-  const pendingDocs = 0;
+  const pendingDocs = (data.documents ?? []).filter(d => d.status === "pending").length;
   const approvedDrivers = drivers.filter(d => d.onboarding_status === "approved").length;
   const onlineDrivers = drivers.filter(d => ["available", "online"].includes(d.availability_status)).length;
   const availableVehicles = vehicles.filter(v => v.verification_status === "approved" && v.is_active).length;
@@ -101,7 +102,6 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
   const pendingTopups = topups.filter(t => t.status === "pending");
   const totalBalance = wallets.reduce((sum, w) => sum + Number(w.balance_minor || 0), 0);
   const filteredRides = useMemo(() => rides.filter(r => (filterService === "all" || r.service_code === filterService) && (!query || [r.id,r.pickup_label,r.destination_label,r.customer_user_id,r.driver_user_id,r.status].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase()))), [rides, query, filterService]);
-  const filteredDrivers = useMemo(() => drivers.filter(d => !query || [d.user_id,d.country_code,d.onboarding_status,d.availability_status].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())), [drivers, query]);
   const filteredProfiles = useMemo(() => profiles.filter(p => !query || [p.display_name,p.phone_e164,p.id,p.country_code].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())), [profiles, query]);
   const profileName = (id?: string | null) => profiles.find(p => p.id === id)?.display_name || (id ? `${id.slice(0, 8)}…` : "Sin asignar");
   const roleName = (id: string) => roles.filter(r => r.user_id === id).map(r => r.role).join(", ") || "customer";
@@ -133,6 +133,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
           <Metric label="Choferes conectados" value={onlineDrivers} detail="Disponibilidad reportada" icon="⌁"/>
           <Metric label="Vehículos habilitados" value={availableVehicles} detail={`${vehicles.length} vehículos registrados`} icon="▱"/>
           <Metric label="Viajes activos" value={activeRides.length} detail="Solicitudes y servicios en curso" icon="↗"/>
+          <Metric label="Documentos pendientes" value={pendingDocs} detail="Expedientes por revisar" icon="▤"/>
           <Metric label="Recargas pendientes" value={pendingTopups.length} detail="Comprobantes por verificar" icon="$"/>
         </div>
         <div className="ober-admin-grid">
