@@ -58,7 +58,7 @@ Deno.serve(async (req: Request) => {
 
   const [{ data: country }, { data: market }, { data: platform }] = await Promise.all([
     admin.from("countries").select("code,name,default_currency_code,default_locale,default_timezone,phone_calling_code").eq("code", countryCode).maybeSingle(),
-    admin.from("market_settings").select("country_code,is_enabled,default_currency_code,settlement_currency_code,accepted_driver_currency_codes,default_locale").eq("country_code", countryCode).maybeSingle(),
+    admin.from("market_settings").select("country_code,is_enabled,enabled_service_codes,default_currency_code,settlement_currency_code,accepted_driver_currency_codes,default_locale").eq("country_code", countryCode).maybeSingle(),
     admin.from("platform_settings").select("settlement_currency_code,default_locale").eq("id", true).maybeSingle(),
   ]);
 
@@ -81,6 +81,7 @@ Deno.serve(async (req: Request) => {
   return json({
     detected: true, country_code: countryCode, country,
     market_enabled: Boolean(market?.is_enabled),
+    enabled_service_codes: market?.enabled_service_codes || [],
     currency_code: market?.default_currency_code || country?.default_currency_code || currencyCode || null,
     locale: market?.default_locale || country?.default_locale || locale,
     settlement_currency_code: market?.settlement_currency_code || platform?.settlement_currency_code || null,
