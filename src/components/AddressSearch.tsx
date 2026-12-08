@@ -66,8 +66,12 @@ async function searchLocations(
     photonUrl.searchParams.set("lon", String(bias.longitude));
   }
 
+  const photonController = new AbortController();
+  const abortPhoton = () => photonController.abort();
+  signal.addEventListener("abort", abortPhoton, { once: true });
+  const photonTimeout = window.setTimeout(() => photonController.abort(), 5000);
   try {
-    const response = await fetch(photonUrl, { signal, headers: { Accept: "application/json" } });
+    const response = await fetch(photonUrl, { signal: photonController.signal, headers: { Accept: "application/json" } });
     if (response.ok) {
       const data = await response.json();
       const features = prioritizeCountry(Array.isArray(data.features) ? data.features as PhotonFeature[] : [], countryCode, countryName);
@@ -75,11 +79,18 @@ async function searchLocations(
     }
   } catch (error) {
     if (signal.aborted) throw error;
-    // Continue with the independent geocoder when Photon is unavailable.
+    // A slow or unavailable Photon service must not block the backup geocoder.
+  } finally {
+    window.clearTimeout(photonTimeout);
+    signal.removeEventListener("abort", abortPhoton);
   }
 
   // Independent place-name fallback (businesses, landmarks, streets and addresses).
   // Photon can be temporarily rate-limited or return an empty feature set.
+  const placeController = new AbortController();
+  const abortPlace = () => placeController.abort();
+  signal.addEventListener("abort", abortPlace, { once: true });
+  const placeTimeout = window.setTimeout(() => placeController.abort(), 8000);
   try {
     const placeUrl = new URL("https://nominatim.openstreetmap.org/search");
     placeUrl.searchParams.set("q", query);
@@ -87,7 +98,7 @@ async function searchLocations(
     placeUrl.searchParams.set("addressdetails", "1");
     placeUrl.searchParams.set("limit", "20");
     placeUrl.searchParams.set("accept-language", "es");
-    const placeResponse = await fetch(placeUrl, { signal, headers: { Accept: "application/json" } });
+    const placeResponse = await fetch(placeUrl, { signal: placeController.signal, headers: { Accept: "application/json" } });
     if (placeResponse.ok) {
       const placeData = await placeResponse.json();
       const placeFeatures = (Array.isArray(placeData) ? placeData : []).map((item: Record<string, any>) => {
@@ -113,6 +124,9 @@ async function searchLocations(
   } catch (error) {
     if (signal.aborted) throw error;
     // Keep trying the city geocoder if the place service is unavailable.
+  } finally {
+    window.clearTimeout(placeTimeout);
+    signal.removeEventListener("abort", abortPlace);
   }
 
   // Final fallback for settlements and municipalities.
@@ -160,7 +174,7 @@ export function AddressSearch({
       setLoading(true);
       setError("");
       setOpen(true);
-      const timeout = window.setTimeout(() => controller.abort(), 12000);
+      const timeout = window.setTimeout(() => controller.abort(), 20000);
       void searchLocations(query, locationBias, countryName, countryCode, controller.signal)
         .then((features) => {
           if (currentRequest !== requestId.current) return;
@@ -179,7 +193,7 @@ export function AddressSearch({
           window.clearTimeout(timeout);
           if (currentRequest === requestId.current) setLoading(false);
         });
-    }, 300);
+    }, 650);
 
     return () => {
       window.clearTimeout(debounce);
