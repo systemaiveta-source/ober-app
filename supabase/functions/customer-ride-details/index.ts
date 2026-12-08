@@ -29,12 +29,13 @@ Deno.serve(async (req: Request) => {
     const { data: ride, error } = await admin.from("ride_requests").select("id,customer_user_id,driver_user_id,vehicle_id,pickup_latitude,pickup_longitude,status").eq("id", rideId).eq("customer_user_id", user.id).maybeSingle();
     if (error || !ride) return json({ error: "Ride not found." }, 404);
     if (!ride.driver_user_id) return json({ driver: null, eta_minutes: null });
-    const [{ data: profile }, { data: driverProfile }, { data: vehicle }, { data: docs }, { data: location }] = await Promise.all([
+    const [{ data: profile }, { data: driverProfile }, { data: vehicle }, { data: docs }, { data: location }, { data: payoutMethods }] = await Promise.all([
       admin.from("profiles").select("display_name,avatar_path,cover_image_path").eq("id", ride.driver_user_id).maybeSingle(),
       admin.from("driver_profiles").select("rating,completed_trips").eq("user_id", ride.driver_user_id).maybeSingle(),
       ride.vehicle_id ? admin.from("driver_vehicles").select("vehicle_type,make,model,model_year,color,registration_number").eq("id", ride.vehicle_id).maybeSingle() : Promise.resolve({ data: null }),
       admin.from("driver_documents").select("document_type,storage_path,status").eq("driver_user_id", ride.driver_user_id).in("document_type", ["driver_profile_photo","driver_cover_photo","vehicle_front"]).eq("status","approved").order("created_at",{ascending:false}),
       admin.from("driver_live_locations").select("latitude,longitude,recorded_at").eq("driver_user_id",ride.driver_user_id).maybeSingle(),
+      admin.from("driver_payment_methods").select("id,name,payment_type,account_name,account_number,instructions").eq("driver_user_id",ride.driver_user_id).eq("is_active",true),
     ]);
     const signed = async (type: string) => {
       const doc = (docs ?? []).find(d => d.document_type === type);
