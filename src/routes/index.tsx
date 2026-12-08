@@ -3,7 +3,7 @@ import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, typ
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, loadMarketCatalog, loadDriverDashboard, requestFareQuote, transitionRide, type DriverDashboard, type FareQuote, type MarketCatalog, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, loadMarketCatalog, loadDriverDashboard, loadCustomerActiveRide, requestFareQuote, transitionRide, type DriverDashboard, type FareQuote, type MarketCatalog, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -75,6 +75,7 @@ function OberHome() {
   const [driverDashboardBusy, setDriverDashboardBusy] = useState(false);
   const [driverActionBusy, setDriverActionBusy] = useState(false);
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
+  const [customerRide, setCustomerRide] = useState<import("../lib/ride").DriverRide | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -107,6 +108,25 @@ function OberHome() {
     const timer = window.setInterval(refresh, 10000);
     return () => { active = false; window.clearInterval(timer); };
   }, [view, session, selectedVehicleId]);
+
+  useEffect(() => {
+    if (view !== "rider" || !session) {
+      setCustomerRide(null);
+      return;
+    }
+    let active = true;
+    const refresh = async () => {
+      try {
+        const ride = await loadCustomerActiveRide(session);
+        if (active) setCustomerRide(ride);
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message : "Unable to refresh your ride status.");
+      }
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 10000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [view, session]);
 
   async function runDriverAction(rideId: string, action: "accept" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) { setAuthMode("signin"); setAuthOpen(true); return; }
@@ -256,11 +276,29 @@ function OberHome() {
                 } else {
                   const result = await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates!, destination: destinationCoordinates! });
                   setNotice(`Ride requested successfully. Reference: ${result.ride_id}`);
+                  setCustomerRide(await loadCustomerActiveRide(session));
                   setFareQuote(null);
                 }
               } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to request this ride."); }
               finally { setBookingBusy(false); }
             }}>{bookingBusy ? "Please wait…" : fareQuote ? "Book now" : `Get fare for ${selected.name}`}<Icon name="arrow" size={18}/></button>
+            {session && customerRide && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)" }}>
+              <span className="panel-eyebrow">YOUR CURRENT RIDE</span>
+              <h3 style={{ margin: "6px 0 10px" }}>{customerRide.status.replace("_", " ")}</h3>
+              <p style={{ fontSize: 13, margin: "4px 0" }}>Pickup: {customerRide.pickup_label}</p>
+              <p style={{ fontSize: 13, margin: "4px 0 12px" }}>Destination: {customerRide.destination_label}</p>
+              <small style={{ color: "#b9c4d0" }}>Status refreshes automatically every 10 seconds.</small>
+              {["requested", "searching"].includes(customerRide.status) && <div style={{ marginTop: 12 }}><button className="sign-in" disabled={driverActionBusy} onClick={async () => {
+                if (!session) return;
+                setDriverActionBusy(true);
+                try {
+                  await transitionRide({ session, rideId: customerRide.id, action: "cancel" });
+                  setCustomerRide(null);
+                  setNotice("Your ride request was cancelled.");
+                } catch (error) { setNotice(error instanceof Error ? error.message : "Could not cancel the ride."); }
+                finally { setDriverActionBusy(false); }
+              }}>Cancel ride request</button></div>}
+            </article>}
             {!session && <p className="inline-notice">Sign in is required to request a quote and book.</p>}
             {marketCatalog.countries.length === 0 && !marketLoading && <p className="inline-notice">No operating markets are configured yet. OBER will not estimate or charge a fare until an approved country, city and price list are configured.</p>}
             <div className="panel-foot"><Icon name="shield" size={14}/> Upfront clarity. Verified partners. Support that stays with you.</div>
