@@ -183,8 +183,8 @@ function OberHome() {
                 placeholder="Pickup location"
                 value={pickup}
                 marker="start"
-                onChange={(value) => { setPickup(value); setPickupCoordinates(null); }}
-                onSelect={setPickupCoordinates}
+                onChange={(value) => { setPickup(value); setPickupCoordinates(null); setFareQuote(null); }}
+                onSelect={(location) => { setPickupCoordinates(location); setFareQuote(null); }}
               />
               <span className="location-connector"/>
               <AddressSearch
@@ -192,11 +192,11 @@ function OberHome() {
                 placeholder="Where are you going?"
                 value={destination}
                 marker="end"
-                onChange={(value) => { setDestination(value); setDestinationCoordinates(null); }}
-                onSelect={setDestinationCoordinates}
+                onChange={(value) => { setDestination(value); setDestinationCoordinates(null); setFareQuote(null); }}
+                onSelect={(location) => { setDestinationCoordinates(location); setFareQuote(null); }}
               />
             </div>
-            <button className="main-cta" disabled={bookingBusy || !countryCode || !currencyCode || !pickupCoordinates || !destinationCoordinates || !session || marketCatalog.countries.length === 0} onClick={async () => {
+            <button className="main-cta" disabled={bookingBusy || !countryCode || !currencyCode || !pickupCoordinates || !destinationCoordinates || marketCatalog.countries.length === 0} onClick={async () => {
               if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Sign in to request a fare quote."); return; }
               setBookingBusy(true); setNotice("");
               try {
