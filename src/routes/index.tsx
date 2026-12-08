@@ -681,7 +681,7 @@ function OberHome() {
             {notice && <p className="inline-notice" role="status">{notice}</p>}
           </div>}
 
-          {activeView === "admin" && <div className="action-panel partner-panel">
+          {activeView === "admin" && <div className="ober-admin-workspace">
             <OberAdminDashboard session={session} />
             <nav aria-label="Probar aplicaciones / Vistas" style={{ marginBottom: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.35)" }}>
               <h3 style={{ margin: "0 0 4px" }}>Probar aplicaciones / Vistas</h3>
