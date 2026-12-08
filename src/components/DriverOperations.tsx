@@ -236,12 +236,12 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
       })}
     </div>
     <h3 style={{ marginTop: 22 }}>Recargar crédito OBER</h3>
-    <label>Método de pago habilitado por OBER<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m.id} value={m.id}>{m.name} · {m.currency_code}</option>)}</select></label>
+    <label>Método de pago habilitado por OBER<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);const selected=methods.find(m=>m.id===e.target.value);if(selected)setCurrency(selected.currency_code);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m.id} value={m.id}>{m.name} · {m.currency_code}</option>)}</select></label>
     {methods.filter(m=>m.id===paymentMethod).map(m=><p key={m.id} className="inline-notice">{m.instructions} {m.account_number ? ` · Cuenta: ${m.account_number}` : ""}</p>)}
-    <label>Moneda<select value={currency} onChange={e=>setCurrency(e.target.value)} style={fieldStyle}><option value="NIO">NIO</option><option value="USD">USD</option><option value="CRC">CRC</option></select></label>
+    <label>Moneda de recarga<input value={currency} readOnly style={fieldStyle}/></label>
     <label>Monto de recarga<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
     <label>Comprobante de pago (imagen o PDF)<input type="file" accept="image/*,application/pdf" disabled={busy} onChange={e=>void uploadProof(e.target.files?.[0])} style={fieldStyle}/></label>
-    <button className="main-cta" disabled={busy || !paymentMethod} onClick={()=>void submitTopup()}>{busy ? "Enviando…" : "Solicitar recarga"}</button>
+    <button className="main-cta" disabled={busy || !paymentMethod || !proofPath} onClick={()=>void submitTopup()}>{busy ? "Enviando…" : "Solicitar recarga"}</button>
     <h3>Historial de recargas</h3>
     {topups.map(t=><p key={t.id} className="inline-notice">{money(Number(t.amount_minor),t.currency_code)} · {t.status}</p>)}
     <h3>Cómo deseas recibir pagos de pasajeros</h3>
