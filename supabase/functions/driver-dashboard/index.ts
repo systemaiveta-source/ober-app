@@ -23,7 +23,7 @@ Deno.serve(async (req: Request) => {
   if (authError || !user) return json({ error: "Invalid or expired session." }, 401);
   const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: profile, error: profileError } = await admin.from("driver_profiles")
-    .select("user_id,country_code,city_id,onboarding_status,availability_status,completed_trips,rating")
+    .select("user_id,country_code,city_id,onboarding_status,availability_status,completed_trips,rating,payout_currency_code,accepted_currency_codes")
     .eq("user_id", user.id).maybeSingle();
   if (profileError) return json({ error: "Unable to load driver profile." }, 500);
   if (!profile || profile.onboarding_status !== "approved") return json({ approved: false, profile: profile ?? null, vehicles: [], active_ride: null, available_rides: [] });
