@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { DriverOperations } from "../components/DriverOperations";
@@ -34,6 +34,7 @@ const services: { value: OberServiceCode; label: string; description: string }[]
 ];
 
 function DriverAppPage() {
+  const seenOfferIds = useRef<Set<string>>(new Set());
   const [session, setSession] = useState<OberSession | null>(null);
   const [authMode, setAuthMode] = useState<"register" | "login">("register");
   const [email, setEmail] = useState("");
@@ -261,6 +262,50 @@ function DriverAppPage() {
     };
   }, [session?.user.id, session?.access_token]);
 
+  // Alert the driver immediately when a new dispatch offer arrives while the driver workspace is open.
+  useEffect(() => {
+    if (!dashboard?.approved) return;
+    const incoming = dashboard.available_rides.filter((ride) => !seenOfferIds.current.has(ride.id));
+    dashboard.available_rides.forEach((ride) => seenOfferIds.current.add(ride.id));
+    if (!incoming.length) return;
+
+    try {
+      if ("vibrate" in navigator) navigator.vibrate([180, 90, 180]);
+    } catch { /* Haptics are optional and vary by device. */ }
+
+    try {
+      const audio = new AudioContext();
+      void audio.resume().then(() => {
+        [0, 0.2, 0.4].forEach((offset) => {
+          const oscillator = audio.createOscillator();
+          const gain = audio.createGain();
+          oscillator.type = "sine";
+          oscillator.frequency.value = 880;
+          gain.gain.setValueAtTime(0.0001, audio.currentTime + offset);
+          gain.gain.exponentialRampToValueAtTime(0.18, audio.currentTime + offset + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + offset + 0.13);
+          oscillator.connect(gain);
+          gain.connect(audio.destination);
+          oscillator.start(audio.currentTime + offset);
+          oscillator.stop(audio.currentTime + offset + 0.14);
+        });
+        window.setTimeout(() => void audio.close(), 1200);
+      }).catch(() => void audio.close());
+    } catch { /* Sound is optional; the live offer card remains visible. */ }
+
+    if (document.visibilityState !== "visible" && typeof Notification !== "undefined" && Notification.permission === "granted") {
+      try {
+        const offer = incoming[0];
+        const notification = new Notification("Nueva solicitud de OBER", {
+          body: offer.pickup_label + " → " + offer.destination_label,
+          tag: "ober-driver-offer-" + offer.id,
+          requireInteraction: true,
+        });
+        notification.onclick = () => { window.focus(); notification.close(); };
+      } catch { /* Browser notifications may be unavailable in some installed webviews. */ }
+    }
+  }, [dashboard?.approved, dashboard?.available_rides]);
+
   useEffect(() => {
     if (!session || !dashboard?.approved || dashboard.profile?.availability_status !== "available") return;
     if (!navigator.geolocation) {
@@ -329,7 +374,7 @@ function DriverAppPage() {
     }
   }
 
-  async function rideAction(ride: DriverRide, action: "accept" | "arrive" | "start" | "complete" | "cancel") {
+  async function rideAction(ride: DriverRide, action: "accept" | "decline" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) return;
     setRideBusy(true);
     setNotice("");
@@ -338,7 +383,7 @@ function DriverAppPage() {
         session,
         rideId: ride.id,
         action,
-        vehicleId: action === "accept" ? dashboard?.vehicles.find((vehicle) => vehicle.is_active && vehicle.verification_status === "approved")?.id ?? null : null,
+        vehicleId: action === "accept" ? dashboard?.vehicles.find((vehicle) => vehicle.service_code === ride.service_code && vehicle.is_active && vehicle.verification_status === "approved")?.id ?? null : null,
       });
       await refreshDashboard();
       setNotice("Estado del servicio actualizado.");
@@ -441,7 +486,7 @@ function DriverAppPage() {
               <article><small>Vehículos aprobados</small><b>{approvedVehicles.length}</b></article>
             </div>
             <div className="driver-online-card">
-              <div><b>{dashboard.profile?.availability_status === "available" ? "Estás en línea" : "Estás desconectado"}</b><p>{dashboard.wallet_message || "Activa tu disponibilidad para recibir solicitudes cercanas."}</p></div>
+              <div><b>{dashboard.profile?.availability_status === "available" ? "Estás en línea" : "Estás desconectado"}</b><p>{dashboard.wallet_message || "Activa tu disponibilidad para recibir solicitudes cercanas."}</p>{typeof Notification !== "undefined" && Notification.permission !== "granted" && <button className="secondary" type="button" onClick={() => void Notification.requestPermission()}>Activar alertas en este dispositivo</button>}</div>
               <button className="driver-primary" disabled={availabilityBusy || !approvedVehicles.length || (dashboard.wallet_balance_minor || 0) <= 0} onClick={() => void toggleAvailability()}>{availabilityBusy ? "Actualizando…" : dashboard.profile?.availability_status === "available" ? "Desconectarme" : "Conectarme"} <span>↗</span></button>
             </div>
             {dashboard.active_ride ? <article className="driver-ride-card">
@@ -466,9 +511,15 @@ function DriverAppPage() {
               <div className="driver-rides-heading"><h3>Solicitudes cercanas</h3><span>{dashboard.available_rides.length} disponibles</span></div>
               {dashboard.available_rides.length === 0 && <p className="driver-muted">No hay solicitudes disponibles en tu zona en este momento.</p>}
               {dashboard.available_rides.map((ride) => <article className="driver-ride-card" key={ride.id}>
-                <span className="driver-kicker">{ride.service_code.toUpperCase()} · {new Date(ride.requested_at).toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit" })}</span>
+                <span className="driver-kicker">NUEVA SOLICITUD · {ride.service_code.toUpperCase()} · {new Date(ride.requested_at).toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit" })}</span>
+                {ride.estimated_fare_minor != null && <p><b>Tarifa estimada:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: ride.currency_code || "NIO" }).format(ride.estimated_fare_minor / Math.pow(10, ride.currency_exponent ?? 2))}</p>}
+                {ride.offer_distance_km != null && <p><b>Distancia a recogida:</b> {Number(ride.offer_distance_km).toFixed(1)} km</p>}
+                {ride.offer_expires_at && <p className="driver-muted"><b>Responder antes de:</b> {new Date(ride.offer_expires_at).toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>}
                 <p><b>Recogida:</b> {ride.pickup_label}</p><p><b>Destino:</b> {ride.destination_label}</p>
-                <button className="driver-primary" disabled={rideBusy || !approvedVehicles.some((vehicle) => vehicle.service_code === ride.service_code)} onClick={() => void rideAction(ride, "accept")}>Aceptar solicitud <span>→</span></button>
+                <div className="driver-actions">
+                  <button className="driver-primary" disabled={rideBusy || !approvedVehicles.some((vehicle) => vehicle.service_code === ride.service_code)} onClick={() => void rideAction(ride, "accept")}>Aceptar solicitud <span>→</span></button>
+                  <button className="secondary" disabled={rideBusy} onClick={() => void rideAction(ride, "decline")}>Rechazar</button>
+                </div>
               </article>)}
             </section>}
           </>}
