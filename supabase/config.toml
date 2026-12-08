@@ -1,7 +1,0 @@
-project_id = "xttnnyykvhbajfkqjuxx"
-
-[functions.send-push]
-verify_jwt = true
-
-[auth.email]
-enable_confirmations = false
