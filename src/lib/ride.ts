@@ -19,8 +19,8 @@ export type RideBookingResult = {
 };
 
 function supabaseConfig() {
-  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+  const url = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
+  const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
   if (!url || !key) throw new Error("OBER no tiene configurada la conexión pública con Supabase.");
   return { url: url.replace(/\/$/, ""), key };
 }
@@ -122,4 +122,85 @@ export async function loadCustomerActiveRide(session: OberSession): Promise<Driv
   if (!response.ok) throw new Error("No se pudo consultar el estado de tu viaje.");
   const rides = await response.json() as DriverRide[];
   return rides[0] ?? null;
+}
+
+export type DriverRide = {
+  id: string;
+  status: string;
+  service_code: string;
+  pickup_label: string;
+  pickup_latitude: number;
+  pickup_longitude: number;
+  destination_label: string;
+  destination_latitude: number;
+  destination_longitude: number;
+  currency_code: string | null;
+  estimated_fare_minor: number | null;
+  currency_exponent: number | null;
+  passenger_count: number | null;
+  requested_at: string;
+  city_id?: string | null;
+};
+
+export type DriverVehicle = {
+  id: string;
+  service_code: string;
+  vehicle_type: string | null;
+  make: string | null;
+  model: string | null;
+  model_year: number | null;
+  color: string | null;
+  registration_number: string | null;
+  verification_status: string;
+  is_active: boolean;
+};
+
+export type DriverProfile = {
+  user_id: string;
+  country_code: string;
+  city_id: string | null;
+  onboarding_status: string;
+  availability_status: string;
+  completed_trips: number | null;
+  rating: number | null;
+};
+
+export type DriverDashboard = {
+  approved: boolean;
+  profile: DriverProfile | null;
+  vehicles: DriverVehicle[];
+  active_ride: DriverRide | null;
+  available_rides: DriverRide[];
+};
+
+export type RideAction = "accept" | "arrive" | "start" | "complete" | "cancel";
+
+export async function loadDriverDashboard(session: OberSession): Promise<DriverDashboard> {
+  const { url, key } = supabaseConfig();
+  const response = await fetch(`${url}/functions/v1/driver-dashboard`, {
+    method: "GET",
+    headers: { apikey: key, Authorization: `Bearer ${session.access_token}` },
+  });
+  const data = await response.json().catch(() => ({})) as Partial<DriverDashboard> & { error?: string };
+  if (!response.ok) throw new Error(data.error || "No se pudo cargar tu panel de chofer.");
+  return {
+    approved: Boolean(data.approved),
+    profile: data.profile ?? null,
+    vehicles: Array.isArray(data.vehicles) ? data.vehicles : [],
+    active_ride: data.active_ride ?? null,
+    available_rides: Array.isArray(data.available_rides) ? data.available_rides : [],
+  };
+}
+
+export async function transitionRide(input: {
+  session: OberSession;
+  rideId: string;
+  action: RideAction;
+  vehicleId?: string | null;
+}): Promise<{ result?: unknown }> {
+  return invoke<{ result?: unknown }>("transition-ride", input.session, {
+    ride_id: input.rideId,
+    action: input.action,
+    vehicle_id: input.vehicleId ?? null,
+  });
 }

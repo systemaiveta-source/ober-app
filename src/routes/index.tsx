@@ -23,6 +23,7 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "OBER — Move your world" },
       { property: "og:description", content: "One platform for rides, deliveries and sending." },
       { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: OberHome,
@@ -335,10 +336,10 @@ function OberHome() {
               if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Sign in to submit a driver application."); return; }
               setDriverApplicationBusy(true); setNotice("");
               try {
-                const baseUrl = (import.meta.env.VITE_SUPABASE_URL as string).replace(/\/$/, "");
+                const baseUrl = (import.meta.env["VITE_SUPABASE_URL"] as string).replace(/\/$/, "");
                 const response = await fetch(baseUrl + "/functions/v1/submit-driver-application", {
                   method: "POST",
-                  headers: { "Content-Type": "application/json", apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string, Authorization: "Bearer " + session.access_token },
+                  headers: { "Content-Type": "application/json", apikey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string, Authorization: "Bearer " + session.access_token },
                   body: JSON.stringify({ legal_name: driverLegalName, country_code: countryCode, city_id: cityId || null, service_code: driverService }),
                 });
                 const result = await response.json().catch(() => ({}));

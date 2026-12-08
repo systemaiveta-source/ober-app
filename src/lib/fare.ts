@@ -40,13 +40,13 @@ export function calculateFareMinor(
   rate: FareRateCard,
   trip: FareDistance,
 ): number {
-  const rateFields: (keyof FareRateCard)[] = [
+  const rateFields = [
     "baseFareMinor",
     "bookingFeeMinor",
     "perKilometerMinor",
     "perMinuteMinor",
     "minimumFareMinor",
-  ];
+  ] as const;
   for (const field of rateFields) {
     assertNonNegativeSafeInteger(rate[field], field);
   }

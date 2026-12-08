@@ -11,7 +11,7 @@ export const Route = createRootRoute({
       { title: "Ober" },
       { name: "description", content: "Ober: proyecto listo para un nuevo comienzo." },
     ],
-    links: [{ rel: "stylesheet", href: appCss }],
+    links: [{ rel: "icon", href: "/favicon.png", type: "image/png" }, { rel: "stylesheet", href: appCss }],
   }),
   shellComponent: RootShell,
   component: Outlet,

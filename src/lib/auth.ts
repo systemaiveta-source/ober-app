@@ -25,8 +25,8 @@ type AuthResponse = {
 const storageKey = "ober.auth.session";
 
 function config() {
-  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+  const url = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
+  const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
   if (!url || !key) throw new Error("Falta configurar VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY.");
   return { url: url.replace(/\/$/, ""), key };
 }
@@ -67,12 +67,14 @@ async function request(path: string, body: Record<string, unknown>, token?: stri
 
 function toSession(data: AuthResponse): OberSession | null {
   if (!data.access_token || !data.refresh_token || !data.user) return null;
-  return {
+  const session: OberSession = {
     access_token: data.access_token,
     refresh_token: data.refresh_token,
-    expires_at: data.expires_at ?? (data.expires_in ? Math.floor(Date.now() / 1000) + data.expires_in : undefined),
     user: data.user,
   };
+  const expiresAt = data.expires_at ?? (data.expires_in ? Math.floor(Date.now() / 1000) + data.expires_in : undefined);
+  if (expiresAt !== undefined) session.expires_at = expiresAt;
+  return session;
 }
 
 export async function signInWithPassword(email: string, password: string) {

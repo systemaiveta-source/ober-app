@@ -68,7 +68,6 @@ export function LiveMap({ origin = null, destination = null }: Props) {
           style: OPENFREEMAP_STYLE,
           center: DEFAULT_CENTER,
           zoom: 12,
-          attributionControl: true,
           cooperativeGestures: true,
         });
         mapRef.current = map;
@@ -76,7 +75,6 @@ export function LiveMap({ origin = null, destination = null }: Props) {
         map.addControl(new maplibre.GeolocateControl({
           positionOptions: { enableHighAccuracy: true },
           trackUserLocation: true,
-          showUserHeading: true,
         }), "top-right");
         map.addControl(new maplibre.ScaleControl({ maxWidth: 100, unit: "metric" }), "bottom-left");
         map.once("load", () => {
@@ -119,7 +117,7 @@ export function LiveMap({ origin = null, destination = null }: Props) {
       return;
     }
 
-    async function drawRoute() {
+    const drawRoute = async (): Promise<void> => {
       setRouteStatus("Calculando recorrido…");
       try {
         const url = new URL(
@@ -179,7 +177,7 @@ export function LiveMap({ origin = null, destination = null }: Props) {
           setRouteSteps([]);
         }
       }
-    }
+    };
 
     void drawRoute();
     return () => { cancelled = true; };
