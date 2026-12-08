@@ -692,8 +692,8 @@ function OberHome() {
             </div>
             <div className="location-fields">
               <AddressSearch
-                label="Pickup location"
-                placeholder="Pickup location"
+                label="Lugar de recogida"
+                placeholder="Escribe dónde te recogemos"
                 value={pickup}
                 marker="start"
                 onChange={(value) => { setPickup(value); setPickupCoordinates(null); setFareQuote(null); }}
@@ -706,8 +706,8 @@ function OberHome() {
                 locating={locatingPickup}></AddressSearch>
               <span className="location-connector"></span>
               <AddressSearch
-                label="Destination"
-                placeholder="Where are you going?"
+                label="Destino"
+                placeholder="Escribe el nombre del lugar o destino"
                 value={destination}
                 marker="end"
                 onChange={(value) => { setDestination(value); setDestinationCoordinates(null); setFareQuote(null); }}
