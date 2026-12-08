@@ -188,6 +188,8 @@ begin
 end;
 $function$;
 
+revoke all on function private.ober_dispatch_new_ride() from public, anon, authenticated;
+
 drop trigger if exists ober_dispatch_new_ride on public.ride_requests;
 create trigger ober_dispatch_new_ride
 after insert on public.ride_requests
