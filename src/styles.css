@@ -181,63 +181,61 @@
 @media(max-width:640px){.ober-header{height:70px;padding:0 19px}.ober-brand img{width:92px}.ober-nav{display:none;position:absolute;top:65px;left:14px;right:14px;padding:18px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 15px 35px #0001;flex-direction:column;gap:17px}.ober-nav.open{display:flex}.ober-header-actions{gap:10px}.login-link,.header-cta{display:none}.mobile-menu{display:grid}.ober-hero{grid-template-columns:1fr;padding:48px 21px 65px;gap:35px}.hero-copy h1{font-size:48px;letter-spacing:-2.7px;margin-top:19px}.hero-description{font-size:14px}.hero-actions{gap:18px;margin-top:25px}.primary-button{font-size:11px;padding:14px 16px}.hero-trust{margin-top:32px}.hero-visual{height:330px;border-radius:27px}.hero-center-mark{width:145px;height:145px}.hero-center-mark img{width:105px}.visual-orbit{width:280px;height:280px}.orbit-two{width:370px;height:370px}.route-line{left:45px;width:250px}.ride-card{top:28px;padding:10px}.delivery-card{bottom:38px;padding:10px}.service-section{padding:15px 20px 70px}.section-heading{align-items:start}.section-heading h2{font-size:31px}.section-heading p{font-size:11px;max-width:260px;line-height:1.6}.section-index{display:none}.service-layout{grid-template-columns:1fr;gap:14px}.service-option{padding:14px 12px;gap:10px}.service-option-icon{width:39px;height:39px}.service-feature{min-height:255px;padding:22px}.service-feature h3{font-size:21px}.benefits-section{padding:65px 21px;grid-template-columns:1fr;gap:30px}.benefits-intro h2{font-size:38px}.benefit-grid{gap:9px}.benefit-card{padding:15px;min-height:155px}.benefit-card p{font-size:9px}.safety-strip{margin:30px 20px;padding:17px;align-items:flex-start;flex-wrap:wrap}.safety-strip>a{margin-left:62px}.ober-footer{padding:23px 20px;flex-wrap:wrap;gap:10px}.ober-footer small{width:100%;margin:0}.footer-brand img{width:65px}}
 
 
-/* OBER brand visibility: larger logo, transparent-looking raster background,
-   and automatic contrast for light and dark surfaces. */
+/* OBER wordmark: no dark plate, no inversion, natural colors in both themes. */
 .ober-brand {
   display: flex;
   align-items: center;
-  min-width: 150px;
+  min-width: 168px;
+  background: transparent !important;
 }
 .ober-brand img {
   display: block;
-  width: 156px;
-  height: 66px;
-  max-width: none;
+  width: 168px;
+  height: 72px;
   object-fit: contain;
   object-position: left center;
   background: transparent !important;
-  mix-blend-mode: multiply;
+  mix-blend-mode: normal;
   filter: none;
 }
 .hero-center-mark {
-  width: 220px;
-  height: 220px;
-  border-radius: 50%;
-  background: transparent;
+  width: 230px;
+  height: 230px;
+  background: transparent !important;
   box-shadow: none;
   backdrop-filter: none;
 }
 .hero-center-mark img {
   display: block;
-  width: 190px;
-  height: 130px;
+  width: 205px;
+  height: 145px;
   object-fit: contain;
   background: transparent !important;
-  mix-blend-mode: multiply;
+  mix-blend-mode: normal;
   filter: none;
 }
 .footer-brand img {
   display: block;
-  width: 112px;
-  height: 54px;
+  width: 120px;
+  height: 58px;
   object-fit: contain;
   background: transparent !important;
-  mix-blend-mode: multiply;
+  mix-blend-mode: normal;
   filter: none;
 }
 .dark-mode .ober-brand img,
 .dark-mode .hero-center-mark img,
 .dark-mode .footer-brand img {
-  mix-blend-mode: screen;
-  filter: invert(1);
+  mix-blend-mode: normal;
+  filter: none;
 }
 .dark-mode .hero-center-mark {
-  background: transparent;
+  background: transparent !important;
 }
 @media (max-width: 640px) {
-  .ober-brand { min-width: 118px; }
-  .ober-brand img { width: 128px; height: 58px; }
-  .hero-center-mark { width: 190px; height: 190px; }
-  .hero-center-mark img { width: 165px; height: 112px; }
-  .footer-brand img { width: 94px; height: 46px; }
+  .ober-brand { min-width: 132px; }
+  .ober-brand img { width: 138px; height: 60px; }
+  .hero-center-mark { width: 195px; height: 195px; }
+  .hero-center-mark img { width: 172px; height: 120px; }
+  .footer-brand img { width: 98px; height: 48px; }
 }
