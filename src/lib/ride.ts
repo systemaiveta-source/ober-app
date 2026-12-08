@@ -248,3 +248,41 @@ export async function saveAdminFareRate(session: OberSession, rate: AdminFareRat
   if (!result.rate) throw new Error("El servidor no devolvió la tarifa actualizada.");
   return result.rate;
 }
+
+
+export type PublicFareCard = {
+  id: string;
+  country_code: string;
+  city_id: string | null;
+  service_code: OberServiceCode;
+  currency_code: string;
+  currency_exponent: number;
+  base_fare_minor: number;
+  booking_fee_minor: number;
+  per_kilometer_minor: number;
+  per_minute_minor: number;
+  minimum_fare_minor: number;
+  rounding_increment_minor: number;
+  surge_multiplier: number;
+  is_active: boolean;
+  effective_from: string;
+  effective_until: string | null;
+};
+
+export async function loadPublicFareCards(countryCode: string): Promise<PublicFareCard[]> {
+  const { url, key } = supabaseConfig();
+  const query = new URLSearchParams({
+    select: "id,country_code,city_id,service_code,currency_code,currency_exponent,base_fare_minor,booking_fee_minor,per_kilometer_minor,per_minute_minor,minimum_fare_minor,rounding_increment_minor,surge_multiplier,is_active,effective_from,effective_until",
+    country_code: "eq." + countryCode,
+    is_active: "eq.true",
+    effective_from: "lte." + new Date().toISOString(),
+    order: "effective_from.desc",
+  });
+  const response = await fetch(`${url}/rest/v1/fare_rate_cards?${query.toString()}`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+  });
+  if (!response.ok) throw new Error("No se pudieron cargar las tarifas vigentes.");
+  const rows = await response.json() as PublicFareCard[];
+  const now = Date.now();
+  return rows.filter((rate) => !rate.effective_until || new Date(rate.effective_until).getTime() > now);
+}
