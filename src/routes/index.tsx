@@ -415,18 +415,86 @@ function OberHome() {
       return;
     }
     let active = true;
+    let stopped = false;
+    let socket: WebSocket | null = null;
+    let reconnectTimer: number | undefined;
+    let heartbeatTimer: number | undefined;
+    let ref = 1;
+    let delay = 1000;
     const refresh = async () => {
       try {
         const ride = await loadCustomerActiveRide(session);
         if (active) setCustomerRide(ride);
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "Unable to refresh your ride status.");
+        if (active) setNotice(error instanceof Error ? error.message : "No se pudo actualizar el estado de tu viaje.");
       }
     };
-    refresh();
-    const timer = window.setInterval(refresh, 10000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [activeView, session]);
+    const connect = () => {
+      if (stopped) return;
+      try {
+        const { url, key } = supabaseConfig();
+        const wsUrl = url.replace(/^https:/, "wss:").replace(/^http:/, "ws:") +
+          "/realtime/v1/websocket?apikey=" + encodeURIComponent(key) + "&vsn=1.0.0";
+        socket = new WebSocket(wsUrl);
+        socket.onopen = () => {
+          if (stopped || !socket) return;
+          socket.send(JSON.stringify({
+            topic: "realtime:customer:" + session.user.id,
+            event: "phx_join",
+            join_ref: String(ref),
+            payload: {
+              access_token: session.access_token,
+              config: {
+                broadcast: { ack: false, self: false },
+                presence: { key: session.user.id },
+                postgres_changes: [
+                  { event: "*", schema: "public", table: "ride_requests", filter: "customer_user_id=eq." + session.user.id }
+                ]
+              }
+            },
+            ref: String(ref++)
+          }));
+          heartbeatTimer = window.setInterval(() => {
+            if (socket?.readyState === WebSocket.OPEN) {
+              socket.send(JSON.stringify({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(ref++) }));
+            }
+          }, 25000);
+          delay = 1000;
+        };
+        socket.onmessage = (message) => {
+          try {
+            const event = JSON.parse(String(message.data));
+            if (event.event === "postgres_changes" || event.event === "system") void refresh();
+            if (event.event === "phx_reply" && event.payload?.status === "error") socket?.close(4000, "Realtime subscription failed");
+            if (event.event === "phx_error" || event.event === "phx_close") socket?.close(4000, "Realtime channel closed");
+          } catch { /* The polling fallback keeps ride status current. */ }
+        };
+        socket.onclose = () => {
+          if (heartbeatTimer !== undefined) window.clearInterval(heartbeatTimer);
+          heartbeatTimer = undefined;
+          if (stopped) return;
+          reconnectTimer = window.setTimeout(connect, delay);
+          delay = Math.min(delay * 2, 15000);
+        };
+        socket.onerror = () => socket?.close();
+      } catch {
+        reconnectTimer = window.setTimeout(connect, delay);
+        delay = Math.min(delay * 2, 15000);
+      }
+    };
+    void refresh();
+    connect();
+    // Fallback for browsers with suspended or unavailable Realtime sockets.
+    const timer = window.setInterval(() => void refresh(), 3000);
+    return () => {
+      active = false;
+      stopped = true;
+      window.clearInterval(timer);
+      if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
+      if (heartbeatTimer !== undefined) window.clearInterval(heartbeatTimer);
+      socket?.close(1000, "Customer page closed");
+    };
+  }, [activeView, session?.user.id, session?.access_token]);
 
   async function runDriverAction(rideId: string, action: "accept" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) { setAuthMode("signin"); setAuthOpen(true); return; }
