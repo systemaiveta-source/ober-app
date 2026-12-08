@@ -14,6 +14,31 @@ type Props = {
   destination?: MapLocation | null;
 };
 
+type RouteStep = { instruction: string; distance: number; road: string };
+
+function describeManeuver(step: any): string {
+  const type = String(step?.maneuver?.type ?? "continue");
+  const modifier = String(step?.maneuver?.modifier ?? "");
+  const road = String(step?.name ?? "").trim();
+  const directions: Record<string, string> = {
+    depart: "Inicia el recorrido",
+    arrive: "Has llegado a tu destino",
+    turn: modifier ? `Gira ${modifier === "slight right" ? "ligeramente a la derecha" : modifier === "sharp right" ? "cerrado a la derecha" : modifier === "right" ? "a la derecha" : modifier === "slight left" ? "ligeramente a la izquierda" : modifier === "sharp left" ? "cerrado a la izquierda" : modifier === "uturn" ? "en U" : "a la izquierda"}` : "Gira",
+    continue: "Continúa",
+    new name: "Continúa",
+    merge: "Incorpórate",
+    fork: modifier.includes("right") ? "Mantente a la derecha en la bifurcación" : "Mantente a la izquierda en la bifurcación",
+    "on ramp": "Toma la vía de acceso",
+    "off ramp": "Toma la salida",
+    roundabout: "Entra en la rotonda",
+    rotary: "Continúa por la rotonda",
+    "roundabout turn": "Toma la salida indicada de la rotonda",
+    notification: "Continúa por la ruta",
+  };
+  const base = directions[type] ?? "Continúa por la ruta";
+  return road ? `${base} por ${road}` : base;
+}
+
 const OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const DEFAULT_CENTER: [number, number] = [-86.2514, 12.1364];
 const ROUTE_SOURCE = "ober-route";
@@ -25,6 +50,7 @@ export function LiveMap({ origin = null, destination = null }: Props) {
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState("");
   const [routeStatus, setRouteStatus] = useState("");
+  const [routeSteps, setRouteSteps] = useState<RouteStep[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -89,6 +115,7 @@ export function LiveMap({ origin = null, destination = null }: Props) {
     clearRoute();
     if (!origin || !destination) {
       setRouteStatus("");
+      setRouteSteps([]);
       return;
     }
 
@@ -100,7 +127,7 @@ export function LiveMap({ origin = null, destination = null }: Props) {
         );
         url.searchParams.set("overview", "full");
         url.searchParams.set("geometries", "geojson");
-        url.searchParams.set("steps", "false");
+        url.searchParams.set("steps", "true");
         url.searchParams.set("alternatives", "false");
         const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
         if (!response.ok) throw new Error("Routing service unavailable");
@@ -138,10 +165,18 @@ export function LiveMap({ origin = null, destination = null }: Props) {
         const distanceKm = (Number(route.distance) / 1000).toFixed(1);
         const minutes = Math.max(1, Math.round(Number(route.duration) / 60));
         setRouteStatus(`${distanceKm} km · ${minutes} min estimados`);
+        const legs = Array.isArray(route.legs) ? route.legs : [];
+        const steps = legs.flatMap((leg: any) => Array.isArray(leg.steps) ? leg.steps : []);
+        setRouteSteps(steps.map((step: any) => ({
+          instruction: describeManeuver(step),
+          distance: Number(step.distance) || 0,
+          road: String(step.name ?? ""),
+        })).filter((step: RouteStep) => step.instruction).slice(0, 30));
       } catch (error) {
         if (!cancelled) {
           console.error("OBER route preview failed", error);
           setRouteStatus("No se pudo trazar la ruta. Intenta seleccionar nuevamente las direcciones.");
+          setRouteSteps([]);
         }
       }
     }
@@ -161,6 +196,7 @@ export function LiveMap({ origin = null, destination = null }: Props) {
         <div className="live-map-brand">OBER<span>.</span></div>
         {routeStatus && <div className="live-map-route-status" role="status">{routeStatus}</div>}
       </div>
+      {routeSteps.length > 0 && <div className="live-map-directions" aria-label="Indicaciones del recorrido"><div className="live-map-directions-title">Indicaciones del recorrido <span>{routeSteps.length} pasos</span></div><ol>{routeSteps.map((step, index) => <li key={index}><span className="live-map-step-number">{index + 1}</span><span className="live-map-step-copy"><b>{step.instruction}</b><small>{step.distance >= 1000 ? `${(step.distance / 1000).toFixed(1)} km` : `${Math.round(step.distance)} m`}</small></span></li>)}</ol></div>}
       <div className="live-map-footer">
         <span><b>{origin && destination ? "Ruta seleccionada" : "Explora tu ciudad"}</b><small>{origin && destination ? "Recorrido trazado con datos de OpenStreetMap." : "Acerca, aleja y usa tu ubicación actual."}</small></span>
         <span className="live-map-free">Sin API key</span>
