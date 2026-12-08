@@ -328,7 +328,7 @@ function OberApp() {
 
   if (!isSupabaseConfigured) return <SetupScreen />;
   if (loading) return <div className="ober-loading"><div className="ober-spinner"/>Cargando Ober…</div>;
-  if (!session) return <AuthScreen {...{ authMode,setAuthMode,email,setEmail,password,setPassword,confirmPassword,setConfirmPassword,fullName,setFullName,phone,setPhone,authenticate,signInWithGoogle,busy,authError,notice }} />;
+  if (!session || authMode === "recovery") return <AuthScreen {...{ authMode,setAuthMode,email,setEmail,password,setPassword,confirmPassword,setConfirmPassword,fullName,setFullName,phone,setPhone,authenticate,signInWithGoogle,busy,authError,notice }} />;
   if (!profile) return <div className="ober-loading"><div className="ober-spinner"/>Preparando tu perfil… {authError && <p>{authError}</p>}</div>;
 
   return <main className="ober-console">
