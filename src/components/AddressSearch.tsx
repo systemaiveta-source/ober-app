@@ -108,7 +108,7 @@ export function AddressSearch({
   const requestId = useRef(0);
 
   useEffect(() => {
-    const query = value.trim().replace(/\\s+/g, " ");
+    const query = value.trim().replace(/\s+/g, " ");
     if (query.length < 2) {
       requestId.current += 1;
       setResults([]);
