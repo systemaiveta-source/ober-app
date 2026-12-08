@@ -197,7 +197,7 @@ export type DriverRide = {
   driver_user_id?: string | null;
   vehicle_id?: string | null;
   eta_minutes?: number | null;
-  driver_details?: { display_name: string; rating: number | null; completed_trips: number; profile_photo_url: string | null; cover_photo_url: string | null; vehicle_photo_url: string | null; vehicle: { vehicle_type: string; make: string; model: string; model_year: number; color: string; registration_number: string } | null } | null;
+  driver_details?: { display_name: string; rating: number | null; completed_trips: number; profile_photo_url: string | null; cover_photo_url: string | null; vehicle_photo_url: string | null; vehicle: { vehicle_type: string; make: string; model: string; model_year: number; color: string; registration_number: string } | null; payment_methods?: { id: string; name: string; payment_type: string; account_name: string | null; account_number: string | null; instructions: string | null }[] } | null;
 };
 
 export type DriverVehicle = {
