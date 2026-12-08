@@ -80,7 +80,8 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
         "/rest/v1/ride_requests?select=*&order=requested_at.desc&limit=100",
         "/rest/v1/driver_live_locations?select=*&order=recorded_at.desc",
         "/rest/v1/wallet_topup_requests?select=*&order=created_at.desc",
-        "/rest/v1/driver_wallets?select=*"
+        "/rest/v1/driver_wallets?select=*",
+        "/rest/v1/currencies?select=code,minor_unit&is_enabled=eq.true"
       ];
       const rows = await Promise.all(paths.map((path) => request(session, path)));
       setData({ drivers: rows[0] || [], applications: rows[1] || [], vehicles: rows[2] || [], documents: rows[3] || [], profiles: rows[4] || [], rides: rows[5] || [], locations: rows[6] || [], topups: rows[7] || [], wallets: rows[8] || [] });
