@@ -56,7 +56,7 @@ Deno.serve(async (req: Request) => {
     admin.from("driver_vehicles").select("id,service_code,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active").eq("driver_user_id", user.id).order("created_at", { ascending: false }),
     admin.from("ride_requests").select("id,status,service_code,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at").eq("driver_user_id", user.id).in("status", ["accepted", "driver_arriving", "in_progress"]).order("requested_at", { ascending: false }).limit(1).maybeSingle(),
     admin.from("driver_live_locations").select("latitude,longitude,recorded_at").eq("driver_user_id", user.id).maybeSingle(),
-    admin.from("market_settings").select("driver_dispatch_radius_km").eq("country_code", profile.country_code).maybeSingle(),
+    admin.from("market_settings").select("is_enabled,enabled_service_codes,driver_dispatch_radius_km").eq("country_code", profile.country_code).maybeSingle(),
   ]);
   if (walletError || vehicleError || activeError || locationError) return json({ error: "Unable to load the driver workspace." }, 500);
 
@@ -65,6 +65,7 @@ Deno.serve(async (req: Request) => {
   const locationAgeMs = liveLocation?.recorded_at ? Date.now() - new Date(liveLocation.recorded_at).getTime() : Number.POSITIVE_INFINITY;
   const hasFreshLocation = Number.isFinite(locationAgeMs) && locationAgeMs >= -30000 && locationAgeMs <= 90000;
   const radius = Math.min(100, Math.max(1, Number(marketSettings?.driver_dispatch_radius_km ?? 25)));
+  const enabledServices = new Set<string>(Array.isArray(marketSettings?.enabled_service_codes) ? marketSettings.enabled_service_codes : ["taxi"]);
   const walletCurrency = wallet?.currency_code ?? profile.payout_currency_code ?? "NIO";
   const { data: walletCurrencyRow, error: currencyError } = await admin.from("currencies")
     .select("minor_unit").eq("code", walletCurrency).maybeSingle();
@@ -82,6 +83,8 @@ Deno.serve(async (req: Request) => {
     walletMessage = "Tienes un servicio activo. Completa la entrega o el viaje antes de recibir otro.";
   } else if (profile.availability_status !== "available") {
     walletMessage = "Activa tu disponibilidad para recibir solicitudes.";
+  } else if (!marketSettings?.is_enabled || enabledServices.size === 0) {
+    walletMessage = "El mercado de tu país o sus servicios están deshabilitados temporalmente.";
   } else if (!hasFreshLocation) {
     walletMessage = "Activa el GPS y permite que OBER actualice tu ubicación para recibir solicitudes cercanas.";
   } else {
@@ -105,7 +108,7 @@ Deno.serve(async (req: Request) => {
         .is("driver_user_id", null);
       if (rideError) return json({ error: "Unable to load your assigned ride details." }, 500);
       const offerByRide = new Map(offerRows.map((offer) => [offer.ride_id, offer]));
-      availableRides = (offeredRides ?? []).map((ride) => {
+      availableRides = (offeredRides ?? []).filter((ride) => enabledServices.has(String(ride.service_code))).map((ride) => {
         const offer = offerByRide.get(ride.id);
         return {
           ...ride,
