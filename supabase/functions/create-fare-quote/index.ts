@@ -67,9 +67,8 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const mapsKey = Deno.env.get("GOOGLE_MAPS_API_KEY");
+  const routingBaseUrl = (Deno.env.get("OSRM_BASE_URL") ?? "https://router.project-osrm.org").replace(/\/$/, "");
   if (!supabaseUrl || !anonKey || !serviceKey) return json({ error: "Supabase server configuration is incomplete." }, 503);
-  if (!mapsKey) return json({ error: "Route provider is not configured. Add GOOGLE_MAPS_API_KEY as an Edge Function secret." }, 503);
 
   const authorization = req.headers.get("Authorization") ?? "";
   if (!authorization.startsWith("Bearer ")) return json({ error: "Authentication required." }, 401);
@@ -100,36 +99,30 @@ Deno.serve(async (req: Request) => {
       longitude: coordinate(body.destination?.longitude, "destination.longitude", -180, 180),
     };
 
-    const routeResponse = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": mapsKey,
-        "X-Goog-FieldMask": "routes.distanceMeters,routes.duration",
-      },
-      body: JSON.stringify({
-        origin: { location: { latLng: { latitude: origin.latitude, longitude: origin.longitude } } },
-        destination: { location: { latLng: { latitude: destination.latitude, longitude: destination.longitude } } },
-        travelMode: "DRIVE",
-        routingPreference: "TRAFFIC_AWARE",
-        computeAlternativeRoutes: false,
-        languageCode: "en",
-        units: "METRIC",
-      }),
+    // Open-source routing via OSRM. Coordinates are longitude,latitude per OSRM API.
+    const routeUrl = new URL(
+      `${routingBaseUrl}/route/v1/driving/${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}`
+    );
+    routeUrl.searchParams.set("overview", "false");
+    routeUrl.searchParams.set("steps", "false");
+    routeUrl.searchParams.set("alternatives", "false");
+    const routeResponse = await fetch(routeUrl, {
+      headers: { "Accept": "application/json" },
+      signal: AbortSignal.timeout(12_000),
     });
     if (!routeResponse.ok) {
       const providerError = await routeResponse.text();
-      console.error("Routes provider error", routeResponse.status, providerError.slice(0, 500));
-      return json({ error: "Could not calculate a route for these locations." }, 502);
+      console.error("OSRM route error", routeResponse.status, providerError.slice(0, 500));
+      return json({ error: "Could not calculate a route for these locations. Please try again." }, 502);
     }
     const routeData = await routeResponse.json();
     const route = routeData.routes?.[0];
-    if (!route) return json({ error: "No drivable route was found." }, 422);
-    const distanceMeters = integer(route.distanceMeters, "route.distanceMeters");
-    const durationMatch = String(route.duration ?? "").match(/^(\d+(?:\.\d+)?)s$/);
-    if (!durationMatch) return json({ error: "Route provider returned an invalid duration." }, 502);
-    const durationSeconds = Math.ceil(Number(durationMatch[1]));
-    if (!Number.isSafeInteger(durationSeconds) || durationSeconds < 0) return json({ error: "Invalid route duration." }, 502);
+    if (routeData.code !== "Ok" || !route) return json({ error: "No drivable route was found." }, 422);
+    const distanceMeters = integer(Math.round(Number(route.distance)), "route.distance");
+    const durationSeconds = Math.ceil(Number(route.duration));
+    if (!Number.isSafeInteger(durationSeconds) || durationSeconds < 0) {
+      return json({ error: "Routing provider returned an invalid duration." }, 502);
+    }
 
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     let rateQuery = admin.from("fare_rate_cards").select("*")
