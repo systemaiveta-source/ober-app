@@ -57,23 +57,45 @@ async function searchLocations(query: string, bias: Props["locationBias"], count
   const cityUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
   cityUrl.searchParams.set("name", query); cityUrl.searchParams.set("count", "15"); cityUrl.searchParams.set("language", "es"); cityUrl.searchParams.set("format", "json");
   if (countryCode) cityUrl.searchParams.set("countryCode", countryCode.toUpperCase());
-  const requests = await Promise.allSettled([
-    fetch(photonUrl, { signal, headers: { Accept: "application/json" } }).then(async (r) => { if (!r.ok) throw new Error("Photon " + r.status); const d = await r.json(); return Array.isArray(d.features) ? d.features as PhotonFeature[] : []; }),
-    fetch(cityUrl, { signal, headers: { Accept: "application/json" } }).then(async (r) => { if (!r.ok) throw new Error("Geocoding " + r.status); const d = await r.json(); return (Array.isArray(d.results) ? d.results : []).map((item: Record<string, any>) => ({ geometry: { coordinates: [Number(item["longitude"]), Number(item["latitude"])] as [number, number] }, properties: { name: item["name"], city: item["name"], state: item["admin1"], country: item["country"], countrycode: String(item["country_code"] || "").toUpperCase() } } as PhotonFeature)); })
-  ]);
-  const combined = requests.flatMap((result) => result.status === "fulfilled" ? result.value : []);
   const normalizedCountry = countryName?.trim().toLocaleLowerCase();
   const normalizedCode = countryCode?.trim().toUpperCase();
-  // Never leak suggestions from another country when a national market is selected.
-  const inCountry = combined.filter((feature) => {
+  const keepCurrentCountry = (features: PhotonFeature[]) => uniqueFeatures(features.filter((feature) => {
     const properties = feature.properties ?? {};
     const resultCode = properties.countrycode?.trim().toUpperCase();
     const resultCountry = properties.country?.trim().toLocaleLowerCase();
     if (normalizedCode && resultCode) return resultCode === normalizedCode;
     if (normalizedCountry && resultCountry) return resultCountry === normalizedCountry;
     return !normalizedCode && !normalizedCountry;
-  });
-  return uniqueFeatures(inCountry).slice(0, 20);
+  }));
+
+  // Use the fast primary geocoder first; do not wait for a slower second provider
+  // when Photon already returned suitable national results.
+  try {
+    const response = await fetch(photonUrl, { signal, headers: { Accept: "application/json" } });
+    if (response.ok) {
+      const data = await response.json();
+      const primary = keepCurrentCountry(Array.isArray(data.features) ? data.features as PhotonFeature[] : []);
+      if (primary.length) return primary.slice(0, 20);
+    }
+  } catch (error) {
+    if (signal.aborted) throw error;
+  }
+
+  // Open-Meteo is a fallback for municipalities and settlements not found by Photon.
+  const cityUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
+  cityUrl.searchParams.set("name", query);
+  cityUrl.searchParams.set("count", "15");
+  cityUrl.searchParams.set("language", "es");
+  cityUrl.searchParams.set("format", "json");
+  if (countryCode) cityUrl.searchParams.set("countryCode", countryCode.toUpperCase());
+  const fallbackResponse = await fetch(cityUrl, { signal, headers: { Accept: "application/json" } });
+  if (!fallbackResponse.ok) throw new Error("No se pudo completar la búsqueda de destinos.");
+  const fallbackData = await fallbackResponse.json();
+  const fallbackFeatures = (Array.isArray(fallbackData.results) ? fallbackData.results : []).map((item: Record<string, any>) => ({
+    geometry: { coordinates: [Number(item["longitude"]), Number(item["latitude"])] as [number, number] },
+    properties: { name: item["name"], city: item["name"], state: item["admin1"], country: item["country"], countrycode: String(item["country_code"] || "").toUpperCase() },
+  } as PhotonFeature));
+  return keepCurrentCountry(fallbackFeatures).slice(0, 20);
 }
 
 export function AddressSearch({ label, placeholder, value, onChange, onSelect, marker, locationBias, countryName, countryCode, municipalityOptions = [], onUseCurrentLocation, locating = false }: Props) {
