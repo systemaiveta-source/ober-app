@@ -47,8 +47,14 @@ Deno.serve(async (req: Request) => {
       if (!/^[A-Z]{2}$/.test(country) || !/^[A-Z]{3}$/.test(currency) || !/^[A-Z]{3}$/.test(settlement) || accepted.some((v: string) => !/^[A-Z]{3}$/.test(v))) return json({ error: "Invalid country or currency code." }, 400);
       const { data: countryRow } = await admin.from("countries").select("code").eq("code", country).maybeSingle();
       if (!countryRow) return json({ error: "Country is not in the detected country catalog yet. Open the app from that country first or add it to the catalog." }, 404);
-      const { data: validCurrencies } = await admin.from("currencies").select("code").in("code", [...new Set([currency, settlement, ...accepted])]).eq("is_enabled", true);
-      if ((validCurrencies || []).length !== new Set([currency, settlement, ...accepted]).size) return json({ error: "One or more selected currencies are not enabled." }, 400);
+      const requiredCurrencies = [...new Set([currency, settlement, ...accepted])];
+      const { data: validCurrencies } = await admin.from("currencies").select("code").in("code", requiredCurrencies).eq("is_enabled", true);
+      if ((validCurrencies || []).length !== requiredCurrencies.length) return json({ error: "One or more selected currencies are not enabled." }, 400);
+      if (!accepted.includes(currency)) return json({ error: "The national market currency must also be enabled for drivers." }, 400);
+      if (Boolean(body.is_enabled)) {
+        const { count } = await admin.from("fare_rate_cards").select("id", { count: "exact", head: true }).eq("country_code", country).eq("currency_code", currency).eq("service_code", "taxi").eq("is_active", true);
+        if (!count) return json({ error: "Create and activate at least one Taxi fare card in the market currency before activating this market." }, 409);
+      }
       const { data, error: saveError } = await admin.from("market_settings").upsert({
         country_code: country, is_enabled: Boolean(body.is_enabled), default_currency_code: currency,
         settlement_currency_code: settlement, accepted_driver_currency_codes: accepted,
