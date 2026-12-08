@@ -26,7 +26,7 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(url, serviceRole);
   const body = await req.json().catch(() => ({}));
   const serviceId = String(body.serviceId ?? "");
-  const title = String(body.title ?? "OBER").slice(0, 80);
+  const title = String(body.title ?? "Ober").slice(0, 80);
   const message = String(body.body ?? "Tienes una actualización de tu servicio.").slice(0, 220);
   if (!serviceId) return new Response(JSON.stringify({ error: "serviceId is required" }), { status: 400, headers: { ...cors, "Content-Type": "application/json" } });
   const { data: service } = await admin.from("ober_service_requests").select("id,customer_id,driver_id,status").eq("id", serviceId).maybeSingle();
