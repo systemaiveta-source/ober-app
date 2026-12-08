@@ -56,8 +56,8 @@ function DriverAppPage() {
     let active = true;
     const { url, key } = supabaseConfig();
     Promise.all([
-      fetch(`${url}/rest/v1/countries?select=code,name,default_currency_code&is_enabled=eq.true&order=name.asc`, { headers: { apikey: key, Authorization: `Bearer ${key}` } }),
-      fetch(`${url}/rest/v1/cities?select=id,country_code,name&is_enabled=eq.true&order=name.asc`, { headers: { apikey: key, Authorization: `Bearer ${key}` } }),
+      fetch(`${url}/rest/v1/countries?select=code,name,default_currency_code&is_enabled=eq.true&order=name.asc`, { headers: { apikey: key } }),
+      fetch(`${url}/rest/v1/cities?select=id,country_code,name&is_enabled=eq.true&order=name.asc`, { headers: { apikey: key } }),
     ]).then(async ([countryResponse, cityResponse]) => {
       if (!countryResponse.ok || !cityResponse.ok) throw new Error("No se pudieron cargar los mercados habilitados de OBER.");
       const [countryRows, cityRows] = await Promise.all([countryResponse.json(), cityResponse.json()]);
