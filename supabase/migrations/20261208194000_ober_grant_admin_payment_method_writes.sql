@@ -1,0 +1,1 @@
+grant insert, update, delete on public.platform_payment_methods to authenticated;
