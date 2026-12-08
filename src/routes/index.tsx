@@ -3,7 +3,7 @@ import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, typ
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, loadMarketCatalog, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, type AdminFareRate, type PublicFareCard, type DriverDashboard, type FareQuote, type MarketCatalog, type OberServiceCode, loadPublicFareCards } from "../lib/ride";
+import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, loadAdminMarketSettings, saveAdminMarketSettings, saveProfileLocale, setDriverCurrency, type AdminFareRate, type PublicFareCard, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode, loadPublicFareCards } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -76,9 +76,19 @@ function OberHome() {
   const [authMessage, setAuthMessage] = useState("");
   const [marketCatalog, setMarketCatalog] = useState<MarketCatalog>({ countries: [], cities: [], currencies: [] });
   const [marketLoading, setMarketLoading] = useState(true);
+  const [marketContext, setMarketContext] = useState<MarketContext | null>(null);
   const [countryCode, setCountryCode] = useState("");
   const [cityId, setCityId] = useState("");
   const [currencyCode, setCurrencyCode] = useState("");
+  const [locale, setLocale] = useState("es");
+  const [adminMarketSettings, setAdminMarketSettings] = useState<AdminMarketSettings | null>(null);
+  const [adminPlatformCurrency, setAdminPlatformCurrency] = useState("NIO");
+  const [adminMarketCountry, setAdminMarketCountry] = useState("NI");
+  const [adminMarketCurrency, setAdminMarketCurrency] = useState("NIO");
+  const [adminMarketSettlement, setAdminMarketSettlement] = useState("NIO");
+  const [adminDriverCurrencies, setAdminDriverCurrencies] = useState<string[]>(["NIO"]);
+  const [adminMarketEnabled, setAdminMarketEnabled] = useState(true);
+  const [adminSettingsBusy, setAdminSettingsBusy] = useState(false);
   const [fareQuote, setFareQuote] = useState<FareQuote | null>(null);
   const [publicFareCards, setPublicFareCards] = useState<PublicFareCard[]>([]);
   const [bookingBusy, setBookingBusy] = useState(false);
@@ -110,7 +120,7 @@ function OberHome() {
         const url = new URL("https://photon.komoot.io/reverse");
         url.searchParams.set("lat", String(latitude));
         url.searchParams.set("lon", String(longitude));
-        url.searchParams.set("lang", "es");
+        url.searchParams.set("lang", locale.split("-")[0] || "es");
         const response = await fetch(url, { headers: { Accept: "application/json" } });
         if (!response.ok) throw new Error("No se pudo convertir la ubicación en una dirección.");
         const data = await response.json();
@@ -157,22 +167,48 @@ function OberHome() {
 
   useEffect(() => {
     let active = true;
-    loadMarketCatalog().then((catalog) => {
-      if (!active) return;
-      setMarketCatalog(catalog);
-      const nicaragua = catalog.countries.find((country) => country.code === "NI");
-      const defaultCountry = nicaragua ?? catalog.countries[0];
-      if (defaultCountry) {
-        setCountryCode((current) => current || defaultCountry.code);
-        if (defaultCountry.default_currency_code) setCurrencyCode((current) => current || defaultCountry.default_currency_code!);
-        const defaultCity = catalog.cities.find((city) => city.country_code === defaultCountry.code && city.name.toLowerCase() === "managua");
-        if (defaultCity) setCityId((current) => current || defaultCity.id);
+    (async () => {
+      try {
+        const detected = await loadMarketContext();
+        if (!active) return;
+        setMarketContext(detected);
+        const savedLocale = typeof window !== "undefined" ? window.localStorage.getItem("ober.locale") : null;
+        const initialLocale = savedLocale || detected.locale || "es";
+        setLocale(initialLocale);
+        if (detected.country_code) setCountryCode(detected.country_code);
+        if (detected.currency_code) setCurrencyCode(detected.currency_code);
+        const catalog = await loadMarketCatalog();
+        if (!active) return;
+        setMarketCatalog(catalog);
+        const detectedCountry = catalog.countries.find((country) => country.code === detected.country_code);
+        const defaultCountry = detectedCountry ?? catalog.countries.find((country) => country.code === "NI") ?? catalog.countries[0];
+        if (!detected.country_code && defaultCountry) setCountryCode(defaultCountry.code);
+        if (!detected.currency_code && defaultCountry?.default_currency_code) setCurrencyCode(defaultCountry.default_currency_code);
+        if (defaultCountry) {
+          const defaultCity = catalog.cities.find((city) => city.country_code === defaultCountry.code && city.name.toLowerCase() === "managua");
+          if (defaultCity && defaultCountry.code === "NI") setCityId(defaultCity.id);
+        }
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message : "No se pudo detectar el mercado.");
+      } finally {
+        if (active) setMarketLoading(false);
       }
-    }).catch((error) => {
-      if (active) setNotice(error instanceof Error ? error.message : "No se pudo cargar el mercado.");
-    }).finally(() => { if (active) setMarketLoading(false); });
+    })();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") document.documentElement.lang = locale.split("-")[0] || "es";
+    if (typeof window !== "undefined") window.localStorage.setItem("ober.locale", locale);
+  }, [locale]);
+
+  async function changeLocale(nextLocale: string) {
+    setLocale(nextLocale);
+    if (session) {
+      try { await saveProfileLocale(session, nextLocale); }
+      catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo guardar el idioma."); }
+    }
+  }
 
   useEffect(() => {
     if (view !== "admin" || !session) {
@@ -289,16 +325,18 @@ function OberHome() {
       if (authMode === "signin") {
         const next = await signInWithPassword(authEmail, authPassword);
         setSession(next);
+        void loadMarketContext(next).then(setMarketContext).catch(() => undefined);
         setAuthOpen(false);
         setAuthPassword("");
       } else {
-        const result = await signUpWithPassword(authEmail, authPassword);
+        const result = await signUpWithPassword(authEmail, authPassword, { country_code: countryCode, preferred_currency_code: currencyCode, locale });
         // If signup did not return a session, try password sign-in immediately.
         // This supports projects where email confirmation is disabled but the
         // signup response does not include the session for a transient reason.
         const nextSession = result.session ?? await signInWithPassword(authEmail, authPassword).catch(() => null);
         if (nextSession) {
           setSession(nextSession);
+          void loadMarketContext(nextSession).then(setMarketContext).catch(() => undefined);
           setAuthOpen(false);
           setAuthPassword("");
           setAuthMessage("");
@@ -334,7 +372,7 @@ function OberHome() {
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="OBER home"><span className="wordmark-symbol">O</span><span>OBER<span className="wordmark-dot">.</span></span></a>
         <nav className="desktop-nav"><a href="#services">Services</a><a href="#promise">Why OBER</a><a href="#partner" onClick={() => setView("driver")}>Become a partner</a></nav>
-        <div className="header-actions"><button className="market-button"><Icon name="globe" size={16}/> Global <span className="chevron">⌄</span></button>{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}/> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}/> Sign in</button>}</div>
+        <div className="header-actions"><label aria-label="Language" style={{ display: "flex", alignItems: "center", gap: 6, color: "#b9c4d0", fontSize: 12 }}>🌐 <select value={locale} onChange={(event) => void changeLocale(event.target.value)} style={{ padding: 7, borderRadius: 8, border: "1px solid #425264", background: "#0b1420", color: "white" }}><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option></select></label><button className="market-button"><Icon name="globe" size={16}/> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"} <span className="chevron">⌄</span></button>{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}/> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}/> Sign in</button>}</div>
       </header>
 
       {authOpen && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(5,12,20,.72)", display: "grid", placeItems: "center", padding: 20 }}>
@@ -556,6 +594,54 @@ function OberHome() {
             <span className="panel-eyebrow">OBER CONTROL CENTER</span>
             <h2>Tarifas y precios</h2>
             <p>Administra los precios recomendados que ven los pasajeros. Los cambios se aplican desde el servidor sin actualizar la aplicación.</p>
+            {adminMarketSettings && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(255,255,255,.12)" }}>
+              <strong>Moneda oficial y mercados</strong>
+              <p style={{ color: "#b9c4d0", fontSize: 12 }}>Define la moneda en la que OBER consolida sus cobros y qué monedas pueden aceptar los conductores en cada país.</p>
+              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Moneda de liquidación de OBER
+                <select value={adminPlatformCurrency} onChange={(event) => setAdminPlatformCurrency(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.currencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}</select>
+              </label>
+              <button className="main-cta" style={{ marginTop: 10 }} disabled={adminSettingsBusy} onClick={async () => {
+                if (!session) return;
+                setAdminSettingsBusy(true);
+                try { await saveAdminMarketSettings(session, { action: "platform", settlement_currency_code: adminPlatformCurrency, default_locale: locale }); setNotice("Moneda oficial de OBER actualizada."); }
+                catch (error) { setAdminRatesError(error instanceof Error ? error.message : "No se pudo guardar la moneda oficial."); }
+                finally { setAdminSettingsBusy(false); }
+              }}>{adminSettingsBusy ? "Guardando…" : "Guardar moneda oficial"}</button>
+              <div style={{ height: 1, background: "rgba(255,255,255,.12)", margin: "18px 0" }}/>
+              <strong>Configuración por país</strong>
+              <label style={{ display: "grid", gap: 5, marginTop: 10, color: "#b9c4d0", fontSize: 12 }}>País
+                <select value={adminMarketCountry} onChange={(event) => {
+                  const code = event.target.value; setAdminMarketCountry(code);
+                  const market = adminMarketSettings.markets.find((item) => item.country_code === code);
+                  const country = adminMarketSettings.countries.find((item) => item.code === code);
+                  setAdminMarketCurrency(market?.default_currency_code || country?.default_currency_code || adminPlatformCurrency);
+                  setAdminMarketSettlement(market?.settlement_currency_code || adminPlatformCurrency);
+                  setAdminDriverCurrencies(market?.accepted_driver_currency_codes || []);
+                  setAdminMarketEnabled(Boolean(market?.is_enabled));
+                }} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.countries.map((country) => <option key={country.code} value={country.code}>{country.name} ({country.code})</option>)}</select>
+              </label>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginTop: 10 }}>
+                <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Moneda nacional
+                  <select value={adminMarketCurrency} onChange={(event) => setAdminMarketCurrency(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.currencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}</select>
+                </label>
+                <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Moneda de liquidación
+                  <select value={adminMarketSettlement} onChange={(event) => setAdminMarketSettlement(event.target.value)} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.currencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.code} · {currency.name}</option>)}</select>
+                </label>
+              </div>
+              <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12, color: "#b9c4d0", fontSize: 13 }}><input type="checkbox" checked={adminMarketEnabled} onChange={(event) => setAdminMarketEnabled(event.target.checked)}/> Mercado operativo</label>
+              <div style={{ marginTop: 12, color: "#b9c4d0", fontSize: 12 }}>Monedas que los conductores pueden aceptar:</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 8 }}>{adminMarketSettings.currencies.map((currency) => <label key={currency.code} style={{ display: "flex", gap: 5, alignItems: "center", fontSize: 12, color: "#dce5ee" }}><input type="checkbox" checked={adminDriverCurrencies.includes(currency.code)} onChange={(event) => setAdminDriverCurrencies((current) => event.target.checked ? [...current, currency.code] : current.filter((code) => code !== currency.code))}/>{currency.code}</label>)}</div>
+              <button className="main-cta" style={{ marginTop: 14 }} disabled={adminSettingsBusy} onClick={async () => {
+                if (!session) return;
+                setAdminSettingsBusy(true);
+                try {
+                  await saveAdminMarketSettings(session, { action: "market", country_code: adminMarketCountry, is_enabled: adminMarketEnabled, default_currency_code: adminMarketCurrency, settlement_currency_code: adminMarketSettlement, accepted_driver_currency_codes: adminDriverCurrencies, default_locale: locale });
+                  const refreshed = await loadAdminMarketSettings(session); setAdminMarketSettings(refreshed);
+                  setNotice("Configuración del mercado y monedas de conductores guardada.");
+                } catch (error) { setAdminRatesError(error instanceof Error ? error.message : "No se pudo guardar el mercado."); }
+                finally { setAdminSettingsBusy(false); }
+              }}>{adminSettingsBusy ? "Guardando…" : "Guardar configuración del país"}</button>
+            </article>}
             <div className="admin-pills"><span><Icon name="globe" size={15}/> Mercados</span><span><Icon name="pin" size={15}/> Ciudades</span><span>↗ Tarifas</span><span><Icon name="shield" size={15}/> Acceso protegido</span></div>
             {!session && <p className="inline-notice">Inicia sesión con una cuenta administradora para gestionar las tarifas.</p>}
             {adminRatesLoading && <p className="inline-notice">Cargando tarifas configuradas…</p>}
