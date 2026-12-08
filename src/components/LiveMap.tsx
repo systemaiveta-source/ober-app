@@ -67,7 +67,7 @@ export function LiveMap({ origin = null, destination = null }: Props) {
           container: containerRef.current,
           style: OPENFREEMAP_STYLE,
           center: DEFAULT_CENTER,
-          zoom: 12,
+          zoom: 13,
           cooperativeGestures: true,
         });
         mapRef.current = map;
@@ -111,10 +111,23 @@ export function LiveMap({ origin = null, destination = null }: Props) {
     };
 
     clearRoute();
-    if (!origin || !destination) {
+    if (!origin) {
       setRouteStatus("");
       setRouteSteps([]);
       return;
+    }
+
+    if (!destination) {
+      const maplibre = await import("maplibre-gl");
+      const pickupMarker = new maplibre.Marker({ color: "#b7e35a" })
+        .setLngLat([origin.longitude, origin.latitude])
+        .setPopup(new maplibre.Popup().setText("Punto de recogida: " + origin.label))
+        .addTo(map);
+      markersRef.current = [pickupMarker];
+      map.flyTo({ center: [origin.longitude, origin.latitude], zoom: 15, duration: 900 });
+      setRouteStatus("Ubicación de recogida detectada");
+      setRouteSteps([]);
+      return () => { cancelled = true; pickupMarker.remove(); };
     }
 
     const drawRoute = async (): Promise<void> => {
@@ -190,7 +203,7 @@ export function LiveMap({ origin = null, destination = null }: Props) {
         <span className="live-map-provider">OpenStreetMap · OpenFreeMap</span>
       </div>
       <div className="live-map-canvas" ref={containerRef}>
-        {!mapReady && <div className="live-map-loading">{mapError || "Cargando mapa mundial…"}</div>}
+        {!mapReady && <div className="live-map-loading">{mapError || "Cargando mapa de calles…"}</div>}
         <div className="live-map-brand">OBER<span>.</span></div>
         {routeStatus && <div className="live-map-route-status" role="status">{routeStatus}</div>}
       </div>
