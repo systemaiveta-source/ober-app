@@ -1,0 +1,227 @@
+import { useEffect, useState, type ChangeEvent } from "react";
+import { supabaseConfig, type OberSession } from "../lib/auth";
+
+type Mode = "driver" | "admin";
+type Row = Record<string, any>;
+const requiredDocs = [
+  ["identity_front", "Cédula / identidad (frente)"],
+  ["identity_back", "Cédula / identidad (reverso)"],
+  ["driver_license", "Licencia de conducir"],
+  ["vehicle_registration", "Circulación / matrícula del vehículo"],
+  ["vehicle_insurance", "Seguro vigente del vehículo"],
+  ["vehicle_inspection", "Inspección técnica vehicular"],
+  ["vehicle_front", "Foto del vehículo (frente)"],
+  ["vehicle_back", "Foto del vehículo (parte trasera)"],
+  ["vehicle_side", "Foto lateral del vehículo"],
+  ["vehicle_interior", "Foto interior del vehículo"],
+] as const;
+
+async function api(session: OberSession, path: string, init: RequestInit = {}) {
+  const { url, key } = supabaseConfig();
+  const response = await fetch(`${url}${path}`, {
+    ...init,
+    headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(body?.message || body?.error || "No se pudo completar la operación.");
+  return body;
+}
+function money(value: number, currency: string) {
+  return new Intl.NumberFormat("es-NI", { style: "currency", currency, maximumFractionDigits: 2 }).format(value / 100);
+}
+
+export function DriverOperations({ mode, session }: { mode: Mode; session: OberSession | null }) {
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [wallet, setWallet] = useState<Row | null>(null);
+  const [methods, setMethods] = useState<Row[]>([]);
+  const [ownDocs, setOwnDocs] = useState<Row[]>([]);
+  const [ownPayouts, setOwnPayouts] = useState<Row[]>([]);
+  const [topups, setTopups] = useState<Row[]>([]);
+  const [drivers, setDrivers] = useState<Row[]>([]);
+  const [documents, setDocuments] = useState<Row[]>([]);
+  const [commissions, setCommissions] = useState<Row[]>([]);
+  const [adminMethods, setAdminMethods] = useState<Row[]>([]);
+  const [selectedDriver, setSelectedDriver] = useState("");
+  const [amount, setAmount] = useState("100");
+  const [currency, setCurrency] = useState("NIO");
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [payoutName, setPayoutName] = useState("");
+  const [payoutAccount, setPayoutAccount] = useState("");
+  const [methodName, setMethodName] = useState("");
+  const [methodInstructions, setMethodInstructions] = useState("");
+  const [methodAccount, setMethodAccount] = useState("");
+  const [commissionPct, setCommissionPct] = useState("15");
+  const [commissionCountry, setCommissionCountry] = useState("NI");
+  const [commissionService, setCommissionService] = useState("taxi");
+
+  async function refresh() {
+    if (!session) return;
+    if (mode === "driver") {
+      const [w, m, d, p, t] = await Promise.all([
+        api(session, `/rest/v1/driver_wallets?select=*&driver_user_id=eq.${session.user.id}`),
+        api(session, `/rest/v1/platform_payment_methods?select=*&is_active=eq.true&order=sort_order.asc`),
+        api(session, `/rest/v1/driver_documents?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
+        api(session, `/rest/v1/driver_payment_methods?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
+        api(session, `/rest/v1/wallet_topup_requests?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
+      ]);
+      setWallet(w?.[0] ?? null); setMethods(m ?? []); setOwnDocs(d ?? []); setOwnPayouts(p ?? []); setTopups(t ?? []);
+    } else {
+      const [d, docs, t, c, m] = await Promise.all([
+        api(session, "/rest/v1/driver_profiles?select=*&order=created_at.desc"),
+        api(session, "/rest/v1/driver_documents?select=*&order=created_at.desc"),
+        api(session, "/rest/v1/wallet_topup_requests?select=*&order=created_at.desc"),
+        api(session, "/rest/v1/platform_commissions?select=*&order=country_code.asc"),
+        api(session, "/rest/v1/platform_payment_methods?select=*&order=sort_order.asc"),
+      ]);
+      setDrivers(d ?? []); setDocuments(docs ?? []); setTopups(t ?? []); setCommissions(c ?? []); setAdminMethods(m ?? []);
+    }
+  }
+  useEffect(() => { void refresh().catch(e => setNotice(e.message)); }, [session?.user.id, mode]);
+
+  async function uploadDocument(type: string, file?: File) {
+    if (!session || !file) return;
+    setBusy(true); setNotice("");
+    try {
+      if (!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)) throw new Error("Usa JPG, PNG, WebP o PDF.");
+      if (file.size > 12 * 1024 * 1024) throw new Error("Cada archivo debe pesar como máximo 12 MB.");
+      const { url, key } = supabaseConfig();
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+      const path = `${session.user.id}/${Date.now()}-${safeName}`;
+      const upload = await fetch(`${url}/storage/v1/object/ober-driver-private/${path}`, {
+        method: "POST", headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": file.type, "x-upsert": "false" }, body: file,
+      });
+      if (!upload.ok) throw new Error("No se pudo subir el archivo privado.");
+      await api(session, "/rest/v1/driver_documents", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ driver_user_id: session.user.id, document_type: type, storage_path: path, status: "pending" }) });
+      setNotice("Documento enviado. Queda pendiente de revisión de OBER.");
+      await refresh();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Error al subir documento."); }
+    finally { setBusy(false); }
+  }
+
+  async function submitTopup() {
+    if (!session || !paymentMethod) return;
+    setBusy(true); setNotice("");
+    try {
+      const value = Math.round(Number(amount) * 100);
+      if (!Number.isFinite(value) || value < 100) throw new Error("La recarga mínima es 1 unidad monetaria.");
+      await api(session, "/rest/v1/wallet_topup_requests", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ driver_user_id: session.user.id, payment_method_id: paymentMethod, amount_minor: value, currency_code: currency, status: "pending" }) });
+      setNotice("Solicitud de recarga enviada. El saldo se acredita cuando administración verifica el pago.");
+      await refresh();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "No se pudo solicitar la recarga."); }
+    finally { setBusy(false); }
+  }
+
+  async function addPayoutMethod() {
+    if (!session || !payoutName.trim()) return;
+    setBusy(true);
+    try {
+      await api(session, "/rest/v1/driver_payment_methods", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ driver_user_id: session.user.id, name: payoutName.trim(), account_name: payoutName.trim(), account_number: payoutAccount.trim(), payment_type: "mobile_wallet", is_active: true }) });
+      setPayoutName(""); setPayoutAccount(""); setNotice("Método de cobro guardado."); await refresh();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "No se pudo guardar el método."); }
+    finally { setBusy(false); }
+  }
+
+  async function adminRpc(fn: string, body: Row) {
+    if (!session) return;
+    setBusy(true);
+    try { const result = await api(session, `/rest/v1/rpc/${fn}`, { method: "POST", body: JSON.stringify(body) }); setNotice("Cambio guardado correctamente."); await refresh(); return result; }
+    catch (e) { setNotice(e instanceof Error ? e.message : "No se pudo guardar."); }
+    finally { setBusy(false); }
+  }
+
+  async function saveCommission() {
+    const bps = Math.round(Number(commissionPct) * 100);
+    await adminRpc("ober_admin_upsert_commission", { p_country_code: commissionCountry, p_service_code: commissionService, p_commission_bps: bps, p_minimum_commission_minor: 0 });
+  }
+  async function addPlatformMethod() {
+    if (!session || !methodName.trim() || !methodInstructions.trim()) return;
+    setBusy(true);
+    try {
+      await api(session, "/rest/v1/platform_payment_methods", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ country_code: commissionCountry, name: methodName.trim(), instructions: methodInstructions.trim(), account_name: methodName.trim(), account_number: methodAccount.trim(), payment_type: "mobile_wallet", currency_code: currency, is_active: true }) });
+      setMethodName(""); setMethodInstructions(""); setMethodAccount(""); setNotice("Método de recarga publicado."); await refresh();
+    } catch (e) { setNotice(e instanceof Error ? e.message : "No se pudo guardar el método."); }
+    finally { setBusy(false); }
+  }
+  async function reviewDoc(id: string, status: "approved" | "rejected") {
+    await adminRpc("ober_review_driver_document", { p_document_id: id, p_status: status, p_reason: status === "rejected" ? "Documento rechazado por administración. Revisa y vuelve a enviarlo." : null });
+  }
+  async function reviewTopup(id: string, approve: boolean) {
+    await adminRpc("ober_apply_wallet_topup", { p_request_id: id, p_approve: approve, p_note: null });
+  }
+
+  if (!session) return <p className="inline-notice">Inicia sesión para administrar documentación y saldo del conductor.</p>;
+
+  if (mode === "driver") return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
+    <span className="panel-eyebrow">OBER DRIVER · VERIFICACIÓN Y CRÉDITO</span>
+    <h2>Documentos y cuenta de conductor</h2>
+    <p>Para activar tu cuenta debes enviar identidad, licencia, documentos y fotografías del vehículo. Los archivos se almacenan de forma privada.</p>
+    <article style={{ padding: 14, borderRadius: 12, background: "#0b1420", margin: "12px 0" }}>
+      <strong>Saldo disponible</strong>
+      <h2>{wallet ? money(Number(wallet.balance_minor), wallet.currency_code) : money(0, currency)}</h2>
+      <small>La comisión se descuenta automáticamente al completar cada viaje. Sin saldo suficiente no podrás aceptar nuevos viajes.</small>
+    </article>
+    <h3>Documentación obligatoria</h3>
+    <div style={{ display: "grid", gap: 9 }}>
+      {requiredDocs.map(([type,label]) => {
+        const latest = ownDocs.find(d => d.document_type === type);
+        return <label key={type} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: 10, border: "1px solid #334155", borderRadius: 10 }}>
+          <span><b>{label}</b><small style={{ display: "block", color: "#9ca3af" }}>{latest ? `Estado: ${latest.status}` : "Pendiente de enviar"}</small></span>
+          <input type="file" accept="image/*,application/pdf" disabled={busy} onChange={(e: ChangeEvent<HTMLInputElement>) => void uploadDocument(type,e.target.files?.[0])} style={{ maxWidth: 150 }} />
+        </label>;
+      })}
+    </div>
+    <h3 style={{ marginTop: 22 }}>Recargar crédito OBER</h3>
+    <label>Método de pago habilitado por OBER<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m.id} value={m.id}>{m.name} · {m.currency_code}</option>)}</select></label>
+    {methods.filter(m=>m.id===paymentMethod).map(m=><p key={m.id} className="inline-notice">{m.instructions} {m.account_number ? ` · Cuenta: ${m.account_number}` : ""}</p>)}
+    <label>Moneda<select value={currency} onChange={e=>setCurrency(e.target.value)} style={fieldStyle}><option value="NIO">NIO</option><option value="USD">USD</option><option value="CRC">CRC</option></select></label>
+    <label>Monto de recarga<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
+    <button className="main-cta" disabled={busy || !paymentMethod} onClick={()=>void submitTopup()}>{busy ? "Enviando…" : "Solicitar recarga"}</button>
+    <h3>Historial de recargas</h3>
+    {topups.map(t=><p key={t.id} className="inline-notice">{money(Number(t.amount_minor),t.currency_code)} · {t.status}</p>)}
+    <h3>Cómo deseas recibir pagos de pasajeros</h3>
+    <label>Nombre del método<input value={payoutName} onChange={e=>setPayoutName(e.target.value)} placeholder="Ej. Transferencia bancaria" style={fieldStyle}/></label>
+    <label>Cuenta / teléfono<input value={payoutAccount} onChange={e=>setPayoutAccount(e.target.value)} style={fieldStyle}/></label>
+    <button className="sign-in" disabled={busy || !payoutName.trim()} onClick={()=>void addPayoutMethod()}>Agregar método de cobro</button>
+    {ownPayouts.map(p=><p key={p.id} className="inline-notice">{p.name} · {p.account_number}</p>)}
+    {notice && <p className="inline-notice" role="status">{notice}</p>}
+  </section>;
+
+  return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
+    <span className="panel-eyebrow">OBER CONTROL CENTER · SEGURIDAD Y FINANZAS</span>
+    <h2>Choferes, verificaciones y comisiones</h2>
+    <h3>Comisión por viaje</h3>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
+      <label>País<input value={commissionCountry} onChange={e=>setCommissionCountry(e.target.value.toUpperCase())} maxLength={2} style={fieldStyle}/></label>
+      <label>Servicio<select value={commissionService} onChange={e=>setCommissionService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Delivery</option><option value="package">Envíos</option></select></label>
+      <label>Comisión (%)<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}/></label>
+    </div>
+    <button className="main-cta" disabled={busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
+    <p className="inline-notice">Comisiones configuradas: {commissions.map(c=>`${c.country_code}/${c.service_code}: ${Number(c.commission_bps)/100}%`).join(" · ") || "Aún no hay tarifas"}</p>
+    <h3>Métodos para recargar saldo</h3>
+    <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} style={fieldStyle}/></label>
+    <label>Cuenta / referencia<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} style={fieldStyle}/></label>
+    <label>Instrucciones de pago<textarea value={methodInstructions} onChange={e=>setMethodInstructions(e.target.value)} style={fieldStyle}/></label>
+    <button className="sign-in" disabled={busy || !methodName.trim() || !methodInstructions.trim()} onClick={()=>void addPlatformMethod()}>Publicar método de pago</button>
+    {adminMethods.map(m=><p key={m.id} className="inline-notice">{m.country_code} · {m.name} · {m.currency_code}</p>)}
+    <h3>Solicitudes de recarga pendientes</h3>
+    {topups.filter(t=>t.status==="pending").map(t=><article key={t.id} style={{ padding: 12, border: "1px solid #334155", borderRadius: 10, marginTop: 8 }}>
+      <b>{money(Number(t.amount_minor),t.currency_code)}</b><small style={{ display: "block" }}>Chofer: {t.driver_user_id}</small>
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="main-cta" disabled={busy} onClick={()=>void reviewTopup(t.id,true)}>Aprobar y acreditar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewTopup(t.id,false)}>Rechazar</button></div>
+    </article>)}
+    <h3>Choferes registrados · {drivers.length}</h3>
+    {drivers.map(d=><article key={d.user_id} style={{ padding: 12, border: "1px solid #334155", borderRadius: 10, marginTop: 8 }}>
+      <b>{d.user_id}</b><p style={{ margin: "4px 0" }}>Estado: {d.onboarding_status} · Disponibilidad: {d.availability_status}</p>
+      {d.moderation_reason && <small>{d.moderation_reason}</small>}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+        <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d.user_id,p_status:"suspended",p_reason:"Suspendido por administración"})}>Banear / suspender</button>
+        <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d.user_id,p_status:"pending",p_reason:null})}>Reactivar revisión</button>
+        <button className="sign-in" onClick={()=>setSelectedDriver(selectedDriver===d.user_id?"":d.user_id)}>Ver documentos</button>
+      </div>
+      {selectedDriver===d.user_id && documents.filter(doc=>doc.driver_user_id===d.user_id).map(doc=><p key={doc.id} className="inline-notice">{doc.document_type} · {doc.status} · {doc.storage_path}<span style={{ display:"flex",gap:6,marginTop:5 }}><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc.id,"approved")}>Aprobar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc.id,"rejected")}>Rechazar</button></span></p>)}
+    </article>)}
+    {notice && <p className="inline-notice" role="status">{notice}</p>}
+  </section>;
+}
+
+const fieldStyle = { display: "block", width: "100%", boxSizing: "border-box" as const, padding: 10, margin: "6px 0 12px", borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" };
