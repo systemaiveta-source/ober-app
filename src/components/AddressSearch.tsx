@@ -54,9 +54,6 @@ async function searchLocations(query: string, bias: Props["locationBias"], count
   const photonUrl = new URL("https://photon.komoot.io/api/");
   photonUrl.searchParams.set("q", term); photonUrl.searchParams.set("limit", "30"); photonUrl.searchParams.set("lang", "es");
   if (bias) { photonUrl.searchParams.set("lat", String(bias.latitude)); photonUrl.searchParams.set("lon", String(bias.longitude)); }
-  const cityUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
-  cityUrl.searchParams.set("name", query); cityUrl.searchParams.set("count", "15"); cityUrl.searchParams.set("language", "es"); cityUrl.searchParams.set("format", "json");
-  if (countryCode) cityUrl.searchParams.set("countryCode", countryCode.toUpperCase());
   const normalizedCountry = countryName?.trim().toLocaleLowerCase();
   const normalizedCode = countryCode?.trim().toUpperCase();
   const keepCurrentCountry = (features: PhotonFeature[]) => uniqueFeatures(features.filter((feature) => {
