@@ -63,6 +63,9 @@ function OberHome() {
   const [destination, setDestination] = useState("");
   const [pickupCoordinates, setPickupCoordinates] = useState<SelectedLocation | null>(null);
   const [destinationCoordinates, setDestinationCoordinates] = useState<SelectedLocation | null>(null);
+  const [locationBias, setLocationBias] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [locatingPickup, setLocatingPickup] = useState(false);
+  const [gpsRequested, setGpsRequested] = useState(false);
   const [notice, setNotice] = useState("");
   const [session, setSession] = useState<OberSession | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
@@ -91,6 +94,60 @@ function OberHome() {
   const [adminRatesLoading, setAdminRatesLoading] = useState(false);
   const [adminRatesError, setAdminRatesError] = useState("");
   const [adminSavingId, setAdminSavingId] = useState("");
+
+  async function locateCurrentPickup() {
+    if (!("geolocation" in navigator)) {
+      setNotice("Este navegador no permite acceder al GPS. Escribe tu dirección manualmente.");
+      return;
+    }
+    setLocatingPickup(true);
+    setNotice("Solicitando permiso para acceder a tu ubicación…");
+    navigator.geolocation.getCurrentPosition(async (position) => {
+      const latitude = position.coords.latitude;
+      const longitude = position.coords.longitude;
+      setLocationBias({ latitude, longitude });
+      try {
+        const url = new URL("https://photon.komoot.io/reverse");
+        url.searchParams.set("lat", String(latitude));
+        url.searchParams.set("lon", String(longitude));
+        url.searchParams.set("lang", "es");
+        const response = await fetch(url, { headers: { Accept: "application/json" } });
+        if (!response.ok) throw new Error("No se pudo convertir la ubicación en una dirección.");
+        const data = await response.json();
+        const feature = data.features?.[0] as { properties?: Record<string, string>; geometry?: { coordinates?: [number, number] } } | undefined;
+        const p = feature?.properties ?? {};
+        const street = [p.housenumber, p.street].filter(Boolean).join(" ");
+        const label = [p.name, street, p.district, p.city, p.county, p.state, p.country]
+          .filter((part, index, all) => Boolean(part) && all.indexOf(part) === index)
+          .join(", ") || "Mi ubicación actual";
+        setPickup(label);
+        setPickupCoordinates({ label, latitude, longitude });
+        setFareQuote(null);
+        setNotice("Punto de recogida establecido con tu ubicación actual.");
+      } catch {
+        const label = "Mi ubicación actual";
+        setPickup(label);
+        setPickupCoordinates({ label, latitude, longitude });
+        setNotice("Usaremos tu ubicación GPS como punto de recogida. Puedes completar la dirección si lo necesitas.");
+      } finally {
+        setLocatingPickup(false);
+      }
+    }, (error) => {
+      setLocatingPickup(false);
+      const message = error.code === error.PERMISSION_DENIED
+        ? "No autorizaste el GPS. Activa el permiso de ubicación para OBER en tu navegador o dispositivo y vuelve a intentarlo."
+        : error.code === error.POSITION_UNAVAILABLE
+          ? "No pudimos detectar tu ubicación. Comprueba que el GPS esté activado e inténtalo de nuevo."
+          : "La ubicación tardó demasiado. Inténtalo otra vez o escribe la dirección manualmente.";
+      setNotice(message);
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  }
+
+  useEffect(() => {
+    if (view !== "rider" || gpsRequested) return;
+    setGpsRequested(true);
+    void locateCurrentPickup();
+  }, [view, gpsRequested]);
 
   useEffect(() => {
     let active = true;
@@ -351,7 +408,10 @@ function OberHome() {
                 value={pickup}
                 marker="start"
                 onChange={(value) => { setPickup(value); setPickupCoordinates(null); setFareQuote(null); }}
-                onSelect={(location) => { setPickupCoordinates(location); setFareQuote(null); }}
+                onSelect={(location) => { setPickupCoordinates(location); setLocationBias({ latitude: location.latitude, longitude: location.longitude }); setFareQuote(null); }}
+                locationBias={locationBias}
+                onUseCurrentLocation={locateCurrentPickup}
+                locating={locatingPickup}
               />
               <span className="location-connector"/>
               <AddressSearch
@@ -361,6 +421,7 @@ function OberHome() {
                 marker="end"
                 onChange={(value) => { setDestination(value); setDestinationCoordinates(null); setFareQuote(null); }}
                 onSelect={(location) => { setDestinationCoordinates(location); setFareQuote(null); }}
+                locationBias={locationBias}
               />
             </div>
             {fareQuote && <article style={{ margin: "14px 0", padding: 18, borderRadius: 14, background: "rgba(139,211,255,.08)", border: "1px solid rgba(139,211,255,.35)" }}>
