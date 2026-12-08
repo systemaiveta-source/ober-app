@@ -204,3 +204,47 @@ export async function transitionRide(input: {
     vehicle_id: input.vehicleId ?? null,
   });
 }
+
+
+export type AdminFareRate = {
+  id: string;
+  country_code: string;
+  city_id: string | null;
+  service_code: OberServiceCode;
+  currency_code: string;
+  currency_exponent: number;
+  base_fare_minor: number;
+  booking_fee_minor: number;
+  per_kilometer_minor: number;
+  per_minute_minor: number;
+  minimum_fare_minor: number;
+  rounding_increment_minor: number;
+  surge_multiplier: number;
+  is_active: boolean;
+};
+
+export async function loadAdminFareRates(session: OberSession): Promise<AdminFareRate[]> {
+  const { url, key } = supabaseConfig();
+  const response = await fetch(`${url}/functions/v1/manage-fare-rates`, {
+    method: "GET",
+    headers: { apikey: key, Authorization: `Bearer ${session.access_token}` },
+  });
+  const data = await response.json().catch(() => ({})) as { rates?: AdminFareRate[]; error?: string };
+  if (!response.ok) throw new Error(data.error || "No se pudieron cargar las tarifas.");
+  return (data.rates ?? []).map((rate) => ({
+    ...rate,
+    base_fare_minor: Number(rate.base_fare_minor),
+    booking_fee_minor: Number(rate.booking_fee_minor),
+    per_kilometer_minor: Number(rate.per_kilometer_minor),
+    per_minute_minor: Number(rate.per_minute_minor),
+    minimum_fare_minor: Number(rate.minimum_fare_minor),
+    rounding_increment_minor: Number(rate.rounding_increment_minor),
+    surge_multiplier: Number(rate.surge_multiplier),
+  }));
+}
+
+export async function saveAdminFareRate(session: OberSession, rate: AdminFareRate): Promise<AdminFareRate> {
+  const result = await invoke<{ rate?: AdminFareRate }>("manage-fare-rates", session, rate as unknown as Record<string, unknown>);
+  if (!result.rate) throw new Error("El servidor no devolvió la tarifa actualizada.");
+  return result.rate;
+}
