@@ -536,7 +536,7 @@ function OberHome() {
     <main className={activeView === "admin" ? "ober-app ober-app-admin" : "ober-app"}>
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="OBER home"><span className="wordmark-symbol">O</span><span>OBER<span className="wordmark-dot">.</span></span></a>
-        <nav className="desktop-nav"><a href="#services">Services</a><a href="#promise">Why OBER</a><a href="#partner" onClick={() => setView("driver")}>Become a partner</a></nav>
+        <nav className="desktop-nav"><a href="#services">Services</a><a href="#promise">Why OBER</a><a href="/chofer">App de choferes</a></nav>
         <div className="header-actions"><LanguageSelector value={locale} onChange={(nextLocale) => void changeLocale(nextLocale)} /><span className="market-button"><Icon name="globe" size={16}/> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"}</span>{session && adminStatus === "admin" && <button className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}/> Panel admin</button>}{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}/> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}/> Sign in</button>}</div>
       </header>
 
