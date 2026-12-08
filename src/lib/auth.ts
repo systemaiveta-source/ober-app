@@ -24,10 +24,14 @@ type AuthResponse = {
 
 const storageKey = "ober.auth.session";
 
+// Public client configuration for the dedicated OBER Supabase project.
+// Environment variables override these defaults when the hosting platform provides them.
+const defaultSupabaseUrl = "https://xttnnyykvhbajfkqjuxx.supabase.co";
+const defaultSupabasePublishableKey = "sb_publishable_K_0Kjg3vhkX5-i3CqG_bxw_RFSOEDC1";
+
 function config() {
-  const url = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
-  const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
-  if (!url || !key) throw new Error("Falta configurar VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY.");
+  const url = (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) || defaultSupabaseUrl;
+  const key = (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined) || defaultSupabasePublishableKey;
   return { url: url.replace(/\/$/, ""), key };
 }
 
