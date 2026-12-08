@@ -168,7 +168,10 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
       {section === "finance" && <>
         <div className="ober-admin-section-intro"><h2>Finanzas y crédito OBER</h2><p>Supervisa saldos, recargas, comprobantes, comisiones y métodos de pago configurados por administración.</p></div>
         <div className="ober-admin-metrics"><Metric label="Billeteras registradas" value={wallets.length} detail="Cuentas de crédito de conductores" icon="$"/><Metric label="Saldos por moneda" value={walletTotals || "—"} detail="Sin conversiones entre monedas" icon="◈"/><Metric label="Recargas pendientes" value={pendingTopups.length} detail="Requieren revisión" icon="◷"/><Metric label="Movimientos" value={ledger.length} detail="Registros contables disponibles" icon="↕"/></div>
-        <AdminControlCenter key={section} session={session} initialSection="payments" hideNavigation />
+        <article className="ober-admin-card"><h3>Últimos movimientos del libro de crédito</h3>
+          {ledger.slice(0,12).map(t=><div className="ober-admin-list-row" key={t.id}><div><b>{t.type} · {money(t.amount_minor,t.currency_code,exponentFor(t.currency_code))}</b><small>{profileName(t.driver_user_id)} · {t.description || t.reference || "—"} · {date(t.created_at)}</small></div>{status(t.status)}</div>)}
+          {!ledger.length && <Empty text="Todavía no hay movimientos contables registrados."/>}
+        </article>
         <div className="ober-admin-section-intro"><h3>Métodos de pago y comisiones</h3><p>Agrega los bancos, billeteras, agentes y cuentas donde los conductores depositarán sus recargas.</p></div>
         <DriverOperations mode="admin" session={session}/>
       </>}
