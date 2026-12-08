@@ -14,8 +14,9 @@ type Snapshot = {
   topups: Row[];
   wallets: Row[];
   currencies: Row[];
+  paymentMethods: Row[];
 };
-const emptySnapshot: Snapshot = { drivers: [], applications: [], vehicles: [], documents: [], profiles: [], rides: [], locations: [], topups: [], wallets: [], currencies: [] };
+const emptySnapshot: Snapshot = { drivers: [], applications: [], vehicles: [], documents: [], profiles: [], rides: [], locations: [], topups: [], wallets: [], currencies: [], paymentMethods: [] };
 const labels: Record<Section, string> = { overview: "Resumen", drivers: "Choferes", vehicles: "Vehículos", dispatch: "Viajes y rutas", payments: "Finanzas" };
 const services: Record<string, string> = { taxi: "Taxi", moto_taxi: "Moto", delivery: "Delivery", package: "Envíos" };
 const field: CSSProperties = { width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 10, border: "1px solid #26384b", background: "#0b1420", color: "#e7eef7" };
@@ -70,7 +71,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);\n  const [selectedDriverId, setSelectedDriverId] = useState<string | null>(null);\n  const [reviewNote, setReviewNote] = useState("");
 
   const refresh = useCallback(async () => {
     if (!session) return;
@@ -88,7 +89,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
         "/rest/v1/currencies?select=code,minor_unit&is_enabled=eq.true"
       ];
       const rows = await Promise.all(paths.map((path) => request(session, path)));
-      setData({ drivers: rows[0] || [], applications: rows[1] || [], vehicles: rows[2] || [], documents: rows[3] || [], profiles: rows[4] || [], rides: rows[5] || [], locations: rows[6] || [], topups: rows[7] || [], wallets: rows[8] || [], currencies: rows[9] || [] });
+      setData({ drivers: rows[0] || [], applications: rows[1] || [], vehicles: rows[2] || [], documents: rows[3] || [], profiles: rows[4] || [], rides: rows[5] || [], locations: rows[6] || [], topups: rows[7] || [], wallets: rows[8] || [], currencies: rows[9] || [], paymentMethods: rows[10] || [] });
       setUpdatedAt(new Date());
       setError("");
     } catch (e) {
@@ -196,12 +197,69 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><div><b>{profileName(driver["user_id"], data.profiles, data.applications)}</b><small style={{ display: "block", color: "#91a4b8", marginTop: 4 }}>{profile?.["phone_e164"] || "Sin teléfono"} · {driver["country_code"]} · {services[app?.["requested_service"]] || app?.["requested_service"] || "Servicio pendiente"}</small><small style={{ color: "#647b91" }}>{driver["user_id"]}</small></div><Status value={driver["archived_at"] ? "archived" : driver["onboarding_status"]}></Status></div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><span style={{ color: "#9fb2c5", fontSize: 12 }}>Vehículos: {data.vehicles.filter((v) => v["driver_user_id"] === driver["user_id"]).length}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Documentos aprobados: {docs.filter((d) => d["status"] === "approved").length}/{docs.length}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Saldo: {wallet ? amount(wallet["balance_minor"], wallet["currency_code"], minorUnit(wallet["currency_code"], data.currencies)) : "Sin billetera"}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Viajes: {driver["completed_trips"] || 0}</span></div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-            {app && app["status"] !== "approved" && !driver["archived_at"] && <button style={primary} disabled={!!busy} onClick={() => void rpc("ober_admin_review_driver_application", { p_application_id: app["id"], p_status: "approved", p_reason: null }, "Solicitud aprobada. La base verificó requisitos obligatorios.")}>Aprobar solicitud</button>}
+            <button style={primary} onClick={() => { setSelectedDriverId(selectedDriverId === driver["user_id"] ? null : driver["user_id"]); setReviewNote(""); }}>{selectedDriverId === driver["user_id"] ? "Cerrar expediente único" : "Abrir expediente completo"}</button>
+            {app && app["status"] !== "approved" && !driver["archived_at"] && <button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_admin_review_driver_application", { p_application_id: app["id"], p_status: "approved", p_reason: null }, "Solicitud aprobada. La base verificó requisitos obligatorios.")}>Aprobar solicitud</button>}
             {!driver["archived_at"] && <button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_admin_set_driver_status", { p_driver_user_id: driver["user_id"], p_status: "suspended", p_reason: "Suspensión administrativa" }, "Chofer suspendido.")}>Banear / suspender</button>}
             {!driver["archived_at"] && <button style={secondary} disabled={!!busy} onClick={() => { if (window.confirm("¿Retirar este chofer de la flota? La cuenta y su historial quedarán archivados, sin borrar los registros.")) void rpc("ober_admin_archive_driver", { p_driver_user_id: driver["user_id"], p_reason: "Retirado de la flota por administración" }, "Chofer retirado de la flota; historial conservado."); }}>Retirar de la flota</button>}
             {driver["archived_at"] && <button style={primary} disabled={!!busy} onClick={() => void rpc("ober_admin_restore_driver", { p_driver_user_id: driver["user_id"] }, "Cuenta restaurada; queda pendiente de nueva aprobación.")}>Restaurar cuenta</button>}
             {app && app["status"] !== "rejected" && <button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_admin_review_driver_application", { p_application_id: app["id"], p_status: "rejected", p_reason: "Solicitud rechazada por administración." }, "Solicitud rechazada.")}>Rechazar solicitud</button>}
           </div>
+          {selectedDriverId === driver["user_id"] && <section style={{ ...panel, marginTop: 14, borderColor: "#38bdf8", display: "grid", gap: 14 }}>
+            <header><b style={{ fontSize: 17 }}>Expediente integral del conductor</b><p style={{ color: "#91a4b8", margin: "5px 0", fontSize: 12 }}>Toda la validación de identidad, vehículo y pagos en esta misma vista. ID: {driver["user_id"]}</p></header>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 10 }}>
+              <div><small style={{ color: "#91a4b8" }}>Nombre legal</small><b style={{ display: "block" }}>{app?.["legal_name"] || profile?.["display_name"] || "No registrado"}</b></div>
+              <div><small style={{ color: "#91a4b8" }}>Teléfono</small><b style={{ display: "block" }}>{profile?.["phone_e164"] || "No registrado"}</b></div>
+              <div><small style={{ color: "#91a4b8" }}>País / ciudad</small><b style={{ display: "block" }}>{driver["country_code"]} · {app?.["city_id"] || "Ciudad no indicada"}</b></div>
+              <div><small style={{ color: "#91a4b8" }}>Servicio solicitado</small><b style={{ display: "block" }}>{services[app?.["requested_service"]] || app?.["requested_service"] || "—"}</b></div>
+              <div><small style={{ color: "#91a4b8" }}>Solicitud</small><Status value={app?.["status"] || driver["onboarding_status"]}/></div>
+              <div><small style={{ color: "#91a4b8" }}>Registro</small><b style={{ display: "block" }}>{time(app?.["submitted_at"] || driver["created_at"])}</b></div>
+            </div>
+            <div><h4 style={{ margin: "0 0 8px" }}>Documentos personales y fotografías</h4>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8 }}>
+                {docs.map((doc) => <article key={doc["id"]} style={{ ...panel, padding: 10 }}>
+                  <b>{String(doc["document_type"] || "Documento").replaceAll("_"," ")}</b><div style={{ margin: "6px 0" }}><Status value={doc["status"]}/></div>
+                  <small style={{ color: "#91a4b8" }}>Enviado: {time(doc["created_at"])} {doc["expires_at"] ? "· Vence: " + doc["expires_at"] : ""}</small>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+                    <button style={secondary} onClick={() => void openPrivateFile(doc["storage_path"])}>Ver archivo</button>
+                    {doc["status"] === "pending" && <><button style={primary} disabled={!!busy} onClick={() => void rpc("ober_review_driver_document", { p_document_id: doc["id"], p_status: "approved", p_reason: null }, "Documento aprobado.")}>Aprobar</button><button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_review_driver_document", { p_document_id: doc["id"], p_status: "rejected", p_reason: "Documento ilegible o incompleto. Sustitúyelo desde tu panel de conductor." }, "Documento rechazado; el conductor puede sustituirlo.")}>Solicitar reemplazo</button></>}
+                  </div>
+                </article>)}
+                {docs.length === 0 && <p style={{ color: "#fbbf24" }}>Todavía no ha enviado documentos.</p>}
+              </div>
+            </div>
+            <div><h4 style={{ margin: "0 0 8px" }}>Vehículos registrados</h4>
+              {data.vehicles.filter(v => v["driver_user_id"] === driver["user_id"]).map(v => <article key={v["id"]} style={{ ...panel, padding: 11, marginBottom: 8 }}>
+                <b>{v["make"] || "Marca pendiente"} {v["model"] || ""} {v["model_year"] || ""}</b><p style={{ margin: "5px 0", color: "#91a4b8", fontSize: 12 }}>{v["registration_number"] || "Sin matrícula"} · {v["color"] || "Color no indicado"} · {services[v["service_code"]] || v["service_code"]}</p>
+                <Status value={v["verification_status"]}/>
+                <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 8 }}>
+                  {v["verification_status"] === "pending" && <><button style={primary} disabled={!!busy} onClick={() => void rpc("ober_review_driver_vehicle", { p_vehicle_id: v["id"], p_status: "approved", p_active: true }, "Vehículo aprobado y habilitado.")}>Aprobar vehículo</button><button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_review_driver_vehicle", { p_vehicle_id: v["id"], p_status: "rejected", p_active: false }, "Vehículo rechazado.")}>Rechazar vehículo</button></>}
+                  {v["verification_status"] === "approved" && <button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_review_driver_vehicle", { p_vehicle_id: v["id"], p_status: "suspended", p_active: false }, "Vehículo suspendido.")}>Desactivar vehículo</button>}
+                </div>
+              </article>)}
+              {data.vehicles.filter(v => v["driver_user_id"] === driver["user_id"]).length === 0 && <p style={{ color: "#fbbf24" }}>No ha registrado vehículo.</p>}
+            </div>
+            <div><h4 style={{ margin: "0 0 8px" }}>Métodos de pago y comprobantes enviados</h4>
+              {data.topups.filter(t => t["driver_user_id"] === driver["user_id"]).map(t => {
+                const method = data.paymentMethods.find(m => m["id"] === t["payment_method_id"]);
+                return <article key={t["id"]} style={{ ...panel, padding: 11, marginBottom: 8 }}>
+                  <b>{amount(t["amount_minor"], t["currency_code"], minorUnit(t["currency_code"], data.currencies))}</b><div style={{ margin: "5px 0" }}><Status value={t["status"]}/></div>
+                  <p style={{ margin: "5px 0", color: "#91a4b8", fontSize: 12 }}>Método: {method?.["name"] || "Método no disponible"} · {method?.["payment_type"] || "—"} · Cuenta: {method?.["account_name"] || "—"} · Referencia: {t["reference"] || "—"}</p>
+                  {method?.["instructions"] && <small style={{ color: "#91a4b8" }}>Instrucciones: {method["instructions"]}</small>}
+                  <div style={{ display: "flex", gap: 7, marginTop: 8, flexWrap: "wrap" }}>{t["proof_path"] && <button style={secondary} onClick={() => void openPrivateFile(t["proof_path"])}>Ver comprobante de pago</button>}
+                  {t["status"] === "pending" && <><button style={primary} disabled={!!busy || !t["proof_path"]} onClick={() => void rpc("ober_apply_wallet_topup", { p_request_id: t["id"], p_approve: true, p_note: "Pago verificado en expediente del conductor" }, "Pago aprobado y saldo acreditado.")}>Validar pago</button><button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_apply_wallet_topup", { p_request_id: t["id"], p_approve: false, p_note: "Comprobante rechazado. Enviar uno nuevo." }, "Pago rechazado; puede enviar otro comprobante.")}>Rechazar comprobante</button></>}
+                  </div>
+                </article>;
+              })}
+              {data.topups.filter(t => t["driver_user_id"] === driver["user_id"]).length === 0 && <p style={{ color: "#fbbf24" }}>No ha enviado solicitudes de pago o recarga.</p>}
+            </div>
+            <div><h4 style={{ margin: "0 0 8px" }}>Solicitar correcciones o documentos adicionales</h4>
+              <textarea value={reviewNote} onChange={e => setReviewNote(e.target.value)} placeholder="Indica exactamente qué documento debe corregir o enviar…" rows={3} style={{ ...field, resize: "vertical" }}/>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                {app && <button style={primary} disabled={!!busy || reviewNote.trim().length < 5} onClick={() => void rpc("ober_admin_request_driver_documents", { p_application_id: app["id"], p_note: reviewNote.trim() }, "Solicitud de documentos adicionales registrada.")}>Solicitar más documentos</button>}
+                {app && app["status"] !== "approved" && <button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_admin_review_driver_application", { p_application_id: app["id"], p_status: "rejected", p_reason: reviewNote.trim() || "Solicitud rechazada por administración." }, "Solicitud rechazada.")}>Rechazar solicitud</button>}
+              </div>
+            </div>
+          </section>}
           <details style={{ marginTop: 12 }}><summary style={{ cursor: "pointer", color: "#7dd3fc" }}>Revisar expediente · {docs.length} documentos</summary><div style={{ display: "grid", gap: 7, marginTop: 10 }}>{docs.map((doc) => <div key={doc["id"]} style={{ ...panel, padding: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span><b style={{ fontSize: 12 }}>{doc["document_type"].replaceAll("_", " ")}</b><small style={{ display: "block", color: "#71869c" }}>Enviado {time(doc["created_at"])} {doc["expires_at"] ? "· Vence " + time(doc["expires_at"]) : ""}</small><Status value={doc["status"]}></Status></span><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button style={secondary} onClick={() => void openPrivateFile(doc["storage_path"])}>Abrir</button>{doc["status"] === "pending" && <><button style={primary} disabled={!!busy} onClick={() => void rpc("ober_review_driver_document", { p_document_id: doc["id"], p_status: "approved", p_reason: null }, "Documento aprobado.")}>Aprobar</button><button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_review_driver_document", { p_document_id: doc["id"], p_status: "rejected", p_reason: "Documento ilegible o incompleto. Vuelve a enviarlo." }, "Documento rechazado.")}>Rechazar</button></>}</div></div>)}</div></details>
         </article>;
       })}
