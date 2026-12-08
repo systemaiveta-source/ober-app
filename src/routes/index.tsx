@@ -219,10 +219,21 @@ function OberHome() {
     let active = true;
     setAdminRatesLoading(true);
     setAdminRatesError("");
-    loadAdminFareRates(session).then((rates) => {
-      if (active) setAdminRates(rates);
+    Promise.all([loadAdminFareRates(session), loadAdminMarketSettings(session)]).then(([rates, settings]) => {
+      if (!active) return;
+      setAdminRates(rates);
+      setAdminMarketSettings(settings);
+      setAdminPlatformCurrency(settings.platform?.settlement_currency_code || "NIO");
+      const initialCountry = settings.markets[0]?.country_code || settings.countries[0]?.code || "NI";
+      const initialMarket = settings.markets.find((item) => item.country_code === initialCountry);
+      const initialCountryRow = settings.countries.find((item) => item.code === initialCountry);
+      setAdminMarketCountry(initialCountry);
+      setAdminMarketCurrency(initialMarket?.default_currency_code || initialCountryRow?.default_currency_code || "NIO");
+      setAdminMarketSettlement(initialMarket?.settlement_currency_code || settings.platform?.settlement_currency_code || "NIO");
+      setAdminDriverCurrencies(initialMarket?.accepted_driver_currency_codes || []);
+      setAdminMarketEnabled(Boolean(initialMarket?.is_enabled));
     }).catch((error) => {
-      if (active) setAdminRatesError(error instanceof Error ? error.message : "No se pudieron cargar las tarifas.");
+      if (active) setAdminRatesError(error instanceof Error ? error.message : "No se pudo cargar la configuración de mercados.");
     }).finally(() => { if (active) setAdminRatesLoading(false); });
     return () => { active = false; };
   }, [view, session]);
