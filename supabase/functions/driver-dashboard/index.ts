@@ -26,7 +26,11 @@ Deno.serve(async (req: Request) => {
     .select("user_id,country_code,city_id,onboarding_status,availability_status,completed_trips,rating,payout_currency_code,accepted_currency_codes")
     .eq("user_id", user.id).maybeSingle();
   if (profileError) return json({ error: "Unable to load driver profile." }, 500);
-  if (!profile || profile.onboarding_status !== "approved") return json({ approved: false, profile: profile ?? null, vehicles: [], active_ride: null, available_rides: [] });
+  if (!profile || profile.onboarding_status !== "approved") return json({ approved: false, profile: profile ?? null, vehicles: [], active_ride: null, available_rides: [], can_receive_rides: false });
+  const { data: wallet } = await admin.from("driver_wallets").select("balance_minor,currency_code").eq("driver_user_id", user.id).maybeSingle();
+  if (!wallet || Number(wallet.balance_minor) <= 0) {
+    return json({ approved: true, profile, vehicles: [], active_ride: null, available_rides: [], wallet_balance_minor: Number(wallet?.balance_minor ?? 0), wallet_currency_code: wallet?.currency_code ?? profile.payout_currency_code ?? "NIO", can_receive_rides: false, wallet_message: "Tu saldo OBER está agotado. Recarga para poder recibir y aceptar viajes." });
+  }
   const { data: vehicles, error: vehicleError } = await admin.from("driver_vehicles")
     .select("id,service_code,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active")
     .eq("driver_user_id", user.id).order("created_at", { ascending: false });
@@ -50,5 +54,5 @@ Deno.serve(async (req: Request) => {
     if (error) return json({ error: "Unable to load available rides." }, 500);
     availableRides = (data ?? []).filter((ride) => approvedVehicles.some((v) => v.service_code === ride.service_code));
   }
-  return json({ approved: true, profile, vehicles: vehicles ?? [], active_ride: activeRide ?? null, available_rides: availableRides });
+  return json({ approved: true, profile, vehicles: vehicles ?? [], active_ride: activeRide ?? null, available_rides: availableRides, wallet_balance_minor: Number(wallet.balance_minor), wallet_currency_code: wallet.currency_code, can_receive_rides: true });
 });
