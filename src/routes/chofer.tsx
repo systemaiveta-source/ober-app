@@ -267,22 +267,36 @@ function DriverAppPage() {
       return;
     }
     let active = true;
-    let lastSent = 0;
+    let latestPosition: GeolocationPosition | null = null;
+    let sending = false;
     const watchId = navigator.geolocation.watchPosition((position) => {
-      if (!active || Date.now() - lastSent < 4000) return;
-      lastSent = Date.now();
-      void updateDriverLocation(session, {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-        headingDegrees: position.coords.heading,
-        speedMps: position.coords.speed,
-      }, dashboard.active_ride?.id ?? null).catch((error) => {
-        if (active) setNotice(error instanceof Error ? error.message : "No se pudo actualizar tu GPS.");
-      });
+      latestPosition = position;
     }, () => {
       if (active) setNotice("Permite el acceso a tu ubicación para compartir tu posición con OBER.");
-    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
-    return () => { active = false; navigator.geolocation.clearWatch(watchId); };
+    }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
+    // Send the most recent GPS fix on a steady cadence, even if the device is stationary.
+    const locationTimer = window.setInterval(async () => {
+      if (!active || !latestPosition || sending) return;
+      sending = true;
+      const position = latestPosition;
+      try {
+        await updateDriverLocation(session, {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          headingDegrees: position.coords.heading,
+          speedMps: position.coords.speed,
+        }, dashboard.active_ride?.id ?? null);
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message : "No se pudo actualizar tu GPS.");
+      } finally {
+        sending = false;
+      }
+    }, 4000);
+    return () => {
+      active = false;
+      window.clearInterval(locationTimer);
+      navigator.geolocation.clearWatch(watchId);
+    };
   }, [session?.user.id, dashboard?.approved, dashboard?.profile?.availability_status, dashboard?.active_ride?.id]);
 
   async function toggleAvailability() {
