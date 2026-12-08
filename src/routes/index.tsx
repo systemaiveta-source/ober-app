@@ -114,6 +114,8 @@ function OberHome() {
   const [driverService, setDriverService] = useState<OberServiceCode>("taxi");
   const [driverApplicationBusy, setDriverApplicationBusy] = useState(false);
   const [driverDashboard, setDriverDashboard] = useState<DriverDashboard | null>(null);
+  const [hasDriverAccess, setHasDriverAccess] = useState(false);
+  const [manualUserMode, setManualUserMode] = useState(false);
   const [driverDashboardBusy, setDriverDashboardBusy] = useState(false);
   const [driverActionBusy, setDriverActionBusy] = useState(false);
   const [driverAvailabilityBusy, setDriverAvailabilityBusy] = useState(false);
@@ -221,6 +223,32 @@ function OberHome() {
     });
     return () => { active = false; };
   }, [sessionUserId]);
+
+  // Detect approved driver accounts on every sign-in/session restore.
+  // Once approved, open the driver workspace automatically; the user can switch back.
+  useEffect(() => {
+    if (!session) {
+      setHasDriverAccess(false);
+      setManualUserMode(false);
+      return;
+    }
+    let active = true;
+    const requestedUserMode = typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("mode") === "usuario";
+    if (requestedUserMode) {
+      setManualUserMode(true);
+      setView("rider");
+    }
+    loadDriverDashboard(session).then((dashboard) => {
+      if (!active) return;
+      const approved = Boolean(dashboard.approved);
+      setHasDriverAccess(approved);
+      if (approved && !requestedUserMode && adminStatus !== "admin") setView("driver");
+    }).catch(() => {
+      if (active) setHasDriverAccess(false);
+    });
+    return () => { active = false; };
+  }, [session?.user.id, session?.access_token]);
 
   useEffect(() => {
     let active = true;
@@ -624,6 +652,29 @@ function OberHome() {
     }
   }
 
+  async function switchToUserMode() {
+    if (!session || !hasDriverAccess) { setView("rider"); return; }
+    if (driverDashboard?.active_ride) {
+      setNotice("Completa o resuelve tu viaje activo antes de cambiar al modo usuario.");
+      return;
+    }
+    setDriverAvailabilityBusy(true);
+    try {
+      if (driverDashboard?.profile?.availability_status === "available") {
+        await setDriverAvailability(session, false);
+        const refreshed = await loadDriverDashboard(session);
+        setDriverDashboard(refreshed);
+      }
+      setView("rider");
+      setManualUserMode(true);
+      setNotice("Modo usuario activado. Tu cuenta de chofer quedó desconectada y no aparecerás en el mapa.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "No se pudo cambiar al modo usuario.");
+    } finally {
+      setDriverAvailabilityBusy(false);
+    }
+  }
+
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAuthBusy(true);
@@ -704,8 +755,9 @@ function OberHome() {
           <h1>Your world.<br></br><em>In motion.</em></h1>
           <p className="hero-lede">Get there, send it, or bring it closer. One thoughtful experience for every journey and every delivery.</p>
           <div className="view-tabs" role="tablist" aria-label="OBER experiences">
-            <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setNotice(""); }}><Icon name="user" size={16}></Icon> Ride & send</button>
-            <a className="view-tab" href="/chofer" style={{ textDecoration: "none" }}><Icon name="bike" size={16}></Icon> App de choferes</a>
+            <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setManualUserMode(true); setNotice(""); }}><Icon name="user" size={16}></Icon> Usuario</button>
+            {hasDriverAccess && <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setManualUserMode(false); setNotice(""); }}><Icon name="bike" size={16}></Icon> Chofer</button>}
+            {!hasDriverAccess && <a className="view-tab" href="/chofer" style={{ textDecoration: "none" }}><Icon name="bike" size={16}></Icon> App de choferes</a>}
             {adminStatus === "admin" && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Admin</button>}
           </div>
           {adminStatus === "admin" && adminPreview && activeView !== "admin" && <div role="status" aria-label="Modo de prueba de administrador" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "0 0 14px", padding: "10px 14px", borderRadius: 12, background: "rgba(139,211,255,.12)", border: "1px solid rgba(139,211,255,.45)", color: "#dff3ff", fontSize: 13 }}>
@@ -830,6 +882,11 @@ function OberHome() {
           </div>}
 
           {activeView === "driver" && <div className="action-panel partner-panel" id="partner">
+            {hasDriverAccess && <div style={{display:"flex",justifyContent:"flex-end",marginBottom:12}}>
+              <button className="sign-in" type="button" disabled={driverAvailabilityBusy} onClick={() => void switchToUserMode()}>
+                <Icon name="user" size={16}></Icon> Cambiar a modo usuario
+              </button>
+            </div>}
             <DriverOperations mode="driver" session={session}></DriverOperations>
             <span className="panel-eyebrow">YOUR ROAD. YOUR RULES.</span><h2>Make every mile count.</h2>
             <p>Join a platform built to help independent drivers work flexibly, see their earnings clearly and grow across more than one service.</p>
