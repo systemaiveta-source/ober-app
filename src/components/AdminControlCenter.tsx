@@ -143,7 +143,15 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
   const pendingVehicles = data.vehicles.filter((x) => x["verification_status"] === "pending");
   const pendingDocuments = data.documents.filter((x) => x["status"] === "pending");
   const activeLocations = data.locations.filter((x) => Date.now() - new Date(x["recorded_at"]).getTime() < 120000 && data.drivers.some((driver) => driver["user_id"] === x["driver_user_id"] && !driver["archived_at"] && ["available", "on_trip"].includes(driver["availability_status"])));
-  const filteredDrivers = data.drivers.filter((driver) => {
+  // Show every application even if an earlier failed registration left no driver_profiles row.
+  const driverRows = [
+    ...data.drivers,
+    ...data.applications.filter(app => !data.drivers.some(driver => driver["user_id"] === app["user_id"])).map(app => ({
+      user_id: app["user_id"], country_code: app["country_code"], onboarding_status: app["status"],
+      availability_status: "offline", created_at: app["submitted_at"], completed_trips: 0, archived_at: null,
+    })),
+  ];
+  const filteredDrivers = driverRows.filter((driver) => {
     const name = profileName(driver["user_id"], data.profiles, data.applications).toLowerCase();
     const matchesSearch = !search || name.includes(search.toLowerCase()) || driver["user_id"].includes(search);
     const matchesFilter = filter === "all" || driver["onboarding_status"] === filter;
@@ -243,7 +251,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
                 const method = data.paymentMethods.find(m => m["id"] === t["payment_method_id"]);
                 return <article key={t["id"]} style={{ ...panel, padding: 11, marginBottom: 8 }}>
                   <b>{amount(t["amount_minor"], t["currency_code"], minorUnit(t["currency_code"], data.currencies))}</b><div style={{ margin: "5px 0" }}><Status value={t["status"]}/></div>
-                  <p style={{ margin: "5px 0", color: "#91a4b8", fontSize: 12 }}>Método: {method?.["name"] || "Método no disponible"} · {method?.["payment_type"] || "—"} · Cuenta: {method?.["account_name"] || "—"} · Referencia: {t["reference"] || "—"}</p>
+                  <p style={{ margin: "5px 0", color: "#91a4b8", fontSize: 12 }}>Método: {method?.["name"] || "Método no disponible"} · {method?.["payment_type"] || "—"} · Titular: {method?.["account_name"] || "—"} · Cuenta: {method?.["account_number"] || "—"} · Referencia: {t["reference"] || "—"}</p>
                   {method?.["instructions"] && <small style={{ color: "#91a4b8" }}>Instrucciones: {method["instructions"]}</small>}
                   <div style={{ display: "flex", gap: 7, marginTop: 8, flexWrap: "wrap" }}>{t["proof_path"] && <button style={secondary} onClick={() => void openPrivateFile(t["proof_path"])}>Ver comprobante de pago</button>}
                   {t["status"] === "pending" && <><button style={primary} disabled={!!busy || !t["proof_path"]} onClick={() => void rpc("ober_apply_wallet_topup", { p_request_id: t["id"], p_approve: true, p_note: "Pago verificado en expediente del conductor" }, "Pago aprobado y saldo acreditado.")}>Validar pago</button><button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_apply_wallet_topup", { p_request_id: t["id"], p_approve: false, p_note: "Comprobante rechazado. Enviar uno nuevo." }, "Pago rechazado; puede enviar otro comprobante.")}>Rechazar comprobante</button></>}
