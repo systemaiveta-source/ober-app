@@ -1,7 +1,7 @@
 self.addEventListener("push", (event) => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch { payload = { body: event.data?.text() || "" }; }
-  const title = payload.title || "OBER";
+  const title = payload.title || "Ober";
   const options = {
     body: payload.body || "Tienes una actualización de tu servicio.",
     icon: "/ober-logo.png",
