@@ -244,7 +244,7 @@ function OberHome() {
       setAdminMarketCountry(initialCountry);
       setAdminMarketCurrency(initialMarket?.default_currency_code || initialCountryRow?.default_currency_code || "NIO");
       setAdminMarketSettlement(initialMarket?.settlement_currency_code || settings.platform?.settlement_currency_code || "NIO");
-      setAdminDriverCurrencies(initialMarket?.accepted_driver_currency_codes || []);
+      setAdminDriverCurrencies(initialMarket?.accepted_driver_currency_codes || [initialMarket?.default_currency_code || initialCountryRow?.default_currency_code || "NIO"]);
       setAdminMarketEnabled(Boolean(initialMarket?.is_enabled));
       setNewRateCountry(initialCountry);
       setNewRateCurrency(initialMarket?.default_currency_code || initialCountryRow?.default_currency_code || "NIO");
@@ -460,7 +460,7 @@ function OberHome() {
                 <span style={{ color: "#8bd3ff", fontSize: 12 }}>Precio administrable</span>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(105px,1fr))", gap: 10, marginTop: 10 }}>
-                <div><small style={{ color: "#b9c4d0" }}>Mínimo</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.minimum_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
+                <div><small style={{ color: "#b9c4d0" }}>Mínimo</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat(locale, { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.minimum_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
                 <div><small style={{ color: "#b9c4d0" }}>Base</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.base_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
                 <div><small style={{ color: "#b9c4d0" }}>Por km</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.per_kilometer_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
               </div>
@@ -654,7 +654,7 @@ function OberHome() {
                   const country = adminMarketSettings.countries.find((item) => item.code === code);
                   setAdminMarketCurrency(market?.default_currency_code || country?.default_currency_code || adminPlatformCurrency);
                   setAdminMarketSettlement(market?.settlement_currency_code || adminPlatformCurrency);
-                  setAdminDriverCurrencies(market?.accepted_driver_currency_codes || []);
+                  setAdminDriverCurrencies(market?.accepted_driver_currency_codes || [market?.default_currency_code || country?.default_currency_code || "NIO"]);
                   setAdminMarketEnabled(Boolean(market?.is_enabled));
                 }} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.countries.map((country) => <option key={country.code} value={country.code}>{country.name} ({country.code})</option>)}</select>
               </label>
