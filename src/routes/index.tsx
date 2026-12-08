@@ -330,6 +330,12 @@ function OberHome() {
                 onSelect={(location) => { setDestinationCoordinates(location); setFareQuote(null); }}
               />
             </div>
+            {fareQuote && <article style={{ margin: "14px 0", padding: 18, borderRadius: 14, background: "rgba(139,211,255,.08)", border: "1px solid rgba(139,211,255,.35)" }}>
+              <span className="panel-eyebrow">PRECIO RECOMENDADO OBER</span>
+              <div style={{ fontSize: 30, fontWeight: 750, letterSpacing: "-.04em", margin: "6px 0" }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: fareQuote.currency_code, maximumFractionDigits: fareQuote.currency_exponent }).format(fareQuote.amount_minor / (10 ** fareQuote.currency_exponent))}</div>
+              <p style={{ margin: 0, color: "#b9c4d0", fontSize: 12 }}>{(fareQuote.distance_meters / 1000).toFixed(1)} km estimados · {Math.max(1, Math.round(fareQuote.duration_seconds / 60))} min · válido por 3 minutos</p>
+              <small style={{ display: "block", marginTop: 8, color: "#b9c4d0" }}>Tarifa calculada con los precios vigentes configurados por OBER. Puede cambiar si la ruta cambia.</small>
+            </article>}
             <button className="main-cta" disabled={bookingBusy || !countryCode || !currencyCode || !pickupCoordinates || !destinationCoordinates || marketCatalog.countries.length === 0} onClick={async () => {
               if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Sign in to request a fare quote."); return; }
               setBookingBusy(true); setNotice("");
@@ -337,7 +343,7 @@ function OberHome() {
                 if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
                   const quote = await requestFareQuote({ session, countryCode, cityId: cityId || null, serviceCode, currencyCode, pickup: pickupCoordinates!, destination: destinationCoordinates! });
                   setFareQuote(quote);
-                  setNotice(`Estimated fare: ${new Intl.NumberFormat(undefined, { style: "currency", currency: quote.currency_code }).format(quote.amount_minor / (10 ** quote.currency_exponent))}. Review the quote and press Book now.`);
+                  setNotice(`Precio recomendado: ${new Intl.NumberFormat("es-NI", { style: "currency", currency: quote.currency_code }).format(quote.amount_minor / (10 ** quote.currency_exponent))}. Revisa el monto y confirma tu viaje.`);
                 } else {
                   const result = await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates!, destination: destinationCoordinates! });
                   setNotice(`Ride requested successfully. Reference: ${result.ride_id}`);
@@ -346,7 +352,7 @@ function OberHome() {
                 }
               } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to request this ride."); }
               finally { setBookingBusy(false); }
-            }}>{bookingBusy ? "Please wait…" : fareQuote ? "Book now" : `Get fare for ${selected.name}`}<Icon name="arrow" size={18}/></button>
+            }}>{bookingBusy ? "Please wait…" : fareQuote ? "Book now" : `Calcular precio recomendado · ${selected.name}`}<Icon name="arrow" size={18}/></button>
             {session && customerRide && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)" }}>
               <span className="panel-eyebrow">YOUR CURRENT RIDE</span>
               <h3 style={{ margin: "6px 0 10px" }}>{customerRide.status.replace("_", " ")}</h3>
