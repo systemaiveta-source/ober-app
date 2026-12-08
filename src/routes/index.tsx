@@ -328,6 +328,18 @@ function OberHome() {
   }
 
   const quoteServiceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
+  const availableServiceItems = !marketContext?.detected
+    ? serviceItems
+    : marketContext.market_enabled
+      ? serviceItems.filter((item) => (marketContext.enabled_service_codes ?? ["taxi"]).includes(item.id === "moto" ? "moto_taxi" : item.id === "parcel" ? "package" : item.id as OberServiceCode))
+      : [];
+  useEffect(() => {
+    if (!availableServiceItems.length) { setFareQuote(null); return; }
+    if (!availableServiceItems.some((item) => item.id === service)) {
+      setService(availableServiceItems[0].id);
+      setFareQuote(null);
+    }
+  }, [marketContext?.country_code, marketContext?.market_enabled, marketContext?.enabled_service_codes?.join(","), service]);
 
   useEffect(() => {
     if (!session || !pickupCoordinates || !destinationCoordinates || !countryCode || !currencyCode || marketLoading) {
@@ -704,9 +716,10 @@ function OberHome() {
           {activeView === "rider" && <div className="action-panel" id="services">
             <div className="panel-top"><div><span className="panel-eyebrow">START WITH OBER</span><h2>Where to today?</h2></div><span className="availability"><i></i> Ready for your city</span></div>
             <div className="service-options">
-              {serviceItems.map((item) => <button key={item.id} onClick={() => { setService(item.id); setFareQuote(null); }} className={service === item.id ? "service-card chosen" : "service-card"}>
+              {availableServiceItems.map((item) => <button key={item.id} onClick={() => { setService(item.id); setFareQuote(null); }} className={service === item.id ? "service-card chosen" : "service-card"}>
                 <span className="service-symbol"><Icon name={item.icon} size={21}></Icon></span><span className="service-copy"><strong>{item.name}</strong><small>{item.subtitle}</small></span>{service === item.id && <span className="selected-check"><Icon name="check" size={13}></Icon></span>}
               </button>)}
+              {!availableServiceItems.length && <p className="inline-notice">{marketContext?.detected ? "OBER todavía no tiene servicios habilitados en este país." : "Detectando los servicios disponibles…"}</p>}
             </div>
             <div className="market-detected" role="status" aria-live="polite">
               <Icon name="globe" size={14}></Icon> {marketLoading ? "Detectando tu mercado…" : [marketCatalog.cities.find((city) => city.id === cityId)?.name, marketContext?.country?.name || marketCatalog.countries.find((country) => country.code === countryCode)?.name, selectedCurrency ? selectedCurrency.code : currencyCode].filter(Boolean).join(" · ") || "Mercado automático"}
