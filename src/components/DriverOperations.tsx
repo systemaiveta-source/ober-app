@@ -20,10 +20,11 @@ const requiredDocs = [
 
 async function api(session: OberSession, path: string, init: RequestInit = {}) {
   const { url, key } = supabaseConfig();
-  const response = await fetch(`${url}${path}`, {
-    ...init,
-    headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },
-  });
+  const headers = new Headers(init.headers);
+  headers.set("apikey", key);
+  headers.set("Authorization", `Bearer ${session.access_token}`);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const response = await fetch(`${url}${path}`, { ...init, headers });
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new Error(body?.message || body?.error || "No se pudo completar la operación.");
   return body;
