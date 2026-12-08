@@ -1,4 +1,4 @@
-import type { OberSession } from "./auth";
+import { supabaseConfig, type OberSession } from "./auth";
 import type { SelectedLocation } from "../components/AddressSearch";
 
 export type OberServiceCode = "taxi" | "moto_taxi" | "delivery" | "package";
@@ -17,13 +17,6 @@ export type RideBookingResult = {
   ride_id: string;
   status: "requested";
 };
-
-function supabaseConfig() {
-  const url = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
-  const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
-  if (!url || !key) throw new Error("OBER no tiene configurada la conexión pública con Supabase.");
-  return { url: url.replace(/\/$/, ""), key };
-}
 
 async function invoke<T>(name: string, session: OberSession, body: Record<string, unknown>): Promise<T> {
   const { url, key } = supabaseConfig();
