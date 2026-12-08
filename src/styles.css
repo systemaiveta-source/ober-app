@@ -181,71 +181,9 @@
 @media(max-width:640px){.ober-header{height:70px;padding:0 19px}.ober-brand img{width:92px}.ober-nav{display:none;position:absolute;top:65px;left:14px;right:14px;padding:18px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 15px 35px #0001;flex-direction:column;gap:17px}.ober-nav.open{display:flex}.ober-header-actions{gap:10px}.login-link,.header-cta{display:none}.mobile-menu{display:grid}.ober-hero{grid-template-columns:1fr;padding:48px 21px 65px;gap:35px}.hero-copy h1{font-size:48px;letter-spacing:-2.7px;margin-top:19px}.hero-description{font-size:14px}.hero-actions{gap:18px;margin-top:25px}.primary-button{font-size:11px;padding:14px 16px}.hero-trust{margin-top:32px}.hero-visual{height:330px;border-radius:27px}.hero-center-mark{width:145px;height:145px}.hero-center-mark img{width:105px}.visual-orbit{width:280px;height:280px}.orbit-two{width:370px;height:370px}.route-line{left:45px;width:250px}.ride-card{top:28px;padding:10px}.delivery-card{bottom:38px;padding:10px}.service-section{padding:15px 20px 70px}.section-heading{align-items:start}.section-heading h2{font-size:31px}.section-heading p{font-size:11px;max-width:260px;line-height:1.6}.section-index{display:none}.service-layout{grid-template-columns:1fr;gap:14px}.service-option{padding:14px 12px;gap:10px}.service-option-icon{width:39px;height:39px}.service-feature{min-height:255px;padding:22px}.service-feature h3{font-size:21px}.benefits-section{padding:65px 21px;grid-template-columns:1fr;gap:30px}.benefits-intro h2{font-size:38px}.benefit-grid{gap:9px}.benefit-card{padding:15px;min-height:155px}.benefit-card p{font-size:9px}.safety-strip{margin:30px 20px;padding:17px;align-items:flex-start;flex-wrap:wrap}.safety-strip>a{margin-left:62px}.ober-footer{padding:23px 20px;flex-wrap:wrap;gap:10px}.ober-footer small{width:100%;margin:0}.footer-brand img{width:65px}}
 
 
-/* OBER brand visibility: larger logo, transparent-looking raster background,
-   and automatic contrast for light and dark surfaces. */
-.ober-brand {
-  display: flex;
-  align-items: center;
-  min-width: 150px;
-}
-.ober-brand img {
-  display: block;
-  width: 156px;
-  height: 66px;
-  max-width: none;
-  object-fit: contain;
-  object-position: left center;
-  background: transparent !important;
-  mix-blend-mode: multiply;
-  filter: none;
-}
-.hero-center-mark {
-  width: 220px;
-  height: 220px;
-  border-radius: 50%;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-}
-.hero-center-mark img {
-  display: block;
-  width: 190px;
-  height: 130px;
-  object-fit: contain;
-  background: transparent !important;
-  mix-blend-mode: multiply;
-  filter: none;
-}
-.footer-brand img {
-  display: block;
-  width: 112px;
-  height: 54px;
-  object-fit: contain;
-  background: transparent !important;
-  mix-blend-mode: multiply;
-  filter: none;
-}
-.dark-mode .ober-brand img,
-.dark-mode .hero-center-mark img,
-.dark-mode .footer-brand img {
-  mix-blend-mode: screen;
-  filter: invert(1);
-}
-.dark-mode .hero-center-mark {
-  background: transparent;
-}
-@media (max-width: 640px) {
-  .ober-brand { min-width: 118px; }
-  .ober-brand img { width: 128px; height: 58px; }
-  .hero-center-mark { width: 190px; height: 190px; }
-  .hero-center-mark img { width: 165px; height: 112px; }
-  .footer-brand img { width: 94px; height: 46px; }
-}
 
-
-/* OBER navbar: larger wordmark, no decorative frame or plate. */
+/* Preserve the uploaded official OBER logo; only control its size and remove CSS framing. */
 .ober-header .ober-brand {
-  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -255,13 +193,13 @@
   padding: 0;
   margin: 0;
   border: 0 !important;
-  outline: 0;
   border-radius: 0;
+  outline: 0;
   box-shadow: none !important;
   background: transparent !important;
 }
 .ober-header .ober-brand img {
-  display: block;
+  display: block !important;
   width: 190px !important;
   max-width: none;
   height: 78px !important;
@@ -302,135 +240,4 @@
     height: 64px !important;
   }
   .ober-header-actions { gap: 8px; }
-}
-
-
-/* Final OBER wordmark + clean responsive navigation */
-.ober-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: clamp(14px, 2.4vw, 34px);
-  min-height: 86px;
-  padding: 0 clamp(18px, 4vw, 52px);
-}
-.ober-header .ober-brand {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  width: auto;
-  min-width: 0;
-  height: auto;
-  padding: 0;
-  margin: 0;
-  border: 0 !important;
-  outline: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  background: transparent !important;
-  text-decoration: none;
-}
-.ober-header .ober-brand img {
-  display: none !important;
-}
-.ober-header .ober-brand::after {
-  content: "OBER";
-  display: block;
-  color: var(--ink, #17251c);
-  background: transparent !important;
-  font-family: inherit;
-  font-size: clamp(36px, 3.5vw, 48px);
-  font-weight: 900;
-  line-height: .95;
-  letter-spacing: .045em;
-  white-space: nowrap;
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  text-shadow: none !important;
-}
-.dark-mode .ober-header .ober-brand::after {
-  color: #f1f7f1;
-  background: transparent !important;
-}
-.ober-header .ober-nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1 1 auto;
-  gap: clamp(18px, 2.5vw, 34px);
-  min-width: 0;
-  margin: 0 auto;
-}
-.ober-header .ober-nav a {
-  white-space: nowrap;
-  line-height: 1.2;
-}
-.ober-header .ober-header-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex: 0 0 auto;
-  gap: 12px;
-}
-.ober-header .mobile-menu {
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-}
-@media (max-width: 850px) {
-  .ober-header {
-    min-height: 76px;
-    gap: 14px;
-    padding-left: 20px;
-    padding-right: 20px;
-  }
-  .ober-header .ober-brand::after {
-    font-size: 38px;
-  }
-  .ober-header .ober-nav {
-    gap: 15px;
-  }
-}
-@media (max-width: 640px) {
-  .ober-header {
-    height: 74px;
-    min-height: 74px;
-    padding: 0 18px;
-    gap: 12px;
-  }
-  .ober-header .ober-brand::after {
-    font-size: 35px;
-    letter-spacing: .035em;
-  }
-  .ober-header .ober-nav {
-    top: 74px;
-    left: 12px;
-    right: 12px;
-    z-index: 1000;
-    align-items: stretch;
-    justify-content: flex-start;
-    gap: 0;
-    padding: 10px 16px;
-    background: var(--surface, #fff) !important;
-    color: var(--ink, #17251c);
-    border: 1px solid var(--line, #e4e9e3) !important;
-    border-radius: 16px;
-    box-shadow: 0 16px 36px rgb(0 0 0 / 14%) !important;
-  }
-  .ober-header .ober-nav a {
-    display: block;
-    width: 100%;
-    padding: 13px 4px;
-    border-bottom: 1px solid var(--line, #e4e9e3);
-  }
-  .ober-header .ober-nav a:last-child {
-    border-bottom: 0;
-  }
-  .dark-mode .ober-header .ober-nav {
-    background: #19271f !important;
-    color: #edf4ee;
-    border-color: #2b3a30 !important;
-  }
 }
