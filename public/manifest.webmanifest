@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "OBER — Taxi, Delivery y Envíos",
-  "short_name": "OBER",
+  "name": "Ober — Taxi, Delivery y Envíos",
+  "short_name": "Ober",
   "description": "Movilidad, taxi y delivery en tiempo real.",
   "start_url": "/",
   "scope": "/",
