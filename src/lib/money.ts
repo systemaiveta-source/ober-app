@@ -59,5 +59,11 @@ export function roundMinorUnitsUp(amount: number, increment = 1): number {
   if (!Number.isSafeInteger(increment) || increment < 1) {
     throw new RangeError("Rounding increment must be a positive safe integer.");
   }
-  return Math.ceil(amount / increment) * increment;
+  const amountBig = BigInt(amount);
+  const incrementBig = BigInt(increment);
+  const rounded = ((amountBig + incrementBig - 1n) / incrementBig) * incrementBig;
+  if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError("Rounded amount exceeds the safe integer range.");
+  }
+  return Number(rounded);
 }
