@@ -128,11 +128,11 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
       const paths: [keyof Snapshot, string][] = [
         ["profiles", "profiles?select=id,country_code,created_at&country_code=eq." + code + "&limit=1000"],
         ["drivers", "driver_profiles?select=user_id,country_code,onboarding_status,availability_status,archived_at&country_code=eq." + code + "&limit=1000"],
-        ["vehicles", "driver_vehicles?select=id,driver_user_id,country_code,is_active,verification_status&country_code=eq." + code + "&limit=1000"],
+        ["vehicles", "driver_vehicles?select=id,driver_user_id,is_active,verification_status&limit=2000"],
         ["rides", "ride_requests?select=id,country_code,service_code,status,requested_at,final_fare_minor,estimated_fare_minor,currency_code&country_code=eq." + code + "&order=requested_at.desc&limit=1000"],
         ["applications", "driver_applications?select=id,country_code,status,requested_service,submitted_at&country_code=eq." + code + "&limit=1000"],
         ["locations", "driver_live_locations?select=driver_user_id,recorded_at&order=recorded_at.desc&limit=1000"],
-        ["topups", "wallet_topup_requests?select=id,country_code,status,created_at&country_code=eq." + code + "&limit=1000"],
+        ["topups", "wallet_topup_requests?select=id,driver_user_id,status,created_at&limit=2000"],
       ];
       const entries = await Promise.all(paths.map(async ([name, path]) => {
         const response = await fetch(url + "/rest/v1/" + path, { headers: { apikey: key, Authorization: "Bearer " + session.access_token }, cache: "no-store" });
@@ -178,6 +178,8 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
     if (marketEnabled && next.length === 0) setMarketEnabled(false);
   }
 
+  const countryVehicles = snapshot.vehicles.filter(v => countryDriverIds.has(v.driver_user_id));
+  const countryTopups = snapshot.topups.filter(t => countryDriverIds.has(t.driver_user_id));
   const activeRides = snapshot.rides.filter(r => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r.status));
   const onlineDrivers = snapshot.drivers.filter(d => d.onboarding_status === "approved" && d.availability_status === "available" && !d.archived_at);
   const countryDriverIds = new Set(snapshot.drivers.map(d => d.user_id));
@@ -247,11 +249,11 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(135px,1fr))", gap: 9 }}>
               <Metric label="Usuarios" value={snapshot.profiles.length} detail="Registrados en el país" />
               <Metric label="Choferes" value={snapshot.drivers.length} detail={onlineDrivers.length + " disponibles"} />
-              <Metric label="Vehículos" value={snapshot.vehicles.length} detail="Registrados en el país" />
+              <Metric label="Vehículos" value={countryVehicles.length} detail="Registrados en el país" />
               <Metric label="Viajes y servicios" value={snapshot.rides.length} detail={activeRides.length + " activos"} />
               <Metric label="Solicitudes chofer" value={snapshot.applications.length} detail="Altas y revisiones" />
               <Metric label="GPS recientes" value={activeLocations} detail="Reportes últimos 2 min" />
-              <Metric label="Recargas" value={snapshot.topups.length} detail={snapshot.topups.filter(t => t.status === "pending").length + " pendientes"} />
+              <Metric label="Recargas" value={countryTopups.length} detail={countryTopups.filter(t => t.status === "pending").length + " pendientes"} />
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 8 }}>
               {serviceStats.map(s => <div key={s.code} style={{ ...card, padding: 12 }}><b>{s.icon} {s.title}</b><div style={{ fontSize: 22, fontWeight: 900, marginTop: 6 }}>{s.count}</div><small style={{ color: "#94a3b8" }}>{s.active} activos</small></div>)}
