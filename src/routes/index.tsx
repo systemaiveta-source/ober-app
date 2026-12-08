@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowDownLeft, ArrowRight, Bike, CarFront, Check, Clock3,
+  Activity, ArrowDownLeft, ArrowRight, Bike, CarFront, Bell, Clock3,
   Compass, CreditCard, LocateFixed, LogOut, MapPin, Package, PackageCheck,
   RefreshCw, ShieldCheck, Truck, UserRound, Wallet, X,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { enableOberPush } from "@/lib/push";
+import { OberMap } from "@/components/OberMap";
 
 type Role = "customer" | "driver" | "courier" | "admin" | "dispatcher";
 type ServiceType = "taxi" | "delivery" | "parcel";
@@ -149,6 +151,12 @@ function OberApp() {
 
   async function signOut() { await supabase?.auth.signOut(); setSession(null); setProfile(null); }
 
+  async function enableNotifications() {
+    if (!profile) return;
+    try { await enableOberPush(profile.id); setNotice("Notificaciones activadas en este dispositivo."); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "No se pudieron activar las notificaciones."); }
+  }
+
   async function geocode(query: string) {
     const response = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(query + ", Nicaragua"));
     if (!response.ok) throw new Error("No pudimos localizar el destino. Intenta con una dirección más precisa.");
@@ -223,7 +231,7 @@ function OberApp() {
       <div className="ober-side-bottom"><div className="ober-user-chip"><span>{(profile.full_name || "O").slice(0,1).toUpperCase()}</span><div><b>{profile.full_name || "Usuario OBER"}</b><small>{profile.role}</small></div></div><button className="ober-side-link" onClick={signOut}><LogOut size={18}/> Cerrar sesión</button></div>
     </aside>
     <section className="ober-main">
-      <header className="ober-topbar"><div><span className="ober-kicker">PLATAFORMA DE MOVILIDAD</span><h1>{tab === "overview" ? "Tu espacio OBER" : tab === "services" ? (isDriver ? "Centro de solicitudes" : "Tus servicios") : "Mi cuenta"}</h1></div><div className="ober-top-actions"><span className="ober-live-indicator"><i/> Sistema conectado</span><span className="ober-avatar">{(profile.full_name || "O").slice(0,1).toUpperCase()}</span></div></header>
+      <header className="ober-topbar"><div><span className="ober-kicker">PLATAFORMA DE MOVILIDAD</span><h1>{tab === "overview" ? "Tu espacio OBER" : tab === "services" ? (isDriver ? "Centro de solicitudes" : "Tus servicios") : "Mi cuenta"}</h1></div><div className="ober-top-actions"><span className="ober-live-indicator"><i/> Sistema conectado</span><button className="ober-notification-button" onClick={enableNotifications} title="Activar notificaciones push"><Bell size={17}/></button><span className="ober-avatar">{(profile.full_name || "O").slice(0,1).toUpperCase()}</span></div></header>
       {notice && <div className="ober-notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={16}/></button></div>}
       {tab === "overview" && <>
         <div className="ober-welcome"><div><span className="ober-kicker">HOLA, {(profile.full_name || "USUARIO").split(" ")[0].toUpperCase()}</span><h2>¿Qué hacemos por ti hoy?</h2><p>Solicita un viaje, envía un paquete o gestiona tus servicios desde un solo lugar.</p></div><div className="ober-welcome-icon"><Compass size={42}/></div></div>
@@ -244,6 +252,7 @@ function OberApp() {
             <label>Destino<input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Dirección, barrio o lugar de referencia" required/></label>
             {kind !== "taxi" && <div className="ober-form-grid"><label>Nombre de quien recibe<input value={recipient} onChange={(e)=>setRecipient(e.target.value)} placeholder="Nombre"/></label><label>Teléfono de contacto<input value={recipientPhone} onChange={(e)=>setRecipientPhone(e.target.value)} placeholder="+505…" /></label><label className="span-two">Descripción del paquete<input value={packageInfo} onChange={(e)=>setPackageInfo(e.target.value)} placeholder="Qué debemos recoger o entregar"/></label></div>}
             <label>Indicaciones adicionales<input value={notes} onChange={(e)=>setNotes(e.target.value)} placeholder="Punto de referencia, detalles…"/></label>
+            <OberMap pickup={position ? { ...position, label: pickup } : null} className="ober-map"/>
             <div className="ober-booking-footer"><span className="ober-location-state"><LocateFixed size={15}/>{geoMessage}</span><button className="ober-primary" disabled={busy || !position}>{busy ? "Procesando…" : "Solicitar " + serviceLabels[kind]} <ArrowRight size={17}/></button></div>
           </form>
         </div>}
