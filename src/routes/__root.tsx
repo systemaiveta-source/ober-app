@@ -83,7 +83,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Ober — Taxi, Delivery y Envíos" },
       { name: "description", content: "Ober: transporte, delivery y envíos en una sola plataforma." },
-      { name: "author", content: "OBER" },
+      { name: "author", content: "Ober" },
       { property: "og:title", content: "Ober — Taxi, Delivery y Envíos" },
       { property: "og:description", content: "Ober: transporte, delivery y envíos en una sola plataforma." },
       { property: "og:type", content: "website" },
@@ -123,7 +123,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch((error) => console.error("OBER service worker:", error));
+      navigator.serviceWorker.register("/sw.js").catch((error) => console.error("Ober service worker:", error));
     }
   }, []);
 
