@@ -9,7 +9,7 @@
 @source "../src";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 /*
  * Design system definition.
@@ -152,5 +152,17 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: oklch(0.13 0.005 270);
+    --foreground: oklch(0.98 0 0);
+    --card: oklch(0.18 0.005 270);
+    --card-foreground: oklch(0.98 0 0);
+    --muted-foreground: oklch(0.7 0 0);
+    --border: oklch(1 0 0 / 12%);
   }
 }

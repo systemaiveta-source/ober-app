@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Ober
+- Backend will be an external Supabase project added later via GitHub; do not enable Lovable Cloud or Lovable auth (user requirement).
+- Logo is a CDN asset (src/assets/ober-logo.jpg.asset.json): white-on-black; light mode uses invert + mix-blend-multiply, dark uses screen.
+- Dark mode follows the OS via prefers-color-scheme overrides in styles.css.
