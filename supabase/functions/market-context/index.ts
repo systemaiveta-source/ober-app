@@ -16,20 +16,17 @@ Deno.serve(async (req: Request) => {
   let countryCode = (req.headers.get("cf-ipcountry") || req.headers.get("x-vercel-ip-country") || req.headers.get("x-country-code") || "").trim().toUpperCase();
   let geo: Record<string, unknown> = {};
   const forwardedIp = (req.headers.get("x-real-ip") || req.headers.get("true-client-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
-  const ipPath = forwardedIp && /^[0-9a-fA-F:.]+$/.test(forwardedIp) ? forwardedIp + "/json/" : "json/";
-  if (!/^[A-Z]{2}$/.test(countryCode)) {
+  const validForwardedIp = forwardedIp && /^[0-9a-fA-F:.]+$/.test(forwardedIp) ? forwardedIp : "";
+  if (validForwardedIp || !/^[A-Z]{2}$/.test(countryCode)) {
     try {
-      const response = await fetch("https://ipapi.co/" + ipPath, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4500) });
+      const target = validForwardedIp ? validForwardedIp + "/json/" : "json/";
+      const response = await fetch("https://ipapi.co/" + target, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4500) });
       if (response.ok) {
         geo = await response.json();
-        countryCode = String(geo.country_code || "").toUpperCase();
+        const ipCountry = String(geo.country_code || "").toUpperCase();
+        if (/^[A-Z]{2}$/.test(ipCountry)) countryCode = ipCountry;
       }
-    } catch { /* IP geolocation is best-effort; app can still use manual country selection. */ }
-  } else {
-    try {
-      const response = await fetch("https://ipapi.co/" + countryCode + "/json/", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(3500) });
-      if (response.ok) geo = await response.json();
-    } catch { /* Country header is still sufficient for country selection. */ }
+    } catch { /* If IP lookup fails, retain the trusted country header and use its catalog defaults. */ }
   }
 
   if (!/^[A-Z]{2}$/.test(countryCode)) {
