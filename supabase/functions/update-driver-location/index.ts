@@ -66,6 +66,7 @@ Deno.serve(async (req: Request) => {
 
     const { error: writeError } = await admin.from("driver_live_locations").upsert({
       driver_user_id: user.id,
+      ride_id: rideId,
       latitude,
       longitude,
       heading_degrees: heading,
