@@ -533,7 +533,7 @@ function OberHome() {
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
 
   return (
-    <main className="ober-app">
+    <main className={activeView === "admin" ? "ober-app ober-app-admin" : "ober-app"}>
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="OBER home"><span className="wordmark-symbol">O</span><span>OBER<span className="wordmark-dot">.</span></span></a>
         <nav className="desktop-nav"><a href="#services">Services</a><a href="#promise">Why OBER</a><a href="#partner" onClick={() => setView("driver")}>Become a partner</a></nav>
@@ -555,7 +555,7 @@ function OberHome() {
           <p style={{ fontSize: 13, color: "#b9c4d0", marginTop: 18 }}>{authMode === "signin" ? "New to OBER?" : "Already have an account?"} <button type="button" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMessage(""); }} style={{ color: "#8bd3ff", background: "none", border: 0, padding: 0, cursor: "pointer" }}>{authMode === "signin" ? "Create account" : "Sign in"}</button></p>
         </section>
       </div>}
-      <section className="hero-section">
+      <section className={activeView === "admin" ? "hero-section admin-mode" : "hero-section"}>
         <div className="hero-content">
           <div className="overline"><span className="overline-line"/> MOBILITY, WITHOUT LIMITS</div>
           <h1>Your world.<br/><em>In motion.</em></h1>
@@ -888,7 +888,7 @@ function OberHome() {
           </div>}
         </div>
 
-        <LiveMap origin={pickupCoordinates} destination={destinationCoordinates} />
+        {activeView !== "admin" && <LiveMap origin={pickupCoordinates} destination={destinationCoordinates} />}
       </section>
 
       <section className="promise-strip" id="promise">
