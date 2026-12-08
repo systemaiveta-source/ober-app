@@ -59,8 +59,10 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
   const [paymentMethod, setPaymentMethod] = useState("");
   const [proofPath, setProofPath] = useState("");
   const [payoutName, setPayoutName] = useState("");
+  const [payoutType, setPayoutType] = useState("mobile_wallet");
   const [payoutAccount, setPayoutAccount] = useState("");
   const [methodName, setMethodName] = useState("");
+  const [platformMethodType, setPlatformMethodType] = useState("bank");
   const [methodInstructions, setMethodInstructions] = useState("");
   const [methodAccount, setMethodAccount] = useState("");
   const [commissionPct, setCommissionPct] = useState("15");
@@ -168,7 +170,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     if (!session || !payoutName.trim()) return;
     setBusy(true);
     try {
-      await api(session, "/rest/v1/driver_payment_methods", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ driver_user_id: session.user.id, name: payoutName.trim(), account_name: payoutName.trim(), account_number: payoutAccount.trim(), payment_type: "mobile_wallet", is_active: true }) });
+      await api(session, "/rest/v1/driver_payment_methods", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ driver_user_id: session.user.id, name: payoutName.trim(), account_name: payoutName.trim(), account_number: payoutAccount.trim(), payment_type: payoutType, is_active: true }) });
       setPayoutName(""); setPayoutAccount(""); setNotice("Método de cobro guardado."); await refresh();
     } catch (e) { setNotice(e instanceof Error ? e.message : "No se pudo guardar el método."); }
     finally { setBusy(false); }
@@ -190,7 +192,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     if (!session || !methodName.trim() || !methodInstructions.trim()) return;
     setBusy(true);
     try {
-      await api(session, "/rest/v1/platform_payment_methods", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ country_code: commissionCountry, name: methodName.trim(), instructions: methodInstructions.trim(), account_name: methodName.trim(), account_number: methodAccount.trim(), payment_type: "mobile_wallet", currency_code: currency, is_active: true }) });
+      await api(session, "/rest/v1/platform_payment_methods", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ country_code: commissionCountry, name: methodName.trim(), instructions: methodInstructions.trim(), account_name: methodName.trim(), account_number: methodAccount.trim(), payment_type: platformMethodType, currency_code: currency.toUpperCase(), is_active: true }) });
       setMethodName(""); setMethodInstructions(""); setMethodAccount(""); setNotice("Método de recarga publicado."); await refresh();
     } catch (e) { setNotice(e instanceof Error ? e.message : "No se pudo guardar el método."); }
     finally { setBusy(false); }
@@ -245,6 +247,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     <h3>Historial de recargas</h3>
     {topups.map(t=><p key={t.id} className="inline-notice">{money(Number(t.amount_minor),t.currency_code)} · {t.status}</p>)}
     <h3>Cómo deseas recibir pagos de pasajeros</h3>
+    <label>Tipo de cobro<select value={payoutType} onChange={e=>setPayoutType(e.target.value)} style={fieldStyle}><option value="bank">Transferencia bancaria</option><option value="mobile_wallet">Billetera móvil</option><option value="cash">Efectivo</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
     <label>Nombre del método<input value={payoutName} onChange={e=>setPayoutName(e.target.value)} placeholder="Ej. Transferencia bancaria" style={fieldStyle}/></label>
     <label>Cuenta / teléfono<input value={payoutAccount} onChange={e=>setPayoutAccount(e.target.value)} style={fieldStyle}/></label>
     <button className="sign-in" disabled={busy || !payoutName.trim()} onClick={()=>void addPayoutMethod()}>Agregar método de cobro</button>
@@ -264,6 +267,8 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     <button className="main-cta" disabled={busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
     <p className="inline-notice">Comisiones configuradas: {commissions.map(c=>`${c.country_code}/${c.service_code}: ${Number(c.commission_bps)/100}%`).join(" · ") || "Aún no hay tarifas"}</p>
     <h3>Métodos para recargar saldo</h3>
+    <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
+    <label>Moneda ISO<input value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase())} maxLength={3} style={fieldStyle}/></label>
     <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} style={fieldStyle}/></label>
     <label>Cuenta / referencia<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} style={fieldStyle}/></label>
     <label>Instrucciones de pago<textarea value={methodInstructions} onChange={e=>setMethodInstructions(e.target.value)} style={fieldStyle}/></label>
