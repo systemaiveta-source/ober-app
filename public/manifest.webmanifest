@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "OBER — Taxi, Delivery y Envíos",
+  "short_name": "OBER",
+  "description": "Movilidad, taxi y delivery en tiempo real.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#14271e",
+  "theme_color": "#14271e",
+  "icons": [
+    { "src": "/ober-logo.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/ober-logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
