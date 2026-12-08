@@ -231,10 +231,6 @@ function OberHome() {
         const defaultCountry = detectedCountry ?? catalog.countries.find((country) => country.code === "NI") ?? catalog.countries[0];
         if (!detected.country_code && defaultCountry) setCountryCode(defaultCountry.code);
         if (!detected.currency_code && defaultCountry?.default_currency_code) setCurrencyCode(defaultCountry.default_currency_code);
-        if (defaultCountry) {
-          const defaultCity = catalog.cities.find((city) => city.country_code === defaultCountry.code && city.name.toLowerCase() === "managua");
-          if (defaultCity && defaultCountry.code === "NI") setCityId(defaultCity.id);
-        }
       } catch (error) {
         if (active) setNotice(error instanceof Error ? error.message : "No se pudo detectar el mercado.");
       } finally {
@@ -243,6 +239,11 @@ function OberHome() {
     })();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!pickupCoordinates || marketCatalog.countries.length === 0) return;
+    void detectMarketFromCoordinates(pickupCoordinates.latitude, pickupCoordinates.longitude);
+  }, [marketCatalog.countries.length, marketCatalog.cities.length, pickupCoordinates?.latitude, pickupCoordinates?.longitude]);
 
   useEffect(() => {
     if (typeof document !== "undefined") document.documentElement.lang = locale.split("-")[0] || "es";
@@ -431,7 +432,7 @@ function OberHome() {
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="OBER home"><span className="wordmark-symbol">O</span><span>OBER<span className="wordmark-dot">.</span></span></a>
         <nav className="desktop-nav"><a href="#services">Services</a><a href="#promise">Why OBER</a><a href="#partner" onClick={() => setView("driver")}>Become a partner</a></nav>
-        <div className="header-actions"><label aria-label="Language" style={{ display: "flex", alignItems: "center", gap: 6, color: "#b9c4d0", fontSize: 12 }}>🌐 <select value={locale} onChange={(event) => void changeLocale(event.target.value)} style={{ padding: 7, borderRadius: 8, border: "1px solid #425264", background: "#0b1420", color: "white" }}><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option></select></label><span className="market-indicator"><Icon name="globe" size={16}/> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"}</span>{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}/> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}/> Sign in</button>}</div>
+        <div className="header-actions"><label aria-label="Language" style={{ display: "flex", alignItems: "center", gap: 6, color: "#b9c4d0", fontSize: 12 }}>🌐 <select value={locale} onChange={(event) => void changeLocale(event.target.value)} style={{ padding: 7, borderRadius: 8, border: "1px solid #425264", background: "#0b1420", color: "white" }}><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option></select></label><span className="market-button"><Icon name="globe" size={16}/> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"}</span>{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}/> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}/> Sign in</button>}</div>
       </header>
 
       {authOpen && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(5,12,20,.72)", display: "grid", placeItems: "center", padding: 20 }}>
