@@ -1,0 +1,83 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+function coordinate(value: unknown, field: string, min: number, max: number): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < min || n > max) {
+    throw new Error(`${field} is outside valid geographic bounds.`);
+  }
+  return n;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !anonKey || !serviceKey) {
+    return json({ error: "Supabase server configuration is incomplete." }, 503);
+  }
+
+  const authorization = req.headers.get("Authorization") ?? "";
+  if (!authorization.startsWith("Bearer ")) return json({ error: "Authentication required." }, 401);
+
+  const userClient = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: { user }, error: authError } = await userClient.auth.getUser();
+  if (authError || !user) return json({ error: "Invalid or expired session." }, 401);
+
+  try {
+    const body = await req.json();
+    const passengerCount = Number(body.passenger_count ?? 1);
+    if (!Number.isInteger(passengerCount) || passengerCount < 1 || passengerCount > 8) {
+      return json({ error: "Passenger count must be between 1 and 8." }, 400);
+    }
+    const pickupLabel = String(body.pickup_label ?? "").trim();
+    const destinationLabel = String(body.destination_label ?? "").trim();
+    if (!pickupLabel || !destinationLabel || pickupLabel.length > 500 || destinationLabel.length > 500) {
+      return json({ error: "Pickup and destination labels are required (maximum 500 characters)." }, 400);
+    }
+    const args = {
+      p_customer_user_id: user.id,
+      p_fare_quote_id: String(body.fare_quote_id ?? ""),
+      p_pickup_label: pickupLabel,
+      p_pickup_latitude: coordinate(body.pickup?.latitude, "pickup.latitude", -90, 90),
+      p_pickup_longitude: coordinate(body.pickup?.longitude, "pickup.longitude", -180, 180),
+      p_destination_label: destinationLabel,
+      p_destination_latitude: coordinate(body.destination?.latitude, "destination.latitude", -90, 90),
+      p_destination_longitude: coordinate(body.destination?.longitude, "destination.longitude", -180, 180),
+      p_passenger_count: passengerCount,
+    };
+    if (!args.p_fare_quote_id) return json({ error: "A fare quote is required." }, 400);
+
+    const admin = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: rideId, error } = await admin.rpc("create_ride_from_fare_quote", args);
+    if (error) {
+      console.error("Ride booking RPC failed", error.code, error.message);
+      const status = error.code === "22023" ? 409 : error.code === "28000" ? 401 : 500;
+      return json({ error: status === 409 ? error.message : "Could not create the ride request." }, status);
+    }
+    return json({ ride_id: rideId, status: "requested" }, 201);
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "Invalid booking request." }, 400);
+  }
+});
