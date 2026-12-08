@@ -115,7 +115,6 @@ function OberHome() {
   const [driverApplicationBusy, setDriverApplicationBusy] = useState(false);
   const [driverDashboard, setDriverDashboard] = useState<DriverDashboard | null>(null);
   const [hasDriverAccess, setHasDriverAccess] = useState(false);
-  const [manualUserMode, setManualUserMode] = useState(false);
   const [driverDashboardBusy, setDriverDashboardBusy] = useState(false);
   const [driverActionBusy, setDriverActionBusy] = useState(false);
   const [driverAvailabilityBusy, setDriverAvailabilityBusy] = useState(false);
@@ -229,14 +228,12 @@ function OberHome() {
   useEffect(() => {
     if (!session) {
       setHasDriverAccess(false);
-      setManualUserMode(false);
       return;
     }
     let active = true;
     const requestedUserMode = typeof window !== "undefined" &&
       new URLSearchParams(window.location.search).get("mode") === "usuario";
     if (requestedUserMode) {
-      setManualUserMode(true);
       setView("rider");
     }
     loadDriverDashboard(session).then((dashboard) => {
@@ -249,6 +246,35 @@ function OberHome() {
     });
     return () => { active = false; };
   }, [session?.user.id, session?.access_token]);
+
+  // Keep an open passenger session synchronized with admin approval.
+  // The moment the account becomes approved, switch into the driver workspace.
+  useEffect(() => {
+    if (!session || hasDriverAccess || activeView === "admin") return;
+    let active = true;
+    let checking = false;
+    const checkApproval = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        const dashboard = await loadDriverDashboard(session);
+        if (!active) return;
+        if (dashboard.approved) {
+          setHasDriverAccess(true);
+          setDriverDashboard(dashboard);
+          setView("driver");
+          setNotice("¡Tu solicitud de chofer fue aprobada! Ya puedes usar la aplicación de chofer.");
+        }
+      } catch {
+        // Accounts without a driver application remain in passenger mode.
+      } finally {
+        checking = false;
+      }
+    };
+    void checkApproval();
+    const timer = window.setInterval(() => void checkApproval(), 6000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [session?.user.id, session?.access_token, hasDriverAccess, activeView]);
 
   useEffect(() => {
     let active = true;
@@ -666,7 +692,7 @@ function OberHome() {
         setDriverDashboard(refreshed);
       }
       setView("rider");
-      setManualUserMode(true);
+     
       setNotice("Modo usuario activado. Tu cuenta de chofer quedó desconectada y no aparecerás en el mapa.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "No se pudo cambiar al modo usuario.");
@@ -756,7 +782,7 @@ function OberHome() {
           <p className="hero-lede">Get there, send it, or bring it closer. One thoughtful experience for every journey and every delivery.</p>
           <div className="view-tabs" role="tablist" aria-label="OBER experiences">
             <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setManualUserMode(true); setNotice(""); }}><Icon name="user" size={16}></Icon> Usuario</button>
-            {hasDriverAccess && <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setManualUserMode(false); setNotice(""); }}><Icon name="bike" size={16}></Icon> Chofer</button>}
+            {hasDriverAccess && <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}></Icon> Chofer</button>}
             {!hasDriverAccess && <a className="view-tab" href="/chofer" style={{ textDecoration: "none" }}><Icon name="bike" size={16}></Icon> App de choferes</a>}
             {adminStatus === "admin" && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Admin</button>}
           </div>
