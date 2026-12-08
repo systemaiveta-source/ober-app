@@ -3,6 +3,8 @@ import { fetchIsSuperAdmin, resolveView, type AdminStatus } from "../lib/roles";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
+import { LanguageSelector } from "../components/LanguageSelector";
+import { getPreferredLocale } from "../lib/locale";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
 import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
@@ -29,10 +31,10 @@ const serviceItems: { id: Service; name: string; subtitle: string; icon: string;
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "OBER — Move your world" },
-      { name: "description", content: "Rides, delivery and sending in one global mobility experience." },
-      { property: "og:title", content: "OBER — Move your world" },
-      { property: "og:description", content: "One platform for rides, deliveries and sending." },
+      { title: "OBER — Tu mundo en movimiento" },
+      { name: "description", content: "Viajes, entregas y envíos en una sola experiencia de movilidad." },
+      { property: "og:title", content: "OBER — Tu mundo en movimiento" },
+      { property: "og:description", content: "Una plataforma para viajar, entregar y enviar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -236,7 +238,7 @@ function OberHome() {
           setNotice(`OBER detectó ${detected.country?.name || detected.country_code}, pero ese mercado aún no tiene tarifas aprobadas por el administrador.`);
         }
         const savedLocale = typeof window !== "undefined" ? window.localStorage.getItem("ober.locale") : null;
-        const initialLocale = savedLocale || detected.locale || "es";
+        const initialLocale = savedLocale || getPreferredLocale(detected.country_code);
         setLocale(initialLocale);
         if (detected.country_code) setCountryCode(detected.country_code);
         if (detected.currency_code) setCurrencyCode(detected.currency_code);
@@ -535,7 +537,7 @@ function OberHome() {
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="OBER home"><span className="wordmark-symbol">O</span><span>OBER<span className="wordmark-dot">.</span></span></a>
         <nav className="desktop-nav"><a href="#services">Services</a><a href="#promise">Why OBER</a><a href="#partner" onClick={() => setView("driver")}>Become a partner</a></nav>
-        <div className="header-actions"><label aria-label="Language" style={{ display: "flex", alignItems: "center", gap: 6, color: "#b9c4d0", fontSize: 12 }}>🌐 <select value={locale} onChange={(event) => void changeLocale(event.target.value)} style={{ padding: 7, borderRadius: 8, border: "1px solid #425264", background: "#0b1420", color: "white" }}><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option></select></label><span className="market-button"><Icon name="globe" size={16}/> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"}</span>{session && adminStatus === "admin" && <button className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}/> Panel admin</button>}{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}/> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}/> Sign in</button>}</div>
+        <div className="header-actions"><LanguageSelector value={locale} onChange={(nextLocale) => void changeLocale(nextLocale)} /><span className="market-button"><Icon name="globe" size={16}/> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"}</span>{session && adminStatus === "admin" && <button className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}/> Panel admin</button>}{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}/> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}/> Sign in</button>}</div>
       </header>
 
       {authOpen && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(5,12,20,.72)", display: "grid", placeItems: "center", padding: 20 }}>
