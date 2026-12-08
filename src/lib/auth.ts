@@ -29,7 +29,7 @@ const storageKey = "ober.auth.session";
 const defaultSupabaseUrl = "https://xttnnyykvhbajfkqjuxx.supabase.co";
 const defaultSupabasePublishableKey = "sb_publishable_K_0Kjg3vhkX5-i3CqG_bxw_RFSOEDC1";
 
-function config() {
+export function supabaseConfig() {
   const url = (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) || defaultSupabaseUrl;
   const key = (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined) || defaultSupabasePublishableKey;
   return { url: url.replace(/\/$/, ""), key };
@@ -52,7 +52,7 @@ function saveSession(session: OberSession | null) {
 }
 
 async function request(path: string, body: Record<string, unknown>, token?: string) {
-  const { url, key } = config();
+  const { url, key } = supabaseConfig();
   const response = await fetch(`${url}/auth/v1/${path}`, {
     method: "POST",
     headers: {
@@ -123,7 +123,7 @@ export async function getCurrentSession(): Promise<OberSession | null> {
 export async function signOut() {
   const session = readSession();
   if (!session) return;
-  const { url, key } = config();
+  const { url, key } = supabaseConfig();
   try {
     await fetch(`${url}/auth/v1/logout`, {
       method: "POST",
