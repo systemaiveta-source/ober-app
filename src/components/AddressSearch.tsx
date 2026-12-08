@@ -63,7 +63,7 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
         const url = new URL("https://photon.komoot.io/api/");
         url.searchParams.set("q", query);
         url.searchParams.set("limit", "6");
-        url.searchParams.set("lang", "en");
+        url.searchParams.set("lang", "es");
         const response = await fetch(url, {
           signal: controller.signal,
           headers: { Accept: "application/json" },
@@ -82,7 +82,7 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
       } finally {
         if (currentRequest === requestId.current) setLoading(false);
       }
-    }, 500);
+    }, 1000);
 
     return () => {
       window.clearTimeout(timer);
