@@ -261,3 +261,12 @@
 
 
 .ober-map-wrap{position:relative;width:100%;height:230px;overflow:hidden;border-radius:13px;border:1px solid #e0e8e1;background:#eaf0e9}.ober-map-canvas{width:100%;height:100%}.ober-map-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;padding:20px;background:#f0f5ef;color:#607565;font-size:11px;text-align:center}.ober-notification-button{width:36px;height:36px;display:grid;place-items:center;border:1px solid #e1e8e2;border-radius:50%;background:#fff;color:#4d6c51;cursor:pointer}.ober-notification-button:hover{background:#f1f7ed}
+
+
+/* Google OAuth action on Ober sign-in and registration */
+.ober-google-button{width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:12px;border:1px solid #d8dfda;border-radius:12px;background:#fff;color:#18251e;font:700 14px/1.2 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background .18s,border-color .18s,transform .18s;margin-top:18px}
+.ober-google-button:hover{background:#f7faf8;border-color:#9eaaa2}
+.ober-google-button:disabled{opacity:.6;cursor:not-allowed}
+.ober-google-mark{font:800 21px/1 Arial,sans-serif;background:conic-gradient(from -45deg,#4285f4 0 25%,#34a853 25% 48%,#fbbc05 48% 72%,#ea4335 72% 88%,#4285f4 88%);background-clip:text;-webkit-background-clip:text;color:transparent}
+.ober-auth-divider{display:flex;align-items:center;gap:12px;color:#78847d;font-size:11px;margin:18px 0}
+.ober-auth-divider:before,.ober-auth-divider:after{content:"";height:1px;background:#e5ebe7;flex:1}
