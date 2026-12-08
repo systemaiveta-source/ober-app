@@ -22,7 +22,7 @@ type Service = {
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
-    { title: "OBER — Plataforma de movilidad" },
+    { title: "Ober — Plataforma de movilidad" },
     { name: "description", content: "Taxi, delivery y envíos con seguimiento en tiempo real." },
   ] }),
   component: OberApp,
@@ -71,7 +71,7 @@ function OberApp() {
   const loadProfile = useCallback(async (userId: string) => {
     if (!supabase) return;
     const { data, error } = await supabase.from("ober_profiles").select("id,full_name,phone,role").eq("id", userId).maybeSingle();
-    if (error) { setAuthError("No se pudo leer tu perfil. Verifica que el esquema de OBER esté instalado."); return; }
+    if (error) { setAuthError("No se pudo leer tu perfil. Verifica que el esquema de Ober esté instalado."); return; }
     if (data) setProfile(data as Profile);
   }, []);
 
@@ -187,7 +187,7 @@ function OberApp() {
       if (error) throw error;
       setServices((old) => [data as Service, ...old]);
       setDestination(""); setRecipient(""); setRecipientPhone(""); setPackageInfo(""); setNotes("");
-      setNotice("Solicitud creada. OBER está buscando un conductor disponible.");
+      setNotice("Solicitud creada. Ober está buscando un conductor disponible.");
       setTab("services");
     } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo crear la solicitud."); }
     finally { setBusy(false); }
@@ -205,7 +205,7 @@ function OberApp() {
     if (error) setNotice(error.message);
     else {
       await supabase.from("ober_service_events").insert({ service_id: service.id, actor_id: profile.id, event_type: action, message: statusLabels[updates[action].status] ?? "Conductor asignado" });
-      await supabase.functions.invoke("send-push", { body: { serviceId: service.id, title: "Actualización de OBER", body: statusLabels[updates[action].status] ?? "Tu servicio se ha actualizado." } });
+      await supabase.functions.invoke("send-push", { body: { serviceId: service.id, title: "Actualización de Ober", body: statusLabels[updates[action].status] ?? "Tu servicio se ha actualizado." } });
       setNotice("Estado actualizado.");
       await loadServices();
     }
@@ -220,21 +220,21 @@ function OberApp() {
   }
 
   if (!isSupabaseConfigured) return <SetupScreen />;
-  if (loading) return <div className="ober-loading"><div className="ober-spinner"/>Cargando OBER…</div>;
+  if (loading) return <div className="ober-loading"><div className="ober-spinner"/>Cargando Ober…</div>;
   if (!session) return <AuthScreen {...{ authMode,setAuthMode,email,setEmail,password,setPassword,fullName,setFullName,phone,setPhone,authenticate,busy,authError,notice }} />;
   if (!profile) return <div className="ober-loading"><div className="ober-spinner"/>Preparando tu perfil… {authError && <p>{authError}</p>}</div>;
 
   return <main className="ober-console">
     <aside className="ober-sidebar">
-      <a className="ober-console-brand" href="/"><span className="ober-brand-mark">O</span><span>OBER<small>MOVE THE CITY</small></span></a>
+      <a className="ober-console-brand" href="/"><span className="ober-brand-mark">O</span><span>Ober<small>MOVE THE CITY</small></span></a>
       <div className="ober-side-label">ESPACIO DE TRABAJO</div>
       <button className={tab === "overview" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("overview")}><Activity size={18}/> Resumen</button>
       <button className={tab === "services" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("services")}><CarFront size={18}/> {isDriver ? "Solicitudes" : "Mis servicios"}<span>{activeServices.length}</span></button>
       <button className={tab === "profile" ? "ober-side-link active" : "ober-side-link"} onClick={() => setTab("profile")}><UserRound size={18}/> Mi cuenta</button>
-      <div className="ober-side-bottom"><div className="ober-user-chip"><span>{(profile.full_name || "O").slice(0,1).toUpperCase()}</span><div><b>{profile.full_name || "Usuario OBER"}</b><small>{profile.role}</small></div></div><button className="ober-side-link" onClick={signOut}><LogOut size={18}/> Cerrar sesión</button></div>
+      <div className="ober-side-bottom"><div className="ober-user-chip"><span>{(profile.full_name || "O").slice(0,1).toUpperCase()}</span><div><b>{profile.full_name || "Usuario Ober"}</b><small>{profile.role}</small></div></div><button className="ober-side-link" onClick={signOut}><LogOut size={18}/> Cerrar sesión</button></div>
     </aside>
     <section className="ober-main">
-      <header className="ober-topbar"><div><span className="ober-kicker">PLATAFORMA DE MOVILIDAD</span><h1>{tab === "overview" ? "Tu espacio OBER" : tab === "services" ? (isDriver ? "Centro de solicitudes" : "Tus servicios") : "Mi cuenta"}</h1></div><div className="ober-top-actions"><span className="ober-live-indicator"><i/> Sistema conectado</span><button className="ober-notification-button" onClick={enableNotifications} title="Activar notificaciones push"><Bell size={17}/></button><span className="ober-avatar">{(profile.full_name || "O").slice(0,1).toUpperCase()}</span></div></header>
+      <header className="ober-topbar"><div><span className="ober-kicker">PLATAFORMA DE MOVILIDAD</span><h1>{tab === "overview" ? "Tu espacio Ober" : tab === "services" ? (isDriver ? "Centro de solicitudes" : "Tus servicios") : "Mi cuenta"}</h1></div><div className="ober-top-actions"><span className="ober-live-indicator"><i/> Sistema conectado</span><button className="ober-notification-button" onClick={enableNotifications} title="Activar notificaciones push"><Bell size={17}/></button><span className="ober-avatar">{(profile.full_name || "O").slice(0,1).toUpperCase()}</span></div></header>
       {notice && <div className="ober-notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={16}/></button></div>}
       {tab === "overview" && <>
         <div className="ober-welcome"><div><span className="ober-kicker">HOLA, {(profile.full_name || "USUARIO").split(" ")[0].toUpperCase()}</span><h2>¿Qué hacemos por ti hoy?</h2><p>Solicita un viaje, envía un paquete o gestiona tus servicios desde un solo lugar.</p></div><div className="ober-welcome-icon"><Compass size={42}/></div></div>
@@ -244,9 +244,9 @@ function OberApp() {
           <Stat icon={<ShieldCheck/>} label="Tu perfil" value={profile.role === "customer" ? "Cliente" : profile.role === "admin" ? "Administrador" : profile.role === "dispatcher" ? "Despachador" : "Conductor"} detail="Acceso verificado"/>
         </div>
         {isDriver && <div className="ober-availability"><div><b>Disponibilidad de conductor</b><p>Activa tu estado para recibir nuevas solicitudes.</p></div><button className={available ? "ober-toggle on" : "ober-toggle"} onClick={toggleAvailability}>{available ? "En línea" : "Desconectado"}</button></div>}
-        {isAdmin && <div className="ober-admin-banner"><ShieldCheck/><div><b>Consola de operaciones</b><p>Vista operativa de solicitudes y servicios registrados en OBER.</p></div><button onClick={() => setTab("services")}>Ver operaciones <ArrowRight size={16}/></button></div>}
+        {isAdmin && <div className="ober-admin-banner"><ShieldCheck/><div><b>Consola de operaciones</b><p>Vista operativa de solicitudes y servicios registrados en Ober.</p></div><button onClick={() => setTab("services")}>Ver operaciones <ArrowRight size={16}/></button></div>}
         {!isDriver && !isAdmin && <div className="ober-booking">
-          <div className="ober-booking-heading"><div><span className="ober-kicker">SERVICIOS OBER</span><h3>¿A dónde vamos?</h3></div><span className="ober-secure"><ShieldCheck size={15}/> Solicitud segura</span></div>
+          <div className="ober-booking-heading"><div><span className="ober-kicker">SERVICIOS Ober</span><h3>¿A dónde vamos?</h3></div><span className="ober-secure"><ShieldCheck size={15}/> Solicitud segura</span></div>
           <div className="ober-service-choices">
             {(["taxi","delivery","parcel"] as ServiceType[]).map((type) => <button key={type} className={kind === type ? "ober-choice selected" : "ober-choice"} onClick={() => setKind(type)}>{type === "taxi" ? <CarFront/> : type === "delivery" ? <Bike/> : <Package/>}<span>{serviceLabels[type]}</span></button>)}
           </div>
@@ -263,7 +263,7 @@ function OberApp() {
         <ServiceList items={services.slice(0,4)} isDriver={!!isDriver} isAdmin={!!isAdmin} onAction={driverAction} busy={busy}/>
       </>}
       {tab === "services" && <><div className="ober-section-title"><div><span className="ober-kicker">ACTUALIZACIÓN EN VIVO</span><h3>{isAdmin ? "Todas las operaciones" : isDriver ? "Solicitudes disponibles y asignadas" : "Historial de servicios"}</h3></div><button onClick={() => void loadServices()}><RefreshCw size={15}/> Actualizar</button></div><ServiceList items={services} isDriver={!!isDriver} isAdmin={!!isAdmin} onAction={driverAction} busy={busy}/></>}
-      {tab === "profile" && <div className="ober-profile-card"><div className="ober-profile-avatar">{(profile.full_name || "O").slice(0,1).toUpperCase()}</div><h2>{profile.full_name || "Usuario OBER"}</h2><p>{session.user.email}</p><div className="ober-profile-details"><span>Rol</span><b>{profile.role}</b><span>Teléfono</span><b>{profile.phone || "No agregado"}</b><span>Identificador</span><b>{profile.id.slice(0,8)}…</b></div><button className="ober-outline" onClick={signOut}><LogOut size={16}/> Cerrar sesión</button></div>}
+      {tab === "profile" && <div className="ober-profile-card"><div className="ober-profile-avatar">{(profile.full_name || "O").slice(0,1).toUpperCase()}</div><h2>{profile.full_name || "Usuario Ober"}</h2><p>{session.user.email}</p><div className="ober-profile-details"><span>Rol</span><b>{profile.role}</b><span>Teléfono</span><b>{profile.phone || "No agregado"}</b><span>Identificador</span><b>{profile.id.slice(0,8)}…</b></div><button className="ober-outline" onClick={signOut}><LogOut size={16}/> Cerrar sesión</button></div>}
     </section>
   </main>;
 }
@@ -288,11 +288,11 @@ function ServiceList({items,isDriver,isAdmin,onAction,busy}:{items:Service[];isD
 }
 
 function AuthScreen(props:any) {
-  return <main className="ober-auth-shell"><section className="ober-auth-art"><span className="ober-brand-mark">O</span><span className="ober-kicker">MOVE THE CITY</span><h1>La ciudad<br/>se mueve contigo.</h1><p>Tu próximo viaje, entrega o envío empieza aquí.</p><div className="ober-auth-art-footer"><CarFront/><Bike/><PackageCheck/><span>OBER · MOVILIDAD EN TIEMPO REAL</span></div></section><section className="ober-auth-panel"><div className="ober-auth-form-wrap"><span className="ober-kicker">BIENVENIDO A OBER</span><h2>{props.authMode === "login" ? "Inicia sesión" : "Crea tu cuenta"}</h2><p>Accede a tus servicios y mantente en movimiento.</p>{props.notice && <div className="ober-notice">{props.notice}</div>}{props.authError && <div className="ober-error">{props.authError}</div>}<form onSubmit={props.authenticate}>
+  return <main className="ober-auth-shell"><section className="ober-auth-art"><span className="ober-brand-mark">O</span><span className="ober-kicker">MOVE THE CITY</span><h1>La ciudad<br/>se mueve contigo.</h1><p>Tu próximo viaje, entrega o envío empieza aquí.</p><div className="ober-auth-art-footer"><CarFront/><Bike/><PackageCheck/><span>Ober · MOVILIDAD EN TIEMPO REAL</span></div></section><section className="ober-auth-panel"><div className="ober-auth-form-wrap"><span className="ober-kicker">BIENVENIDO A Ober</span><h2>{props.authMode === "login" ? "Inicia sesión" : "Crea tu cuenta"}</h2><p>Accede a tus servicios y mantente en movimiento.</p>{props.notice && <div className="ober-notice">{props.notice}</div>}{props.authError && <div className="ober-error">{props.authError}</div>}<form onSubmit={props.authenticate}>
     {props.authMode === "signup" && <><label>Nombre completo<input value={props.fullName} onChange={(e)=>props.setFullName(e.target.value)} required/></label><label>Teléfono<input value={props.phone} onChange={(e)=>props.setPhone(e.target.value)} placeholder="+505" /></label></>}
-    <label>Correo electrónico<input type="email" value={props.email} onChange={(e)=>props.setEmail(e.target.value)} required autoComplete="email"/></label><label>Contraseña<input type="password" value={props.password} onChange={(e)=>props.setPassword(e.target.value)} minLength={8} required autoComplete={props.authMode === "login" ? "current-password" : "new-password"}/></label><button className="ober-primary full" disabled={props.busy}>{props.busy ? "Un momento…" : props.authMode === "login" ? "Entrar a OBER" : "Crear cuenta"} <ArrowRight size={17}/></button></form><button className="ober-auth-switch" onClick={()=>{props.setAuthMode(props.authMode === "login" ? "signup" : "login");}}> {props.authMode === "login" ? "¿No tienes cuenta? Regístrate" : "¿Ya tienes cuenta? Inicia sesión"}</button><small>Al continuar aceptas los términos y la política de privacidad de OBER.</small></div></section></main>;
+    <label>Correo electrónico<input type="email" value={props.email} onChange={(e)=>props.setEmail(e.target.value)} required autoComplete="email"/></label><label>Contraseña<input type="password" value={props.password} onChange={(e)=>props.setPassword(e.target.value)} minLength={8} required autoComplete={props.authMode === "login" ? "current-password" : "new-password"}/></label><button className="ober-primary full" disabled={props.busy}>{props.busy ? "Un momento…" : props.authMode === "login" ? "Entrar a Ober" : "Crear cuenta"} <ArrowRight size={17}/></button></form><button className="ober-auth-switch" onClick={()=>{props.setAuthMode(props.authMode === "login" ? "signup" : "login");}}> {props.authMode === "login" ? "¿No tienes cuenta? Regístrate" : "¿Ya tienes cuenta? Inicia sesión"}</button><small>Al continuar aceptas los términos y la política de privacidad de Ober.</small></div></section></main>;
 }
 
 function SetupScreen() {
-  return <main className="ober-setup"><div className="ober-brand-mark">O</div><span className="ober-kicker">OBER · CONFIGURACIÓN INICIAL</span><h1>Conectemos OBER con su backend.</h1><p>La aplicación ya tiene el cliente de Supabase preparado. Para activar cuentas, solicitudes y seguimiento en vivo, configura las variables del proyecto independiente de OBER.</p><div className="ober-setup-steps"><b>1. Crea o selecciona el proyecto Supabase exclusivo de OBER.</b><b>2. Ejecuta <code>database/ober-schema.sql</code> en su SQL Editor.</b><b>3. Copia <code>.env.example</code> a <code>.env</code> y agrega la URL y la clave pública.</b><b>4. Despliega de nuevo desde GitHub con esas variables configuradas.</b></div><p className="ober-setup-warning">No conectes aquí la base de datos de Let's Go ni la de WhatsShop. La clave service_role nunca debe exponerse en el navegador.</p></main>;
+  return <main className="ober-setup"><div className="ober-brand-mark">O</div><span className="ober-kicker">Ober · CONFIGURACIÓN INICIAL</span><h1>Conectemos Ober con su backend.</h1><p>La aplicación ya tiene el cliente de Supabase preparado. Para activar cuentas, solicitudes y seguimiento en vivo, configura las variables del proyecto independiente de Ober.</p><div className="ober-setup-steps"><b>1. Crea o selecciona el proyecto Supabase exclusivo de Ober.</b><b>2. Ejecuta <code>database/ober-schema.sql</code> en su SQL Editor.</b><b>3. Copia <code>.env.example</code> a <code>.env</code> y agrega la URL y la clave pública.</b><b>4. Despliega de nuevo desde GitHub con esas variables configuradas.</b></div><p className="ober-setup-warning">No conectes aquí la base de datos de Let's Go ni la de WhatsShop. La clave service_role nunca debe exponerse en el navegador.</p></main>;
 }
