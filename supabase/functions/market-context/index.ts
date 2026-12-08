@@ -15,9 +15,11 @@ Deno.serve(async (req: Request) => {
 
   let countryCode = (req.headers.get("cf-ipcountry") || req.headers.get("x-vercel-ip-country") || req.headers.get("x-country-code") || "").trim().toUpperCase();
   let geo: Record<string, unknown> = {};
+  const forwardedIp = (req.headers.get("x-real-ip") || req.headers.get("true-client-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  const ipPath = forwardedIp && /^[0-9a-fA-F:.]+$/.test(forwardedIp) ? forwardedIp + "/json/" : "json/";
   if (!/^[A-Z]{2}$/.test(countryCode)) {
     try {
-      const response = await fetch("https://ipapi.co/json/", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4500) });
+      const response = await fetch("https://ipapi.co/" + ipPath, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4500) });
       if (response.ok) {
         geo = await response.json();
         countryCode = String(geo.country_code || "").toUpperCase();
@@ -54,7 +56,7 @@ Deno.serve(async (req: Request) => {
     ...(timezone ? { default_timezone: timezone } : {}),
     is_enabled: true,
   };
-  const { error: countryError } = await admin.from("countries").upsert(countryPayload, { onConflict: "code", ignoreDuplicates: true });
+  const { error: countryError } = await admin.from("countries").upsert(countryPayload, { onConflict: "code" });
   if (countryError) console.error("country catalog upsert", countryError.message);
 
   const [{ data: country }, { data: market }, { data: platform }] = await Promise.all([
