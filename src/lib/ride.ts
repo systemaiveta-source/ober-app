@@ -231,6 +231,10 @@ export type DriverDashboard = {
   vehicles: DriverVehicle[];
   active_ride: DriverRide | null;
   available_rides: DriverRide[];
+  wallet_balance_minor?: number;
+  wallet_currency_code?: string;
+  can_receive_rides?: boolean;
+  wallet_message?: string;
 };
 
 export type RideAction = "accept" | "arrive" | "start" | "complete" | "cancel";
@@ -249,6 +253,10 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
     vehicles: Array.isArray(data.vehicles) ? data.vehicles : [],
     active_ride: data.active_ride ?? null,
     available_rides: Array.isArray(data.available_rides) ? data.available_rides : [],
+    wallet_balance_minor: Number(data.wallet_balance_minor ?? 0),
+    wallet_currency_code: data.wallet_currency_code ?? undefined,
+    can_receive_rides: Boolean(data.can_receive_rides),
+    wallet_message: data.wallet_message,
   };
 }
 
