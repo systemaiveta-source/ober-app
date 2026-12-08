@@ -56,6 +56,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
   const [amount, setAmount] = useState("100");
   const [currency, setCurrency] = useState("NIO");
   const [paymentMethod, setPaymentMethod] = useState("");
+  const [proofPath, setProofPath] = useState("");
   const [payoutName, setPayoutName] = useState("");
   const [payoutAccount, setPayoutAccount] = useState("");
   const [methodName, setMethodName] = useState("");
@@ -125,13 +126,37 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     finally { setBusy(false); }
   }
 
+  async function uploadProof(file?: File) {
+    if (!session || !file) return;
+    setBusy(true);
+    try {
+      if (!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type) || file.size > 12 * 1024 * 1024) throw new Error("Adjunta una imagen o PDF de hasta 12 MB.");
+      const { url, key } = supabaseConfig();
+      const path = `${session.user.id}/proof-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"-")}`;
+      const response = await fetch(`${url}/storage/v1/object/ober-driver-private/${path}`, { method:"POST", headers:{apikey:key,Authorization:`Bearer ${session.access_token}`,"Content-Type":file.type}, body:file });
+      if (!response.ok) throw new Error("No se pudo subir el comprobante.");
+      setProofPath(path); setNotice("Comprobante cargado de forma privada.");
+    } catch(e) { setNotice(e instanceof Error ? e.message : "Error al subir comprobante."); }
+    finally { setBusy(false); }
+  }
+  async function openPrivateFile(path: string) {
+    if (!session) return;
+    try {
+      const { url, key } = supabaseConfig();
+      const response = await fetch(`${url}/storage/v1/object/sign/ober-driver-private/${path}`, { method:"POST", headers:{apikey:key,Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json"}, body:JSON.stringify({expiresIn:600}) });
+      const data = await response.json();
+      if (!response.ok || !data.signedURL) throw new Error("No se pudo abrir el archivo.");
+      window.open(data.signedURL.startsWith("http") ? data.signedURL : `${url}/storage/v1${data.signedURL}`, "_blank", "noopener,noreferrer");
+    } catch(e) { setNotice(e instanceof Error ? e.message : "No se pudo abrir el archivo."); }
+  }
+
   async function submitTopup() {
     if (!session || !paymentMethod) return;
     setBusy(true); setNotice("");
     try {
       const value = Math.round(Number(amount) * 100);
       if (!Number.isFinite(value) || value < 100) throw new Error("La recarga mínima es 1 unidad monetaria.");
-      await api(session, "/rest/v1/wallet_topup_requests", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ driver_user_id: session.user.id, payment_method_id: paymentMethod, amount_minor: value, currency_code: currency, status: "pending" }) });
+      await api(session, "/rest/v1/wallet_topup_requests", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ driver_user_id: session.user.id, payment_method_id: paymentMethod, amount_minor: value, currency_code: currency, proof_path: proofPath || null, status: "pending" }) });
       setNotice("Solicitud de recarga enviada. El saldo se acredita cuando administración verifica el pago.");
       await refresh();
     } catch (e) { setNotice(e instanceof Error ? e.message : "No se pudo solicitar la recarga."); }
@@ -214,6 +239,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     {methods.filter(m=>m.id===paymentMethod).map(m=><p key={m.id} className="inline-notice">{m.instructions} {m.account_number ? ` · Cuenta: ${m.account_number}` : ""}</p>)}
     <label>Moneda<select value={currency} onChange={e=>setCurrency(e.target.value)} style={fieldStyle}><option value="NIO">NIO</option><option value="USD">USD</option><option value="CRC">CRC</option></select></label>
     <label>Monto de recarga<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
+    <label>Comprobante de pago (imagen o PDF)<input type="file" accept="image/*,application/pdf" disabled={busy} onChange={e=>void uploadProof(e.target.files?.[0])} style={fieldStyle}/></label>
     <button className="main-cta" disabled={busy || !paymentMethod} onClick={()=>void submitTopup()}>{busy ? "Enviando…" : "Solicitar recarga"}</button>
     <h3>Historial de recargas</h3>
     {topups.map(t=><p key={t.id} className="inline-notice">{money(Number(t.amount_minor),t.currency_code)} · {t.status}</p>)}
@@ -249,7 +275,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     </article>)}
     <h3>Solicitudes de recarga pendientes</h3>
     {topups.filter(t=>t.status==="pending").map(t=><article key={t.id} style={{ padding: 12, border: "1px solid #334155", borderRadius: 10, marginTop: 8 }}>
-      <b>{money(Number(t.amount_minor),t.currency_code)}</b><small style={{ display: "block" }}>Chofer: {t.driver_user_id}</small>
+      <b>{money(Number(t.amount_minor),t.currency_code)}</b><small style={{ display: "block" }}>Chofer: {t.driver_user_id}</small>{t.proof_path && <button className="sign-in" onClick={()=>void openPrivateFile(t.proof_path)}>Ver comprobante</button>}
       <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="main-cta" disabled={busy} onClick={()=>void reviewTopup(t.id,true)}>Aprobar y acreditar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewTopup(t.id,false)}>Rechazar</button></div>
     </article>)}
     <h3>Choferes registrados · {drivers.length}</h3>
@@ -261,7 +287,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
         <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d.user_id,p_status:"pending",p_reason:null})}>Reactivar revisión</button>
         <button className="sign-in" onClick={()=>setSelectedDriver(selectedDriver===d.user_id?"":d.user_id)}>Ver documentos</button>
       </div>
-      {selectedDriver===d.user_id && documents.filter(doc=>doc.driver_user_id===d.user_id).map(doc=><p key={doc.id} className="inline-notice">{doc.document_type} · {doc.status} · {doc.storage_path}<span style={{ display:"flex",gap:6,marginTop:5 }}><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc.id,"approved")}>Aprobar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc.id,"rejected")}>Rechazar</button></span></p>)}
+      {selectedDriver===d.user_id && documents.filter(doc=>doc.driver_user_id===d.user_id).map(doc=><p key={doc.id} className="inline-notice">{doc.document_type} · {doc.status}<span style={{ display:"flex",gap:6,marginTop:5 }}><button className="sign-in" onClick={()=>void openPrivateFile(doc.storage_path)}>Ver archivo</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc.id,"approved")}>Aprobar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc.id,"rejected")}>Rechazar</button></span></p>)}
     </article>)}
     {notice && <p className="inline-notice" role="status">{notice}</p>}
   </section>;
