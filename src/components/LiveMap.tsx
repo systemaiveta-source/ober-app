@@ -118,16 +118,18 @@ export function LiveMap({ origin = null, destination = null }: Props) {
     }
 
     if (!destination) {
-      const maplibre = await import("maplibre-gl");
-      const pickupMarker = new maplibre.Marker({ color: "#b7e35a" })
-        .setLngLat([origin.longitude, origin.latitude])
-        .setPopup(new maplibre.Popup().setText("Punto de recogida: " + origin.label))
-        .addTo(map);
-      markersRef.current = [pickupMarker];
-      map.flyTo({ center: [origin.longitude, origin.latitude], zoom: 15, duration: 900 });
-      setRouteStatus("Ubicación de recogida detectada");
-      setRouteSteps([]);
-      return () => { cancelled = true; pickupMarker.remove(); };
+      void import("maplibre-gl").then((maplibre) => {
+        if (cancelled) return;
+        const pickupMarker = new maplibre.Marker({ color: "#b7e35a" })
+          .setLngLat([origin.longitude, origin.latitude])
+          .setPopup(new maplibre.Popup().setText("Punto de recogida: " + origin.label))
+          .addTo(map);
+        markersRef.current = [pickupMarker];
+        map.flyTo({ center: [origin.longitude, origin.latitude], zoom: 15, duration: 900 });
+        setRouteStatus("Ubicación de recogida detectada");
+        setRouteSteps([]);
+      }).catch(() => setRouteStatus("Ubicación detectada; no se pudo mostrar el marcador."));
+      return () => { cancelled = true; markersRef.current.forEach((marker) => marker.remove()); markersRef.current = []; };
     }
 
     const drawRoute = async (): Promise<void> => {
@@ -140,7 +142,7 @@ export function LiveMap({ origin = null, destination = null }: Props) {
         url.searchParams.set("geometries", "geojson");
         url.searchParams.set("steps", "true");
         url.searchParams.set("alternatives", "false");
-        const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+        const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
         if (!response.ok) throw new Error("Routing service unavailable");
         const data = await response.json();
         const route = data.routes?.[0];
@@ -186,7 +188,7 @@ export function LiveMap({ origin = null, destination = null }: Props) {
       } catch (error) {
         if (!cancelled) {
           console.error("OBER route preview failed", error);
-          setRouteStatus("No se pudo trazar la ruta. Intenta seleccionar nuevamente las direcciones.");
+          setRouteStatus("No se pudo calcular la ruta en este momento. Las ubicaciones sí están seleccionadas; inténtalo nuevamente.");
           setRouteSteps([]);
         }
       }
