@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Activity, ArrowDownLeft, ArrowRight, Bike, CarFront, Bell, Clock3,
   Compass, CreditCard, LocateFixed, LogOut, MapPin, Package, PackageCheck,
@@ -8,6 +8,7 @@ import {
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { enableOberPush } from "@/lib/push";
 import { OberMap } from "@/components/OberMap";
+import { geocodeWithGoogle } from "@/lib/google-maps";
 
 type Role = "customer" | "driver" | "courier" | "admin" | "dispatcher";
 type ServiceType = "taxi" | "delivery" | "parcel";
@@ -138,7 +139,7 @@ function OberApp() {
   const isDriver = profile?.role === "driver" || profile?.role === "courier";
   const isAdmin = profile?.role === "admin" || profile?.role === "dispatcher";
 
-  async function authenticate(event: React.FormEvent) {
+  async function authenticate(event: FormEvent) {
     event.preventDefault(); setBusy(true); setAuthError("");
     if (!supabase) return;
     const result = authMode === "signup"
@@ -158,6 +159,7 @@ function OberApp() {
   }
 
   async function geocode(query: string) {
+    if (import.meta.env.VITE_GOOGLE_MAPS_API_KEY) return geocodeWithGoogle(query);
     const response = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(query + ", Nicaragua"));
     if (!response.ok) throw new Error("No pudimos localizar el destino. Intenta con una dirección más precisa.");
     const results = await response.json();
@@ -203,6 +205,7 @@ function OberApp() {
     if (error) setNotice(error.message);
     else {
       await supabase.from("ober_service_events").insert({ service_id: service.id, actor_id: profile.id, event_type: action, message: statusLabels[updates[action].status] ?? "Conductor asignado" });
+      await supabase.functions.invoke("send-push", { body: { serviceId: service.id, title: "Actualización de OBER", body: statusLabels[updates[action].status] ?? "Tu servicio se ha actualizado." } });
       setNotice("Estado actualizado.");
       await loadServices();
     }
