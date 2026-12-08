@@ -564,7 +564,9 @@ function OberHome() {
       await transitionRide({ session, rideId, action, vehicleId: action === "accept" ? selectedVehicleId : null });
       const refreshed = await loadDriverDashboard(session);
       setDriverDashboard(refreshed);
-      setNotice("Ride updated: " + refreshed.active_ride?.status);
+      setNotice(action === "decline"
+        ? "Oferta rechazada. OBER continuará con el siguiente conductor disponible."
+        : "Viaje actualizado: " + (refreshed.active_ride?.status ?? "solicitud actualizada"));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not update this ride.");
     } finally {
