@@ -247,7 +247,7 @@ function OberHome() {
                 </select>
               </label>
             </div>
-            <button className="main-cta" disabled={driverApplicationBusy || !session || !countryCode || !driverLegalName.trim()} onClick={async () => {
+            <button className="main-cta" disabled={driverApplicationBusy || !countryCode || !driverLegalName.trim()} onClick={async () => {
               if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Sign in to submit a driver application."); return; }
               setDriverApplicationBusy(true); setNotice("");
               try {
