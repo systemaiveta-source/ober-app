@@ -130,7 +130,7 @@ export function AdminControlCenter({ session }: { session: OberSession | null })
   }
 
   const activeRides = useMemo(() => data.rides.filter((x) => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(x.status)), [data.rides]);
-  const onlineDrivers = useMemo(() => data.drivers.filter((x) => x.onboarding_status === "approved" && x.availability_status === "online" && !x.archived_at), [data.drivers]);
+  const onlineDrivers = useMemo(() => data.drivers.filter((x) => x.onboarding_status === "approved" && x.availability_status === "available" && !x.archived_at), [data.drivers]);
   const pendingApplications = data.applications.filter((x) => ["pending", "under_review"].includes(x.status));
   const pendingTopups = data.topups.filter((x) => x.status === "pending");
   const pendingVehicles = data.vehicles.filter((x) => x.verification_status === "pending");
