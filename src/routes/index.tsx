@@ -3,10 +3,19 @@ import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, typ
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, loadMarketCatalog, loadDriverDashboard, loadCustomerActiveRide, requestFareQuote, transitionRide, type DriverDashboard, type FareQuote, type MarketCatalog, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, loadMarketCatalog, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
+
+const fareFieldLabels: { key: "base_fare_minor" | "booking_fee_minor" | "per_kilometer_minor" | "per_minute_minor" | "minimum_fare_minor" | "rounding_increment_minor"; label: string }[] = [
+  { key: "base_fare_minor", label: "Base (C$)" },
+  { key: "booking_fee_minor", label: "Cargo por reserva (C$)" },
+  { key: "per_kilometer_minor", label: "Por kilómetro (C$)" },
+  { key: "per_minute_minor", label: "Por minuto (C$)" },
+  { key: "minimum_fare_minor", label: "Mínimo del viaje (C$)" },
+  { key: "rounding_increment_minor", label: "Redondeo (C$)" },
+];
 
 const serviceItems: { id: Service; name: string; subtitle: string; icon: string; badge: string }[] = [
   { id: "taxi", name: "OBER Taxi", subtitle: "Car rides", icon: "car", badge: "Everyday" },
@@ -77,12 +86,67 @@ function OberHome() {
   const [driverActionBusy, setDriverActionBusy] = useState(false);
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [customerRide, setCustomerRide] = useState<import("../lib/ride").DriverRide | null>(null);
+  const [adminRates, setAdminRates] = useState<AdminFareRate[]>([]);
+  const [adminRatesLoading, setAdminRatesLoading] = useState(false);
+  const [adminRatesError, setAdminRatesError] = useState("");
+  const [adminSavingId, setAdminSavingId] = useState("");
 
   useEffect(() => {
     let active = true;
     getCurrentSession().then((value) => { if (active) setSession(value); }).catch(() => undefined);
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadMarketCatalog().then((catalog) => {
+      if (!active) return;
+      setMarketCatalog(catalog);
+      const nicaragua = catalog.countries.find((country) => country.code === "NI");
+      const defaultCountry = nicaragua ?? catalog.countries[0];
+      if (defaultCountry) {
+        setCountryCode((current) => current || defaultCountry.code);
+        if (defaultCountry.default_currency_code) setCurrencyCode((current) => current || defaultCountry.default_currency_code!);
+        const defaultCity = catalog.cities.find((city) => city.country_code === defaultCountry.code && city.name.toLowerCase() === "managua");
+        if (defaultCity) setCityId((current) => current || defaultCity.id);
+      }
+    }).catch((error) => {
+      if (active) setNotice(error instanceof Error ? error.message : "No se pudo cargar el mercado.");
+    }).finally(() => { if (active) setMarketLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (view !== "admin" || !session) {
+      setAdminRates([]);
+      setAdminRatesError("");
+      return;
+    }
+    let active = true;
+    setAdminRatesLoading(true);
+    setAdminRatesError("");
+    loadAdminFareRates(session).then((rates) => {
+      if (active) setAdminRates(rates);
+    }).catch((error) => {
+      if (active) setAdminRatesError(error instanceof Error ? error.message : "No se pudieron cargar las tarifas.");
+    }).finally(() => { if (active) setAdminRatesLoading(false); });
+    return () => { active = false; };
+  }, [view, session]);
+
+  async function saveFareChanges(rate: AdminFareRate) {
+    if (!session) return;
+    setAdminSavingId(rate.id);
+    setAdminRatesError("");
+    try {
+      const saved = await saveAdminFareRate(session, rate);
+      setAdminRates((current) => current.map((item) => item.id === saved.id ? { ...item, ...saved } : item));
+      setNotice("Tarifa guardada. Los próximos cálculos usarán los nuevos montos.");
+    } catch (error) {
+      setAdminRatesError(error instanceof Error ? error.message : "No se pudo guardar la tarifa.");
+    } finally {
+      setAdminSavingId("");
+    }
+  }
 
   useEffect(() => {
     if (view !== "driver" || !session) {
@@ -389,10 +453,35 @@ function OberHome() {
           </div>}
 
           {view === "admin" && <div className="action-panel partner-panel">
-            <span className="panel-eyebrow">OBER CONTROL CENTER</span><h2>One view. Every market.</h2>
-            <p>Give each country and city team the tools and permissions to operate safely, consistently and locally.</p>
-            <div className="admin-pills"><span><Icon name="globe" size={15}/> Countries</span><span><Icon name="pin" size={15}/> Cities</span><span>↗ Pricing</span><span><Icon name="shield" size={15}/> Safety</span></div>
-            <button className="main-cta" onClick={() => setNotice("The protected administrator portal will be enabled after roles and authentication are configured.")}>Administrator access<Icon name="arrow" size={18}/></button>
+            <span className="panel-eyebrow">OBER CONTROL CENTER</span>
+            <h2>Tarifas y precios</h2>
+            <p>Administra los precios recomendados que ven los pasajeros. Los cambios se aplican desde el servidor sin actualizar la aplicación.</p>
+            <div className="admin-pills"><span><Icon name="globe" size={15}/> Mercados</span><span><Icon name="pin" size={15}/> Ciudades</span><span>↗ Tarifas</span><span><Icon name="shield" size={15}/> Acceso protegido</span></div>
+            {!session && <p className="inline-notice">Inicia sesión con una cuenta administradora para gestionar las tarifas.</p>}
+            {adminRatesLoading && <p className="inline-notice">Cargando tarifas configuradas…</p>}
+            {adminRatesError && <p className="inline-notice" role="alert">{adminRatesError}</p>}
+            {!adminRatesLoading && !adminRatesError && session && adminRates.length === 0 && <p className="inline-notice">No hay tarifas disponibles dentro de los permisos de esta cuenta.</p>}
+            {adminRates.map((rate) => <article key={rate.id} style={{ marginTop: 14, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(255,255,255,.12)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+                <div><strong>{rate.service_code === "moto_taxi" ? "OBER Moto" : rate.service_code === "taxi" ? "OBER Taxi" : rate.service_code === "delivery" ? "OBER Delivery" : "OBER Envíos"}</strong><p style={{ margin: "4px 0 0", color: "#b9c4d0", fontSize: 12 }}>{rate.country_code} · {rate.city_id ? "Tarifa por ciudad" : "Tarifa nacional"} · {rate.currency_code}</p></div>
+                <span className="availability"><i/> {rate.is_active ? "Activa" : "Inactiva"}</span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 10, marginTop: 14 }}>
+                {fareFieldLabels.map((field) => <label key={field.key} style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>{field.label}
+                  <input type="number" min={field.key === "rounding_increment_minor" ? 1 : 0} step="1" value={rate[field.key]} onChange={(event) => {
+                    const value = Number(event.target.value);
+                    setAdminRates((current) => current.map((item) => item.id === rate.id ? { ...item, [field.key]: value } : item));
+                  }} style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }} />
+                </label>)}
+                <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Multiplicador (1–10)
+                  <input type="number" min="1" max="10" step="0.1" value={rate.surge_multiplier} onChange={(event) => {
+                    const value = Number(event.target.value);
+                    setAdminRates((current) => current.map((item) => item.id === rate.id ? { ...item, surge_multiplier: value } : item));
+                  }} style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }} />
+                </label>
+              </div>
+              <button className="main-cta" style={{ marginTop: 14 }} disabled={adminSavingId === rate.id} onClick={() => saveFareChanges(rate)}>{adminSavingId === rate.id ? "Guardando…" : "Guardar cambios"}<Icon name="check" size={16}/></button>
+            </article>)}
             {notice && <p className="inline-notice" role="status">{notice}</p>}
           </div>}
         </div>
