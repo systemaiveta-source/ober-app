@@ -223,7 +223,7 @@ function OberApp() {
         return;
       }
       const result = authMode === "signup"
-        ? await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim(), phone: phone.trim() } } })
+        ? await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim(), phone: phone.trim() }, emailRedirectTo: window.location.origin + "/" } })
         : await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (result.error) throw result.error;
       if (authMode === "signup" && !result.data.session) {
