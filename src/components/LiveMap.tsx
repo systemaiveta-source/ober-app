@@ -25,7 +25,7 @@ function describeManeuver(step: any): string {
     arrive: "Has llegado a tu destino",
     turn: modifier ? `Gira ${modifier === "slight right" ? "ligeramente a la derecha" : modifier === "sharp right" ? "cerrado a la derecha" : modifier === "right" ? "a la derecha" : modifier === "slight left" ? "ligeramente a la izquierda" : modifier === "sharp left" ? "cerrado a la izquierda" : modifier === "uturn" ? "en U" : "a la izquierda"}` : "Gira",
     continue: "Continúa",
-    new name: "Continúa",
+    "new name": "Continúa",
     merge: "Incorpórate",
     fork: modifier.includes("right") ? "Mantente a la derecha en la bifurcación" : "Mantente a la izquierda en la bifurcación",
     "on ramp": "Toma la vía de acceso",
