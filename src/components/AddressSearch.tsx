@@ -4,7 +4,7 @@ import "./AddressSearch.css";
 export type SelectedLocation = { label: string; latitude: number; longitude: number };
 type PhotonFeature = {
   geometry?: { coordinates?: [number, number] };
-  properties?: { name?: string; street?: string; housenumber?: string; district?: string; city?: string; county?: string; state?: string; country?: string };
+  properties?: { name?: string; street?: string; housenumber?: string; district?: string; city?: string; county?: string; state?: string; country?: string; countrycode?: string };
 };
 type Props = {
   label: string; placeholder: string; value: string; onChange: (value: string) => void;
@@ -31,7 +31,7 @@ function normalizeNominatim(items: Array<Record<string, any>>): PhotonFeature[] 
       properties: {
         name: item["name"] || a.city || a.town || a.village || a.municipality || a.road || item["display_name"]?.split(",")[0],
         street: a.road, housenumber: a.house_number, district: a.suburb || a.neighbourhood,
-        city: a.city || a.town || a.village || a.municipality, county: a.county, state: a.state, country: a.country,
+        city: a.city || a.town || a.village || a.municipality, county: a.county, state: a.state, country: a.country, countrycode: String(item["address"]?.country_code || "").toUpperCase(),
       },
     }];
   });
@@ -51,21 +51,28 @@ function uniqueFeatures(features: PhotonFeature[]): PhotonFeature[] {
 async function searchLocations(query: string, bias: Props["locationBias"], countryName: string | null | undefined, countryCode: string | null | undefined, signal: AbortSignal): Promise<PhotonFeature[]> {
   const term = countryName && !query.toLocaleLowerCase().includes(countryName.toLocaleLowerCase()) ? query + ", " + countryName : query;
   const photonUrl = new URL("https://photon.komoot.io/api/");
-  photonUrl.searchParams.set("q", term); photonUrl.searchParams.set("limit", "20"); photonUrl.searchParams.set("lang", "es");
+  photonUrl.searchParams.set("q", term); photonUrl.searchParams.set("limit", "30"); photonUrl.searchParams.set("lang", "es");
   if (bias) { photonUrl.searchParams.set("lat", String(bias.latitude)); photonUrl.searchParams.set("lon", String(bias.longitude)); }
   const cityUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
   cityUrl.searchParams.set("name", query); cityUrl.searchParams.set("count", "15"); cityUrl.searchParams.set("language", "es"); cityUrl.searchParams.set("format", "json");
+  if (countryCode) cityUrl.searchParams.set("countryCode", countryCode.toUpperCase());
   const requests = await Promise.allSettled([
     fetch(photonUrl, { signal, headers: { Accept: "application/json" } }).then(async (r) => { if (!r.ok) throw new Error("Photon " + r.status); const d = await r.json(); return Array.isArray(d.features) ? d.features as PhotonFeature[] : []; }),
-    fetch(cityUrl, { signal, headers: { Accept: "application/json" } }).then(async (r) => { if (!r.ok) throw new Error("Geocoding " + r.status); const d = await r.json(); return (Array.isArray(d.results) ? d.results : []).map((item: Record<string, any>) => ({ geometry: { coordinates: [Number(item["longitude"]), Number(item["latitude"])] as [number, number] }, properties: { name: item["name"], city: item["name"], state: item["admin1"], country: item["country"] } } as PhotonFeature)); })
+    fetch(cityUrl, { signal, headers: { Accept: "application/json" } }).then(async (r) => { if (!r.ok) throw new Error("Geocoding " + r.status); const d = await r.json(); return (Array.isArray(d.results) ? d.results : []).map((item: Record<string, any>) => ({ geometry: { coordinates: [Number(item["longitude"]), Number(item["latitude"])] as [number, number] }, properties: { name: item["name"], city: item["name"], state: item["admin1"], country: item["country"], countrycode: String(item["country_code"] || "").toUpperCase() } } as PhotonFeature)); })
   ]);
   const combined = requests.flatMap((result) => result.status === "fulfilled" ? result.value : []);
   const normalizedCountry = countryName?.trim().toLocaleLowerCase();
-  const inCountry = normalizedCountry ? combined.filter((feature) => {
-    const country = feature.properties?.country?.trim().toLocaleLowerCase();
-    return !country || country === normalizedCountry;
-  }) : combined;
-  return uniqueFeatures(inCountry.length ? inCountry : combined).slice(0, 16);
+  const normalizedCode = countryCode?.trim().toUpperCase();
+  // Never leak suggestions from another country when a national market is selected.
+  const inCountry = combined.filter((feature) => {
+    const properties = feature.properties ?? {};
+    const resultCode = properties.countrycode?.trim().toUpperCase();
+    const resultCountry = properties.country?.trim().toLocaleLowerCase();
+    if (normalizedCode && resultCode) return resultCode === normalizedCode;
+    if (normalizedCountry && resultCountry) return resultCountry === normalizedCountry;
+    return !normalizedCode && !normalizedCountry;
+  });
+  return uniqueFeatures(inCountry).slice(0, 20);
 }
 
 export function AddressSearch({ label, placeholder, value, onChange, onSelect, marker, locationBias, countryName, countryCode, onUseCurrentLocation, locating = false }: Props) {
