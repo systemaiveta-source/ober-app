@@ -123,7 +123,7 @@ function OberHome() {
       const data = await response.json();
       const properties = data.features?.[0]?.properties as Record<string, string> | undefined;
       if (!properties) return;
-      const countryName = properties.country?.trim().toLocaleLowerCase();
+      const countryName = properties["country"]?.trim().toLocaleLowerCase();
       const detectedCountry = countryName
         ? marketCatalog.countries.find((country) => country.name.toLocaleLowerCase() === countryName || country.code.toLocaleLowerCase() === countryName)
         : undefined;
@@ -132,7 +132,7 @@ function OberHome() {
         setCountryCode(detectedCountry.code);
         if (detectedCountry.default_currency_code) setCurrencyCode(detectedCountry.default_currency_code);
       }
-      const cityName = (properties.city || properties.county || properties.district || "").trim().toLocaleLowerCase();
+      const cityName = (properties["city"] || properties["county"] || properties["district"] || "").trim().toLocaleLowerCase();
       const detectedCity = cityName
         ? marketCatalog.cities.find((city) => city.country_code === nextCountryCode && city.name.toLocaleLowerCase() === cityName)
         : undefined;
@@ -164,8 +164,8 @@ function OberHome() {
         const data = await response.json();
         const feature = data.features?.[0] as { properties?: Record<string, string>; geometry?: { coordinates?: [number, number] } } | undefined;
         const p = feature?.properties ?? {};
-        const street = [p.housenumber, p.street].filter(Boolean).join(" ");
-        const label = [p.name, street, p.district, p.city, p.county, p.state, p.country]
+        const street = [p["housenumber"], p["street"]].filter(Boolean).join(" ");
+        const label = [p["name"], street, p["district"], p["city"], p["county"], p["state"], p["country"]]
           .filter((part, index, all) => Boolean(part) && all.indexOf(part) === index)
           .join(", ") || "Mi ubicación actual";
         setPickup(label);

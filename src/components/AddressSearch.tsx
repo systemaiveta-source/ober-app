@@ -22,8 +22,8 @@ function featureLabel(feature: PhotonFeature): string {
 }
 function normalizeNominatim(items: Array<Record<string, any>>): PhotonFeature[] {
   return items.flatMap((item) => {
-    const a = item.address ?? {};
-    const latitude = Number(item.lat), longitude = Number(item.lon);
+    const a = item["address"] ?? {};
+    const latitude = Number(item["lat"]), longitude = Number(item["lon"]);
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
     return [{
       geometry: { coordinates: [longitude, latitude] as [number, number] },
