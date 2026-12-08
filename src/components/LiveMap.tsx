@@ -13,17 +13,19 @@ type Props = {
   origin?: MapLocation | null;
   destination?: MapLocation | null;
   driver?: MapLocation | null;
+  autoTrack?: boolean;
 };
 
 const OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const DEFAULT_CENTER: [number, number] = [-86.2514, 12.1364];
 const ROUTE_SOURCE = "ober-route";
 
-export function LiveMap({ origin = null, destination = null, driver = null }: Props) {
+export function LiveMap({ origin = null, destination = null, driver = null, autoTrack = false }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
   const driverMarkerRef = useRef<Marker | null>(null);
+  const userMarkerRef = useRef<Marker | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState("");
   const [routeStatus, setRouteStatus] = useState("");
@@ -72,10 +74,58 @@ export function LiveMap({ origin = null, destination = null, driver = null }: Pr
       markersRef.current = [];
       driverMarkerRef.current?.remove();
       driverMarkerRef.current = null;
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
       map?.remove();
       mapRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!autoTrack || !mapReady || !mapRef.current || !("geolocation" in navigator)) return;
+    const map = mapRef.current;
+    let cancelled = false;
+    let marker: Marker | null = null;
+    let maplibreModule: typeof import("maplibre-gl") | null = null;
+    let firstFix = true;
+    let watchId: number | null = null;
+    void import("maplibre-gl").then((module) => {
+      if (!cancelled) maplibreModule = module;
+    }).catch(() => undefined);
+    watchId = navigator.geolocation.watchPosition(async (position) => {
+      if (cancelled || !mapRef.current || mapRef.current !== map) return;
+      const { latitude, longitude, heading } = position.coords;
+      const module = maplibreModule ?? await import("maplibre-gl");
+      if (cancelled) return;
+      if (!marker) {
+        marker = new module.Marker({ color: "#4da3ff" })
+          .setLngLat([longitude, latitude])
+          .setPopup(new module.Popup().setText("Tu ubicación actual"))
+          .addTo(map);
+        userMarkerRef.current = marker;
+      } else {
+        marker.setLngLat([longitude, latitude]);
+      }
+      map.easeTo({
+        center: [longitude, latitude],
+        zoom: Math.max(map.getZoom(), 15),
+        bearing: typeof heading === "number" && Number.isFinite(heading) ? heading : map.getBearing(),
+        duration: firstFix ? 700 : 450,
+        essential: true,
+      });
+      firstFix = false;
+    }, (error) => {
+      if (!cancelled) setMapError(error.code === error.PERMISSION_DENIED
+        ? "Permite el acceso a tu ubicación para activar la navegación en vivo."
+        : "No se pudo actualizar tu ubicación. Comprueba que el GPS esté activo.");
+    }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
+    return () => {
+      cancelled = true;
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      marker?.remove();
+      if (userMarkerRef.current === marker) userMarkerRef.current = null;
+    };
+  }, [autoTrack, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
