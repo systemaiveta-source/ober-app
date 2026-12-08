@@ -3,6 +3,7 @@ import { fetchIsSuperAdmin, resolveView, type AdminStatus } from "../lib/roles";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
+import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
 import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, type AdminFareRate, type PublicFareCard, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode, loadPublicFareCards } from "../lib/ride";
 
@@ -577,6 +578,7 @@ function OberHome() {
           </div>}
 
           {activeView === "driver" && <div className="action-panel partner-panel" id="partner">
+            <DriverOperations mode="driver" session={session} />
             <span className="panel-eyebrow">YOUR ROAD. YOUR RULES.</span><h2>Make every mile count.</h2>
             <p>Join a platform built to help independent drivers work flexibly, see their earnings clearly and grow across more than one service.</p>
             <div className="benefit-rows"><span><Icon name="check" size={16}/> Choose the services you offer</span><span><Icon name="check" size={16}/> Track trips and earnings transparently</span><span><Icon name="check" size={16}/> One profile, multiple vehicle types</span></div>
@@ -659,6 +661,7 @@ function OberHome() {
           </div>}
 
           {activeView === "admin" && <div className="action-panel partner-panel">
+            <DriverOperations mode="admin" session={session} />
             <nav aria-label="Probar aplicaciones / Vistas" style={{ marginBottom: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.35)" }}>
               <h3 style={{ margin: "0 0 4px" }}>Probar aplicaciones / Vistas</h3>
               <p style={{ margin: "0 0 12px", color: "#b9c4d0", fontSize: 12 }}>Abre las apps reales con tu cuenta y el backend en vivo. Siempre podrás volver a Admin con un clic.</p>
