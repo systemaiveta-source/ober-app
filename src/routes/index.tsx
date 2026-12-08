@@ -461,8 +461,8 @@ function OberHome() {
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(105px,1fr))", gap: 10, marginTop: 10 }}>
                 <div><small style={{ color: "#b9c4d0" }}>Mínimo</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat(locale, { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.minimum_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
-                <div><small style={{ color: "#b9c4d0" }}>Base</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.base_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
-                <div><small style={{ color: "#b9c4d0" }}>Por km</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.per_kilometer_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
+                <div><small style={{ color: "#b9c4d0" }}>Base</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat(locale, { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.base_fare_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
+                <div><small style={{ color: "#b9c4d0" }}>Por km</small><div style={{ fontWeight: 700 }}>{new Intl.NumberFormat(locale, { style: "currency", currency: activeFareCard.currency_code, maximumFractionDigits: activeFareCard.currency_exponent }).format(activeFareCard.per_kilometer_minor / (10 ** activeFareCard.currency_exponent))}</div></div>
               </div>
               <small style={{ display: "block", marginTop: 8, color: "#b9c4d0" }}>El precio final se calcula según la distancia y el tiempo reales de la ruta.</small>
             </article>}
@@ -491,7 +491,7 @@ function OberHome() {
             </div>
             {fareQuote && <article style={{ margin: "14px 0", padding: 18, borderRadius: 14, background: "rgba(139,211,255,.08)", border: "1px solid rgba(139,211,255,.35)" }}>
               <span className="panel-eyebrow">PRECIO RECOMENDADO OBER</span>
-              <div style={{ fontSize: 30, fontWeight: 750, letterSpacing: "-.04em", margin: "6px 0" }}>{new Intl.NumberFormat("es-NI", { style: "currency", currency: fareQuote.currency_code, maximumFractionDigits: fareQuote.currency_exponent }).format(fareQuote.amount_minor / (10 ** fareQuote.currency_exponent))}</div>
+              <div style={{ fontSize: 30, fontWeight: 750, letterSpacing: "-.04em", margin: "6px 0" }}>{new Intl.NumberFormat(locale, { style: "currency", currency: fareQuote.currency_code, maximumFractionDigits: fareQuote.currency_exponent }).format(fareQuote.amount_minor / (10 ** fareQuote.currency_exponent))}</div>
               <p style={{ margin: 0, color: "#b9c4d0", fontSize: 12 }}>{(fareQuote.distance_meters / 1000).toFixed(1)} km estimados · {Math.max(1, Math.round(fareQuote.duration_seconds / 60))} min · válido por 3 minutos</p>
               <small style={{ display: "block", marginTop: 8, color: "#b9c4d0" }}>Tarifa calculada con los precios vigentes configurados por OBER. Puede cambiar si la ruta cambia.</small>
             </article>}
@@ -502,7 +502,7 @@ function OberHome() {
                 if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
                   const quote = await requestFareQuote({ session, countryCode, cityId: cityId || null, serviceCode, currencyCode, pickup: pickupCoordinates!, destination: destinationCoordinates! });
                   setFareQuote(quote);
-                  setNotice(`Precio recomendado: ${new Intl.NumberFormat("es-NI", { style: "currency", currency: quote.currency_code }).format(quote.amount_minor / (10 ** quote.currency_exponent))}. Revisa el monto y confirma tu viaje.`);
+                  setNotice(`Precio recomendado: ${new Intl.NumberFormat(locale, { style: "currency", currency: quote.currency_code }).format(quote.amount_minor / (10 ** quote.currency_exponent))}. Revisa el monto y confirma tu viaje.`);
                 } else {
                   const result = await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates!, destination: destinationCoordinates! });
                   setNotice(`Ride requested successfully. Reference: ${result.ride_id}`);
