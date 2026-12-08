@@ -10,7 +10,6 @@ export function OberMap({ pickup, destination, className = "" }: { pickup?: Poin
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    if (!apiKey) { setError("Google Maps se activa al configurar VITE_GOOGLE_MAPS_API_KEY."); return; }
     loadGoogleMaps().then(() => {
       if (!active || !element.current) return;
       const center = pickup || destination || { lat: 12.1364, lng: -86.2514 };
