@@ -156,7 +156,7 @@ export async function loadMarketCatalog(): Promise<MarketCatalog> {
 export async function loadCustomerActiveRide(session: OberSession): Promise<DriverRide | null> {
   const { url, key } = supabaseConfig();
   const query = new URLSearchParams({
-    select: "id,status,service_code,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at",
+    select: "id,status,service_code,driver_user_id,vehicle_id,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at",
     customer_user_id: "eq." + session.user.id,
     status: "in.(requested,searching,accepted,driver_arriving,in_progress)",
     order: "requested_at.desc",
@@ -167,7 +167,15 @@ export async function loadCustomerActiveRide(session: OberSession): Promise<Driv
   });
   if (!response.ok) throw new Error("No se pudo consultar el estado de tu viaje.");
   const rides = await response.json() as DriverRide[];
-  return rides[0] ?? null;
+  const ride = rides[0];
+  if (!ride) return null;
+  if (ride.driver_user_id) {
+    try {
+      const details = await invoke<{ driver?: DriverRide["driver_details"]; eta_minutes?: number | null }>("customer-ride-details", session, { ride_id: ride.id });
+      return { ...ride, driver_details: details.driver ?? null, eta_minutes: details.eta_minutes ?? null };
+    } catch { return ride; }
+  }
+  return ride;
 }
 
 export type DriverRide = {
@@ -186,6 +194,10 @@ export type DriverRide = {
   passenger_count: number | null;
   requested_at: string;
   city_id?: string | null;
+  driver_user_id?: string | null;
+  vehicle_id?: string | null;
+  eta_minutes?: number | null;
+  driver_details?: { display_name: string; rating: number | null; completed_trips: number; profile_photo_url: string | null; cover_photo_url: string | null; vehicle_photo_url: string | null; vehicle: { vehicle_type: string; make: string; model: string; model_year: number; color: string; registration_number: string } | null } | null;
 };
 
 export type DriverVehicle = {
