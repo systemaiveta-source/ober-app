@@ -56,7 +56,7 @@ async function searchLocations(query: string, bias: Props["locationBias"], count
   cityUrl.searchParams.set("name", query); cityUrl.searchParams.set("count", "15"); cityUrl.searchParams.set("language", "es"); cityUrl.searchParams.set("format", "json");
   const requests = await Promise.allSettled([
     fetch(photonUrl, { signal, headers: { Accept: "application/json" } }).then(async (r) => { if (!r.ok) throw new Error("Photon " + r.status); const d = await r.json(); return Array.isArray(d.features) ? d.features as PhotonFeature[] : []; }),
-    fetch(cityUrl, { signal, headers: { Accept: "application/json" } }).then(async (r) => { if (!r.ok) throw new Error("Geocoding " + r.status); const d = await r.json(); return (Array.isArray(d.results) ? d.results : []).map((item: Record<string, any>) => ({ geometry: { coordinates: [Number(item.longitude), Number(item.latitude)] as [number, number] }, properties: { name: item.name, city: item.name, state: item.admin1, country: item.country } } as PhotonFeature)); })
+    fetch(cityUrl, { signal, headers: { Accept: "application/json" } }).then(async (r) => { if (!r.ok) throw new Error("Geocoding " + r.status); const d = await r.json(); return (Array.isArray(d.results) ? d.results : []).map((item: Record<string, any>) => ({ geometry: { coordinates: [Number(item["longitude"]), Number(item["latitude"])] as [number, number] }, properties: { name: item["name"], city: item["name"], state: item["admin1"], country: item["country"] } } as PhotonFeature)); })
   ]);
   const combined = requests.flatMap((result) => result.status === "fulfilled" ? result.value : []);
   return uniqueFeatures(combined).slice(0, 20);

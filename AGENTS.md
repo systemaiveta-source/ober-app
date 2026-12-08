@@ -5,3 +5,5 @@
 - Keep the root document in src/routes/__root.tsx, the home page in src/routes/index.tsx, and generate routeTree.gen.ts through TanStack tooling; this preserves file-based routing.
 - Do not enable Lovable Cloud or Lovable authentication; the owner requires independent external Supabase.
 - Keep environment credentials out of new commits; runtime configuration is not part of source recovery.
+
+- Admin access is granted only by a fresh query of public.user_roles (role super_admin) for the signed-in user ID, via src/lib/roles.ts; never by email, metadata or local storage. Edge Functions stay the authority for privileged writes.

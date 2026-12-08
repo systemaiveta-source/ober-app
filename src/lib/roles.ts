@@ -1,0 +1,22 @@
+import { supabaseConfig, type OberSession } from "./auth";
+
+export type AdminStatus = "none" | "loading" | "admin" | "error";
+export type AppView = "rider" | "driver" | "admin";
+
+/** Fresh query to public.user_roles for the signed-in user ID (RLS limits it to the caller's own rows). */
+export async function fetchIsSuperAdmin(session: OberSession, fetcher: typeof fetch = fetch): Promise<boolean> {
+  const { url, key } = supabaseConfig();
+  const query = new URLSearchParams({ select: "role", user_id: "eq." + session.user.id, role: "eq.super_admin", limit: "1" });
+  const response = await fetcher(`${url}/rest/v1/user_roles?${query.toString()}`, {
+    headers: { apikey: key, Authorization: `Bearer ${session.access_token}` },
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("No se pudo verificar los permisos de la cuenta.");
+  const rows = (await response.json()) as { role?: string }[];
+  return Array.isArray(rows) && rows.some((row) => row.role === "super_admin");
+}
+
+/** The admin view is only reachable when the database role was confirmed. */
+export function resolveView(requested: AppView, status: AdminStatus): AppView {
+  return requested === "admin" && status !== "admin" ? "rider" : requested;
+}

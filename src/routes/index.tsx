@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { fetchIsSuperAdmin, resolveView, type AdminStatus } from "../lib/roles";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
@@ -58,6 +59,9 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 
 function OberHome() {
   const [view, setView] = useState<View>("rider");
+  const [adminStatus, setAdminStatus] = useState<AdminStatus>("none");
+  const [adminPreview, setAdminPreview] = useState(false);
+  const activeView = resolveView(view, adminStatus);
   const [service, setService] = useState<Service>("taxi");
   const [pickup, setPickup] = useState("");
   const [destination, setDestination] = useState("");
@@ -192,6 +196,22 @@ function OberHome() {
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   }
 
+  const sessionUserId = session?.user.id ?? "";
+  useEffect(() => {
+    if (!session) { setAdminStatus("none"); setAdminPreview(false); setView((current) => current === "admin" ? "rider" : current); return; }
+    let active = true;
+    setAdminStatus("loading");
+    fetchIsSuperAdmin(session).then((isAdmin) => {
+      if (!active) return;
+      setAdminStatus(isAdmin ? "admin" : "none");
+      if (isAdmin) { setView("admin"); setAdminPreview(false); }
+      else setView((current) => current === "admin" ? "rider" : current);
+    }).catch(() => {
+      if (active) { setAdminStatus("error"); setView((current) => current === "admin" ? "rider" : current); }
+    });
+    return () => { active = false; };
+  }, [sessionUserId]);
+
   useEffect(() => {
     let active = true;
     getCurrentSession().then((value) => {
@@ -252,7 +272,7 @@ function OberHome() {
   }
 
   useEffect(() => {
-    if (view !== "admin" || !session) {
+    if (activeView !== "admin" || !session) {
       setAdminRates([]);
       setAdminRatesError("");
       return;
@@ -279,7 +299,7 @@ function OberHome() {
       if (active) setAdminRatesError(error instanceof Error ? error.message : "No se pudo cargar la configuración de mercados.");
     }).finally(() => { if (active) setAdminRatesLoading(false); });
     return () => { active = false; };
-  }, [view, session]);
+  }, [activeView, session]);
 
   async function saveFareChanges(rate: AdminFareRate) {
     if (!session) return;
@@ -311,7 +331,7 @@ function OberHome() {
   }, [countryCode]);
 
   useEffect(() => {
-    if (view !== "driver" || !session) {
+    if (activeView !== "driver" || !session) {
       setDriverDashboard(null);
       return;
     }
@@ -334,10 +354,10 @@ function OberHome() {
     refresh().finally(() => { if (active) setDriverDashboardBusy(false); });
     const timer = window.setInterval(refresh, 10000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [view, session, selectedVehicleId]);
+  }, [activeView, session, selectedVehicleId]);
 
   useEffect(() => {
-    if (view !== "rider" || !session) {
+    if (activeView !== "rider" || !session) {
       setCustomerRide(null);
       return;
     }
@@ -353,7 +373,7 @@ function OberHome() {
     refresh();
     const timer = window.setInterval(refresh, 10000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [view, session]);
+  }, [activeView, session]);
 
   async function runDriverAction(rideId: string, action: "accept" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) { setAuthMode("signin"); setAuthOpen(true); return; }
@@ -409,6 +429,9 @@ function OberHome() {
     try {
       await signOut();
       setSession(null);
+      setAdminStatus("none");
+      setAdminPreview(false);
+      setView("rider");
       setNotice("Sesión cerrada.");
     } catch {
       setNotice("No se pudo cerrar la sesión en el servidor. Vuelve a intentarlo.");
@@ -449,12 +472,16 @@ function OberHome() {
           <h1>Your world.<br/><em>In motion.</em></h1>
           <p className="hero-lede">Get there, send it, or bring it closer. One thoughtful experience for every journey and every delivery.</p>
           <div className="view-tabs" role="tablist" aria-label="OBER experiences">
-            <button className={view === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setNotice(""); }}><Icon name="user" size={16}/> Ride & send</button>
-            <button className={view === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}/> Drive</button>
-            <button className={view === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setNotice(""); }}><Icon name="shield" size={16}/> Operations</button>
+            <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setNotice(""); }}><Icon name="user" size={16}/> Ride & send</button>
+            <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}/> Drive</button>
+            {adminStatus === "admin" && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}/> Admin</button>}
           </div>
+          {adminStatus === "admin" && adminPreview && activeView !== "admin" && <div role="status" aria-label="Modo de prueba de administrador" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "0 0 14px", padding: "10px 14px", borderRadius: 12, background: "rgba(139,211,255,.12)", border: "1px solid rgba(139,211,255,.45)", color: "#dff3ff", fontSize: 13 }}>
+            <span><strong>Modo prueba (Admin):</strong> {activeView === "driver" ? "App de chofer" : `App de pasajero · ${serviceItems.find((item) => item.id === service)?.name ?? ""}`} — datos y reglas reales</span>
+            <button type="button" className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={15}/> Volver a Admin</button>
+          </div>}
 
-          {view === "rider" && <div className="action-panel" id="services">
+          {activeView === "rider" && <div className="action-panel" id="services">
             <div className="panel-top"><div><span className="panel-eyebrow">START WITH OBER</span><h2>Where to today?</h2></div><span className="availability"><i/> Ready for your city</span></div>
             <div className="service-options">
               {serviceItems.map((item) => <button key={item.id} onClick={() => { setService(item.id); setFareQuote(null); }} className={service === item.id ? "service-card chosen" : "service-card"}>
@@ -549,7 +576,7 @@ function OberHome() {
             {notice && <p className="inline-notice" role="status">{notice}</p>}
           </div>}
 
-          {view === "driver" && <div className="action-panel partner-panel" id="partner">
+          {activeView === "driver" && <div className="action-panel partner-panel" id="partner">
             <span className="panel-eyebrow">YOUR ROAD. YOUR RULES.</span><h2>Make every mile count.</h2>
             <p>Join a platform built to help independent drivers work flexibly, see their earnings clearly and grow across more than one service.</p>
             <div className="benefit-rows"><span><Icon name="check" size={16}/> Choose the services you offer</span><span><Icon name="check" size={16}/> Track trips and earnings transparently</span><span><Icon name="check" size={16}/> One profile, multiple vehicle types</span></div>
@@ -631,7 +658,15 @@ function OberHome() {
             {notice && <p className="inline-notice" role="status">{notice}</p>}
           </div>}
 
-          {view === "admin" && <div className="action-panel partner-panel">
+          {activeView === "admin" && <div className="action-panel partner-panel">
+            <nav aria-label="Probar aplicaciones / Vistas" style={{ marginBottom: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.35)" }}>
+              <h3 style={{ margin: "0 0 4px" }}>Probar aplicaciones / Vistas</h3>
+              <p style={{ margin: "0 0 12px", color: "#b9c4d0", fontSize: 12 }}>Abre las apps reales con tu cuenta y el backend en vivo. Siempre podrás volver a Admin con un clic.</p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
+                {serviceItems.map((item) => <button key={item.id} type="button" className="view-tab" onClick={() => { setService(item.id); setFareQuote(null); setView("rider"); setAdminPreview(true); setNotice(""); }}><Icon name={item.icon} size={15}/> Pasajero · {item.name}</button>)}
+                <button type="button" className="view-tab" onClick={() => { setView("driver"); setAdminPreview(true); setNotice(""); }}><Icon name="bike" size={15}/> App de chofer</button>
+              </div>
+            </nav>
             <span className="panel-eyebrow">OBER CONTROL CENTER</span>
             <h2>Tarifas y precios</h2>
             <p>Administra los precios recomendados que ven los pasajeros. Los cambios se aplican desde el servidor sin actualizar la aplicación.</p>
