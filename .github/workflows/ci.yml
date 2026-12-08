@@ -1,43 +1,16 @@
-name: OBER build
-
+name: OBER CI
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: ober-build-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
-    name: Install dependencies and build OBER
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          fetch-depth: 1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          check-latest: true
-
-      - name: Show runtime versions
-        run: |
-          node --version
-          npm --version
-
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund --prefer-online
-
-      - name: Build application
-        run: npm run build
+          bun-version: latest
+      - run: bun install
+      - run: bun run build
