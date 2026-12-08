@@ -10,14 +10,8 @@ export type SelectedLocation = {
 type PhotonFeature = {
   geometry?: { coordinates?: [number, number] };
   properties?: {
-    name?: string;
-    street?: string;
-    housenumber?: string;
-    district?: string;
-    city?: string;
-    county?: string;
-    state?: string;
-    country?: string;
+    name?: string; street?: string; housenumber?: string; district?: string;
+    city?: string; county?: string; state?: string; country?: string;
   };
 };
 
@@ -28,6 +22,9 @@ type Props = {
   onChange: (value: string) => void;
   onSelect: (location: SelectedLocation) => void;
   marker: "start" | "end";
+  locationBias?: { latitude: number; longitude: number } | null;
+  onUseCurrentLocation?: () => void;
+  locating?: boolean;
 };
 
 function featureLabel(feature: PhotonFeature): string {
@@ -38,7 +35,10 @@ function featureLabel(feature: PhotonFeature): string {
     .join(", ");
 }
 
-export function AddressSearch({ label, placeholder, value, onChange, onSelect, marker }: Props) {
+export function AddressSearch({
+  label, placeholder, value, onChange, onSelect, marker,
+  locationBias, onUseCurrentLocation, locating = false,
+}: Props) {
   const [results, setResults] = useState<PhotonFeature[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
@@ -47,7 +47,7 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
 
   useEffect(() => {
     const query = value.trim();
-    if (query.length < 3) {
+    if (query.length < 2) {
       setResults([]);
       setLoading(false);
       setError("");
@@ -62,13 +62,17 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
       try {
         const url = new URL("https://photon.komoot.io/api/");
         url.searchParams.set("q", query);
-        url.searchParams.set("limit", "6");
+        url.searchParams.set("limit", "8");
         url.searchParams.set("lang", "es");
+        if (locationBias) {
+          url.searchParams.set("lat", String(locationBias.latitude));
+          url.searchParams.set("lon", String(locationBias.longitude));
+        }
         const response = await fetch(url, {
           signal: controller.signal,
           headers: { Accept: "application/json" },
         });
-        if (!response.ok) throw new Error("Address search is temporarily unavailable.");
+        if (!response.ok) throw new Error("La búsqueda de direcciones no está disponible temporalmente.");
         const data = await response.json();
         if (currentRequest === requestId.current) {
           setResults(Array.isArray(data.features) ? data.features : []);
@@ -77,18 +81,18 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
       } catch (cause) {
         if (!controller.signal.aborted && currentRequest === requestId.current) {
           setResults([]);
-          setError(cause instanceof Error ? cause.message : "Could not search this address.");
+          setError(cause instanceof Error ? cause.message : "No se pudo buscar esta dirección.");
         }
       } finally {
         if (currentRequest === requestId.current) setLoading(false);
       }
-    }, 1000);
+    }, 350);
 
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [value]);
+  }, [value, locationBias?.latitude, locationBias?.longitude]);
 
   return (
     <div className="address-search">
@@ -105,10 +109,21 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+          onBlur={() => window.setTimeout(() => setOpen(false), 180)}
         />
-        {loading && <span className="address-search-loading" aria-label="Searching" />}
+        {loading && <span className="address-search-loading" aria-label="Buscando" />}
       </label>
+      {marker === "start" && onUseCurrentLocation && (
+        <button
+          type="button"
+          className="address-use-location"
+          onClick={onUseCurrentLocation}
+          disabled={locating}
+        >
+          <span aria-hidden="true">◎</span>
+          {locating ? "Obteniendo ubicación…" : "Usar mi ubicación actual"}
+        </button>
+      )}
       {open && results.length > 0 && (
         <ul className="address-search-results" role="listbox">
           {results.map((feature, index) => {
@@ -135,6 +150,9 @@ export function AddressSearch({ label, placeholder, value, onChange, onSelect, m
             );
           })}
         </ul>
+      )}
+      {open && value.trim().length >= 2 && !loading && results.length === 0 && !error && (
+        <span className="address-search-error">No encontramos direcciones. Prueba con otra referencia o barrio.</span>
       )}
       {error && <span className="address-search-error">{error}</span>}
     </div>
