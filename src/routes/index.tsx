@@ -845,9 +845,9 @@ function OberHome() {
                   </select>
                 </label>}
                 {driverDashboard.active_ride ? <article style={{ padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)", margin: "12px 0" }}>
-                  <strong>Active trip · {driverDashboard.active_ride.status.replace("_", " ")}</strong>
-                  <p style={{ margin: "10px 0 4px", fontSize: 13 }}>Pickup: {driverDashboard.active_ride.pickup_label}</p>
-                  <p style={{ margin: "4px 0 12px", fontSize: 13 }}>Destination: {driverDashboard.active_ride.destination_label}</p>
+                  <strong>Viaje activo · {driverDashboard.active_ride.status.replaceAll("_", " ")}</strong>
+                  <p style={{ margin: "10px 0 4px", fontSize: 13 }}>Recogida: {driverDashboard.active_ride.pickup_label}</p>
+                  <p style={{ margin: "4px 0 12px", fontSize: 13 }}>Destino: {driverDashboard.active_ride.destination_label}</p>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                     {["accepted", "driver_arriving", "in_progress"].includes(driverDashboard.active_ride.status) && <button className="main-cta" onClick={() => {
                       try {
@@ -855,11 +855,11 @@ function OberHome() {
                       } catch (error) {
                         setNotice(error instanceof Error ? error.message : "No se pudo abrir Google Maps.");
                       }
-                    }}>↗ {driverDashboard.active_ride.status === "in_progress" ? "Navigate to destination" : "Navigate to pickup"}</button>}
-                    {driverDashboard.active_ride.status === "accepted" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "arrive")}>I arrived</button>}
-                    {driverDashboard.active_ride.status === "driver_arriving" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "start")}>Start trip</button>}
-                    {driverDashboard.active_ride.status === "in_progress" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "complete")}>Complete trip</button>}
-                    {["accepted", "driver_arriving"].includes(driverDashboard.active_ride.status) && <button className="sign-in" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "cancel")}>Cancel</button>}
+                    }}>↗ {driverDashboard.active_ride.status === "in_progress" ? "Navegar al destino" : "Navegar al punto de recogida"}</button>}
+                    {driverDashboard.active_ride.status === "accepted" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "arrive")}>Llegué al punto</button>}
+                    {driverDashboard.active_ride.status === "driver_arriving" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "start")}>Iniciar viaje</button>}
+                    {driverDashboard.active_ride.status === "in_progress" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "complete")}>Completar viaje</button>}
+                    {["accepted", "driver_arriving"].includes(driverDashboard.active_ride.status) && <button className="sign-in" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "cancel")}>Cancelar</button>}
                   </div>
                 </article> : <div>
                   <strong>Available trips ({driverDashboard.available_rides.length})</strong>
