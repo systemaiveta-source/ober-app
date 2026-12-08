@@ -303,3 +303,134 @@
   }
   .ober-header-actions { gap: 8px; }
 }
+
+
+/* Final OBER wordmark + clean responsive navigation */
+.ober-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(14px, 2.4vw, 34px);
+  min-height: 86px;
+  padding: 0 clamp(18px, 4vw, 52px);
+}
+.ober-header .ober-brand {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  text-decoration: none;
+}
+.ober-header .ober-brand img {
+  display: none !important;
+}
+.ober-header .ober-brand::after {
+  content: "OBER";
+  display: block;
+  color: var(--ink, #17251c);
+  background: transparent !important;
+  font-family: inherit;
+  font-size: clamp(36px, 3.5vw, 48px);
+  font-weight: 900;
+  line-height: .95;
+  letter-spacing: .045em;
+  white-space: nowrap;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+.dark-mode .ober-header .ober-brand::after {
+  color: #f1f7f1;
+  background: transparent !important;
+}
+.ober-header .ober-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  gap: clamp(18px, 2.5vw, 34px);
+  min-width: 0;
+  margin: 0 auto;
+}
+.ober-header .ober-nav a {
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.ober-header .ober-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  gap: 12px;
+}
+.ober-header .mobile-menu {
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+}
+@media (max-width: 850px) {
+  .ober-header {
+    min-height: 76px;
+    gap: 14px;
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .ober-header .ober-brand::after {
+    font-size: 38px;
+  }
+  .ober-header .ober-nav {
+    gap: 15px;
+  }
+}
+@media (max-width: 640px) {
+  .ober-header {
+    height: 74px;
+    min-height: 74px;
+    padding: 0 18px;
+    gap: 12px;
+  }
+  .ober-header .ober-brand::after {
+    font-size: 35px;
+    letter-spacing: .035em;
+  }
+  .ober-header .ober-nav {
+    top: 74px;
+    left: 12px;
+    right: 12px;
+    z-index: 1000;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+    padding: 10px 16px;
+    background: var(--surface, #fff) !important;
+    color: var(--ink, #17251c);
+    border: 1px solid var(--line, #e4e9e3) !important;
+    border-radius: 16px;
+    box-shadow: 0 16px 36px rgb(0 0 0 / 14%) !important;
+  }
+  .ober-header .ober-nav a {
+    display: block;
+    width: 100%;
+    padding: 13px 4px;
+    border-bottom: 1px solid var(--line, #e4e9e3);
+  }
+  .ober-header .ober-nav a:last-child {
+    border-bottom: 0;
+  }
+  .dark-mode .ober-header .ober-nav {
+    background: #19271f !important;
+    color: #edf4ee;
+    border-color: #2b3a30 !important;
+  }
+}
