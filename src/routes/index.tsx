@@ -392,7 +392,7 @@ function OberHome() {
   const availableCities = marketCatalog.cities.filter((city) => city.country_code === countryCode);
   const selectedCurrency = marketCatalog.currencies.find((currency) => currency.code === currencyCode);
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
-  const activeFareCard = publicFareCards.find((rate) => rate.service_code === serviceCode && cityId !== "" && rate.city_id === cityId) ?? publicFareCards.find((rate) => rate.service_code === serviceCode && rate.city_id === null);
+  const activeFareCard = publicFareCards.find((rate) => rate.country_code === countryCode && rate.service_code === serviceCode && cityId !== "" && rate.city_id === cityId) ?? publicFareCards.find((rate) => rate.country_code === countryCode && rate.service_code === serviceCode && rate.city_id === null);
 
   return (
     <main className="ober-app">
