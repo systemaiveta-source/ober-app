@@ -333,6 +333,15 @@ function OberHome() {
       setQuoteLoading(false);
       return;
     }
+    const samePoint =
+      Math.abs(pickupCoordinates.latitude - destinationCoordinates.latitude) < 0.00001 &&
+      Math.abs(pickupCoordinates.longitude - destinationCoordinates.longitude) < 0.00001;
+    if (samePoint) {
+      setQuoteLoading(false);
+      setFareQuote(null);
+      setNotice("La recogida y el destino no pueden ser el mismo lugar. Selecciona dos ubicaciones diferentes.");
+      return;
+    }
     let active = true;
     const timer = window.setTimeout(async () => {
       setQuoteLoading(true);
