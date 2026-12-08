@@ -72,14 +72,15 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
   async function refresh() {
     if (!session) return;
     if (mode === "driver") {
-      const [w, m, d, p, t] = await Promise.all([
+      const [w, m, d, p, t, v] = await Promise.all([
         api(session, `/rest/v1/driver_wallets?select=*&driver_user_id=eq.${session.user.id}`),
         api(session, `/rest/v1/platform_payment_methods?select=*&is_active=eq.true&order=sort_order.asc`),
         api(session, `/rest/v1/driver_documents?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
         api(session, `/rest/v1/driver_payment_methods?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
         api(session, `/rest/v1/wallet_topup_requests?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
+        api(session, `/rest/v1/driver_vehicles?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
       ]);
-      setWallet(w?.[0] ?? null); setMethods(m ?? []); setOwnDocs(d ?? []); setOwnPayouts(p ?? []); setTopups(t ?? []);
+      setWallet(w?.[0] ?? null); setMethods(m ?? []); setOwnDocs(d ?? []); setOwnPayouts(p ?? []); setTopups(t ?? []); setVehicles(v ?? []);
     } else {
       const [d, docs, t, c, m, v] = await Promise.all([
         api(session, "/rest/v1/driver_profiles?select=*&order=created_at.desc"),
@@ -87,8 +88,9 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
         api(session, "/rest/v1/wallet_topup_requests?select=*&order=created_at.desc"),
         api(session, "/rest/v1/platform_commissions?select=*&order=country_code.asc"),
         api(session, "/rest/v1/platform_payment_methods?select=*&order=sort_order.asc"),
+        api(session, "/rest/v1/driver_vehicles?select=*&order=created_at.desc"),
       ]);
-      setDrivers(d ?? []); setDocuments(docs ?? []); setTopups(t ?? []); setCommissions(c ?? []); setAdminMethods(m ?? []);
+      setDrivers(d ?? []); setDocuments(docs ?? []); setTopups(t ?? []); setCommissions(c ?? []); setAdminMethods(m ?? []); setVehicles(v ?? []);
     }
   }
   useEffect(() => { void refresh().catch(e => setNotice(e.message)); }, [session?.user.id, mode]);
