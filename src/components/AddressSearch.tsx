@@ -23,23 +23,6 @@ function featureLabel(feature: PhotonFeature): string {
     .filter((part, index, all) => Boolean(part) && all.indexOf(part) === index).join(", ");
 }
 
-function normalizeNominatim(items: Array<Record<string, any>>): PhotonFeature[] {
-  return items.flatMap((item) => {
-    const a = item.address ?? {};
-    const latitude = Number(item.lat), longitude = Number(item.lon);
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
-    return [{
-      geometry: { coordinates: [longitude, latitude] as [number, number] },
-      properties: {
-        name: item.name || a.city || a.town || a.village || a.municipality || a.road || item.display_name?.split(",")[0],
-        street: a.road, housenumber: a.house_number, district: a.suburb || a.neighbourhood,
-        city: a.city || a.town || a.village || a.municipality, county: a.county, state: a.state,
-        country: a.country, countrycode: String(a.country_code || "").toUpperCase(),
-      },
-    }];
-  });
-}
-
 function uniqueFeatures(features: PhotonFeature[]): PhotonFeature[] {
   const seen = new Set<string>();
   return features.filter((feature) => {
@@ -93,30 +76,6 @@ async function searchLocations(
   } catch (error) {
     if (signal.aborted) throw error;
     // Continue with the independent geocoder when Photon is unavailable.
-  }
-
-  // Nominatim covers full street addresses, house numbers, neighborhoods and POIs.
-  const addressUrl = new URL("https://nominatim.openstreetmap.org/search");
-  addressUrl.searchParams.set("q", query);
-  addressUrl.searchParams.set("format", "jsonv2");
-  addressUrl.searchParams.set("addressdetails", "1");
-  addressUrl.searchParams.set("namedetails", "1");
-  addressUrl.searchParams.set("limit", "15");
-  addressUrl.searchParams.set("accept-language", "es");
-  if (bias) {
-    const delta = 0.35;
-    addressUrl.searchParams.set("viewbox", [bias.longitude - delta, bias.latitude + delta, bias.longitude + delta, bias.latitude - delta].join(","));
-    addressUrl.searchParams.set("bounded", "0");
-  }
-  try {
-    const response = await fetch(addressUrl, { signal, headers: { Accept: "application/json" } });
-    if (response.ok) {
-      const data = await response.json();
-      const features = prioritizeCountry(normalizeNominatim(Array.isArray(data) ? data : []), countryCode, countryName);
-      if (features.length) return features.slice(0, 20);
-    }
-  } catch (error) {
-    if (signal.aborted) throw error;
   }
 
   // Last fallback for settlements and municipalities.
