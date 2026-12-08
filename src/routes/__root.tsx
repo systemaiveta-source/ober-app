@@ -6,11 +6,12 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
+      { name: "theme-color", content: "#10120f" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Ober" },
       { name: "description", content: "Ober: proyecto listo para un nuevo comienzo." },
     ],
-    links: [{ rel: "stylesheet", href: appCss }, { rel: "icon", href: "/favicon.png", type: "image/png" }],
+    links: [{ rel: "stylesheet", href: appCss }],
   }),
   shellComponent: RootShell,
   component: Outlet,
