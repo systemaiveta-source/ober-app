@@ -49,6 +49,24 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    if (action === "accept") {
+      const [{ data: ride, error: rideError }, { data: driver, error: driverError }] = await Promise.all([
+        admin.from("ride_requests").select("country_code,service_code,status").eq("id", rideId).maybeSingle(),
+        admin.from("driver_profiles").select("country_code").eq("user_id", user.id).maybeSingle(),
+      ]);
+      if (rideError || driverError) return json({ error: "Unable to validate the requested service." }, 500);
+      if (!ride || !driver) return json({ error: "Ride or driver profile not found." }, 404);
+      if (ride.country_code !== driver.country_code) return json({ error: "This ride is outside your registered country." }, 403);
+      const { data: market, error: marketError } = await admin.from("market_settings")
+        .select("is_enabled,enabled_service_codes")
+        .eq("country_code", driver.country_code)
+        .maybeSingle();
+      if (marketError) return json({ error: "Unable to validate country service settings." }, 500);
+      const enabledServices = Array.isArray(market?.enabled_service_codes) ? market.enabled_service_codes : ["taxi"];
+      if (!market?.is_enabled || !enabledServices.includes(ride.service_code)) {
+        return json({ error: "This service is currently disabled in your country." }, 409);
+      }
+    }
     const { data, error } = await admin.rpc("transition_ober_ride", {
       p_actor_user_id: user.id,
       p_ride_id: rideId,

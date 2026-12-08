@@ -3,12 +3,14 @@ import type { OberSession } from "../lib/auth";
 import { supabaseConfig } from "../lib/auth";
 import { DriverOperations } from "./DriverOperations";
 import { AdminControlCenter } from "./AdminControlCenter";
+import { CountryManagement } from "./CountryManagement";
 import "./OberAdminDashboard.css";
 
 type Row = Record<string, any>;
-type Section = "overview" | "drivers" | "fleet" | "trips" | "users" | "finance";
+type Section = "overview" | "markets" | "drivers" | "fleet" | "trips" | "users" | "finance";
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "Resumen", icon: "▦" },
+  { id: "markets", label: "Países y servicios", icon: "◎" },
   { id: "drivers", label: "Choferes y pagos", icon: "♙" },
   { id: "fleet", label: "Flota y vehículos", icon: "▱" },
   { id: "trips", label: "Viajes y rutas", icon: "⌁" },
@@ -162,6 +164,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
           <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">FLOTA</span><h3>Disponibilidad actual</h3></div><button onClick={() => setSection("fleet")}>Abrir flota ↗</button></div><div className="ober-admin-status-grid"><div><b>{onlineDrivers}</b><small>Choferes en línea</small></div><div><b>{availableVehicles}</b><small>Unidades habilitadas</small></div><div><b>{locations.filter(l=>Date.now()-new Date(l["recorded_at"]).getTime()<120000 && onlineDriverRows.some(d=>d["user_id"]===l["driver_user_id"])).length}</b><small>GPS recientes</small></div></div></article>
         </div>
       </>}
+      {section === "markets" && <CountryManagement session={session}></CountryManagement>}
       {section === "drivers" && <AdminControlCenter key={section} session={session} initialSection="drivers" hideNavigation></AdminControlCenter>}
       {section === "fleet" && <AdminControlCenter key={section} session={session} initialSection="vehicles" hideNavigation></AdminControlCenter>}
       {section === "trips" && <>

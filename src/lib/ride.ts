@@ -86,6 +86,7 @@ export type MarketContext = {
   country_code: string | null;
   country?: MarketCountry | null;
   market_enabled?: boolean;
+  enabled_service_codes?: OberServiceCode[];
   currency_code?: string | null;
   locale: string;
   settlement_currency_code?: string | null;
