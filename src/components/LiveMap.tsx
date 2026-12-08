@@ -12,6 +12,7 @@ export type MapLocation = {
 type Props = {
   origin?: MapLocation | null;
   destination?: MapLocation | null;
+  driver?: MapLocation | null;
 };
 
 type RouteStep = { instruction: string; distance: number; road: string };
@@ -43,10 +44,11 @@ const OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const DEFAULT_CENTER: [number, number] = [-86.2514, 12.1364];
 const ROUTE_SOURCE = "ober-route";
 
-export function LiveMap({ origin = null, destination = null }: Props) {
+export function LiveMap({ origin = null, destination = null, driver = null }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
+  const driverMarkerRef = useRef<Marker | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState("");
   const [routeStatus, setRouteStatus] = useState("");
@@ -94,6 +96,8 @@ export function LiveMap({ origin = null, destination = null }: Props) {
       cancelled = true;
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = [];
+      driverMarkerRef.current?.remove();
+      driverMarkerRef.current = null;
       map?.remove();
       mapRef.current = null;
     };
@@ -197,6 +201,27 @@ export function LiveMap({ origin = null, destination = null }: Props) {
     void drawRoute();
     return () => { cancelled = true; };
   }, [origin, destination, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    if (!driver) {
+      driverMarkerRef.current?.remove();
+      driverMarkerRef.current = null;
+      return;
+    }
+    void import("maplibre-gl").then((maplibre) => {
+      if (!mapRef.current || mapRef.current !== map) return;
+      if (!driverMarkerRef.current) {
+        driverMarkerRef.current = new maplibre.Marker({ color: "#4da3ff" })
+          .setLngLat([driver.longitude, driver.latitude])
+          .setPopup(new maplibre.Popup().setText(driver.label))
+          .addTo(map);
+      } else {
+        driverMarkerRef.current.setLngLat([driver.longitude, driver.latitude]);
+      }
+    }).catch(() => undefined);
+  }, [driver?.latitude, driver?.longitude, driver?.label, mapReady]);
 
   return (
     <section className="live-map-shell" aria-label="Mapa interactivo de OBER">
