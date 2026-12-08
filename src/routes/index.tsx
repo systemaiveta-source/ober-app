@@ -8,7 +8,7 @@ import { getPreferredLocale } from "../lib/locale";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -849,6 +849,13 @@ function OberHome() {
                   <p style={{ margin: "10px 0 4px", fontSize: 13 }}>Pickup: {driverDashboard.active_ride.pickup_label}</p>
                   <p style={{ margin: "4px 0 12px", fontSize: 13 }}>Destination: {driverDashboard.active_ride.destination_label}</p>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {["accepted", "driver_arriving", "in_progress"].includes(driverDashboard.active_ride.status) && <button className="main-cta" onClick={() => {
+                      try {
+                        window.open(getGoogleMapsNavigationUrl(driverDashboard.active_ride!), "_blank", "noopener,noreferrer");
+                      } catch (error) {
+                        setNotice(error instanceof Error ? error.message : "No se pudo abrir Google Maps.");
+                      }
+                    }}>↗ {driverDashboard.active_ride.status === "in_progress" ? "Navigate to destination" : "Navigate to pickup"}</button>}
                     {driverDashboard.active_ride.status === "accepted" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "arrive")}>I arrived</button>}
                     {driverDashboard.active_ride.status === "driver_arriving" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "start")}>Start trip</button>}
                     {driverDashboard.active_ride.status === "in_progress" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "complete")}>Complete trip</button>}
