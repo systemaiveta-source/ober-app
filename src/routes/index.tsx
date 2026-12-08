@@ -562,7 +562,7 @@ function OberHome() {
           <p className="hero-lede">Get there, send it, or bring it closer. One thoughtful experience for every journey and every delivery.</p>
           <div className="view-tabs" role="tablist" aria-label="OBER experiences">
             <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setNotice(""); }}><Icon name="user" size={16}/> Ride & send</button>
-            <a className="view-tab" href="/chofer"><Icon name="bike" size={16}/> App de choferes</a>
+            <a className="view-tab" href="/chofer" style={{ textDecoration: "none" }}><Icon name="bike" size={16}/> App de choferes</a>
             {adminStatus === "admin" && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}/> Admin</button>}
           </div>
           {adminStatus === "admin" && adminPreview && activeView !== "admin" && <div role="status" aria-label="Modo de prueba de administrador" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "0 0 14px", padding: "10px 14px", borderRadius: 12, background: "rgba(139,211,255,.12)", border: "1px solid rgba(139,211,255,.45)", color: "#dff3ff", fontSize: 13 }}>
