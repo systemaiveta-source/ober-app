@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { LiveMap } from "../components/LiveMap";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -104,21 +105,7 @@ function OberHome() {
           </div>}
         </div>
 
-        <div className="city-art" aria-label="Stylized city map representing OBER services">
-          <div className="art-grid"/>
-          <svg className="street-map" viewBox="0 0 600 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <path d="M-30 125C90 90 120 235 250 205S420 120 650 175M-40 330C95 290 140 380 260 350S450 265 650 315M90-30C160 120 100 210 185 315S250 500 210 680M420-30C355 100 455 215 390 335S430 510 510 680M-30 525C100 480 205 560 325 510S480 445 650 495"/>
-            <path className="street-secondary" d="M-10 220 620 420M40 590 570 40M280-10 320 660M-10 430 620 100"/>
-          </svg>
-          <div className="city-route"><span className="route-origin"/><span className="route-destination"><Icon name="pin" size={17}/></span></div>
-          <div className="map-chip chip-taxi"><Icon name="car" size={16}/> OBER Taxi</div>
-          <div className="map-chip chip-moto"><Icon name="bike" size={16}/> OBER Moto</div>
-          <div className="map-chip chip-delivery"><Icon name="box" size={16}/> OBER Delivery</div>
-          <div className="map-emblem"><span className="emblem-ring"/><span className="emblem-letter">O</span><small>MOVE YOUR WORLD</small></div>
-          <div className="floating-note note-top"><span className="note-icon"><Icon name="clock" size={17}/></span><span><b>Time well spent</b><small>More ways to get there</small></span></div>
-          <div className="floating-note note-bottom"><span className="note-icon soft"><Icon name="globe" size={17}/></span><span><b>Local by nature</b><small>Global by design</small></span></div>
-          <div className="map-caption"><i/><span><b>Every journey, connected</b><small>One tap closer to what matters</small></span><Icon name="arrow" size={17}/></div>
-        </div>
+        <LiveMap />
       </section>
 
       <section className="promise-strip" id="promise">
