@@ -118,7 +118,7 @@ function OberHome() {
       url.searchParams.set("lat", String(latitude));
       url.searchParams.set("lon", String(longitude));
       url.searchParams.set("lang", locale.split("-")[0] || "es");
-      const response = await fetch(url, { headers: { Accept: "application/json" } });
+      const response = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
       if (!response.ok) return;
       const data = await response.json();
       const properties = data.features?.[0]?.properties as Record<string, string> | undefined;
