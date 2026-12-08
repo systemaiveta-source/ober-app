@@ -82,3 +82,26 @@ export async function createRideFromQuote(input: {
   }
   return result;
 }
+
+
+export type MarketCountry = { code: string; name: string; default_currency_code: string | null };
+export type MarketCity = { id: string; country_code: string; name: string; currency_code: string | null };
+export type MarketCurrency = { code: string; name: string; symbol: string; minor_unit: number };
+export type MarketCatalog = { countries: MarketCountry[]; cities: MarketCity[]; currencies: MarketCurrency[] };
+
+export async function loadMarketCatalog(): Promise<MarketCatalog> {
+  const { url, key } = supabaseConfig();
+  async function read<T>(table: string, select: string): Promise<T[]> {
+    const response = await fetch(`${url}/rest/v1/${table}?select=${encodeURIComponent(select)}&order=name.asc`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    if (!response.ok) throw new Error("No se pudo cargar el catálogo de países y monedas.");
+    return await response.json() as T[];
+  }
+  const [countries, cities, currencies] = await Promise.all([
+    read<MarketCountry>("countries", "code,name,default_currency_code"),
+    read<MarketCity>("cities", "id,country_code,name,currency_code"),
+    read<MarketCurrency>("currencies", "code,name,symbol,minor_unit"),
+  ]);
+  return { countries, cities, currencies };
+}
