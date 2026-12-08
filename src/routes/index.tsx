@@ -517,6 +517,7 @@ function OberHome() {
                 locationBias={locationBias}
                 countryName={marketCatalog.countries.find((country) => country.code === countryCode)?.name || "Nicaragua"}
                 countryCode={countryCode || "NI"}
+                municipalityOptions={marketCatalog.cities.filter((city) => city.country_code === (countryCode || "NI")).map((city) => city.name)}
                 onUseCurrentLocation={locateCurrentPickup}
                 locating={locatingPickup}
               />
@@ -531,6 +532,7 @@ function OberHome() {
                 locationBias={locationBias}
                 countryName={marketCatalog.countries.find((country) => country.code === countryCode)?.name || "Nicaragua"}
                 countryCode={countryCode || "NI"}
+                municipalityOptions={marketCatalog.cities.filter((city) => city.country_code === (countryCode || "NI")).map((city) => city.name)}
               />
             </div>
             {(quoteLoading || fareQuote) && <article style={{ margin: "14px 0", padding: 18, borderRadius: 14, background: "rgba(139,211,255,.08)", border: "1px solid rgba(139,211,255,.35)" }}>
