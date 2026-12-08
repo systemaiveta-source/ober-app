@@ -829,7 +829,7 @@ function OberHome() {
             </article>}
             {adminMarketSettings && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(255,255,255,.12)" }}>
               <strong>Crear tarifa para un mercado</strong>
-              <p style={{ color: "#b9c4d0", fontSize: 12 }}>Configura precios locales por país y servicio. No se habilitará una tarifa inventada: los montos los define el administrador.</p>
+              <p style={{ color: "#b9c4d0", fontSize: 12 }}>OBER ya carga tarifas iniciales de referencia por país y modalidad, en moneda local. Son estimaciones comparativas, no precios oficiales de Uber; el administrador debe validarlas y puede modificarlas antes de activar cada mercado.</p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10, marginTop: 10 }}>
                 <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>País
                   <select value={newRateCountry} onChange={(event) => { setNewRateCountry(event.target.value); const country = adminMarketSettings.countries.find((item) => item.code === event.target.value); if (country?.default_currency_code) setNewRateCurrency(country.default_currency_code); }} style={{ padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}>{adminMarketSettings.countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}</select>
@@ -864,7 +864,7 @@ function OberHome() {
             {!adminRatesLoading && !adminRatesError && session && adminRates.length === 0 && <p className="inline-notice">No hay tarifas disponibles dentro de los permisos de esta cuenta.</p>}
             {adminRates.map((rate) => <article key={rate.id} style={{ marginTop: 14, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(255,255,255,.12)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-                <div><strong>{rate.service_code === "moto_taxi" ? "OBER Moto" : rate.service_code === "taxi" ? "OBER Taxi" : rate.service_code === "delivery" ? "OBER Delivery" : "OBER Envíos"}</strong><p style={{ margin: "4px 0 0", color: "#b9c4d0", fontSize: 12 }}>{rate.country_code} · {rate.city_id ? "Tarifa por ciudad" : "Tarifa nacional"} · {rate.currency_code}</p></div>
+                <div><strong>{rate.service_code === "moto_taxi" ? "OBER Moto" : rate.service_code === "taxi" ? "OBER Taxi" : rate.service_code === "delivery" ? "OBER Delivery" : "OBER Envíos"}</strong><p style={{ margin: "4px 0 0", color: "#b9c4d0", fontSize: 12 }}>{adminMarketSettings?.countries.find((country) => country.code === rate.country_code)?.name || rate.country_code} ({rate.country_code}) · {rate.city_id ? "Tarifa por ciudad" : "Tarifa nacional"} · {rate.currency_code}</p></div>
                 <span className="availability"><i></i> {rate.is_active ? "Activa" : "Inactiva"}</span>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 10, marginTop: 14 }}>
@@ -879,6 +879,13 @@ function OberHome() {
                     const value = Number(event.target.value);
                     setAdminRates((current) => current.map((item) => item.id === rate.id ? { ...item, surge_multiplier: value } : item));
                   }} style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 9, border: "1px solid #425264", background: "#101b27", color: "white" }}></input>
+                </label>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, color: "#b9c4d0", fontSize: 12 }}>
+                  <input type="checkbox" checked={rate.is_active} onChange={(event) => {
+                    const value = event.target.checked;
+                    setAdminRates((current) => current.map((item) => item.id === rate.id ? { ...item, is_active: value } : item));
+                  }}></input>
+                  Tarifa activa
                 </label>
               </div>
               <button className="main-cta" style={{ marginTop: 14 }} disabled={adminSavingId === rate.id} onClick={() => saveFareChanges(rate)}>{adminSavingId === rate.id ? "Guardando…" : "Guardar cambios"}<Icon name="check" size={16}></Icon></button>
