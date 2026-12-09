@@ -55,6 +55,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   const proofInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [wallet, setWallet] = useState<Row | null>(null);
+  const [driverProfile, setDriverProfile] = useState<Row | null>(null);
   const [methods, setMethods] = useState<Row[]>([]);
   const [ownDocs, setOwnDocs] = useState<Row[]>([]);
   const [ownPayouts, setOwnPayouts] = useState<Row[]>([]);
@@ -91,16 +92,19 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   async function refresh() {
     if (!session) return;
     if (mode === "driver") {
-      const [w, m, d, p, t, v] = await Promise.all([
+      const [w, m, d, p, t, v, dp] = await Promise.all([
         api(session, `/rest/v1/driver_wallets?select=*&driver_user_id=eq.${session.user.id}`),
         api(session, `/rest/v1/platform_payment_methods?select=*&is_active=eq.true&order=sort_order.asc`),
         api(session, `/rest/v1/driver_documents?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
         api(session, `/rest/v1/driver_payment_methods?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
         api(session, `/rest/v1/wallet_topup_requests?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
         api(session, `/rest/v1/driver_vehicles?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
+        api(session, `/rest/v1/driver_profiles?select=*&user_id=eq.${session.user.id}`),
       ]);
       const availableMethods = m ?? [];
       setWallet(w?.[0] ?? null);
+      setDriverProfile(dp?.[0] ?? null);
+      setApplicationNote(dp?.[0]?.moderation_reason || "");
       setMethods(availableMethods);
       setPaymentMethod(current => {
         if (current && availableMethods.some((method: Record<string, any>) => method["id"] === current)) return current;
@@ -305,6 +309,10 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     {notice && <p className="inline-notice" role="status">{notice}</p>}
   </section>;
 
+  const allRequiredDocsApproved = requiredDocs.every(([type]) => ownDocs.some(d => d["document_type"] === type && d["status"] === "approved" && (!d["expires_at"] || d["expires_at"] >= new Date().toISOString().slice(0, 10))));
+  const approvedVehicle = vehicles.some(v => v["verification_status"] === "approved" && v["is_active"] === true);
+  const canTopup = driverProfile?.["onboarding_status"] === "approved" && allRequiredDocsApproved && approvedVehicle;
+
   if (mode === "driver") return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
     <span className="panel-eyebrow">OVER CONDUCTOR · VERIFICACIÓN Y CRÉDITO</span>
     <h2>Documentos y cuenta de conductor</h2>
@@ -340,6 +348,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
         </div>;
       })}
     </div>
+    {canTopup ? <>
     <h3 style={{ marginTop: 22 }}>Recargar crédito OBER</h3>
     <label>Método de pago habilitado por OBER<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);const selected=methods.find(m=>m["id"]===e.target.value);if(selected)setCurrency(selected["currency_code"]);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m["id"]} value={m["id"]}>{m["name"]} · {m["currency_code"]}</option>)}</select></label>
     {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["account_number"] ? ` · Cuenta: ${m["account_number"]}` : ""}</p>)}
@@ -353,6 +362,16 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     {proofPath && <p role="status" style={{ padding: 11, borderRadius: 9, border: "1px solid #16a34a", background: "#14532d55", color: "#86efac", fontWeight: 700 }}>✓ Comprobante cargado y listo para enviar</p>}
     <button type="button" className="main-cta" style={busy ? { opacity: 0.65, cursor: "wait" } : !paymentMethod || !proofPath ? { opacity: 0.55, cursor: "not-allowed", background: "#475569", borderColor: "#64748b", color: "#fff" } : { background: "#15803d", borderColor: "#22c55e", color: "#fff" }} disabled={busy || !paymentMethod || !proofPath} onClick={()=>void submitTopup()}>{busy ? "Enviando comprobante…" : !paymentMethod ? "Selecciona un método de pago para continuar" : !proofPath ? "Adjunta el comprobante para continuar" : "✓ Enviar comprobante y solicitar recarga"}</button>
     {!methods.length && <p role="alert" className="inline-notice">OBER no tiene métodos de recarga activos en este momento. Administración debe habilitar uno para poder enviar el comprobante.</p>}
+    </> : <article role="status" style={{ marginTop: 22, padding: 14, border: "1px solid #d97706", borderRadius: 12, background: "#78350f22" }}>
+      <h3 style={{ marginTop: 0 }}>Recarga de crédito bloqueada temporalmente</h3>
+      <p>La opción de recargar se habilitará automáticamente cuando Over confirme todas estas aprobaciones:</p>
+      <ul style={{ paddingLeft: 20, lineHeight: 1.8 }}>
+        <li>Perfil del conductor: {driverProfile?.["onboarding_status"] === "approved" ? "Aprobado" : "Pendiente de aprobación"}</li>
+        <li>Documentos obligatorios: {allRequiredDocsApproved ? "Todos aprobados y vigentes" : "Hay documentos pendientes, rechazados o vencidos"}</li>
+        <li>Vehículo: {approvedVehicle ? "Aprobado y activado" : "Pendiente de aprobación o activación"}</li>
+      </ul>
+      <small>No necesitas volver a registrarte. Puedes consultar aquí el estado de tu expediente; la recarga aparecerá cuando las aprobaciones estén completas.</small>
+    </article>}
     <h3>Historial de recargas</h3>
     {topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {t["status"] === "pending" ? "En revisión por administración" : t["status"] === "approved" ? "Aprobada" : t["status"] === "rejected" ? "Rechazada" : statusLabel(t["status"])} · {t["proof_path"] ? "Comprobante enviado" : "Sin comprobante"}</p>)}
     <h3>Cómo deseas recibir pagos de pasajeros</h3>
