@@ -157,9 +157,20 @@ export function AddressSearch({
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const requestId = useRef(0);
+  const selectedValue = useRef<string | null>(null);
 
   useEffect(() => {
     const query = value.trim().replace(/\s+/g, " ");
+    // A chosen suggestion is a committed location, not a new search query.
+    // Country/bias updates after selection must not reopen the suggestions.
+    if (selectedValue.current === query) {
+      requestId.current += 1;
+      setResults([]);
+      setLoading(false);
+      setError("");
+      setOpen(false);
+      return;
+    }
     if (query.length < 2) {
       requestId.current += 1;
       setResults([]);
@@ -213,7 +224,7 @@ export function AddressSearch({
           autoComplete="off"
           placeholder={placeholder}
           value={value}
-          onChange={(event) => { onChange(event.target.value); setOpen(true); }}
+          onChange={(event) => { selectedValue.current = null; onChange(event.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
@@ -226,6 +237,7 @@ export function AddressSearch({
               const coordinates = feature.geometry?.coordinates;
               const text = featureLabel(feature);
               if (coordinates && text) {
+                selectedValue.current = text;
                 onChange(text);
                 onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1] });
                 setOpen(false);
@@ -252,6 +264,7 @@ export function AddressSearch({
             return (
               <li key={coordinates[0] + "-" + coordinates[1] + "-" + index}>
                 <button type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => {
+                  selectedValue.current = text;
                   onChange(text);
                   onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1] });
                   setOpen(false);
