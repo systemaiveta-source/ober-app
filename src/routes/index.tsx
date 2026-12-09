@@ -3,12 +3,11 @@ import { fetchIsSuperAdmin, resolveView, type AdminStatus } from "../lib/roles";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
-import { LanguageSelector } from "../components/LanguageSelector";
-import { getPreferredLocale } from "../lib/locale";
+import { getPreferredLocale, statusLabel, toSpanishMessage } from "../lib/locale";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -23,10 +22,10 @@ const fareFieldLabels: { key: "base_fare_minor" | "booking_fee_minor" | "per_kil
 ];
 
 const serviceItems: { id: Service; name: string; subtitle: string; icon: string; badge: string }[] = [
-  { id: "taxi", name: "OBER Taxi", subtitle: "Car rides", icon: "car", badge: "Everyday" },
-  { id: "moto", name: "OBER Moto", subtitle: "Motorcycle rides", icon: "bike", badge: "Quick trips" },
-  { id: "delivery", name: "OBER Delivery", subtitle: "Food & shopping", icon: "bag", badge: "At your door" },
-  { id: "parcel", name: "OBER Envíos", subtitle: "Packages & documents", icon: "box", badge: "Send anything" },
+  { id: "taxi", name: "OBER Taxi", subtitle: "Viajes en automóvil", icon: "car", badge: "Todos los días" },
+  { id: "moto", name: "OBER Moto", subtitle: "Viajes en motocicleta", icon: "bike", badge: "Trayectos rápidos" },
+  { id: "delivery", name: "OBER Delivery", subtitle: "Comida y compras", icon: "bag", badge: "Hasta tu puerta" },
+  { id: "parcel", name: "OBER Envíos", subtitle: "Paquetes y documentos", icon: "box", badge: "Envía lo que necesites" },
 ];
 
 export const Route = createFileRoute("/")({
@@ -92,7 +91,7 @@ function OberHome() {
   const [countryCode, setCountryCode] = useState("");
   const [cityId, setCityId] = useState("");
   const [currencyCode, setCurrencyCode] = useState("");
-  const [locale, setLocale] = useState("es");
+  const [locale] = useState("es");
   const [adminMarketSettings, setAdminMarketSettings] = useState<AdminMarketSettings | null>(null);
   const [adminPlatformCurrency, setAdminPlatformCurrency] = useState("NIO");
   const [adminMarketCountry, setAdminMarketCountry] = useState("NI");
@@ -358,17 +357,9 @@ function OberHome() {
   }, [marketCatalog.countries.length, marketCatalog.cities.length, pickupCoordinates?.latitude, pickupCoordinates?.longitude]);
 
   useEffect(() => {
-    if (typeof document !== "undefined") document.documentElement.lang = locale.split("-")[0] || "es";
-    if (typeof window !== "undefined") window.localStorage.setItem("ober.locale", locale);
-  }, [locale]);
-
-  async function changeLocale(nextLocale: string) {
-    setLocale(nextLocale);
-    if (session) {
-      try { await saveProfileLocale(session, nextLocale); }
-      catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo guardar el idioma."); }
-    }
-  }
+    document.documentElement.lang = "es";
+    window.localStorage.setItem("ober.locale", "es");
+  }, []);
 
   useEffect(() => {
     if (activeView !== "admin" || !session) {
@@ -490,7 +481,7 @@ function OberHome() {
           }
         }
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "Unable to refresh driver dashboard.");
+        if (active) setNotice(toSpanishMessage(error, "No se pudo actualizar el panel del conductor."));
       }
     };
     setDriverDashboardBusy(true);
@@ -669,7 +660,7 @@ function OberHome() {
         ? "Oferta rechazada. OBER continuará con el siguiente conductor disponible."
         : "Viaje actualizado: " + (refreshed.active_ride?.status ?? "solicitud actualizada"));
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not update this ride.");
+      setNotice(toSpanishMessage(error, "No se pudo actualizar el viaje."));
     } finally {
       setDriverActionBusy(false);
     }
@@ -791,30 +782,30 @@ function OberHome() {
     <main className={activeView === "admin" ? "ober-app ober-app-admin" : "ober-app"}>
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="Over, inicio"><img className="over-brand-logo" src="/over-logo-dark.svg" alt="Over" /></a>
-        <nav className="desktop-nav"><a href="#services">Services</a><a href="#promise">Why OBER</a><a href="#partner" onClick={() => setView("driver")}>Become a partner</a></nav>
-        <div className="header-actions"><LanguageSelector value={locale} onChange={(nextLocale) => void changeLocale(nextLocale)}></LanguageSelector><span className="market-button"><Icon name="globe" size={16}></Icon> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"}</span>{session && adminStatus === "admin" && <button className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Panel admin</button>}{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}></Icon> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}></Icon> Sign in</button>}</div>
+        <nav className="desktop-nav"><a href="#services">Servicios</a><a href="#promise">Por qué Over</a><a href="#partner" onClick={() => setView("driver")}>Conviértete en socio</a></nav>
+        <div className="header-actions"><span className="market-button"><Icon name="globe" size={16}></Icon> {marketContext?.country?.name || marketContext?.country_code || "Detectando…"}</span>{session && adminStatus === "admin" && <button className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Panel admin</button>}{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}></Icon> {session.user.email?.split("@")[0] ?? "Cuenta"} · Cerrar sesión</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}></Icon> Iniciar sesión</button>}</div>
       </header>
 
       {authOpen && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(5,12,20,.72)", display: "grid", placeItems: "center", padding: 20 }}>
         <section role="dialog" aria-modal="true" aria-labelledby="ober-auth-title" style={{ width: "min(100%, 430px)", background: "#101b27", color: "#f5f7fa", border: "1px solid rgba(255,255,255,.14)", borderRadius: 20, padding: 26, boxShadow: "0 24px 80px rgba(0,0,0,.4)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
-            <div><span className="panel-eyebrow">OBER ACCOUNT</span><h2 id="ober-auth-title" style={{ margin: "8px 0 4px" }}>{authMode === "signin" ? "Welcome back" : "Create your account"}</h2></div>
-            <button type="button" aria-label="Close" onClick={() => setAuthOpen(false)} style={{ background: "transparent", color: "inherit", border: 0, fontSize: 25, cursor: "pointer" }}>×</button>
+            <div><span className="panel-eyebrow">CUENTA OVER</span><h2 id="ober-auth-title" style={{ margin: "8px 0 4px" }}>{authMode === "signin" ? "Te damos la bienvenida" : "Crea tu cuenta"}</h2></div>
+            <button type="button" aria-label="Cerrar" onClick={() => setAuthOpen(false)} style={{ background: "transparent", color: "inherit", border: 0, fontSize: 25, cursor: "pointer" }}>×</button>
           </div>
           <form onSubmit={submitAuth} style={{ display: "grid", gap: 12, marginTop: 18 }}>
-            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>Email<input type="email" autoComplete="email" required value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input></label>
-            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>Password<input type="password" autoComplete={authMode === "signin" ? "current-password" : "new-password"} minLength={6} required value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input></label>
-            <button className="main-cta" type="submit" disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "signin" ? "Sign in" : "Create account"}<Icon name="arrow" size={18}></Icon></button>
+            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>Correo electrónico<input type="email" autoComplete="email" required value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input></label>
+            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>Contraseña<input type="password" autoComplete={authMode === "signin" ? "current-password" : "new-password"} minLength={6} required value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input></label>
+            <button className="main-cta" type="submit" disabled={authBusy}>{authBusy ? "Espera un momento…" : authMode === "signin" ? "Iniciar sesión" : "Crear cuenta"}<Icon name="arrow" size={18}></Icon></button>
           </form>
           {authMessage && <p role="status" style={{ color: "#f5c66b", fontSize: 13, lineHeight: 1.5 }}>{authMessage}</p>}
-          <p style={{ fontSize: 13, color: "#b9c4d0", marginTop: 18 }}>{authMode === "signin" ? "New to OBER?" : "Already have an account?"} <button type="button" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMessage(""); }} style={{ color: "#8bd3ff", background: "none", border: 0, padding: 0, cursor: "pointer" }}>{authMode === "signin" ? "Create account" : "Sign in"}</button></p>
+          <p style={{ fontSize: 13, color: "#b9c4d0", marginTop: 18 }}>{authMode === "signin" ? "¿Nuevo en Over?" : "¿Ya tienes una cuenta?"} <button type="button" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMessage(""); }} style={{ color: "#8bd3ff", background: "none", border: 0, padding: 0, cursor: "pointer" }}>{authMode === "signin" ? "Crear cuenta" : "Iniciar sesión"}</button></p>
         </section>
       </div>}
       <section className={activeView === "admin" ? "hero-section admin-mode" : "hero-section"}>
         <div className="hero-content">
-          <div className="overline"><span className="overline-line"></span> MOBILITY, WITHOUT LIMITS</div>
-          <h1>Your world.<br></br><em>In motion.</em></h1>
-          <p className="hero-lede">Get there, send it, or bring it closer. One thoughtful experience for every journey and every delivery.</p>
+          <div className="overline"><span className="overline-line"></span> MOVILIDAD SIN LÍMITES</div>
+          <h1>Tu mundo.<br></br><em>En movimiento.</em></h1>
+          <p className="hero-lede">Llega a tu destino, envía lo que necesites o acércalo a quien quieras. Una experiencia para cada viaje y cada entrega.</p>
           <div className="view-tabs" role="tablist" aria-label="Over experiences">
             <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setManualUserMode(true); setNotice(""); }}><Icon name="user" size={16}></Icon> Usuario</button>
             {hasDriverAccess && <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}></Icon> Chofer</button>}
@@ -827,7 +818,7 @@ function OberHome() {
           </div>}
 
           {activeView === "rider" && <div className="action-panel" id="services">
-            <div className="panel-top"><div><span className="panel-eyebrow">START WITH OBER</span><h2>Where to today?</h2></div><span className="availability"><i></i> Ready for your city</span></div>
+            <div className="panel-top"><div><span className="panel-eyebrow">COMIENZA CON OVER</span><h2>¿A dónde vamos hoy?</h2></div><span className="availability"><i></i> Listo para tu ciudad</span></div>
             <div className="service-options">
               {availableServiceItems.map((item) => <button key={item.id} onClick={() => { setService(item.id); setFareQuote(null); }} className={service === item.id ? "service-card chosen" : "service-card"}>
                 <span className="service-symbol"><Icon name={item.icon} size={21}></Icon></span><span className="service-copy"><strong>{item.name}</strong><small>{item.subtitle}</small></span>{service === item.id && <span className="selected-check"><Icon name="check" size={13}></Icon></span>}
@@ -901,10 +892,10 @@ function OberHome() {
               finally { setBookingBusy(false); }
             }}>{bookingBusy ? "Buscando chofer…" : quoteLoading ? "Calculando precio…" : "Aceptar precio y solicitar chofer"}<Icon name="arrow" size={18}></Icon></button>
             {session && customerRide && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)" }}>
-              <span className="panel-eyebrow">YOUR CURRENT RIDE</span>
-              <h3 style={{ margin: "6px 0 10px" }}>{customerRide.status.replace("_", " ")}</h3>
-              <p style={{ fontSize: 13, margin: "4px 0" }}>Pickup: {customerRide.pickup_label}</p>
-              <p style={{ fontSize: 13, margin: "4px 0 8px" }}>Destination: {customerRide.destination_label}</p>
+              <span className="panel-eyebrow">TU VIAJE ACTUAL</span>
+              <h3 style={{ margin: "6px 0 10px" }}>{statusLabel(customerRide.status)}</h3>
+              <p style={{ fontSize: 13, margin: "4px 0" }}>Recogida: {customerRide.pickup_label}</p>
+              <p style={{ fontSize: 13, margin: "4px 0 8px" }}>Destino: {customerRide.destination_label}</p>
               {customerRide.estimated_fare_minor != null && <p style={{ fontSize: 14, fontWeight: 750, margin: "4px 0 12px" }}>Precio aceptado: {new Intl.NumberFormat(locale, { style: "currency", currency: customerRide.currency_code || currencyCode, maximumFractionDigits: customerRide.currency_exponent ?? 2 }).format(customerRide.estimated_fare_minor / (10 ** (customerRide.currency_exponent ?? 2)))}</p>}
               {["requested", "searching"].includes(customerRide.status) && <p role="status" style={{ margin: "10px 0", color: "#b9c4d0", fontSize: 13 }}>Buscando al conductor disponible más cercano. La solicitud se ofrece a un conductor a la vez; si no responde, OBER pasa al siguiente.</p>}
               {customerRide.status === "no_driver" && <p role="alert" style={{ margin: "10px 0", color: "#f5c66b", fontSize: 13 }}>No encontramos un conductor disponible en este momento. Puedes cancelar esta solicitud e intentarlo nuevamente más tarde.</p>}
@@ -928,15 +919,15 @@ function OberHome() {
                 try {
                   await transitionRide({ session, rideId: customerRide.id, action: "cancel" });
                   setCustomerRide(null);
-                  setNotice("Your ride request was cancelled.");
-                } catch (error) { setNotice(error instanceof Error ? error.message : "Could not cancel the ride."); }
+                  setNotice("Tu solicitud de viaje fue cancelada.");
+                } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo cancelar el viaje."); }
                 finally { setDriverActionBusy(false); }
-              }}>Cancel ride request</button></div>}
+              }}>Cancelar solicitud de viaje</button></div>}
             </article>}
-            {!session && <p className="inline-notice">Sign in is required to request a quote and book.</p>}
-            {marketCatalog.countries.length === 0 && !marketLoading && <p className="inline-notice">No operating markets are configured yet. OBER will not estimate or charge a fare until an approved country, city and price list are configured.</p>}
-            <div className="panel-foot"><Icon name="shield" size={14}></Icon> Upfront clarity. Verified partners. Support that stays with you.</div>
-            {(pickupCoordinates || destinationCoordinates) && <p className="inline-notice">{pickupCoordinates ? "Pickup selected" : "Choose pickup"} · {destinationCoordinates ? "Destination selected" : "Choose destination"}</p> }
+            {!session && <p className="inline-notice">Iniciar sesión is required to request a quote and book.</p>}
+            {marketCatalog.countries.length === 0 && !marketLoading && <p className="inline-notice">Todavía no hay mercados habilitados. Over no calculará ni cobrará tarifas hasta que se configure un país, una ciudad y sus tarifas.</p>}
+            <div className="panel-foot"><Icon name="shield" size={14}></Icon> Precios claros desde el inicio. Socios verificados. Atención que te acompaña.</div>
+            {(pickupCoordinates || destinationCoordinates) && <p className="inline-notice">{pickupCoordinates ? "Recogida seleccionada" : "Selecciona la recogida"} · {destinationCoordinates ? "Destino seleccionado" : "Selecciona el destino"}</p> }
             {notice && <p className="inline-notice" role="status">{notice}</p>}
           </div>}
 
@@ -947,12 +938,12 @@ function OberHome() {
               </button>
             </div>}
             <DriverOperations mode="driver" session={session}></DriverOperations>
-            <span className="panel-eyebrow">YOUR ROAD. YOUR RULES.</span><h2>Make every mile count.</h2>
-            <p>Join a platform built to help independent drivers work flexibly, see their earnings clearly and grow across more than one service.</p>
-            <div className="benefit-rows"><span><Icon name="check" size={16}></Icon> Choose the services you offer</span><span><Icon name="check" size={16}></Icon> Track trips and earnings transparently</span><span><Icon name="check" size={16}></Icon> One profile, multiple vehicle types</span></div>
+            <span className="panel-eyebrow">TU CAMINO. TUS REGLAS.</span><h2>Haz que cada kilómetro cuente.</h2>
+            <p>Únete a una plataforma que permite a los conductores independientes trabajar con flexibilidad, consultar sus ganancias con claridad y crecer ofreciendo distintos servicios.</p>
+            <div className="benefit-rows"><span><Icon name="check" size={16}></Icon> Elige los servicios que ofreces</span><span><Icon name="check" size={16}></Icon> Controla tus viajes y ganancias con transparencia</span><span><Icon name="check" size={16}></Icon> Un perfil para distintos tipos de vehículos</span></div>
             <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
               <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Legal name
-                <input value={driverLegalName} onChange={(event) => setDriverLegalName(event.target.value)} maxLength={120} placeholder="Your full legal name" style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input>
+                <input value={driverLegalName} onChange={(event) => setDriverLegalName(event.target.value)} maxLength={120} placeholder="Tu nombre legal completo" style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input>
               </label>
               <div className="market-detected" role="status"><Icon name="globe" size={14}></Icon> Mercado detectado: {marketCatalog.cities.find((city) => city.id === cityId)?.name ? `${marketCatalog.cities.find((city) => city.id === cityId)?.name}, ` : ""}{marketContext?.country?.name || countryCode} · {currencyCode}</div>
               <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Service
@@ -962,7 +953,7 @@ function OberHome() {
               </label>
             </div>
             <button className="main-cta" disabled={driverApplicationBusy || !countryCode || !driverLegalName.trim()} onClick={async () => {
-              if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Sign in to submit a driver application."); return; }
+              if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Iniciar sesión to submit a driver application."); return; }
               setDriverApplicationBusy(true); setNotice("");
               try {
                 const { url: baseUrl, key: publicKey } = supabaseConfig();
@@ -972,19 +963,19 @@ function OberHome() {
                   body: JSON.stringify({ legal_name: driverLegalName, country_code: countryCode, city_id: cityId || null, service_code: driverService }),
                 });
                 const result = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(result.error || "Could not submit driver application.");
-                setNotice("Application submitted. Your profile remains inactive until OBER reviews and approves it.");
-              } catch (error) { setNotice(error instanceof Error ? error.message : "Could not submit driver application."); }
+                if (!response.ok) throw new Error(result.error || "No se pudo enviar la solicitud de conductor.");
+                setNotice("Solicitud enviada. Tu perfil permanecerá inactivo hasta que Over revise y apruebe tus datos.");
+              } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo enviar la solicitud de conductor."); }
               finally { setDriverApplicationBusy(false); }
             }}>{driverApplicationBusy ? "Submitting…" : "Apply to drive"}<Icon name="arrow" size={18}></Icon></button>
-            {!session && <p className="inline-notice">Sign in is required to apply.</p>}
-            {!session && <p className="inline-notice">Sign in to access your driver workspace.</p>}
+            {!session && <p className="inline-notice">Iniciar sesión is required to apply.</p>}
+            {!session && <p className="inline-notice">Iniciar sesión to access your driver workspace.</p>}
             {session && <section style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgba(255,255,255,.12)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                <div><span className="panel-eyebrow">DRIVER WORKSPACE</span><h3 style={{ margin: "6px 0 12px" }}>Your trips</h3></div>
-                <span className="inline-notice">{driverDashboardBusy ? "Loading…" : "Auto refresh · 10 sec"}</span>
+                <div><span className="panel-eyebrow">PANEL DEL CONDUCTOR</span><h3 style={{ margin: "6px 0 12px" }}>Tus viajes</h3></div>
+                <span className="inline-notice">{driverDashboardBusy ? "Cargando…" : "Actualización automática · 10 s"}</span>
               </div>
-              {!driverDashboard?.approved && <p className="inline-notice">Your driver profile is not approved yet. OBER must review your application and verify your vehicle before you can receive trips.</p>}
+              {!driverDashboard?.approved && <p className="inline-notice">Tu perfil de conductor aún no está aprobado. Over debe revisar tu solicitud y verificar tu vehículo antes de que puedas recibir viajes.</p>}
               {driverDashboard?.approved && <>
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "10px 0" }}>
                   <p className="inline-notice" style={{ margin: 0 }}>Estado: {driverDashboard.profile?.availability_status} · Viajes completados: {driverDashboard.profile?.completed_trips ?? 0}</p>
@@ -1005,7 +996,7 @@ function OberHome() {
                     {marketContext.accepted_driver_currency_codes.map((code) => <option key={code} value={code}>{code}</option>)}
                   </select>
                 </label>}
-                {driverDashboard.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved").length > 0 && <label style={{ display: "grid", gap: 6, color: "#b9c4d0", fontSize: 12, margin: "12px 0" }}>Vehicle for accepting trips
+                {driverDashboard.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved").length > 0 && <label style={{ display: "grid", gap: 6, color: "#b9c4d0", fontSize: 12, margin: "12px 0" }}>Vehículo para aceptar viajes
                   <select value={selectedVehicleId} onChange={(event) => setSelectedVehicleId(event.target.value)} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
                     {driverDashboard.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved").map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{[vehicle.make, vehicle.model, vehicle.vehicle_type].filter(Boolean).join(" · ")}</option>)}
                   </select>
@@ -1029,7 +1020,7 @@ function OberHome() {
                   </div>
                 </article> : <div>
                   <strong>Available trips ({driverDashboard.available_rides.length})</strong>
-                  {driverDashboard.available_rides.length === 0 && <p className="inline-notice">No trips available in your approved market and services right now.</p>}
+                  {driverDashboard.available_rides.length === 0 && <p className="inline-notice">No hay viajes disponibles en tus mercados y servicios aprobados en este momento.</p>}
                   {driverDashboard.available_rides.map((ride) => <article key={ride.id} style={{ padding: 14, borderRadius: 12, background: "#0b1420", border: "1px solid rgba(139,211,255,.28)", marginTop: 10 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><strong>{ride.service_code}</strong><small>{new Date(ride.requested_at).toLocaleTimeString()}</small></div>
                     <p style={{ fontSize: 13, margin: "8px 0 4px" }}>Pickup: {ride.pickup_label}</p>
@@ -1064,7 +1055,7 @@ function OberHome() {
       <section className="promise-strip" id="promise">
         <div><Icon name="shield" size={21}></Icon><span><b>Safety comes first</b><small>Trust built into every step</small></span></div>
         <div><Icon name="globe" size={21}></Icon><span><b>Designed for the world</b><small>Local currency, language and time</small></span></div>
-        <div><Icon name="clock" size={21}></Icon><span><b>Your time matters</b><small>Clear journeys, fewer barriers</small></span></div>
+        <div><Icon name="clock" size={21}></Icon><span><b>Tu tiempo importa</b><small>Viajes claros, menos obstáculos</small></span></div>
       </section>
       <footer className="site-footer"><span>© {new Date().getFullYear()} OBER Mobility</span><span>Move beyond mobility.</span><span className="preview-label"><i></i> Product preview</span></footer>
     </main>
