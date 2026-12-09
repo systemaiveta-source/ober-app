@@ -74,7 +74,7 @@ begin
     'country_code', v_rule.country_code,
     'city_id', v_rule.city_id,
     'currency_code', v_rule.currency_code,
-    'distance_meters', v_distance_m,
+    'distance_meters', v_distance_m,\n    'distance_method', 'haversine_straight_line',
     'customer_fee_minor', v_total,
     'driver_payout_minor', v_driver,
     'platform_fee_minor', v_platform,
@@ -89,7 +89,7 @@ begin
       'minimum_fee_minor', v_rule.minimum_fee_minor,
       'maximum_fee_minor', v_rule.maximum_fee_minor,
       'driver_share_basis_points', v_rule.driver_share_basis_points,
-      'distance_meters', v_distance_m,
+      'distance_meters', v_distance_m,\n      'distance_method', 'haversine_straight_line',
       'customer_fee_minor', v_total,
       'driver_payout_minor', v_driver,
       'platform_fee_minor', v_platform
