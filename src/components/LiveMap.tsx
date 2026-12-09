@@ -7,12 +7,14 @@ export type MapLocation = {
   label: string;
   latitude: number;
   longitude: number;
+  id?: string;
 };
 
 type Props = {
   origin?: MapLocation | null;
   destination?: MapLocation | null;
   driver?: MapLocation | null;
+  onlineDrivers?: MapLocation[];
   autoTrack?: boolean;
 };
 
@@ -20,11 +22,12 @@ const OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const DEFAULT_CENTER: [number, number] = [-86.2514, 12.1364];
 const ROUTE_SOURCE = "ober-route";
 
-export function LiveMap({ origin = null, destination = null, driver = null, autoTrack = false }: Props) {
+export function LiveMap({ origin = null, destination = null, driver = null, onlineDrivers = [], autoTrack = false }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
   const driverMarkerRef = useRef<Marker | null>(null);
+  const onlineDriverMarkersRef = useRef<Map<string, Marker>>(new Map());
   const userMarkerRef = useRef<Marker | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState("");
@@ -74,6 +77,8 @@ export function LiveMap({ origin = null, destination = null, driver = null, auto
       markersRef.current = [];
       driverMarkerRef.current?.remove();
       driverMarkerRef.current = null;
+      onlineDriverMarkersRef.current.forEach((marker) => marker.remove());
+      onlineDriverMarkersRef.current.clear();
       userMarkerRef.current?.remove();
       userMarkerRef.current = null;
       map?.remove();
@@ -236,6 +241,56 @@ export function LiveMap({ origin = null, destination = null, driver = null, auto
       }
     }).catch(() => undefined);
   }, [driver?.latitude, driver?.longitude, driver?.label, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    let cancelled = false;
+    void import("maplibre-gl").then((maplibre) => {
+      if (cancelled || mapRef.current !== map) return;
+      const current = new Set(onlineDrivers.map((item) => item.id ?? `${item.latitude}:${item.longitude}`));
+      onlineDriverMarkersRef.current.forEach((marker, id) => {
+        if (!current.has(id)) {
+          marker.remove();
+          onlineDriverMarkersRef.current.delete(id);
+        }
+      });
+      for (const item of onlineDrivers) {
+        const id = item.id ?? `${item.latitude}:${item.longitude}`;
+        const existing = onlineDriverMarkersRef.current.get(id);
+        if (existing) {
+          existing.setLngLat([item.longitude, item.latitude]);
+          continue;
+        }
+        const element = document.createElement("div");
+        element.className = "ober-online-driver-marker";
+        element.style.width = "42px";
+        element.style.height = "42px";
+        element.style.display = "grid";
+        element.style.placeItems = "center";
+        element.style.borderRadius = "50%";
+        element.style.background = "#111a12";
+        element.style.border = "3px solid #d9ff54";
+        element.style.boxShadow = "0 3px 12px #0009";
+        element.style.overflow = "hidden";
+        const logo = document.createElement("img");
+        logo.src = "/over-icon.svg";
+        logo.alt = "OBER";
+        logo.width = 32;
+        logo.height = 32;
+        logo.style.width = "32px";
+        logo.style.height = "32px";
+        logo.style.objectFit = "contain";
+        element.appendChild(logo);
+        const marker = new maplibre.Marker({ element, anchor: "center" })
+          .setLngLat([item.longitude, item.latitude])
+          .setPopup(new maplibre.Popup({ offset: 24 }).setText(item.label || "Vehículo conectado de OBER"))
+          .addTo(map);
+        onlineDriverMarkersRef.current.set(id, marker);
+      }
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [onlineDrivers, mapReady]);
 
   return (
     <section className="live-map-shell" aria-label="Mapa interactivo de OBER">
