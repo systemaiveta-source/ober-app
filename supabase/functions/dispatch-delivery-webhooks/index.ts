@@ -11,16 +11,19 @@ async function hmac(secret: string, value: string): Promise<string> {
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
-  const workerSecret = Deno.env.get("OBER_WEBHOOK_WORKER_SECRET");
-  const supplied = req.headers.get("x-ober-worker-secret");
-  if (!workerSecret || !supplied || supplied !== workerSecret) return new Response("Unauthorized", { status: 401 });
-
   const url = Deno.env.get("SUPABASE_URL");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const signingSecret = Deno.env.get("OBER_WEBHOOK_SECRET");
-  if (!url || !service || !signingSecret) return new Response("Server configuration incomplete", { status: 503 });
-
+  if (!url || !service) return new Response("Server configuration incomplete", { status: 503 });
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const [{ data: workerSecretFromVault, error: workerSecretError }, { data: signingSecretFromVault, error: signingSecretError }] = await Promise.all([
+    admin.rpc("get_ober_integration_secret", { p_name: "OBER_WEBHOOK_WORKER_SECRET" }),
+    admin.rpc("get_ober_integration_secret", { p_name: "OBER_WEBHOOK_SECRET" }),
+  ]);
+  const workerSecret = Deno.env.get("OBER_WEBHOOK_WORKER_SECRET") || String(workerSecretFromVault || "");
+  const signingSecret = Deno.env.get("OBER_WEBHOOK_SECRET") || String(signingSecretFromVault || "");
+  const supplied = req.headers.get("x-ober-worker-secret");
+  if (workerSecretError || signingSecretError || !workerSecret || !signingSecret) return new Response("Server configuration incomplete", { status: 503 });
+  if (!supplied || supplied !== workerSecret) return new Response("Unauthorized", { status: 401 });
   const { data: batch, error } = await admin.rpc("ober_claim_delivery_webhook_batch", { p_limit: 25 });
   if (error) {
     console.error("Unable to claim webhook outbox batch", error.message);
