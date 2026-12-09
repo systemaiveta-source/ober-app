@@ -157,10 +157,17 @@ export async function loadMarketCatalog(): Promise<MarketCatalog> {
 }
 
 
+export async function changeRidePaymentMethod(input: { session: OberSession; rideId: string; paymentMethodId: string }): Promise<void> {
+  await invoke<{ ride: { id: string } }>("change-ride-payment-method", input.session, {
+    ride_id: input.rideId,
+    payment_method_id: input.paymentMethodId,
+  });
+}
+
 export async function loadCustomerActiveRide(session: OberSession): Promise<DriverRide | null> {
   const { url, key } = supabaseConfig();
   const query = new URLSearchParams({
-    select: "id,status,service_code,payment_method,payment_status,payment_proof_path,driver_user_id,vehicle_id,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at",
+    select: "id,status,service_code,payment_method,payment_method_id,payment_status,payment_proof_path,driver_user_id,vehicle_id,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at",
     customer_user_id: "eq." + session.user.id,
     status: "in.(requested,searching,no_driver,accepted,driver_arriving,in_progress)",
     order: "requested_at.desc",
@@ -187,6 +194,7 @@ export type DriverRide = {
   status: string;
   service_code: string;
   payment_method?: "cash" | "bank_transfer";
+  payment_method_id?: string | null;
   payment_status?: "unpaid" | "pending_review" | "rejected" | "paid";
   payment_proof_path?: string | null;
   payment_proof_url?: string | null;
