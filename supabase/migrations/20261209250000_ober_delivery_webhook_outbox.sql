@@ -123,3 +123,22 @@ end;
 $$;
 revoke all on function public.ober_finish_delivery_webhook(uuid,boolean,text) from public, anon, authenticated;
 grant execute on function public.ober_finish_delivery_webhook(uuid,boolean,text) to service_role;
+
+-- Enqueue the initial searching state in the same transaction as order creation.
+create or replace function public.ober_enqueue_initial_delivery_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.external_delivery_events(delivery_order_id, event_type, details)
+  values (new.id, 'delivery_created', jsonb_build_object('source', 'partner_api'));
+  return new;
+end;
+$$;
+revoke all on function public.ober_enqueue_initial_delivery_event() from public, anon, authenticated;
+drop trigger if exists ober_initial_delivery_event on public.external_delivery_orders;
+create trigger ober_initial_delivery_event
+after insert on public.external_delivery_orders
+for each row execute function public.ober_enqueue_initial_delivery_event();
