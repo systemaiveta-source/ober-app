@@ -342,6 +342,7 @@ function DriverAppPage() {
       <header className="driver-header">
         <a href="/" className="driver-brand" aria-label="Over, inicio"><img className="over-brand-logo" src="/over-logo-dark.svg" alt="Over" /><small>CHOFER</small></a>
         {session && <div className="driver-header-actions">
+          <a href="/" className="driver-user-app-link">APP DE USUARIO</a>
           <button className="driver-menu-trigger" type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>☰ Menú</button>
           <button className="driver-signout" type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>
         </div>}
@@ -459,6 +460,10 @@ function DriverAppPage() {
 
 const driverStyles = `
 .ober-driver-app{min-height:100vh;background:#0d1110;color:#f4f7f3;padding:0 clamp(14px,4vw,56px);font-family:Inter,"DM Sans",Arial,sans-serif}
+.driver-user-app-link{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 13px;border:1px solid #d9ff54;border-radius:9px;background:#d9ff54;color:#15180f;text-decoration:none;font-size:10px;font-weight:900;letter-spacing:.35px;white-space:nowrap}
+.driver-brand-loading{position:fixed!important;inset:0!important;z-index:199999!important;width:100vw!important;height:100dvh!important;min-height:100vh!important;margin:0!important;padding:24px!important;display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;background:#0d1110!important;overflow:hidden!important}
+.driver-brand-loading .over-brand-logo{display:block;width:min(62vw,280px)!important;max-width:280px!important;height:auto!important;max-height:30vh;object-fit:contain;margin:0 auto!important;transform:none!important}
+html[data-theme="light"] .driver-brand-loading{background:#f7f9f5!important}
 .driver-header{height:70px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff18;gap:12px}
 .driver-brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:900;letter-spacing:-.5px}.driver-brand picture{display:block;width:112px}.driver-brand img{display:block;width:100%;height:auto;object-fit:contain}.driver-brand small{font-size:9px;letter-spacing:1.5px;color:#d9ff54;margin-left:3px}
 .driver-header-actions{display:flex;align-items:center;gap:8px}.driver-menu-trigger,.driver-signout{border:1px solid #ffffff24;background:#171e19;color:#edf2e9;border-radius:9px;padding:10px 13px;font-size:11px;font-weight:700}
@@ -475,7 +480,7 @@ const driverStyles = `
 @media(prefers-color-scheme:light){.driver-brand-loading{color:#343a32}}.driver-notice{border:1px solid #d9ff5450;background:#d9ff540d;color:#e4edcf;padding:12px;border-radius:9px;font-size:11px;line-height:1.6}
 .driver-menu-panel{margin:28px 0;padding:18px;border:1px solid #ffffff20;background:#141a16;border-radius:16px}.driver-menu-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.driver-menu-heading h2{font-size:19px;margin:6px 0 14px}.driver-menu-heading button{border:0;background:#29332b;color:#fff;padding:9px 12px;border-radius:8px;font-size:11px}
 .driver-footer{border-top:1px solid #ffffff17;padding:20px 0 26px;text-align:center;color:#778174;font-size:10px}
-@media(max-width:600px){.driver-header{height:62px}.driver-workspace{padding-top:22px}.driver-welcome{align-items:flex-start}.driver-form-grid{grid-template-columns:1fr}.driver-menu-panel{padding:13px}.driver-header-actions{gap:5px}.driver-menu-trigger,.driver-signout{padding:9px 10px;font-size:10px}}
+@media(max-width:600px){.driver-header{height:auto;min-height:62px;padding:8px 0;flex-wrap:wrap}.driver-workspace{padding-top:22px}.driver-welcome{align-items:flex-start}.driver-form-grid{grid-template-columns:1fr}.driver-menu-panel{padding:13px}.driver-header-actions{gap:5px;flex-wrap:wrap;justify-content:flex-end}.driver-menu-trigger,.driver-signout,.driver-user-app-link{padding:9px 10px;font-size:10px}.driver-user-app-link{min-height:36px}}
 .ober-driver-app{width:100%;max-width:100%;min-width:0;overflow-x:clip;overscroll-behavior-x:none}
 .ober-driver-app *{box-sizing:border-box;min-width:0}
 .driver-header,.driver-workspace,.driver-rides,.driver-ride-card,.driver-approval,.driver-menu-panel,.driver-auth{max-width:100%}
