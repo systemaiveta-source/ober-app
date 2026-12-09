@@ -97,7 +97,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
       setUpdatedAt(new Date());
       setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo cargar el centro de operaciones.");
+      setError(toSpanishMessage(e, "No se pudo cargar el centro de operaciones."));
     } finally {
       setLoading(false);
     }
@@ -117,7 +117,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
       setNotice(success);
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo guardar el cambio.");
+      setError(toSpanishMessage(e, "No se pudo guardar el cambio."));
     } finally {
       setBusy("");
     }
@@ -135,7 +135,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
       if (!response.ok || !result.signedURL) throw new Error("No se pudo abrir el archivo privado.");
       window.open(result.signedURL.startsWith("http") ? result.signedURL : url + "/storage/v1" + result.signedURL, "_blank", "noopener,noreferrer");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo abrir el documento.");
+      setError(toSpanishMessage(e, "No se pudo abrir el documento."));
     }
   }
 
