@@ -265,3 +265,47 @@ html[data-theme="dark"] .maplibregl-canvas-container,
 html[data-theme="dark"] .maplibregl-canvas {
   touch-action: auto;
 }
+
+
+/* OBER: consistent dark text on every green primary/action button in both themes. */
+.ober-app button.main-cta,
+.ober-app-admin button.main-cta,
+.ober-driver-app button.main-cta,
+.ober-admin-workspace button.main-cta,
+button.main-cta,
+button.sign-in:not(.cancel-trip-button),
+.ober-app button[style*="#d9ff54"],
+.ober-app-admin button[style*="#d9ff54"],
+.ober-driver-app button[style*="#d9ff54"],
+.ober-admin-workspace button[style*="#d9ff54"] {
+  color: #17200d !important;
+  -webkit-text-fill-color: #17200d !important;
+  text-shadow: none !important;
+}
+html[data-theme="dark"] :is(.ober-app,.ober-app-admin,.ober-driver-app,.ober-admin-workspace) button.main-cta,
+html[data-theme="dark"] :is(.ober-app,.ober-app-admin,.ober-driver-app,.ober-admin-workspace) button.sign-in:not(.cancel-trip-button) {
+  color: #17200d !important;
+  -webkit-text-fill-color: #17200d !important;
+}
+html[data-theme="light"] :is(.ober-app,.ober-app-admin,.ober-driver-app,.ober-admin-workspace) button.main-cta,
+html[data-theme="light"] :is(.ober-app,.ober-app-admin,.ober-driver-app,.ober-admin-workspace) button.sign-in:not(.cancel-trip-button) {
+  color: #17200d !important;
+  -webkit-text-fill-color: #17200d !important;
+}
+.driver-upload-feedback {
+  display: block;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #72a83a;
+  border-radius: 10px;
+  background: #d9ff5420;
+  color: #d9ff54;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.55;
+}
+html[data-theme="light"] .driver-upload-feedback {
+  background: #eff8df;
+  color: #263b17;
+  border-color: #8ab832;
+}
