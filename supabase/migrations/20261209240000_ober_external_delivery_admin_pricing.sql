@@ -118,6 +118,30 @@ for select to authenticated using (
       and ur.role in ('super_admin','country_admin','city_admin'))
 );
 
+create or replace function public.stamp_external_delivery_pricing_rule_actor()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $
+begin
+  if auth.uid() is not null then
+    if tg_op = 'INSERT' then
+      new.created_by := auth.uid();
+    end if;
+    new.updated_by := auth.uid();
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function public.stamp_external_delivery_pricing_rule_actor() from public, anon, authenticated;
+
+drop trigger if exists external_delivery_pricing_actor_trigger on public.external_delivery_pricing_rules;
+create trigger external_delivery_pricing_actor_trigger
+before insert or update on public.external_delivery_pricing_rules
+for each row execute function public.stamp_external_delivery_pricing_rule_actor();
+
 create or replace function public.audit_external_delivery_pricing_rule()
 returns trigger
 language plpgsql
