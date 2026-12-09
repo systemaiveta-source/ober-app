@@ -103,7 +103,7 @@ function RootRouteContent() {
     return () => window.clearTimeout(timer);
   }, [pathname]);
   return <>
-    <Outlet />
+    <Outlet></Outlet>
     <button className="over-theme-toggle" type="button" aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} aria-pressed={theme === "light"} onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}>
       <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
       <span>{theme === "dark" ? "Modo claro" : "Modo oscuro"}</span>
