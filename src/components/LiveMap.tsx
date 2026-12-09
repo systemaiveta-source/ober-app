@@ -232,9 +232,27 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
     void import("maplibre-gl").then((maplibre) => {
       if (!mapRef.current || mapRef.current !== map) return;
       if (!driverMarkerRef.current) {
-        driverMarkerRef.current = new maplibre.Marker({ color: "#4da3ff" })
+        const element = document.createElement("div");
+        element.style.width = "66px";
+        element.style.height = "36px";
+        element.style.display = "grid";
+        element.style.placeItems = "center";
+        element.style.borderRadius = "18px";
+        element.style.background = "#111a12";
+        element.style.border = "3px solid #d9ff54";
+        element.style.boxShadow = "0 3px 12px #0009";
+        const logo = document.createElement("img");
+        logo.src = "/over-logo-dark.svg";
+        logo.alt = "OBER";
+        logo.width = 58;
+        logo.height = 22;
+        logo.style.width = "58px";
+        logo.style.height = "22px";
+        logo.style.objectFit = "contain";
+        element.appendChild(logo);
+        driverMarkerRef.current = new maplibre.Marker({ element, anchor: "center" })
           .setLngLat([driver.longitude, driver.latitude])
-          .setPopup(new maplibre.Popup().setText(driver.label))
+          .setPopup(new maplibre.Popup({ offset: 24 }).setText(driver.label))
           .addTo(map);
       } else {
         driverMarkerRef.current.setLngLat([driver.longitude, driver.latitude]);
@@ -248,14 +266,15 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
     let cancelled = false;
     void import("maplibre-gl").then((maplibre) => {
       if (cancelled || mapRef.current !== map) return;
-      const current = new Set(onlineDrivers.map((item) => item.id ?? `${item.latitude}:${item.longitude}`));
+      const visibleDrivers = onlineDrivers.filter((item) => !driver?.id || item.id !== driver.id);
+      const current = new Set(visibleDrivers.map((item) => item.id ?? `${item.latitude}:${item.longitude}`));
       onlineDriverMarkersRef.current.forEach((marker, id) => {
         if (!current.has(id)) {
           marker.remove();
           onlineDriverMarkersRef.current.delete(id);
         }
       });
-      for (const item of onlineDrivers) {
+      for (const item of visibleDrivers) {
         const id = item.id ?? `${item.latitude}:${item.longitude}`;
         const existing = onlineDriverMarkersRef.current.get(id);
         if (existing) {
@@ -290,7 +309,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
       }
     }).catch(() => undefined);
     return () => { cancelled = true; };
-  }, [onlineDrivers, mapReady]);
+  }, [onlineDrivers, driver?.id, mapReady]);
 
   return (
     <section className="live-map-shell" aria-label="Mapa interactivo de OBER">
