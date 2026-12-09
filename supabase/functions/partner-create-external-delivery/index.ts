@@ -73,10 +73,19 @@ Deno.serve(async (req: Request) => {
   if (JSON.stringify(items).length > 20_000) return json({ error: "Order item payload is too large." }, 413);
 
   const { data: currency, error: currencyError } = await admin.from("currencies")
-    .select("code,minor_unit").eq("code", currencyCode).maybeSingle();
+    .select("code,minor_unit").eq("code", currencyCode).eq("is_enabled", true).maybeSingle();
   if (currencyError) return json({ error: "Unable to validate currency." }, 500);
   if (!currency || Number(currency.minor_unit) !== Number(exponent)) {
     return json({ error: "Unsupported currency or currency exponent mismatch." }, 400);
+  }
+
+  const { data: prior, error: priorError } = await admin.from("external_delivery_orders")
+    .select("id,external_order_id,status,delivery_fee_minor,currency_code,driver_payout_minor,platform_fee_minor,quoted_distance_meters,pricing_rule_id,pricing_snapshot,quote_expires_at,idempotency_key")
+    .eq("partner_id", partner.id).eq("external_order_id", externalOrderId).maybeSingle();
+  if (priorError) return json({ error: "Unable to check delivery idempotency." }, 500);
+  if (prior) {
+    if (prior.idempotency_key !== idempotencyKey) return json({ error: "The external order already exists with a different idempotency key." }, 409);
+    return json({ delivery: prior, quote: { fee_minor: prior.delivery_fee_minor, driver_payout_minor: prior.driver_payout_minor, platform_fee_minor: prior.platform_fee_minor, currency_code: prior.currency_code, distance_meters: prior.quoted_distance_meters, pricing_rule_id: prior.pricing_rule_id, snapshot: prior.pricing_snapshot, expires_at: prior.quote_expires_at }, idempotent_replay: true });
   }
 
   const { data: countryRows, error: countryLookupError } = await admin.from("countries")
