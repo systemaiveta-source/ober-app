@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { statusLabel } from "../lib/locale";
+import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { supabaseConfig, type OberSession } from "../lib/auth";
 
 type Mode = "driver" | "admin";
@@ -27,7 +27,7 @@ async function api(session: OberSession, path: string, init: RequestInit = {}) {
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(`${url}${path}`, { ...init, headers });
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.message || body?.error || "No se pudo completar la operación.");
+  if (!response.ok) throw new Error(toSpanishMessage(body?.message || body?.error, "No se pudo completar la operación."));
   return body;
 }
 async function uploadPrivateFile(baseUrl: string, apiKey: string, accessToken: string, path: string, file: File, mimeType: string): Promise<Response> {
@@ -152,7 +152,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({ driver_user_id: session.user.id, document_type: type, storage_path: path, status: "pending" }),
       });
-      setNotice("Documento enviado correctamente. Queda pendiente de revisión de OBER.");
+      setNotice("Documento enviado correctamente. Queda pendiente de revisión de Over.");
       try { await refresh(); } catch { setNotice("Documento enviado correctamente. La lista se actualizará al volver a cargar el panel."); }
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "No se pudo enviar el documento. Inténtalo nuevamente.");
@@ -318,7 +318,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     <h3>Registrar vehículo</h3>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
       <label>Tipo<select value={vehicleType} onChange={e=>setVehicleType(e.target.value)} style={fieldStyle}><option value="car">Automóvil</option><option value="motorcycle">Motocicleta</option><option value="van">Van</option></select></label>
-      <label>Servicio<select value={vehicleService} onChange={e=>setVehicleService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Delivery</option><option value="package">Envíos</option></select></label>
+      <label>Servicio<select value={vehicleService} onChange={e=>setVehicleService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Entregas</option><option value="package">Envíos</option></select></label>
       <label>Marca<input value={vehicleMake} onChange={e=>setVehicleMake(e.target.value)} style={fieldStyle}></input></label>
       <label>Modelo<input value={vehicleModel} onChange={e=>setVehicleModel(e.target.value)} style={fieldStyle}></input></label>
       <label>Año<input type="number" value={vehicleYear} onChange={e=>setVehicleYear(e.target.value)} style={fieldStyle}></input></label>
@@ -354,7 +354,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     <button type="button" className="main-cta" style={busy ? { opacity: 0.65, cursor: "wait" } : !paymentMethod || !proofPath ? { opacity: 0.55, cursor: "not-allowed", background: "#475569", borderColor: "#64748b", color: "#fff" } : { background: "#15803d", borderColor: "#22c55e", color: "#fff" }} disabled={busy || !paymentMethod || !proofPath} onClick={()=>void submitTopup()}>{busy ? "Enviando comprobante…" : !paymentMethod ? "Selecciona un método de pago para continuar" : !proofPath ? "Adjunta el comprobante para continuar" : "✓ Enviar comprobante y solicitar recarga"}</button>
     {!methods.length && <p role="alert" className="inline-notice">OBER no tiene métodos de recarga activos en este momento. Administración debe habilitar uno para poder enviar el comprobante.</p>}
     <h3>Historial de recargas</h3>
-    {topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {t["status"] === "pending" ? "En revisión por administración" : t["status"] === "approved" ? "Aprobada" : t["status"] === "rejected" ? "Rechazada" : t["status"]} · {t["proof_path"] ? "Comprobante enviado" : "Sin comprobante"}</p>)}
+    {topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {t["status"] === "pending" ? "En revisión por administración" : t["status"] === "approved" ? "Aprobada" : t["status"] === "rejected" ? "Rechazada" : statusLabel(t["status"])} · {t["proof_path"] ? "Comprobante enviado" : "Sin comprobante"}</p>)}
     <h3>Cómo deseas recibir pagos de pasajeros</h3>
     <label>Tipo de cobro<select value={payoutType} onChange={e=>setPayoutType(e.target.value)} style={fieldStyle}><option value="bank">Transferencia bancaria</option><option value="mobile_wallet">Billetera móvil</option><option value="cash">Efectivo</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
     <label>Nombre del método<input value={payoutName} onChange={e=>setPayoutName(e.target.value)} placeholder="Ej. Transferencia bancaria" style={fieldStyle}></input></label>
@@ -370,7 +370,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     <h3>Comisión por viaje</h3>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
       <label>País<input value={commissionCountry} onChange={e=>setCommissionCountry(e.target.value.toUpperCase())} maxLength={2} style={fieldStyle}></input></label>
-      <label>Servicio<select value={commissionService} onChange={e=>setCommissionService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Delivery</option><option value="package">Envíos</option></select></label>
+      <label>Servicio<select value={commissionService} onChange={e=>setCommissionService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Entregas</option><option value="package">Envíos</option></select></label>
       <label>Comisión (%)<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
     </div>
     <button className="main-cta" disabled={busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
@@ -405,7 +405,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
         <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d["user_id"],p_status:"pending",p_reason:null})}>Reactivar revisión</button>
         <button className="sign-in" onClick={()=>setSelectedDriver(selectedDriver===d["user_id"]?"":d["user_id"])}>Ver documentos</button>
       </div>
-      {selectedDriver===d["user_id"] && documents.filter(doc=>doc["driver_user_id"]===d["user_id"]).map(doc=><p key={doc["id"]} className="inline-notice">{doc["document_type"]} · {statusLabel(doc["status"])}<span style={{ display:"flex",gap:6,marginTop:5 }}><button className="sign-in" onClick={()=>void openPrivateFile(doc["storage_path"])}>Ver archivo</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc["id"],"approved")}>Aprobar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc["id"],"rejected")}>Rechazar</button></span></p>)}
+      {selectedDriver===d["user_id"] && documents.filter(doc=>doc["driver_user_id"]===d["user_id"]).map(doc=><p key={doc["id"]} className="inline-notice">{statusLabel(doc["document_type"])} · {statusLabel(doc["status"])}<span style={{ display:"flex",gap:6,marginTop:5 }}><button className="sign-in" onClick={()=>void openPrivateFile(doc["storage_path"])}>Ver archivo</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc["id"],"approved")}>Aprobar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc["id"],"rejected")}>Rechazar</button></span></p>)}
     </article>)}
     {notice && <p className="inline-notice" role="status">{notice}</p>}
   </section>;
