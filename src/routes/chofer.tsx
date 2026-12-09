@@ -361,6 +361,11 @@ function DriverAppPage() {
   return (
     <main className="ober-driver-app">
       <style>{driverStyles}</style>
+      {sessionLoading || (Boolean(session) && dashboardLoading && !dashboardLoadFailed) ? (
+        <section className="driver-refresh-splash" aria-busy="true" aria-label="Cargando aplicación del conductor">
+          <div className="driver-refresh-emblem"><span className="driver-refresh-glow"></span><img src="/over-logo-dark.svg" alt="Over" /></div>
+        </section>
+      ) : <>
       <header className="driver-header">
         <a href="/" className="driver-brand" aria-label="Over, inicio"><img className="over-brand-logo" src="/over-logo-dark.svg" alt="Over" /><small>CHOFER</small></a>
         {session && <div className="driver-header-actions">
@@ -370,7 +375,7 @@ function DriverAppPage() {
         </div>}
       </header>
 
-      {sessionLoading ? <section className="driver-quiet-loading" aria-busy="true" aria-label="Cargando"></section> : !session ? (
+      {!session ? (
         <section className="driver-auth" id="registro">
           <div className="driver-auth-heading"><span className="driver-kicker">Over DRIVER</span>
             <h1>{authMode === "register" ? "Crea tu cuenta de conductor" : "Bienvenido de nuevo"}</h1>
@@ -474,6 +479,7 @@ function DriverAppPage() {
         </section>
       )}
       <footer className="driver-footer">© {new Date().getFullYear()} Over · Conduce con seguridad.</footer>
+      </>}
     </main>
   );
 }
@@ -491,6 +497,15 @@ const driverStyles = `
 .driver-ride-card{margin:12px 0;padding:18px;border-radius:14px;border:1px solid #ffffff1c;background:#171e19}.driver-ride-card h2{margin:8px 0}.driver-ride-card p{font-size:12px;color:#d1d9cd;line-height:1.55;margin:8px 0}.driver-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:15px}.driver-actions button{min-height:42px;padding:0 16px;border:0;border-radius:9px;background:#d9ff54;color:#15180f;font-size:11px;font-weight:850}.driver-actions button.driver-secondary{background:#303a32;color:#fff}.driver-actions button:disabled{opacity:.5}
 .driver-approval{padding:20px;border:1px solid #ffffff20;background:#171e19;border-radius:15px;margin:20px 0}.driver-approval h2{margin:9px 0}.driver-approval p{color:#aeb9aa;font-size:12px;line-height:1.6}.driver-pending-state{display:inline-block;padding:7px 11px;border-radius:20px;background:#49371e;color:#ffd99b;font-size:10px}
 .driver-auth{width:min(100%,560px);margin:48px auto;padding:clamp(18px,4vw,30px);border:1px solid #ffffff1c;background:#171e19;border-radius:18px}.driver-auth-heading h1{font-size:26px;margin:9px 0}.driver-auth-heading p{font-size:12px;color:#aeb9aa;line-height:1.6}.driver-form{display:grid;gap:13px;margin-top:18px}.driver-form label{display:grid;gap:7px;color:#dce4d7;font-size:11px}.driver-form input,.driver-form select{width:100%;box-sizing:border-box;min-height:44px;border:1px solid #46513b;border-radius:9px;background:#0c100b;color:#fff;padding:11px 12px;font:inherit;font-size:12px}.driver-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.driver-primary{min-height:46px;padding:0 17px;border:0;border-radius:10px;background:#d9ff54;color:#15180f;font-size:12px;font-weight:900}.driver-primary:disabled{opacity:.5}.driver-switch{font-size:11px;color:#aab0a3;margin:18px 0 0}.driver-switch button{border:0;background:none;color:#d9ff54;font-weight:800}.driver-loading{text-align:center;padding:100px 15px;color:#b9c4b4}.driver-quiet-loading{min-height:55vh;background:transparent;display:flex;align-items:center;justify-content:center}
+.driver-refresh-splash{position:relative;isolation:isolate;display:grid;place-items:center;min-height:100svh;width:100%;margin:0 auto;background:radial-gradient(ellipse at 50% 48%,#1d281b 0%,#111711 42%,#0b100d 78%);overflow:hidden}
+.driver-refresh-splash::before{content:"";position:absolute;width:min(72vw,360px);aspect-ratio:1;border:1px solid #d9ff5428;border-radius:50%;box-shadow:0 0 0 18px #d9ff5408,0 0 0 38px #d9ff5405,0 0 75px #d9ff5410}
+.driver-refresh-emblem{position:relative;display:grid;place-items:center;width:min(68vw,300px);min-height:130px;padding:30px;border-radius:28px;background:linear-gradient(145deg,#1b241bde,#111811e8);border:1px solid #d9ff5433;box-shadow:0 24px 80px #0008,0 0 42px #d9ff5410;backdrop-filter:blur(12px)}
+.driver-refresh-emblem img{position:relative;z-index:1;display:block;width:min(100%,230px);height:auto;max-height:100px;object-fit:contain;filter:drop-shadow(0 8px 22px #0008)}
+.driver-refresh-glow{position:absolute;width:110px;height:110px;border-radius:50%;background:#d9ff5420;filter:blur(34px)}
+html[data-theme="light"] .driver-refresh-splash{background:radial-gradient(ellipse at 50% 48%,#eef5e8 0%,#e4eddd 45%,#f7f9f5 82%)}
+html[data-theme="light"] .driver-refresh-splash::before{border-color:#79a83b35;box-shadow:0 0 0 18px #79a83b0c,0 0 0 38px #79a83b08,0 0 75px #79a83b14}
+html[data-theme="light"] .driver-refresh-emblem{background:linear-gradient(145deg,#ffffffed,#f3f7efed);border-color:#9bbd6b66;box-shadow:0 24px 80px #26391b18,0 0 42px #79a83b12}
+html[data-theme="light"] .driver-refresh-emblem img{content:url("/over-logo-light.svg")}
 .driver-notice{border:1px solid #d9ff5450;background:#d9ff540d;color:#e4edcf;padding:12px;border-radius:9px;font-size:11px;line-height:1.6}
 .driver-menu-panel{margin:28px 0;padding:18px;border:1px solid #ffffff20;background:#141a16;border-radius:16px}.driver-menu-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.driver-menu-heading h2{font-size:19px;margin:6px 0 14px}.driver-menu-heading button{border:0;background:#29332b;color:#fff;padding:9px 12px;border-radius:8px;font-size:11px}
 .driver-footer{border-top:1px solid #ffffff17;padding:20px 0 26px;text-align:center;color:#778174;font-size:10px}
