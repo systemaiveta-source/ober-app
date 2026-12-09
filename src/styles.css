@@ -145,3 +145,16 @@ html[data-theme="light"] .driver-notification{
   font-weight:850;text-decoration:none
 }
 @media(max-width:520px){.ober-permission-dialog{padding:20px}.ober-permission-dialog h2{font-size:22px}}
+
+/* Keep driver controls readable even when component-local styles are present. */
+.ober-driver-app .driver-notification{
+  display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 15px;
+  border:1px solid #a7d64b!important;border-radius:9px;background:#d9ff54!important;
+  color:#17200d!important;font-weight:900!important;text-decoration:none!important
+}
+html[data-theme="light"] .ober-driver-app .driver-notification{
+  background:#e9f5d7!important;color:#24351a!important;border-color:#729c2e!important
+}
+html[data-theme="light"] .ober-driver-app .driver-signout{
+  background:#d9ff54!important;color:#17200d!important;border-color:#8ab832!important
+}
