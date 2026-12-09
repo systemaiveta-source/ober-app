@@ -422,7 +422,7 @@ function DriverAppPage() {
 
           {menuOpen && <div className="driver-menu-panel">
             <div className="driver-menu-heading"><div><span className="driver-kicker">CUENTA Y CONFIGURACIÓN</span><h2>Menú del conductor</h2></div><button type="button" onClick={() => setMenuOpen(false)}>Cerrar ✕</button></div>
-            <DriverOperations mode="driver" session={session} />
+            <DriverOperations mode="driver" session={session}></DriverOperations>
           </div>}
           {notice && <p className="driver-notice" role="status">{notice}</p>}
           </>}
