@@ -82,6 +82,7 @@ function OberHome() {
   const [session, setSession] = useState<OberSession | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [authName, setAuthName] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
@@ -795,7 +796,7 @@ function OberHome() {
         setAuthOpen(false);
         setAuthPassword("");
       } else {
-        const result = await signUpWithPassword(authEmail, authPassword, { country_code: countryCode, preferred_currency_code: currencyCode, locale });
+        const result = await signUpWithPassword(authEmail, authPassword, { country_code: countryCode, preferred_currency_code: currencyCode, locale, display_name: authName.trim() });
         // If signup did not return a session, try password sign-in immediately.
         // This supports projects where email confirmation is disabled but the
         // signup response does not include the session for a transient reason.
@@ -806,6 +807,8 @@ function OberHome() {
           setAuthOpen(false);
           setAuthPassword("");
           setAuthMessage("");
+          setNotice("¡Registro completado! Conservamos tu recogida y destino. Espera a que OBER calcule el precio para continuar con tu viaje.");
+          window.setTimeout(() => document.getElementById("services")?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
         } else {
           setAuthMessage("Tu cuenta fue registrada, pero no se pudo iniciar sesión. Inténtalo nuevamente o contacta al soporte.");
         }
@@ -845,12 +848,13 @@ function OberHome() {
       {authOpen && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(5,12,20,.72)", display: "grid", placeItems: "center", padding: 20 }}>
         <section role="dialog" aria-modal="true" aria-labelledby="ober-auth-title" style={{ width: "min(100%, 430px)", background: "#101b27", color: "#f5f7fa", border: "1px solid rgba(255,255,255,.14)", borderRadius: 20, padding: 26, boxShadow: "0 24px 80px rgba(0,0,0,.4)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
-            <div><span className="panel-eyebrow">CUENTA OVER</span><h2 id="ober-auth-title" style={{ margin: "8px 0 4px" }}>{authMode === "signin" ? "Te damos la bienvenida" : "Crea tu cuenta"}</h2></div>
+            <div><span className="panel-eyebrow">CUENTA OBER</span><h2 id="ober-auth-title" style={{ margin: "8px 0 4px" }}>{authMode === "signin" ? "Te damos la bienvenida" : "Regístrate para continuar"}</h2></div>
             <button type="button" aria-label="Cerrar" onClick={() => setAuthOpen(false)} style={{ background: "transparent", color: "inherit", border: 0, fontSize: 25, cursor: "pointer" }}>×</button>
           </div>
           <form onSubmit={submitAuth} style={{ display: "grid", gap: 12, marginTop: 18 }}>
-            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>Correo electrónico<input type="email" autoComplete="email" required value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input></label>
-            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>Contraseña<input type="password" autoComplete={authMode === "signin" ? "current-password" : "new-password"} minLength={6} required value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input></label>
+            {authMode === "signup" && <label style={{ display: "grid", gap: 6, fontSize: 14, fontWeight: 650 }}>Nombre completo<input type="text" autoComplete="name" minLength={2} maxLength={80} required value={authName} onChange={(event) => setAuthName(event.target.value)} placeholder="Escribe tu nombre" style={{ padding: 14, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white", fontSize: 16 }} /></label>}
+            <label style={{ display: "grid", gap: 6, fontSize: 14, fontWeight: 650 }}>Correo electrónico<input type="email" autoComplete="email" required value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input></label>
+            <label style={{ display: "grid", gap: 6, fontSize: 14, fontWeight: 650 }}>Contraseña<input type="password" autoComplete={authMode === "signin" ? "current-password" : "new-password"} minLength={6} required value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Mínimo 6 caracteres" style={{ padding: 14, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white", fontSize: 16 }}></input></label>
             <button className="main-cta" type="submit" disabled={authBusy}>{authBusy ? "Espera un momento…" : authMode === "signin" ? "Iniciar sesión" : "Crear cuenta"}<Icon name="arrow" size={18}></Icon></button>
           </form>
           {authMessage && <p role="status" style={{ color: "#f5c66b", fontSize: 13, lineHeight: 1.5 }}>{authMessage}</p>}
@@ -931,15 +935,15 @@ function OberHome() {
                 <small style={{ display: "block", marginTop: 8, color: "#b9c4d0" }}>Precio calculado para {selected.name}. Se actualizará si cambias la recogida, el destino o la categoría.</small>
               </>}
             </article>}
-            {!session && pickupCoordinates && destinationCoordinates && <p role="status" style={{ margin: "12px 0", color: "#b9c4d0", fontSize: 13 }}>Inicia sesión para calcular y confirmar el precio de tu recorrido.</p>}
+            {!session && pickupCoordinates && destinationCoordinates && <div role="status" aria-live="polite" style={{ margin: "14px 0", padding: "15px 16px", borderRadius: 13, border: "1px solid rgba(183,245,44,.5)", background: "rgba(183,245,44,.09)", color: "#f2f8e9" }}><strong style={{ display: "block", fontSize: 16, lineHeight: 1.35 }}>¡Ya casi tienes tu viaje!</strong><p style={{ margin: "6px 0 0", fontSize: 15, lineHeight: 1.55, color: "#d5dfce" }}>Para calcular el precio y solicitar tu conductor, crea tu cuenta gratuita. Al terminar volverás a esta pantalla con tus direcciones guardadas.</p></div>}
             <label style={{ display: "grid", gap: 7, margin: "14px 0", color: "#dbe7f1", fontSize: 13, fontWeight: 700 }}>Forma de pago
               <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as "cash" | "bank_transfer")} style={{ width: "100%", padding: 12, borderRadius: 10, border: "1px solid #425264", background: "#101b27", color: "white" }}>
                 <option value="cash">Efectivo al conductor</option>
                 <option value="bank_transfer">Pago bancario o financiero (transferencia, billetera digital u otro)</option>
               </select>
             </label>
-            <button className="main-cta" disabled={bookingBusy || quoteLoading || !fareQuote || !countryCode || !currencyCode || !pickupCoordinates || !destinationCoordinates || marketCatalog.countries.length === 0} onClick={async () => {
-              if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Inicia sesión para solicitar este viaje."); return; }
+            <button className="main-cta" disabled={bookingBusy || quoteLoading || (session ? !fareQuote : (!pickupCoordinates || !destinationCoordinates)) || !countryCode || !currencyCode || !pickupCoordinates || !destinationCoordinates || marketCatalog.countries.length === 0} onClick={async () => {
+              if (!session) { setAuthMode("signup"); setAuthMessage(""); setAuthOpen(true); setNotice("Crea tu cuenta para continuar. Tus direcciones permanecerán guardadas."); return; }
               if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
                 setFareQuote(null);
                 setNotice("La cotización venció. Espera a que OBER calcule el precio actualizado.");
@@ -953,7 +957,7 @@ function OberHome() {
                 setFareQuote(null);
               } catch (error) { setNotice(toSpanishMessage(error, "No se pudo solicitar este viaje.")); }
               finally { setBookingBusy(false); }
-            }}>{bookingBusy ? "Buscando chofer…" : quoteLoading ? "Calculando precio…" : "Aceptar precio y solicitar chofer"}<Icon name="arrow" size={18}></Icon></button>
+            }}>{bookingBusy ? "Buscando chofer…" : !session ? "Crear cuenta y continuar" : quoteLoading ? "Calculando precio…" : "Aceptar precio y solicitar chofer"}<Icon name="arrow" size={18}></Icon></button>
             {session && customerRide && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)" }}>
               <span className="panel-eyebrow">TU VIAJE ACTUAL</span>
               <h3 style={{ margin: "6px 0 10px" }}>{statusLabel(customerRide.status)}</h3>
