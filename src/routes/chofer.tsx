@@ -257,6 +257,28 @@ function DriverAppPage() {
     return () => { active = false; window.clearInterval(timer); navigator.geolocation.clearWatch(watchId); };
   }, [session?.user.id, dashboard?.approved, online, dashboard?.active_ride?.id]);
 
+  async function switchToUserApp() {
+    if (!session || !dashboard?.approved) {
+      window.location.assign("/?mode=usuario");
+      return;
+    }
+    if (dashboard.active_ride) {
+      setNotice("Completa o resuelve tu viaje activo antes de cambiar al modo usuario.");
+      return;
+    }
+    setAvailabilityBusy(true);
+    setNotice("");
+    try {
+      if (dashboard.profile?.availability_status === "available") {
+        await setDriverAvailability(session, false);
+      }
+      window.location.assign("/?mode=usuario");
+    } catch (error) {
+      setNotice(toSpanishMessage(error, "No se pudo desconectar tu cuenta de chofer."));
+      setAvailabilityBusy(false);
+    }
+  }
+
   async function toggleAvailability() {
     if (!session || !dashboard?.approved) return;
     setAvailabilityBusy(true);
@@ -342,7 +364,7 @@ function DriverAppPage() {
       <header className="driver-header">
         <a href="/" className="driver-brand" aria-label="Over, inicio"><img className="over-brand-logo" src="/over-logo-dark.svg" alt="Over" /><small>CHOFER</small></a>
         {session && <div className="driver-header-actions">
-          <a href="/" className="driver-user-app-link">APP DE USUARIO</a>
+          <button type="button" className="driver-user-app-link" onClick={() => void switchToUserApp()} disabled={availabilityBusy || rideBusy}>APP DE USUARIO</button>
           <button className="driver-menu-trigger" type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>☰ Menú</button>
           <button className="driver-signout" type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>
         </div>}
