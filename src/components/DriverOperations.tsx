@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { statusLabel } from "../lib/locale";
 import { supabaseConfig, type OberSession } from "../lib/auth";
 
 type Mode = "driver" | "admin";
@@ -282,13 +283,13 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   if (!session) return <p className="inline-notice">Inicia sesión para administrar documentación y saldo del conductor.</p>;
 
   if (mode === "admin" && adminView === "finance-config") return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
-    <span className="panel-eyebrow">OBER · CONFIGURACIÓN FINANCIERA</span>
+    <span className="panel-eyebrow">OVER · CONFIGURACIÓN FINANCIERA</span>
     <h2>Métodos de pago y comisiones</h2>
     <p>Esta área administra únicamente los métodos habilitados para recargas y las comisiones por servicio. Los comprobantes se revisan en su bandeja independiente.</p>
     <h3>Comisión por viaje</h3>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
       <label>País<input value={commissionCountry} onChange={e=>setCommissionCountry(e.target.value.toUpperCase())} maxLength={2} style={fieldStyle}></input></label>
-      <label>Servicio<select value={commissionService} onChange={e=>setCommissionService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Delivery</option><option value="package">Envíos</option></select></label>
+      <label>Servicio<select value={commissionService} onChange={e=>setCommissionService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Entregas</option><option value="package">Envíos</option></select></label>
       <label>Comisión (%)<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
     </div>
     <button className="main-cta" disabled={busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
@@ -305,7 +306,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   </section>;
 
   if (mode === "driver") return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
-    <span className="panel-eyebrow">OBER DRIVER · VERIFICACIÓN Y CRÉDITO</span>
+    <span className="panel-eyebrow">OVER CONDUCTOR · VERIFICACIÓN Y CRÉDITO</span>
     <h2>Documentos y cuenta de conductor</h2>
     <p>Completa tu expediente desde este panel: datos del vehículo, identidad, documentos personales, fotografías y pago de activación/recarga. Todo se almacena de forma privada.</p>
     {applicationNote && <div role="alert" style={{ padding: 13, borderRadius: 10, border: "1px solid #f59e0b", background: "#78350f30", color: "#fde68a", margin: "12px 0" }}><b>OBER solicita correcciones o documentos adicionales</b><p style={{ margin: "6px 0 0", lineHeight: 1.6 }}>{applicationNote}</p></div>}
@@ -325,7 +326,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
       <label>Placa<input value={vehiclePlate} onChange={e=>setVehiclePlate(e.target.value)} style={fieldStyle}></input></label>
     </div>
     <button className="sign-in" disabled={busy || !vehicleMake.trim() || !vehicleModel.trim() || !vehiclePlate.trim()} onClick={()=>void addVehicle()}>Registrar vehículo para revisión</button>
-    {vehicles.filter(v=>v["driver_user_id"]===session.user.id).map(v=><p key={v["id"]} className="inline-notice">{v["make"]} {v["model"]} · {v["registration_number"]} · {v["verification_status"]}</p>)}
+    {vehicles.filter(v=>v["driver_user_id"]===session.user.id).map(v=><p key={v["id"]} className="inline-notice">{v["make"]} {v["model"]} · {v["registration_number"]} · {statusLabel(v["verification_status"])}</p>)}
     <h3>Documentación obligatoria</h3>
     <div style={{ display: "grid", gap: 9 }}>
       {requiredDocs.map(([type,label]) => {
@@ -364,7 +365,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   </section>;
 
   return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
-    <span className="panel-eyebrow">OBER CONTROL CENTER · SEGURIDAD Y FINANZAS</span>
+    <span className="panel-eyebrow">OVER · CENTRO DE CONTROL, SEGURIDAD Y FINANZAS</span>
     <h2>Choferes, verificaciones y comisiones</h2>
     <h3>Comisión por viaje</h3>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
@@ -396,7 +397,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
      </article>)}
     <h3>Choferes registrados · {drivers.length}</h3>
     {drivers.map(d=><article key={d["user_id"]} style={{ padding: 12, border: "1px solid #334155", borderRadius: 10, marginTop: 8 }}>
-      <b>{d["user_id"]}</b><p style={{ margin: "4px 0" }}>Estado: {d["onboarding_status"]} · Disponibilidad: {d["availability_status"]}</p>
+      <b>{d["user_id"]}</b><p style={{ margin: "4px 0" }}>Estado: {statusLabel(d["onboarding_status"])} · Disponibilidad: {statusLabel(d["availability_status"])}</p>
       {d["moderation_reason"] && <small>{d["moderation_reason"]}</small>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
         <button className="main-cta" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d["user_id"],p_status:"approved",p_reason:null})}>Aprobar chofer</button>
@@ -404,7 +405,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
         <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d["user_id"],p_status:"pending",p_reason:null})}>Reactivar revisión</button>
         <button className="sign-in" onClick={()=>setSelectedDriver(selectedDriver===d["user_id"]?"":d["user_id"])}>Ver documentos</button>
       </div>
-      {selectedDriver===d["user_id"] && documents.filter(doc=>doc["driver_user_id"]===d["user_id"]).map(doc=><p key={doc["id"]} className="inline-notice">{doc["document_type"]} · {doc["status"]}<span style={{ display:"flex",gap:6,marginTop:5 }}><button className="sign-in" onClick={()=>void openPrivateFile(doc["storage_path"])}>Ver archivo</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc["id"],"approved")}>Aprobar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc["id"],"rejected")}>Rechazar</button></span></p>)}
+      {selectedDriver===d["user_id"] && documents.filter(doc=>doc["driver_user_id"]===d["user_id"]).map(doc=><p key={doc["id"]} className="inline-notice">{doc["document_type"]} · {statusLabel(doc["status"])}<span style={{ display:"flex",gap:6,marginTop:5 }}><button className="sign-in" onClick={()=>void openPrivateFile(doc["storage_path"])}>Ver archivo</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc["id"],"approved")}>Aprobar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc["id"],"rejected")}>Rechazar</button></span></p>)}
     </article>)}
     {notice && <p className="inline-notice" role="status">{notice}</p>}
   </section>;
