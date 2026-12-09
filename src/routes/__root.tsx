@@ -8,8 +8,8 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "theme-color", content: "#10120f" },
       { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" },
-      { title: "Over — Tu mundo en movimiento" },
-      { name: "description", content: "Over: viajes, entregas y envíos en una sola plataforma." },
+      { title: "OBER — Tu mundo en movimiento" },
+      { name: "description", content: "OBER: viajes, entregas y envíos en una sola plataforma." },
     ],
     links: [{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" }, { rel: "manifest", href: "/manifest.webmanifest" }, { rel: "stylesheet", href: appCss }],
   }),
@@ -20,12 +20,12 @@ export const Route = createRootRoute({
 });
 
 function RootShell({ children }: { children: ReactNode }) {
-  return <html lang="es"><head><HeadContent></HeadContent><script dangerouslySetInnerHTML={{ __html: `try { var savedTheme = localStorage.getItem("over.theme"); document.documentElement.dataset.theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); } catch { document.documentElement.dataset.theme = "dark"; }` }}></script></head><body>
+  return <html lang="es"><head><HeadContent></HeadContent><script dangerouslySetInnerHTML={{ __html: `try { var savedTheme = localStorage.getItem("OBER.theme"); document.documentElement.dataset.theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); } catch { document.documentElement.dataset.theme = "dark"; }` }}></script></head><body>
     {children}
-    <style>{`.wordmark .over-brand-logo{display:block;width:136px;max-width:34vw;height:auto}.driver-brand .over-brand-logo{display:block;width:112px;height:auto}
-html[data-theme="light"] .over-brand-logo{content:url("/over-logo-light.svg")}
-.over-theme-toggle{position:fixed;right:16px;bottom:16px;z-index:100001;display:flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:1px solid #8ee90066;border-radius:999px;background:#171e19;color:#f8fff1;box-shadow:0 8px 28px #0005;font:700 12px/1 "DM Sans",Arial,sans-serif}
-.over-theme-toggle span:first-child{font-size:17px;color:#b7f52c}
+    <style>{`.wordmark .OBER-brand-logo{display:block;width:136px;max-width:34vw;height:auto}.driver-brand .OBER-brand-logo{display:block;width:112px;height:auto}
+html[data-theme="light"] .OBER-brand-logo{content:url("/OBER-logo-light.svg")}
+.OBER-theme-toggle{position:fixed;right:16px;bottom:16px;z-index:100001;display:flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:1px solid #8ee90066;border-radius:999px;background:#171e19;color:#f8fff1;box-shadow:0 8px 28px #0005;font:700 12px/1 "DM Sans",Arial,sans-serif}
+.OBER-theme-toggle span:first-child{font-size:17px;color:#b7f52c}
 html[data-theme="light"] body{background:#f7f9f5;color:#182016}
 html[data-theme="light"] .ober-app{color:#182016}
 html[data-theme="light"] .site-header{border-color:#18201620}
@@ -71,9 +71,9 @@ html[data-theme="light"] .driver-ride-card p,html[data-theme="light"] .driver-fo
 html[data-theme="light"] .driver-form input,html[data-theme="light"] .driver-form select{background:#f8faf6;border-color:#cbd8c3;color:#172015}
 html[data-theme="light"] .driver-notice{background:#f1f8e7;color:#34451e}
 html[data-theme="light"] .driver-footer{border-color:#d8e0d2;color:#687362}
-html[data-theme="light"] .over-theme-toggle{background:#fff;color:#263124;border-color:#9cc45e;box-shadow:0 8px 25px #18201618}
-html[data-theme="light"] .over-theme-toggle span:first-child{color:#658d16}
-@media(max-width:480px){.over-theme-toggle{right:12px;bottom:12px;min-height:40px;padding:0 12px}}`}
+html[data-theme="light"] .OBER-theme-toggle{background:#fff;color:#263124;border-color:#9cc45e;box-shadow:0 8px 25px #18201618}
+html[data-theme="light"] .OBER-theme-toggle span:first-child{color:#658d16}
+@media(max-width:480px){.OBER-theme-toggle{right:12px;bottom:12px;min-height:40px;padding:0 12px}}`}
 </style>
     <Scripts></Scripts>
   </body></html>;
@@ -82,7 +82,7 @@ html[data-theme="light"] .over-theme-toggle span:first-child{color:#658d16}
 function RootRouteContent() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   useEffect(() => {
-    const saved = window.localStorage.getItem("over.theme");
+    const saved = window.localStorage.getItem("OBER.theme");
     const preferred = saved === "dark" || saved === "light"
       ? saved
       : window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
@@ -91,12 +91,12 @@ function RootRouteContent() {
   useEffect(() => {
     document.documentElement.dataset["theme"] = theme;
     document.documentElement.style.colorScheme = theme;
-    window.localStorage.setItem("over.theme", theme);
+    window.localStorage.setItem("OBER.theme", theme);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#10120f" : "#f7f9f5");
   }, [theme]);
   return <>
     <Outlet></Outlet>
-    <button className="over-theme-toggle" type="button" aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} aria-pressed={theme === "light"} onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}>
+    <button className="OBER-theme-toggle" type="button" aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} aria-pressed={theme === "light"} onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}>
       <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
       <span>{theme === "dark" ? "Modo claro" : "Modo oscuro"}</span>
     </button>
