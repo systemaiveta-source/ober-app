@@ -71,6 +71,13 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
       }
       return [name, await response.json()] as const;
     }));
+    const directoryResponse = await fetch(`${url}/functions/v1/admin-user-directory`, {
+      headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, Accept: "application/json" },
+      cache: "no-store",
+    });
+    const directoryBody = await directoryResponse.json().catch(() => ({}));
+    if (!directoryResponse.ok) throw new Error(directoryBody?.error || "No se pudo cargar el directorio de correos.");
+    entries.push(["directory", Array.isArray(directoryBody.users) ? directoryBody.users : []] as const);
     setData(Object.fromEntries(entries));
     setLastUpdated(new Date());
     setLoading(false);
@@ -113,7 +120,10 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
   const availableVehicles = vehicles.filter(v => v["verification_status"] === "approved" && v["is_active"] && onlineDriverRows.some(d => d["user_id"] === v["driver_user_id"])).length;
   const activeRides = rides.filter(r => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r["status"]));
   const pendingTopups = topups.filter(t => t["status"] === "pending");
-  const filteredProfiles = useMemo(() => profiles.filter(p => !query || [p["display_name"],p["phone_e164"],p["id"],p["country_code"]].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())), [profiles, query]);
+  const directory = data["directory"] ?? [];
+  const filteredDirectory = useMemo(() => directory.filter(p => !query || [p["email"],p["display_name"],p["phone_e164"],p["id"],p["country_code"],...(p["roles"] ?? [])].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())), [directory, query]);
+  const driverAccounts = filteredDirectory.filter(p => (p["roles"] ?? []).includes("driver") || p["driver"]);
+  const userAccounts = filteredDirectory.filter(p => !(p["roles"] ?? []).includes("driver") && !p["driver"]);
   const historyRides = useMemo(() => rides.filter(r => !query || [r["id"],r["pickup_label"],r["destination_label"],r["customer_user_id"],r["driver_user_id"],r["status"]].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())).slice(0,100), [rides, query]);
   const profileName = (id?: string | null) => profiles.find(p => p["id"] === id)?.["display_name"] || (id ? `${id.slice(0, 8)}…` : "Sin asignar");
   const roleName = (id: string) => roles.filter(r => r["user_id"] === id).map(r => r["role"]).join(", ") || "customer";
@@ -140,7 +150,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
       {section === "overview" && <>
         <div className="ober-admin-welcome"><div><span>VISIÓN GENERAL · {new Date().toLocaleDateString("es-NI", { weekday: "long", day: "numeric", month: "long" })}</span><h2>Centro de operaciones OBER</h2><p>Supervisa movilidad, flota, conductores, usuarios y movimientos financieros desde un solo lugar.</p></div><div className="ober-admin-welcome-icon">✦</div></div>
         <div className="ober-admin-metrics">
-          <Metric label="Usuarios registrados" value={profiles.length} detail="Perfiles en la plataforma" icon="◎"></Metric>
+          <Metric label="Usuarios registrados" value={directory.length} detail="Cuentas con correo de registro" icon="◎"></Metric>
           <Metric label="Choferes aprobados" value={approvedDrivers} detail={`${drivers.length} perfiles de conductor`} icon="♙"></Metric>
           <Metric label="Choferes conectados" value={onlineDrivers} detail="Disponibilidad reportada" icon="⌁"></Metric>
           <Metric label="Vehículos habilitados" value={availableVehicles} detail={`${vehicles.length} vehículos registrados`} icon="▱"></Metric>
@@ -172,7 +182,18 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
         <div className="ober-admin-section-intro"><h2>Historial de viajes y rutas</h2><p>Últimos 100 servicios, incluidos completados y cancelados, con sus puntos de recogida y destino.</p></div>
         <div className="ober-admin-table-wrap"><table><thead><tr><th>Servicio / fecha</th><th>Pasajero</th><th>Conductor</th><th>Ruta</th><th>Estado</th><th>Tarifa</th></tr></thead><tbody>{historyRides.map(r=><tr key={r["id"]}><td><b>{serviceLabel[r["service_code"]] || r["service_code"]}</b><small>{date(r["requested_at"])}</small></td><td>{profileName(r["customer_user_id"])}</td><td>{profileName(r["driver_user_id"])}</td><td>{r["pickup_label"]}<small>↓ {r["destination_label"]}</small></td><td>{status(r["status"])}</td><td>{r["final_fare_minor"] != null ? money(r["final_fare_minor"],r["currency_code"],Number(r["currency_exponent"] ?? exponentFor(r["currency_code"]))) : r["estimated_fare_minor"] != null ? money(r["estimated_fare_minor"],r["currency_code"],Number(r["currency_exponent"] ?? exponentFor(r["currency_code"]))) : "Por calcular"}</td></tr>)}</tbody></table>{!historyRides.length && <Empty text="No hay viajes que coincidan con la búsqueda."></Empty>}</div>
       </>}
-      {section === "users" && <><div className="ober-admin-section-intro"><h2>Directorio de usuarios</h2><p>Todos los perfiles registrados en OBER, con datos de contacto disponibles, país y roles asignados.</p></div><div className="ober-admin-table-wrap"><table><thead><tr><th>Usuario</th><th>Teléfono</th><th>País</th><th>Rol</th><th>Moneda</th><th>Registro</th></tr></thead><tbody>{filteredProfiles.map(p=><tr key={p["id"]}><td><b>{p["display_name"] || "Usuario OBER"}</b><small>{p["id"]}</small></td><td>{p["phone_e164"] || "No indicado"}</td><td>{p["country_code"] || "—"}</td><td>{roleName(p["id"])}</td><td>{p["preferred_currency_code"] || "—"}</td><td>{date(p["created_at"])}</td></tr>)}</tbody></table>{!filteredProfiles.length && <Empty text="No hay usuarios que coincidan con la búsqueda."></Empty>}</div></>}
+      {section === "users" && <>
+        <div className="ober-admin-section-intro"><h2>Directorio de correos registrados</h2><p>Los correos se consultan directamente desde Supabase Auth, que es el registro oficial de las cuentas. Incluye usuarios y choferes, aunque sus perfiles estén incompletos.</p></div>
+        <div className="ober-admin-metrics">
+          <Metric label="Cuentas registradas" value={directory.length} detail="Identidades de Supabase Auth" icon="◎"></Metric>
+          <Metric label="Usuarios" value={userAccounts.length} detail="Cuentas sin perfil de chofer" icon="♙"></Metric>
+          <Metric label="Choferes" value={driverAccounts.length} detail="Cuentas con rol o perfil de chofer" icon="🚗"></Metric>
+        </div>
+        <div className="ober-admin-section-intro"><h3>Correos de usuarios</h3><p>Correo electrónico registrado, teléfono y fecha de creación de la cuenta.</p></div>
+        <div className="ober-admin-table-wrap"><table><thead><tr><th>Nombre</th><th>Correo electrónico</th><th>Teléfono</th><th>País</th><th>Registro</th><th>Verificación</th></tr></thead><tbody>{userAccounts.map(p=><tr key={p["id"]}><td><b>{p["display_name"] || "Usuario OBER"}</b><small>{p["id"]}</small></td><td>{p["email"] || "Sin correo registrado"}</td><td>{p["phone_e164"] || "No indicado"}</td><td>{p["country_code"] || "—"}</td><td>{date(p["created_at"])}</td><td>{p["email_confirmed_at"] ? status("approved") : status("pending")}</td></tr>)}</tbody></table>{!userAccounts.length && <Empty text="No hay usuarios que coincidan con la búsqueda."></Empty>}</div>
+        <div className="ober-admin-section-intro"><h3>Correos de choferes</h3><p>Directorio de conductores con su estado de incorporación y correo de acceso.</p></div>
+        <div className="ober-admin-table-wrap"><table><thead><tr><th>Chofer</th><th>Correo electrónico</th><th>Teléfono</th><th>País</th><th>Estado del chofer</th><th>Registro</th></tr></thead><tbody>{driverAccounts.map(p=><tr key={p["id"]}><td><b>{p["display_name"] || "Chofer OBER"}</b><small>{p["id"]}</small></td><td>{p["email"] || "Sin correo registrado"}</td><td>{p["phone_e164"] || "No indicado"}</td><td>{p["country_code"] || "—"}</td><td>{status(p["driver"]?.["onboarding_status"] || "pending")}</td><td>{date(p["created_at"])}</td></tr>)}</tbody></table>{!driverAccounts.length && <Empty text="No hay choferes que coincidan con la búsqueda."></Empty>}</div>
+      </>}
       {section === "finance" && <>
         <div className="ober-admin-section-intro"><h2>Finanzas y crédito OBER</h2><p>Supervisa saldos, recargas, comprobantes, comisiones y métodos de pago configurados por administración.</p></div>
         <div className="ober-admin-metrics"><Metric label="Billeteras registradas" value={wallets.length} detail="Cuentas de crédito de conductores" icon="$"></Metric><Metric label="Saldos por moneda" value={walletTotals || "—"} detail="Sin conversiones entre monedas" icon="◈"></Metric><Metric label="Recargas pendientes" value={pendingTopups.length} detail="Requieren revisión" icon="◷"></Metric><Metric label="Movimientos" value={ledger.length} detail="Registros contables disponibles" icon="↕"></Metric></div>
