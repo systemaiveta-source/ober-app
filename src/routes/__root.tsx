@@ -1,4 +1,4 @@
-import { createRootRoute, HeadContent, Link, Outlet, Scripts, useRouter, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
+import { createRootRoute, HeadContent, Link, Outlet, Scripts, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 
@@ -20,15 +20,12 @@ export const Route = createRootRoute({
 });
 
 function RootShell({ children }: { children: ReactNode }) {
-  return <html lang="es"><head><HeadContent></HeadContent></head><body>
+  return <html lang="es"><head><HeadContent></HeadContent><script dangerouslySetInnerHTML={{ __html: `try { var savedTheme = localStorage.getItem("over.theme"); document.documentElement.dataset.theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); } catch { document.documentElement.dataset.theme = "dark"; }` }}></script></head><body>
     {children}
-    <style>{`.ober-global-loader{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#090b08;opacity:1;animation:over-loader-in .12s ease-out both}.ober-global-loader picture{display:block;width:min(68vw,340px)}.ober-global-loader img{display:block;width:100%;height:auto;object-fit:contain}@media(prefers-color-scheme:light){.ober-global-loader{background:#fff}}@keyframes over-loader-in{from{opacity:.75}to{opacity:1}}
-.wordmark .over-brand-logo{display:block;width:136px;max-width:34vw;height:auto}.driver-brand .over-brand-logo{display:block;width:112px;height:auto}
+    <style>{`.wordmark .over-brand-logo{display:block;width:136px;max-width:34vw;height:auto}.driver-brand .over-brand-logo{display:block;width:112px;height:auto}
 html[data-theme="light"] .over-brand-logo{content:url("/over-logo-light.svg")}
 .over-theme-toggle{position:fixed;right:16px;bottom:16px;z-index:100001;display:flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:1px solid #8ee90066;border-radius:999px;background:#171e19;color:#f8fff1;box-shadow:0 8px 28px #0005;font:700 12px/1 "DM Sans",Arial,sans-serif}
 .over-theme-toggle span:first-child{font-size:17px;color:#b7f52c}
-.ober-global-loader{background:#090b08}
-html[data-theme="light"] .ober-global-loader{background:#f7f9f5}
 html[data-theme="light"] body{background:#f7f9f5;color:#182016}
 html[data-theme="light"] .ober-app{color:#182016}
 html[data-theme="light"] .site-header{border-color:#18201620}
@@ -83,8 +80,6 @@ html[data-theme="light"] .over-theme-toggle span:first-child{color:#658d16}
 }
 
 function RootRouteContent() {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const [showBrandLoader, setShowBrandLoader] = useState(true);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   useEffect(() => {
     const saved = window.localStorage.getItem("over.theme");
@@ -99,20 +94,12 @@ function RootRouteContent() {
     window.localStorage.setItem("over.theme", theme);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#10120f" : "#f7f9f5");
   }, [theme]);
-  useEffect(() => {
-    setShowBrandLoader(true);
-    const timer = window.setTimeout(() => setShowBrandLoader(false), pathname === "/chofer" ? 450 : 300);
-    return () => window.clearTimeout(timer);
-  }, [pathname]);
   return <>
     <Outlet></Outlet>
     <button className="over-theme-toggle" type="button" aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} aria-pressed={theme === "light"} onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}>
       <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
       <span>{theme === "dark" ? "Modo claro" : "Modo oscuro"}</span>
     </button>
-    {showBrandLoader && <div className="ober-global-loader" role="status" aria-label="Cargando Over">
-      <img src={theme === "dark" ? "/over-logo-dark.svg" : "/over-logo-light.svg"} alt="Over" />
-    </div>}
   </>;
 }
 function ErrorPage({ reset }: ErrorComponentProps) {
