@@ -72,7 +72,7 @@ Deno.serve(async (req: Request) => {
       const distance = distanceKm(latitude, longitude, lat, lon);
       if (!Number.isFinite(distance) || distance > radius) continue;
       available.push({
-        id: vehicle.id, driver_user_id: driverId, latitude: lat, longitude: lon,
+        id: vehicle.id, driver_user_id: driverId, latitude: Math.round(lat * 1000) / 1000, longitude: Math.round(lon * 1000) / 1000,
         service_code: vehicle.service_code, vehicle_type: vehicle.vehicle_type,
         make: vehicle.make, model: vehicle.model, color: vehicle.color,
         registration_number: vehicle.registration_number, distance_km: Math.round(distance * 10) / 10,
