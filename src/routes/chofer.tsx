@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { DriverOperations } from "../components/DriverOperations";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
-import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode } from "../lib/ride";
+import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode } from "../lib/ride";
 
 type DriverCountry = { code: string; name: string; default_currency_code: string | null };
 type DriverCity = { id: string; country_code: string; name: string };
@@ -314,6 +314,21 @@ function DriverAppPage() {
     } finally { setRideBusy(false); }
   }
 
+  async function reviewPayment(ride: DriverRide, approve: boolean) {
+    if (!session) return;
+    setRideBusy(true);
+    setNotice("");
+    try {
+      await reviewRidePayment({ session, rideId: ride.id, approve, note: approve ? undefined : "Comprobante rechazado por el conductor" });
+      await refreshDashboard();
+      setNotice(approve ? "Comprobante aprobado. Pago registrado y viaje finalizado." : "Comprobante rechazado. El pasajero puede enviar uno nuevo.");
+    } catch (error) {
+      setNotice(toSpanishMessage(error, "No se pudo revisar el comprobante."));
+    } finally {
+      setRideBusy(false);
+    }
+  }
+
   async function handleSignOut() {
     try { await signOut(); } finally {
       setSession(null); setDashboard(null); setApplicationSent(false); setMenuOpen(false);
@@ -403,7 +418,13 @@ function DriverAppPage() {
                 {["accepted", "driver_arriving", "in_progress"].includes(dashboard.active_ride.status) && <button className="driver-secondary" onClick={() => { try { window.open(getGoogleMapsNavigationUrl(dashboard.active_ride!), "_blank", "noopener,noreferrer"); } catch { setNotice("No se pudo abrir la navegación."); } }}>{dashboard.active_ride.status === "in_progress" ? "Navegar al destino" : "Navegar a recogida"}</button>}
                 {dashboard.active_ride.status === "accepted" && <button onClick={() => void rideAction(dashboard.active_ride!, "arrive")} disabled={rideBusy}>Llegué al punto</button>}
                 {dashboard.active_ride.status === "driver_arriving" && <button onClick={() => void rideAction(dashboard.active_ride!, "start")} disabled={rideBusy}>Iniciar viaje</button>}
-                {dashboard.active_ride.status === "in_progress" && <button onClick={() => void rideAction(dashboard.active_ride!, "complete")} disabled={rideBusy}>Completar viaje</button>}
+                {dashboard.active_ride.status === "in_progress" && dashboard.active_ride.payment_method !== "bank_transfer" && <button onClick={() => void rideAction(dashboard.active_ride!, "complete")} disabled={rideBusy}>FINALIZAR VIAJE · EFECTIVO RECIBIDO</button>}
+                {dashboard.active_ride.status === "in_progress" && dashboard.active_ride.payment_method === "bank_transfer" && <>
+                  {dashboard.active_ride.payment_status === "pending_review" && dashboard.active_ride.payment_proof_url && <a href={dashboard.active_ride.payment_proof_url} target="_blank" rel="noreferrer" className="driver-secondary" style={{ display: "inline-flex", alignItems: "center", minHeight: 42, padding: "0 16px", borderRadius: 9, color: "#fff", textDecoration: "none", fontSize: 11, fontWeight: 850 }}>VER COMPROBANTE</a>}
+                  {dashboard.active_ride.payment_status === "pending_review" && <><button onClick={() => void reviewPayment(dashboard.active_ride!, true)} disabled={rideBusy}>APROBAR PAGO Y FINALIZAR</button><button className="driver-secondary" onClick={() => void reviewPayment(dashboard.active_ride!, false)} disabled={rideBusy}>RECHAZAR COMPROBANTE</button></>}
+                  {dashboard.active_ride.payment_status === "rejected" && <p role="status">Comprobante rechazado. Esperando que el pasajero envíe uno nuevo.</p>}
+                  {(!dashboard.active_ride.payment_status || dashboard.active_ride.payment_status === "unpaid") && <p role="status">Esperando comprobante de transferencia del pasajero. El viaje no se cerrará hasta aprobarlo.</p>}
+                </>}
                 {["accepted", "driver_arriving"].includes(dashboard.active_ride.status) && <button className="driver-secondary" onClick={() => void rideAction(dashboard.active_ride!, "cancel")} disabled={rideBusy}>Cancelar</button>}
               </div>
             </article> : <section className="driver-rides">
