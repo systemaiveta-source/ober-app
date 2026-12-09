@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
   if (countryLookupError || !countryRows?.length) return json({ error: "The delivery market is not enabled in OBER." }, 422);
   const { data: cityRows, error: cityLookupError } = await admin.from("cities")
     .select("id,country_code").in("country_code", countryRows.map((row) => row.code))
-    .ilike("name", cityName).eq("is_enabled", true);
+    .eq("name", cityName).eq("is_enabled", true);
   if (cityLookupError) return json({ error: "Unable to resolve the delivery city." }, 500);
   if (!cityRows || cityRows.length !== 1) return json({ error: "The delivery city is ambiguous or not enabled. Configure a unique city in OBER." }, 422);
   const market = cityRows[0];
@@ -140,11 +140,11 @@ Deno.serve(async (req: Request) => {
       .select("id,external_order_id,status,delivery_fee_minor,currency_code")
       .eq("partner_id", partner.id).eq("external_order_id", externalOrderId).maybeSingle();
     if (lookupError || !existing) return json({ error: "Idempotency conflict." }, 409);
-    return json({ delivery: existing, idempotent_replay: true });
+    return json({ delivery: existing, quote: { fee_minor: existing.delivery_fee_minor, driver_payout_minor: existing.driver_payout_minor, platform_fee_minor: existing.platform_fee_minor, currency_code: existing.currency_code, distance_meters: existing.quoted_distance_meters, pricing_rule_id: existing.pricing_rule_id, snapshot: existing.pricing_snapshot, expires_at: existing.quote_expires_at }, idempotent_replay: true });
   }
   if (insertError || !inserted) {
     console.error("External delivery insert failed", insertError?.message);
     return json({ error: "Unable to create delivery request." }, 500);
   }
-  return json({ delivery: inserted, quote: { fee_minor: quote.customer_fee_minor, driver_payout_minor: quote.driver_payout_minor, platform_fee_minor: quote.platform_fee_minor, currency_code: currencyCode, distance_meters: quote.distance_meters, expires_at: quote.quote_expires_at }, idempotent_replay: false }, 201);
+  return json({ delivery: inserted, quote: { fee_minor: quote.customer_fee_minor, driver_payout_minor: quote.driver_payout_minor, platform_fee_minor: quote.platform_fee_minor, currency_code: currencyCode, distance_meters: quote.distance_meters, pricing_rule_id: quote.pricing_rule_id, snapshot: quote.snapshot, expires_at: quote.quote_expires_at }, idempotent_replay: false }, 201);
 });
