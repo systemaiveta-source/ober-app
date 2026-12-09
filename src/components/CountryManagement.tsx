@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { toSpanishMessage } from "../lib/locale";
 import type { OberSession } from "../lib/auth";
 import { supabaseConfig } from "../lib/auth";
 
@@ -27,7 +28,7 @@ async function edge(session: OberSession, action: "GET" | "POST", body?: Row) {
     cache: "no-store",
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "No se pudo guardar la configuración del país.");
+  if (!response.ok) throw new Error(toSpanishMessage(data.error, "No se pudo guardar la configuración del país."));
   return data;
 }
 async function ratesRequest(session: OberSession, method: "GET" | "POST", body?: Row) {
@@ -37,7 +38,7 @@ async function ratesRequest(session: OberSession, method: "GET" | "POST", body?:
     ...(body ? { body: JSON.stringify(body) } : {}), cache: "no-store",
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "No se pudieron guardar las tarifas.");
+  if (!response.ok) throw new Error(toSpanishMessage(data.error, "No se pudieron guardar las tarifas."));
   return data;
 }
 function major(minor: number, exponent: number) { return (Number(minor || 0) / 10 ** exponent).toFixed(exponent); }
@@ -87,7 +88,7 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
       setRates(rateData.rates || []);
       setUpdatedAt(new Date());
       setSelectedCode((current: string) => current || marketData.markets?.[0]?.country_code || marketData.countries?.[0]?.code || "");
-    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cargar el catálogo de países."); }
+    } catch (e) { setError(toSpanishMessage(e, "No se pudo cargar el catálogo de países.")); }
     finally { setLoading(false); }
   }, [session?.access_token, session?.user.id]);
 
@@ -142,7 +143,7 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
       }));
       setSnapshot(Object.fromEntries(entries) as Snapshot);
       setUpdatedAt(new Date());
-    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cargar el monitoreo del país."); }
+    } catch (e) { setError(toSpanishMessage(e, "No se pudo cargar el monitoreo del país.")); }
     finally { setMonitorLoading(false); }
   }, [session?.access_token, session?.user.id]);
 
@@ -157,7 +158,7 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
       setMarketEnabled(nextEnabled);
       setNotice(nextEnabled ? "País habilitado con los servicios seleccionados." : "País deshabilitado; su configuración y tarifas se conservaron.");
       await refresh();
-    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo guardar el país."); }
+    } catch (e) { setError(toSpanishMessage(e, "No se pudo guardar el país.")); }
     finally { setBusy(""); }
   }
 
@@ -169,7 +170,7 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
       const result = await ratesRequest(session, "POST", body);
       setRates((all: Rate[]) => currentRate ? all.map(r => r.id === currentRate.id ? result.rate : r) : [...all, result.rate]);
       setNotice(serviceItems.find(s => s.code === selectedService)?.title + " guardado para " + selectedCountry.name + ".");
-    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo guardar la tarifa."); }
+    } catch (e) { setError(toSpanishMessage(e, "No se pudo guardar la tarifa.")); }
     finally { setBusy(""); }
   }
 
