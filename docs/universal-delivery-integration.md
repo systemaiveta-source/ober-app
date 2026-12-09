@@ -59,5 +59,7 @@ OBER calculates the delivery fee server-side from an active country/city/currenc
 - The partner API, server-side tariff engine, driver offer inbox, delivery status actions and signed webhook outbox are present on this development branch.
 - OBER's `/delivery` route currently hands off to WhatsShop with a first-party navigation; a fully native in-OBER marketplace screen is still pending.
 - Driver offer alerts currently use the driver's open app (sound/vibration and browser notifications when permitted); this is not a guaranteed background push notification when the app is closed.
-- Webhook outbox dispatch requires a configured scheduled worker, partner webhook URL, HMAC secret and retry monitoring.
-- This branch is not deployed. Partner credentials, HMAC secrets, real tariff rules, migration deployment, Edge Function deployment and end-to-end tests remain production prerequisites.
+- Production backend migrations and Edge Functions are deployed. The WhatsShop partner record and API/HMAC/worker secrets are provisioned in Supabase Vault.
+- A pg_cron worker runs every minute; the latest observed dispatch call returned HTTP 200 with zero pending events.
+- Real tariff rules and store pickup coordinates are still missing, so no real delivery can be quoted or dispatched yet.
+- The checkout/dashboard frontend changes remain in the development PR and cannot be published until the frontend validation/deployment path is healthy.
