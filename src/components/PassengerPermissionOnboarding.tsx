@@ -15,7 +15,8 @@ export function PassengerPermissionOnboarding({ session, enabled, onComplete }: 
 
   useEffect(() => {
     try {
-      setVisible(enabled && !window.localStorage.getItem(storageKey));
+      const saved = window.localStorage.getItem(storageKey);
+      setVisible(enabled && saved !== "completed" && saved !== "deferred");
     } catch {
       setVisible(enabled);
     }
@@ -46,10 +47,12 @@ export function PassengerPermissionOnboarding({ session, enabled, onComplete }: 
       locationOk ? "Ubicación GPS activada." : (location.reason instanceof Error ? location.reason.message : "No se pudo activar el GPS."),
       pushOk ? "Notificaciones push activadas." : (push.reason instanceof Error ? push.reason.message : "No se pudieron activar las notificaciones."),
     ].join(" ");
-    try { window.localStorage.setItem(storageKey, "attempted"); } catch { /* Storage may be unavailable. */ }
+    try {
+      window.localStorage.setItem(storageKey, locationOk && pushOk ? "completed" : "attempted");
+    } catch { /* Storage may be unavailable. */ }
     setVisible(false);
     setBusy(false);
-    onComplete(summary + ((!locationOk || !pushOk) ? " Puedes revisar los permisos desde la configuración de tu navegador o dispositivo." : " OBER está listo para avisarte y mostrar tu ubicación."));
+    onComplete(summary + ((!locationOk || !pushOk) ? " Puedes revisar los permisos desde la configuración de tu navegador o dispositivo; OBER volverá a ofrecerte esta configuración en tu próximo ingreso." : " OBER está listo para avisarte y mostrar tu ubicación."));
   }
 
   function skipForNow() {
