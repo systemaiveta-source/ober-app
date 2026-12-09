@@ -29,7 +29,9 @@ function uniqueFeatures(features: PhotonFeature[]): PhotonFeature[] {
     const c = feature.geometry?.coordinates;
     const label = featureLabel(feature);
     if (!c || !label || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) return false;
-    const key = label.toLocaleLowerCase() + "|" + c[0].toFixed(5) + "|" + c[1].toFixed(5);
+    // Suppress repeated display labels even when geocoders return slightly
+    // different coordinates for the same named place.
+    const key = label.trim().replace(/\\s+/g, " ").toLocaleLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -225,7 +227,10 @@ export function AddressSearch({
           placeholder={placeholder}
           value={value}
           onChange={(event) => { selectedValue.current = null; onChange(event.target.value); setOpen(true); }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            const committedValue = value.trim().replace(/\\s+/g, " ");
+            if (selectedValue.current !== committedValue) setOpen(true);
+          }}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               setOpen(false);
