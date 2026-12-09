@@ -252,12 +252,12 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
             <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, alignItems: "center" }}><div><span style={{ color: "#38bdf8", fontSize: 10, fontWeight: 900, letterSpacing: 1.5 }}>MONITOREO DEL PAÍS</span><h3 style={{ margin: "5px 0" }}>Operaciones en {selectedCountry.name}</h3></div><button style={secondary} onClick={() => void loadMonitor(selectedCode)} disabled={monitorLoading}>↻ Actualizar monitoreo</button></div>
             {monitorLoading && <small style={{ color: "#94a3b8" }}>Actualizando indicadores…</small>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(135px,1fr))", gap: 9 }}>
-              <Metric label="Usuarios" value={snapshot.profiles.length} detail="Registrados en el país" />
-              <Metric label="Choferes" value={snapshot.drivers.length} detail={onlineDrivers.length + " disponibles"} />
-              <Metric label="Vehículos" value={countryVehicles.length} detail="Registrados en el país" />
-              <Metric label="Viajes y servicios" value={snapshot.rides.length} detail={activeRides.length + " activos"} />
-              <Metric label="Solicitudes chofer" value={snapshot.applications.length} detail="Altas y revisiones" />
-              <Metric label="GPS recientes" value={activeLocations} detail="Reportes últimos 2 min" />
+              <Metric label="Usuarios" value={snapshot.profiles.length} detail="Registrados en el país"></Metric>
+              <Metric label="Choferes" value={snapshot.drivers.length} detail={onlineDrivers.length + " disponibles"}></Metric>
+              <Metric label="Vehículos" value={countryVehicles.length} detail="Registrados en el país"></Metric>
+              <Metric label="Viajes y servicios" value={snapshot.rides.length} detail={activeRides.length + " activos"}></Metric>
+              <Metric label="Solicitudes chofer" value={snapshot.applications.length} detail="Altas y revisiones"></Metric>
+              <Metric label="GPS recientes" value={activeLocations} detail="Reportes últimos 2 min"></Metric>
               <Metric label="Recargas" value={countryTopups.length} detail={countryTopups.filter(t => t.status === "pending").length + " pendientes"} />
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 8 }}>
