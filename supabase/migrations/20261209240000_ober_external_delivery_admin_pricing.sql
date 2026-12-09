@@ -172,7 +172,7 @@ begin
     return old;
   end if;
 end;
-$;
+$$;
 
 -- Trigger-only function: prevent direct execution through the Data API.
 revoke all on function public.audit_external_delivery_pricing_rule() from public, anon, authenticated;
