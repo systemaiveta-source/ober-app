@@ -15,6 +15,7 @@ export const Route = createFileRoute("/delivery")({
 function OberDeliveryMarketplace() {
   return (
     <main className="ober-delivery-marketplace">
+      <style>{deliveryStyles}</style>
       <header className="ober-delivery-marketplace__header">
         <Link to="/" className="ober-delivery-marketplace__back" aria-label="Volver a OBER">←</Link>
         <div>
@@ -47,4 +48,3 @@ const deliveryStyles = `
 .ober-delivery-marketplace__content iframe{display:block;width:100%;height:100%;border:0;background:#fff}
 @media(max-width:520px){.ober-delivery-marketplace__header{height:58px;padding:0 10px;gap:8px}.ober-delivery-marketplace__open{font-size:11px}}
 `;
-if (typeof document !== "undefined" && !document.getElementById("ober-delivery-marketplace-styles")) { const style = document.createElement("style"); style.id = "ober-delivery-marketplace-styles"; style.textContent = deliveryStyles; document.head.appendChild(style); }
