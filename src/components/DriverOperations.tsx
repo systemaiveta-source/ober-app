@@ -99,7 +99,6 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
   async function uploadDocument(type: string, file?: File) {
     if (!session || !file || busy) return;
     setBusy(true); setNotice("");
-    let uploadedPath = "";
     try {
       const allowedTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
       const mimeType = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
@@ -118,7 +117,6 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
         const details = await upload.json().catch(() => null);
         throw new Error(details?.message || details?.error || `No se pudo guardar el archivo (HTTP ${upload.status}).`);
       }
-      uploadedPath = path;
       await api(session, "/rest/v1/driver_documents", {
         method: "POST",
         headers: { Prefer: "return=minimal" },
