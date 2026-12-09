@@ -38,8 +38,8 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: "Una plataforma para viajar, entregar y enviar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { property: "og:image", content: "/over-logo-dark.png" },
-      { name: "twitter:image", content: "/over-logo-dark.png" },
+      { property: "og:image", content: "/over-logo-dark.svg" },
+      { name: "twitter:image", content: "/over-logo-dark.svg" },
     ],
   }),
   component: OberHome,
@@ -790,7 +790,7 @@ function OberHome() {
   return (
     <main className={activeView === "admin" ? "ober-app ober-app-admin" : "ober-app"}>
       <header className="site-header">
-        <a className="wordmark" href="/" aria-label="Over, inicio"><picture><source media="(prefers-color-scheme: light)" srcSet="/over-logo-light.png" /><img src="/over-logo-dark.png" alt="Over" /></picture></a>
+        <a className="wordmark" href="/" aria-label="Over, inicio"><picture><source media="(prefers-color-scheme: light)" srcSet="/over-logo-light.svg" /><img src="/over-logo-dark.svg" alt="Over" /></picture></a>
         <nav className="desktop-nav"><a href="#services">Services</a><a href="#promise">Why OBER</a><a href="#partner" onClick={() => setView("driver")}>Become a partner</a></nav>
         <div className="header-actions"><LanguageSelector value={locale} onChange={(nextLocale) => void changeLocale(nextLocale)}></LanguageSelector><span className="market-button"><Icon name="globe" size={16}></Icon> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"}</span>{session && adminStatus === "admin" && <button className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Panel admin</button>}{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}></Icon> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}></Icon> Sign in</button>}</div>
       </header>
