@@ -98,7 +98,6 @@ Deno.serve(async (req: Request) => {
         return json({ error: error.message || "Delivery offer is no longer available." }, status);
       }
       await notifyPartner(admin, orderId);
-      await notifyPartner(admin, orderId);
     return json({ result: data });
     }
     const nextStatus = transitions[action];
@@ -114,6 +113,7 @@ Deno.serve(async (req: Request) => {
       const status = error.code === "42501" ? 403 : error.code === "40001" ? 409 : 400;
       return json({ error: error.message || "Delivery status could not be changed." }, status);
     }
+    await notifyPartner(admin, orderId);
     return json({ result: data });
   } catch (error) {
     console.error("Invalid external delivery action", error);
