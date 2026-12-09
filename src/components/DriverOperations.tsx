@@ -11,12 +11,12 @@ const requiredDocs = [
   ["vehicle_registration", "Circulación / matrícula del vehículo"],
   ["vehicle_insurance", "Seguro vigente del vehículo"],
   ["vehicle_inspection", "Inspección técnica vehicular"],
-  ["vehicle_front", "Foto del vehículo (frente)"],
+  ["vehicle_front", "Foto principal del vehículo (la verá el pasajero)"],
   ["vehicle_back", "Foto del vehículo (parte trasera)"],
   ["vehicle_side", "Foto lateral del vehículo"],
   ["vehicle_interior", "Foto interior del vehículo"],
-  ["driver_profile_photo", "Foto de perfil del chofer"],
-  ["driver_cover_photo", "Foto de portada del chofer"],
+  ["driver_profile_photo", "Foto de perfil del chofer (rostro)"],
+  ["driver_cover_photo", "Foto de portada del perfil (horizontal)"],
 ] as const;
 
 async function api(session: OberSession, path: string, init: RequestInit = {}) {
@@ -345,7 +345,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
         </span>
         <div style={{display:"grid",justifyItems:"end",gap:5}}>
           <button type="button" disabled={busy} onClick={()=>documentInputRefs.current[type]?.click()} style={{padding:"9px 12px",border:0,borderRadius:9,background:"#1d4ed8",color:"#fff",fontWeight:700,fontSize:12,whiteSpace:"nowrap"}}>{isUploading ? "Cargando…" : latest ? "Actualizar" : "Adjuntar"}</button>
-          <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
+          <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept={["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type) ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"} disabled={busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
         </div>
       </div>;
     });
