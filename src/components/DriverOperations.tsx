@@ -48,7 +48,7 @@ function money(value: number, currency: string) {
   return new Intl.NumberFormat("es-NI", { style: "currency", currency, maximumFractionDigits: 2 }).format(value / 100);
 }
 
-export function DriverOperations({ mode, session }: { mode: Mode; session: OberSession | null }) {
+export function DriverOperations({ mode, session, adminView = "all" }: { mode: Mode; session: OberSession | null; adminView?: "all" | "finance-config" }) {
   const [notice, setNotice] = useState("");
   const documentInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const proofInputRef = useRef<HTMLInputElement | null>(null);
@@ -280,6 +280,29 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
   }
 
   if (!session) return <p className="inline-notice">Inicia sesión para administrar documentación y saldo del conductor.</p>;
+
+  if (mode === "admin" && adminView === "finance-config") return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
+    <span className="panel-eyebrow">OBER · CONFIGURACIÓN FINANCIERA</span>
+    <h2>Métodos de pago y comisiones</h2>
+    <p>Esta área administra únicamente los métodos habilitados para recargas y las comisiones por servicio. Los comprobantes se revisan en su bandeja independiente.</p>
+    <h3>Comisión por viaje</h3>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
+      <label>País<input value={commissionCountry} onChange={e=>setCommissionCountry(e.target.value.toUpperCase())} maxLength={2} style={fieldStyle}></input></label>
+      <label>Servicio<select value={commissionService} onChange={e=>setCommissionService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Delivery</option><option value="package">Envíos</option></select></label>
+      <label>Comisión (%)<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
+    </div>
+    <button className="main-cta" disabled={busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
+    <p className="inline-notice">Comisiones: {commissions.map(x=>`${x["country_code"]}/${x["service_code"]}: ${Number(x["commission_bps"])/100}%`).join(" · ") || "Aún no hay tarifas"}</p>
+    <h3>Métodos de recarga</h3>
+    <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
+    <label>Moneda ISO<input value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase())} maxLength={3} style={fieldStyle}></input></label>
+    <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} style={fieldStyle}></input></label>
+    <label>Cuenta / referencia<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} style={fieldStyle}></input></label>
+    <label>Instrucciones de pago<textarea value={methodInstructions} onChange={e=>setMethodInstructions(e.target.value)} style={fieldStyle}></textarea></label>
+    <button className="sign-in" disabled={busy || !methodName.trim() || !methodInstructions.trim()} onClick={()=>void addPlatformMethod()}>Publicar método de pago</button>
+    {adminMethods.map(m=><p key={m["id"]} className="inline-notice">{m["country_code"]} · {m["name"]} · {m["currency_code"]} · {m["is_active"] ? "Activo" : "Inactivo"}</p>)}
+    {notice && <p className="inline-notice" role="status">{notice}</p>}
+  </section>;
 
   if (mode === "driver") return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
     <span className="panel-eyebrow">OBER DRIVER · VERIFICACIÓN Y CRÉDITO</span>
