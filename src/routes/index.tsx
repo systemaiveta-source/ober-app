@@ -7,7 +7,7 @@ import { getPreferredLocale, statusLabel, toSpanishMessage } from "../lib/locale
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -123,6 +123,8 @@ function OberHome() {
   const [customerRide, setCustomerRide] = useState<import("../lib/ride").DriverRide | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank_transfer">("cash");
   const [paymentProofBusy, setPaymentProofBusy] = useState(false);
+  const [paymentProofPath, setPaymentProofPath] = useState("");
+  const [paymentProofSent, setPaymentProofSent] = useState(false);
   const [customerDriverLocation, setCustomerDriverLocation] = useState<{ latitude: number; longitude: number; recorded_at: string } | null>(null);
   const [adminRates, setAdminRates] = useState<AdminFareRate[]>([]);
   const [adminRatesLoading, setAdminRatesLoading] = useState(false);
@@ -927,19 +929,36 @@ function OberHome() {
                 {customerRide.payment_status === "pending_review" && <p role="status" style={{ color: "#fbbf24", fontSize: 12 }}>Comprobante enviado correctamente. Esperando revisión del conductor.</p>}
                 {customerRide.payment_status === "rejected" && <p role="alert" style={{ color: "#fca5a5", fontSize: 12 }}>El conductor rechazó el comprobante. Puedes enviar uno nuevo.</p>}
                 {customerRide.payment_status === "paid" && <p role="status" style={{ color: "#86efac", fontSize: 12 }}>Pago aprobado y viaje completado.</p>}
-                {customerRide.status === "in_progress" && ["unpaid", "rejected"].includes(customerRide.payment_status ?? "unpaid") && <label style={{ display: "grid", gap: 8, marginTop: 10, fontSize: 12, color: "#e2e8f0" }}>Adjuntar comprobante (imagen o PDF)
-                  <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={paymentProofBusy} onChange={async (event) => {
-                    const input = event.currentTarget;
-                    const file = input.files?.[0];
-                    if (!file || !session) return;
-                    if (file.size > 12 * 1024 * 1024) { setNotice("El comprobante no puede superar 12 MB."); input.value = ""; return; }
+                {customerRide.status === "in_progress" && ["unpaid", "rejected"].includes(customerRide.payment_status ?? "unpaid") && <div style={{ display: "grid", gap: 9, marginTop: 10, fontSize: 12, color: "#e2e8f0" }}>
+                  <label style={{ display: "grid", gap: 8 }}>Adjuntar comprobante (imagen o PDF)
+                    <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={paymentProofBusy} onChange={async (event) => {
+                      const input = event.currentTarget;
+                      const file = input.files?.[0];
+                      if (!file || !session) return;
+                      if (file.size > 12 * 1024 * 1024) { setNotice("El comprobante no puede superar 12 MB."); input.value = ""; return; }
+                      setPaymentProofBusy(true); setNotice(""); setPaymentProofSent(false); setPaymentProofPath("");
+                      try {
+                        const path = await uploadRidePaymentProof({ session, rideId: customerRide.id, file });
+                        setPaymentProofPath(path);
+                        setNotice("Comprobante cargado correctamente. Presiona ENVIAR COMPROBANTE para remitirlo al conductor.");
+                      } catch (error) { setNotice(toSpanishMessage(error, "No se pudo cargar el comprobante.")); }
+                      finally { setPaymentProofBusy(false); input.value = ""; }
+                    }} />
+                  </label>
+                  {paymentProofBusy && <small>Subiendo comprobante…</small>}
+                  {paymentProofPath && <p role="status" style={{ margin: 0, color: "#86efac", fontWeight: 750 }}>✓ Comprobante cargado correctamente y listo para enviar.</p>}
+                  <button type="button" className="main-cta" disabled={paymentProofBusy || !paymentProofPath || paymentProofSent} onClick={async () => {
+                    if (!session || !paymentProofPath) return;
                     setPaymentProofBusy(true); setNotice("");
-                    try { await submitRidePaymentProof({ session, rideId: customerRide.id, file }); setCustomerRide(await loadCustomerActiveRide(session)); setNotice("Comprobante cargado y enviado correctamente al conductor."); }
-                    catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar el comprobante.")); }
-                    finally { setPaymentProofBusy(false); input.value = ""; }
-                  }} />
-                  {paymentProofBusy && <small>Subiendo y enviando comprobante…</small>}
-                </label>}
+                    try {
+                      await submitRidePaymentProof({ session, rideId: customerRide.id, proofPath: paymentProofPath });
+                      setPaymentProofSent(true);
+                      setCustomerRide(await loadCustomerActiveRide(session));
+                      setNotice("✓ Comprobante enviado correctamente. Esperando revisión del conductor.");
+                    } catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar el comprobante.")); }
+                    finally { setPaymentProofBusy(false); }
+                  }}>{paymentProofSent || customerRide.payment_status === "pending_review" ? "✓ COMPROBANTE ENVIADO" : paymentProofBusy ? "ENVIANDO…" : "ENVIAR COMPROBANTE"}</button>
+                </div>}
                 {customerRide.status !== "in_progress" && customerRide.payment_status !== "paid" && <small style={{ color: "#cbd5e1" }}>Podrás adjuntar el comprobante cuando el viaje esté en curso.</small>}
               </section>}
               <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, Over vuelve a consultar automáticamente.</small>
