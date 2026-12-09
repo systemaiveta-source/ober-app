@@ -7,7 +7,7 @@ import { CountryManagement } from "./CountryManagement";
 import "./OberAdminDashboard.css";
 
 type Row = Record<string, any>;
-type Section = "overview" | "markets" | "drivers" | "fleet" | "trips" | "users" | "finance";
+type Section = "overview" | "markets" | "drivers" | "fleet" | "trips" | "users" | "topups" | "finance";
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "Resumen", icon: "▦" },
   { id: "markets", label: "Países y servicios", icon: "◎" },
@@ -15,6 +15,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "fleet", label: "Flota y vehículos", icon: "▱" },
   { id: "trips", label: "Viajes y rutas", icon: "⌁" },
   { id: "users", label: "Usuarios", icon: "◎" },
+  { id: "topups", label: "Solicitudes de recarga", icon: "↥" },
   { id: "finance", label: "Finanzas", icon: "$" },
 ];
 const statusLabel: Record<string, string> = {
@@ -40,6 +41,8 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [topupActionBusy, setTopupActionBusy] = useState<string | null>(null);
+  const [topupNotice, setTopupNotice] = useState("");
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -129,6 +132,42 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
   const roleName = (id: string) => roles.filter(r => r["user_id"] === id).map(r => r["role"]).join(", ") || "customer";
   const liveFor = (id: string) => locations.find(l => l["driver_user_id"] === id);
   const status = (value?: string) => <span className={`ober-status ${value === "approved" || value === "completed" || value === "available" ? "is-good" : value === "pending" || value === "searching" || value === "requested" ? "is-wait" : value === "suspended" || value === "rejected" || value === "cancelled" ? "is-bad" : ""}`}>{statusLabel[value || ""] || value || "Sin estado"}</span>;
+  const topupDriver = (id: string) => directory.find(p => p["id"] === id);
+  const topupProfile = (id: string) => profiles.find(p => p["id"] === id);
+  const topupDriverDetails = (id: string) => drivers.find(d => d["user_id"] === id);
+  const topupVehicles = (id: string) => vehicles.filter(v => v["driver_user_id"] === id);
+  const topupMethod = (id: string) => (data["methods"] ?? []).find(m => m["id"] === id);
+  const openTopupProof = async (path: string) => {
+    if (!session || !path) return;
+    try {
+      const { url, key } = supabaseConfig();
+      const response = await fetch(`${url}/storage/v1/object/sign/ober-driver-private/${path}`, {
+        method: "POST",
+        headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ expiresIn: 600 }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.signedURL) throw new Error(body.message || "No se pudo abrir el comprobante.");
+      window.open(body.signedURL.startsWith("http") ? body.signedURL : `${url}/storage/v1${body.signedURL}`, "_blank", "noopener,noreferrer");
+    } catch (e) { setTopupNotice(e instanceof Error ? e.message : "No se pudo abrir el comprobante."); }
+  };
+  const reviewTopupFromDashboard = async (id: string, approve: boolean) => {
+    if (!session || topupActionBusy) return;
+    setTopupActionBusy(id); setTopupNotice("");
+    try {
+      const { url, key } = supabaseConfig();
+      const response = await fetch(`${url}/rest/v1/rpc/ober_apply_wallet_topup`, {
+        method: "POST",
+        headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_request_id: id, p_approve: approve, p_note: null }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.message || body?.details || body?.hint || "No se pudo procesar la recarga.");
+      setTopupNotice(approve ? "Recarga aprobada y saldo acreditado al chofer asociado a esta solicitud." : "Comprobante rechazado.");
+      await load();
+    } catch (e) { setTopupNotice(e instanceof Error ? e.message : "No se pudo procesar la solicitud."); }
+    finally { setTopupActionBusy(null); }
+  };
 
   if (!session) return <div className="ober-admin-shell"><div className="ober-admin-empty">Inicia sesión con una cuenta administradora para acceder al back office.</div></div>;
 
@@ -193,6 +232,53 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
         <div className="ober-admin-table-wrap"><table><thead><tr><th>Nombre</th><th>Correo electrónico</th><th>Teléfono</th><th>País</th><th>Registro</th><th>Verificación</th></tr></thead><tbody>{userAccounts.map(p=><tr key={p["id"]}><td><b>{p["display_name"] || "Usuario OBER"}</b><small>{p["id"]}</small></td><td>{p["email"] || "Sin correo registrado"}</td><td>{p["phone_e164"] || "No indicado"}</td><td>{p["country_code"] || "—"}</td><td>{date(p["created_at"])}</td><td>{p["email_confirmed_at"] ? status("approved") : status("pending")}</td></tr>)}</tbody></table>{!userAccounts.length && <Empty text="No hay usuarios que coincidan con la búsqueda."></Empty>}</div>
         <div className="ober-admin-section-intro"><h3>Correos de choferes</h3><p>Directorio de conductores con su estado de incorporación y correo de acceso.</p></div>
         <div className="ober-admin-table-wrap"><table><thead><tr><th>Chofer</th><th>Correo electrónico</th><th>Teléfono</th><th>País</th><th>Estado del chofer</th><th>Registro</th></tr></thead><tbody>{driverAccounts.map(p=><tr key={p["id"]}><td><b>{p["display_name"] || "Chofer OBER"}</b><small>{p["id"]}</small></td><td>{p["email"] || "Sin correo registrado"}</td><td>{p["phone_e164"] || "No indicado"}</td><td>{p["country_code"] || "—"}</td><td>{status(p["driver"]?.["onboarding_status"] || "pending")}</td><td>{date(p["created_at"])}</td></tr>)}</tbody></table>{!driverAccounts.length && <Empty text="No hay choferes que coincidan con la búsqueda."></Empty>}</div>
+      </>}
+      {section === "topups" && <>
+        <div className="ober-admin-section-intro"><h2>Historial individual de solicitudes de recarga</h2><p>Cada comprobante se muestra asociado al ID único del chofer que creó la solicitud. Al aprobar, Supabase acredita el saldo a ese mismo identificador, no a una selección manual.</p></div>
+        <div className="ober-admin-metrics">
+          <Metric label="Solicitudes totales" value={topups.length} detail="Historial de comprobantes recibidos" icon="↥"></Metric>
+          <Metric label="Pendientes" value={pendingTopups.length} detail="Esperando validación" icon="◷"></Metric>
+          <Metric label="Aprobadas" value={topups.filter(t=>t["status"]==="approved").length} detail="Saldo acreditado" icon="✓"></Metric>
+          <Metric label="Rechazadas" value={topups.filter(t=>t["status"]==="rejected").length} detail="No acreditadas" icon="×"></Metric>
+        </div>
+        {topupNotice && <div className="ober-admin-alert" role="status">{topupNotice}</div>}
+        <div style={{display:"grid",gap:14}}>
+          {topups.map(t => {
+            const id = t["driver_user_id"] as string;
+            const account = topupDriver(id);
+            const profile = topupProfile(id);
+            const driver = topupDriverDetails(id);
+            const driverVehicles = topupVehicles(id);
+            const method = topupMethod(t["payment_method_id"]);
+            return <article className="ober-admin-card" key={t["id"]} style={{borderLeft:"4px solid #16a34a"}}>
+              <div className="ober-admin-card-head">
+                <div><span className="ober-admin-kicker">SOLICITUD · {String(t["id"]).slice(0,8).toUpperCase()}</span><h3>{money(Number(t["amount_minor"]),t["currency_code"],exponentFor(t["currency_code"]))}</h3></div>
+                {status(t["status"])}
+              </div>
+              <div className="ober-admin-status-grid">
+                <div><b>{account?.["display_name"] || profile?.["display_name"] || driver?.["legal_name"] || "Chofer sin nombre"}</b><small>Nombre del chofer</small></div>
+                <div><b>{account?.["email"] || "Correo no disponible"}</b><small>Correo de la cuenta</small></div>
+                <div><b>{profile?.["phone_e164"] || account?.["phone_e164"] || "Teléfono no registrado"}</b><small>Teléfono</small></div>
+                <div><b>{profile?.["country_code"] || account?.["country_code"] || driver?.["country_code"] || "—"}</b><small>País</small></div>
+              </div>
+              <p className="ober-admin-muted">ID de cuenta del chofer: <b>{id}</b></p>
+              <div className="ober-admin-status-grid">
+                <div><b>{method?.["name"] || "Método no disponible"}</b><small>Método de pago</small></div>
+                <div><b>{date(t["created_at"])}</b><small>Fecha de envío</small></div>
+                <div><b>{driver?.["onboarding_status"] || "—"}</b><small>Estado del conductor</small></div>
+                <div><b>{driver?.["availability_status"] || "—"}</b><small>Disponibilidad</small></div>
+              </div>
+              <h4>Vehículo(s) asociado(s) al chofer</h4>
+              {driverVehicles.length ? driverVehicles.map(v=><p className="ober-admin-muted" key={v["id"]}><b>{v["make"] || "Marca no indicada"} {v["model"] || ""}</b> · Año {v["model_year"] || "—"} · Color {v["color"] || "—"} · Placa {v["registration_number"] || "—"} · Servicio {serviceLabel[v["service_code"]] || v["service_code"] || "—"} · Verificación {v["verification_status"] || "—"}</p>) : <p className="ober-admin-muted">Este chofer todavía no tiene un vehículo registrado.</p>}
+              <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
+                {t["proof_path"] ? <button onClick={()=>void openTopupProof(t["proof_path"])}>Abrir comprobante de pago</button> : <span className="ober-admin-muted">No hay comprobante adjunto.</span>}
+                {t["status"] === "pending" && <><button className="ober-admin-primary" disabled={!!topupActionBusy || !t["proof_path"]} onClick={()=>void reviewTopupFromDashboard(t["id"],true)}>{topupActionBusy===t["id"] ? "Procesando…" : "Validar y acreditar a este chofer"}</button><button disabled={!!topupActionBusy} onClick={()=>void reviewTopupFromDashboard(t["id"],false)}>Rechazar comprobante</button></>}
+              </div>
+              {t["reviewed_at"] && <small className="ober-admin-muted">Revisada: {date(t["reviewed_at"])} · {t["reviewed_by"] ? `Admin: ${t["reviewed_by"]}` : ""}</small>}
+            </article>;
+          })}
+          {!topups.length && <Empty text="Todavía no se han recibido solicitudes de recarga."></Empty>}
+        </div>
       </>}
       {section === "finance" && <>
         <div className="ober-admin-section-intro"><h2>Finanzas y crédito OBER</h2><p>Supervisa saldos, recargas, comprobantes, comisiones y métodos de pago configurados por administración.</p></div>
