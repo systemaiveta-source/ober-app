@@ -9,10 +9,24 @@ export type MapLocation = {
   longitude: number;
 };
 
+export type MapVehicle = {
+  id: string;
+  latitude: number;
+  longitude: number;
+  service_code: "taxi" | "moto_taxi";
+  make?: string | null;
+  model?: string | null;
+  color?: string | null;
+  registration_number?: string | null;
+  distance_km?: number;
+};
+
 type Props = {
   origin?: MapLocation | null;
   destination?: MapLocation | null;
   driver?: MapLocation | null;
+  availableDrivers?: MapVehicle[];
+  dispatchRadiusKm?: number;
 };
 
 type RouteStep = { instruction: string; distance: number; road: string };
@@ -43,12 +57,27 @@ function describeManeuver(step: any): string {
 const OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const DEFAULT_CENTER: [number, number] = [-86.2514, 12.1364];
 const ROUTE_SOURCE = "ober-route";
+const AVAILABLE_LOGO = "/over-logo-dark.svg";
 
-export function LiveMap({ origin = null, destination = null, driver = null }: Props) {
+function createOberVehicleMarker(maplibre: typeof import("maplibre-gl"), label: string) {
+  const element = document.createElement("div");
+  element.className = "ober-vehicle-marker";
+  element.setAttribute("aria-label", label);
+  element.title = label;
+  const image = document.createElement("img");
+  image.src = AVAILABLE_LOGO;
+  image.alt = "Ober";
+  image.draggable = false;
+  element.appendChild(image);
+  return new maplibre.Marker({ element, anchor: "center" });
+}
+
+export function LiveMap({ origin = null, destination = null, driver = null, availableDrivers = [], dispatchRadiusKm = 25 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
   const driverMarkerRef = useRef<Marker | null>(null);
+  const availableMarkersRef = useRef<Map<string, Marker>>(new Map());
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState("");
   const [routeStatus, setRouteStatus] = useState("");
@@ -98,6 +127,8 @@ export function LiveMap({ origin = null, destination = null, driver = null }: Pr
       markersRef.current = [];
       driverMarkerRef.current?.remove();
       driverMarkerRef.current = null;
+      availableMarkersRef.current.forEach((marker) => marker.remove());
+      availableMarkersRef.current.clear();
       map?.remove();
       mapRef.current = null;
     };
@@ -213,7 +244,7 @@ export function LiveMap({ origin = null, destination = null, driver = null }: Pr
     void import("maplibre-gl").then((maplibre) => {
       if (!mapRef.current || mapRef.current !== map) return;
       if (!driverMarkerRef.current) {
-        driverMarkerRef.current = new maplibre.Marker({ color: "#4da3ff" })
+        driverMarkerRef.current = createOberVehicleMarker(maplibre, "Tu vehículo asignado")
           .setLngLat([driver.longitude, driver.latitude])
           .setPopup(new maplibre.Popup().setText(driver.label))
           .addTo(map);
@@ -223,11 +254,37 @@ export function LiveMap({ origin = null, destination = null, driver = null }: Pr
     }).catch(() => undefined);
   }, [driver?.latitude, driver?.longitude, driver?.label, mapReady]);
 
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    void import("maplibre-gl").then((maplibre) => {
+      if (!mapRef.current || mapRef.current !== map) return;
+      const nextIds = new Set(availableDrivers.map((vehicle) => vehicle.id));
+      availableMarkersRef.current.forEach((marker, id) => {
+        if (!nextIds.has(id)) { marker.remove(); availableMarkersRef.current.delete(id); }
+      });
+      for (const vehicle of availableDrivers) {
+        const label = (vehicle.service_code === "moto_taxi" ? "Motocicleta" : "Taxi") + " OBER · " + [vehicle.make, vehicle.model].filter(Boolean).join(" ");
+        let marker = availableMarkersRef.current.get(vehicle.id);
+        if (!marker) {
+          marker = createOberVehicleMarker(maplibre, label)
+            .setLngLat([vehicle.longitude, vehicle.latitude])
+            .setPopup(new maplibre.Popup({ offset: 22 }).setText(label))
+            .addTo(map);
+          availableMarkersRef.current.set(vehicle.id, marker);
+        } else {
+          marker.setLngLat([vehicle.longitude, vehicle.latitude]);
+        }
+      }
+    }).catch(() => undefined);
+  }, [availableDrivers, mapReady]);
+
   return (
     <section className="live-map-shell" aria-label="Mapa interactivo de OBER">
       <div className="live-map-heading">
         <span className="live-map-kicker"><i></i> MAPA EN VIVO</span>
-        <span className="live-map-provider">OpenStreetMap · OpenFreeMap</span>
+        <span className="live-map-provider">{availableDrivers.length} vehículos disponibles · radio {dispatchRadiusKm} km</span>
       </div>
       <div className="live-map-canvas" ref={containerRef}>
         {!mapReady && <div className="live-map-loading">{mapError || "Cargando mapa de calles…"}</div>}
