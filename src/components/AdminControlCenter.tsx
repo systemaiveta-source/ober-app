@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
-import { statusLabel } from "../lib/locale";
+import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { supabaseConfig, type OberSession } from "../lib/auth";
 
 type Row = Record<string, any>;
@@ -19,7 +19,7 @@ type Snapshot = {
 };
 const emptySnapshot: Snapshot = { drivers: [], applications: [], vehicles: [], documents: [], profiles: [], rides: [], locations: [], topups: [], wallets: [], currencies: [], paymentMethods: [] };
 const labels: Record<Section, string> = { overview: "Resumen", drivers: "Choferes", vehicles: "Vehículos", dispatch: "Viajes y rutas", payments: "Finanzas" };
-const services: Record<string, string> = { taxi: "Taxi", moto_taxi: "Moto", delivery: "Delivery", package: "Envíos" };
+const services: Record<string, string> = { taxi: "Taxi", moto_taxi: "Mototaxi", delivery: "Entregas", package: "Envíos" };
 const field: CSSProperties = { width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 10, border: "1px solid #26384b", background: "#0b1420", color: "#e7eef7" };
 const panel: CSSProperties = { padding: 16, borderRadius: 15, border: "1px solid rgba(148,163,184,.16)", background: "linear-gradient(145deg,#111e2c,#0b1420)" };
 const primary: CSSProperties = { border: 0, borderRadius: 9, padding: "9px 12px", background: "#38bdf8", color: "#07131f", fontWeight: 800, cursor: "pointer" };
@@ -33,7 +33,7 @@ async function request(session: OberSession, path: string, init: RequestInit = {
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(url + path, { ...init, headers, cache: "no-store" });
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(data?.message || data?.error || "No se pudo completar la operación.");
+  if (!response.ok) throw new Error(toSpanishMessage(data?.message || data?.error, "No se pudo completar la operación."));
   return data;
 }
 function time(value?: string) {
