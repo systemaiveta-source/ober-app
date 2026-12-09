@@ -155,14 +155,5 @@ Deno.serve(async (req: Request) => {
     console.error("External delivery insert failed", insertError?.message);
     return json({ error: "Unable to create delivery request." }, 500);
   }
-  const { error: eventError } = await admin.from("external_delivery_events").insert({
-    delivery_order_id: inserted.id,
-    event_type: "delivery_created",
-    details: { source: "partner_api", idempotency_key: idempotencyKey },
-  });
-  if (eventError) {
-    console.error("Initial delivery event could not be queued", eventError.message);
-    return json({ error: "Delivery was created but its tracking event could not be queued. Retry with the same Idempotency-Key." }, 503);
-  }
   return json({ delivery: inserted, quote: { fee_minor: quote.customer_fee_minor, driver_payout_minor: quote.driver_payout_minor, platform_fee_minor: quote.platform_fee_minor, currency_code: currencyCode, distance_meters: quote.distance_meters, pricing_rule_id: quote.pricing_rule_id, snapshot: quote.snapshot, expires_at: quote.quote_expires_at }, idempotent_replay: false }, 201);
 });
