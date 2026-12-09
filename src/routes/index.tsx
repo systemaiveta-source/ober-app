@@ -959,6 +959,7 @@ function OberHome() {
                     finally { setPaymentProofBusy(false); }
                   }}>{paymentProofSent || customerRide.payment_status === "pending_review" ? "✓ COMPROBANTE ENVIADO" : paymentProofBusy ? "ENVIANDO…" : "ENVIAR COMPROBANTE"}</button>
                 </div>}
+                {customerRide.status === "in_progress" && customerRide.payment_status === "pending_review" && <button type="button" className="main-cta" disabled>✓ COMPROBANTE ENVIADO · EN REVISIÓN</button>}
                 {customerRide.status !== "in_progress" && customerRide.payment_status !== "paid" && <small style={{ color: "#cbd5e1" }}>Podrás adjuntar el comprobante cuando el viaje esté en curso.</small>}
               </section>}
               <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, Over vuelve a consultar automáticamente.</small>
