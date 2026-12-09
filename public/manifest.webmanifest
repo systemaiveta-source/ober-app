@@ -1,7 +1,7 @@
 {
-  "name": "Over",
-  "short_name": "Over",
-  "description": "Viajes, entregas y envíos en una sola aplicación.",
+  "name": "OBER",
+  "short_name": "OBER",
+  "description": "OBER: viajes, entregas y envíos en una sola aplicación.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -9,7 +9,7 @@
   "theme_color": "#8ee900",
   "icons": [
     {
-      "src": "/over-icon.svg",
+      "src": "/OBER-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
