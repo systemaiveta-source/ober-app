@@ -97,23 +97,40 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
   useEffect(() => { void refresh().catch(e => setNotice(e.message)); }, [session?.user.id, mode]);
 
   async function uploadDocument(type: string, file?: File) {
-    if (!session || !file) return;
+    if (!session || !file || busy) return;
     setBusy(true); setNotice("");
+    let uploadedPath = "";
     try {
-      if (!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)) throw new Error("Usa JPG, PNG, WebP o PDF.");
+      const allowedTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+      const mimeType = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
+      if (!allowedTypes.includes(mimeType)) throw new Error("El archivo debe ser JPG, PNG, WebP o PDF.");
+      if (file.size <= 0) throw new Error("El archivo está vacío. Selecciona otra imagen o documento.");
       if (file.size > 12 * 1024 * 1024) throw new Error("Cada archivo debe pesar como máximo 12 MB.");
       const { url, key } = supabaseConfig();
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100) || "documento";
       const path = `${session.user.id}/${Date.now()}-${safeName}`;
       const upload = await fetch(`${url}/storage/v1/object/ober-driver-private/${path}`, {
-        method: "POST", headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": file.type, "x-upsert": "false" }, body: file,
+        method: "POST",
+        headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": mimeType, "x-upsert": "false" },
+        body: file,
       });
-      if (!upload.ok) throw new Error("No se pudo subir el archivo privado.");
-      await api(session, "/rest/v1/driver_documents", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ driver_user_id: session.user.id, document_type: type, storage_path: path, status: "pending" }) });
-      setNotice("Documento enviado. Queda pendiente de revisión de OBER.");
-      await refresh();
-    } catch (e) { setNotice(e instanceof Error ? e.message : "Error al subir documento."); }
-    finally { setBusy(false); }
+      if (!upload.ok) {
+        const details = await upload.json().catch(() => null);
+        throw new Error(details?.message || details?.error || `No se pudo guardar el archivo (HTTP ${upload.status}).`);
+      }
+      uploadedPath = path;
+      await api(session, "/rest/v1/driver_documents", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ driver_user_id: session.user.id, document_type: type, storage_path: path, status: "pending" }),
+      });
+      setNotice("Documento enviado correctamente. Queda pendiente de revisión de OBER.");
+      try { await refresh(); } catch { setNotice("Documento enviado correctamente. La lista se actualizará al volver a cargar el panel."); }
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "No se pudo enviar el documento. Inténtalo nuevamente.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function addVehicle() {
@@ -133,17 +150,31 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
   }
 
   async function uploadProof(file?: File) {
-    if (!session || !file) return;
-    setBusy(true);
+    if (!session || !file || busy) return;
+    setBusy(true); setNotice("");
     try {
-      if (!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type) || file.size > 12 * 1024 * 1024) throw new Error("Adjunta una imagen o PDF de hasta 12 MB.");
+      const mimeType = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
+      if (!["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(mimeType) || file.size <= 0 || file.size > 12 * 1024 * 1024) {
+        throw new Error("Adjunta una imagen JPG, PNG, WebP o PDF válido de hasta 12 MB.");
+      }
       const { url, key } = supabaseConfig();
-      const path = `${session.user.id}/proof-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"-")}`;
-      const response = await fetch(`${url}/storage/v1/object/ober-driver-private/${path}`, { method:"POST", headers:{apikey:key,Authorization:`Bearer ${session.access_token}`,"Content-Type":file.type}, body:file });
-      if (!response.ok) throw new Error("No se pudo subir el comprobante.");
-      setProofPath(path); setNotice("Comprobante cargado de forma privada.");
-    } catch(e) { setNotice(e instanceof Error ? e.message : "Error al subir comprobante."); }
-    finally { setBusy(false); }
+      const path = `${session.user.id}/proof-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100)}`;
+      const response = await fetch(`${url}/storage/v1/object/ober-driver-private/${path}`, {
+        method: "POST",
+        headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": mimeType, "x-upsert": "false" },
+        body: file,
+      });
+      if (!response.ok) {
+        const details = await response.json().catch(() => null);
+        throw new Error(details?.message || details?.error || `No se pudo subir el comprobante (HTTP ${response.status}).`);
+      }
+      setProofPath(path);
+      setNotice("Comprobante de pago cargado correctamente. Ya puedes enviar la solicitud de recarga.");
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "No se pudo cargar el comprobante.");
+    } finally {
+      setBusy(false);
+    }
   }
   async function openPrivateFile(path: string) {
     if (!session) return;
@@ -235,13 +266,13 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     <div style={{ display: "grid", gap: 9 }}>
       {requiredDocs.map(([type,label]) => {
         const latest = ownDocs.find(d => d["document_type"] === type);
-        return <label key={type} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: 10, border: "1px solid #334155", borderRadius: 10 }}>
+        return <div key={type} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: 10, border: "1px solid #334155", borderRadius: 10 }}>
           <span><b>{label}</b><small style={{ display: "block", color: "#9ca3af" }}>{latest ? `Estado: ${latest["status"]}` : "Pendiente de enviar"}</small></span>
-          <label style={{ position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "9px 12px", borderRadius: 9, background: "#1d4ed8", color: "#fff", fontWeight: 700, fontSize: 12, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.6 : 1, whiteSpace: "nowrap" }}>
-            {type.startsWith("vehicle_") ? "Enviar documento del vehículo" : "Enviar documento"}
-            <input type="file" accept="image/*,application/pdf" disabled={busy} onChange={(e: ChangeEvent<HTMLInputElement>) => void uploadDocument(type,e.target.files?.[0])} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer" }}></input>
+          <label style={{ position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "9px 12px", borderRadius: 9, background: "#1d4ed8", color: "#fff", fontWeight: 700, fontSize: 12, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.6 : 1, whiteSpace: "nowrap", flexShrink: 0 }}>
+            {busy ? "Enviando…" : type.startsWith("vehicle_") ? "Enviar documento del vehículo" : "Enviar documento"}
+            <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={(e: ChangeEvent<HTMLInputElement>) => { const selected = e.target.files?.[0]; e.target.value = ""; void uploadDocument(type, selected); }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: busy ? "not-allowed" : "pointer" }}></input>
           </label>
-        </label>;
+        </div>;
       })}
     </div>
     <h3 style={{ marginTop: 22 }}>Recargar crédito OBER</h3>
@@ -249,7 +280,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["account_number"] ? ` · Cuenta: ${m["account_number"]}` : ""}</p>)}
     <label>Moneda de recarga<input value={currency} readOnly style={fieldStyle}></input></label>
     <label>Monto de recarga<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}></input></label>
-    <label>Comprobante de pago (imagen o PDF)<input type="file" accept="image/*,application/pdf" disabled={busy} onChange={e=>void uploadProof(e.target.files?.[0])} style={fieldStyle}></input></label>
+    <label>Comprobante de pago (imagen o PDF)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={e=>{const selected=e.target.files?.[0];e.target.value="";void uploadProof(selected);}} style={fieldStyle}></input></label>
     <button className="main-cta" disabled={busy || !paymentMethod || !proofPath} onClick={()=>void submitTopup()}>{busy ? "Enviando…" : "Solicitar recarga"}</button>
     <h3>Historial de recargas</h3>
     {topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {t["status"]}</p>)}
