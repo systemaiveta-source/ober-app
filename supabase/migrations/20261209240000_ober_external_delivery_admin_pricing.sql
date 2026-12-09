@@ -163,7 +163,10 @@ begin
     return old;
   end if;
 end;
-$$;
+$;
+
+-- Trigger-only function: prevent direct execution through the Data API.
+revoke all on function public.audit_external_delivery_pricing_rule() from public, anon, authenticated;
 
 drop trigger if exists external_delivery_pricing_audit_trigger on public.external_delivery_pricing_rules;
 create trigger external_delivery_pricing_audit_trigger
