@@ -59,13 +59,12 @@ Deno.serve(async (req: Request) => {
   const exponent = body.currency_exponent ?? 2;
   const approvedAt = body.merchant_approved_at;
   if (!externalOrderId || !storeId || !storeName || !customerName || !customerPhone ||
-      !pickupAddress || !deliveryAddress || !/^\\+[1-9][0-9]{0,3}$/.test(callingCode) || !cityName || !/^[A-Z]{3}$/.test(currencyCode) ||
+      !pickupAddress || !deliveryAddress || !/^\+[1-9][0-9]{0,3}$/.test(callingCode) || !cityName || !/^[A-Z]{3}$/.test(currencyCode) ||
       !["cash", "bank_transfer"].includes(paymentMethod) || !items || items.length > 100 ||
       !finite(pickupLat) || pickupLat < -90 || pickupLat > 90 ||
       !finite(pickupLon) || pickupLon < -180 || pickupLon > 180 ||
       !finite(deliveryLat) || deliveryLat < -90 || deliveryLat > 90 ||
       !finite(deliveryLon) || deliveryLon < -180 || deliveryLon > 180 ||
-      !Number.isSafeInteger(feeMinor) || Number(feeMinor) < 0 ||
       !Number.isInteger(exponent) || Number(exponent) < 0 || Number(exponent) > 4 ||
       typeof approvedAt !== "string" || !Number.isFinite(Date.parse(approvedAt)) ||
       Date.parse(approvedAt) > Date.now() + 60_000) {
@@ -120,8 +119,17 @@ Deno.serve(async (req: Request) => {
     items,
     merchant_approved_at: approvedAt,
     currency_code: currencyCode,
-    delivery_fee_minor: feeMinor,
+    country_code: market.country_code,
+    city_id: market.id,
+    delivery_fee_minor: Number(quote.customer_fee_minor),
     currency_exponent: exponent,
+    pricing_rule_id: quote.pricing_rule_id,
+    quoted_distance_meters: Number(quote.distance_meters),
+    driver_payout_minor: Number(quote.driver_payout_minor),
+    platform_fee_minor: Number(quote.platform_fee_minor),
+    pricing_snapshot: quote.snapshot,
+    quote_created_at: new Date().toISOString(),
+    quote_expires_at: quote.quote_expires_at,
     driver_payment_method: paymentMethod,
     idempotency_key: idempotencyKey,
   };
