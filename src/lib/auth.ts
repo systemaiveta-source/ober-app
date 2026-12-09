@@ -91,11 +91,12 @@ export async function signInWithPassword(email: string, password: string) {
   return session;
 }
 
-export async function signUpWithPassword(email: string, password: string, market?: { country_code?: string; preferred_currency_code?: string; locale?: string; display_name?: string }) {
+export async function signUpWithPassword(email: string, password: string, market?: { country_code?: string; preferred_currency_code?: string; locale?: string; display_name?: string; username?: string }) {
   const data = await request("signup", {
     email: email.trim(), password,
     ...(market ? { data: {
       ...(market.display_name ? { display_name: market.display_name, full_name: market.display_name } : {}),
+      ...(market.username ? { username: market.username } : {}),
       ...(market.country_code ? { country_code: market.country_code } : {}),
       ...(market.preferred_currency_code ? { preferred_currency_code: market.preferred_currency_code } : {}),
       ...(market.locale ? { locale: market.locale } : {}),
