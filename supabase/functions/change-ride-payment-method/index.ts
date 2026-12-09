@@ -28,7 +28,7 @@ Deno.serve(async (req: Request) => {
     if(!["accepted","driver_arriving","in_progress"].includes(ride.status)) return json({error:"Solo puedes cambiar el método de pago durante un viaje aceptado o en curso."},409);
     if(ride.payment_method!=="cash"||ride.payment_status!=="unpaid") return json({error:"El método de pago ya fue confirmado o tiene un comprobante en revisión."},409);
     const {data:method,error:methodError}=await admin.from("driver_payment_methods")
-      .select("id").eq("id",methodId).eq("driver_user_id",ride.driver_user_id).eq("is_active",true).in("payment_type",["bank","mobile_wallet"]).maybeSingle();
+      .select("id").eq("id",methodId).eq("driver_user_id",ride.driver_user_id).eq("is_active",true).in("payment_type",["bank","mobile_wallet","crypto","other"]).maybeSingle();
     if(methodError||!method) return json({error:"Ese método no está disponible para este conductor."},400);
     const {data:updated,error:updateError}=await admin.from("ride_requests")
       .update({payment_method:"bank_transfer",payment_method_id:method.id,payment_status:"unpaid",payment_proof_path:null,payment_submitted_at:null,payment_reviewed_at:null,payment_reviewed_by:null,payment_review_note:null,updated_at:new Date().toISOString()})
