@@ -9,7 +9,7 @@ type DriverCity = { id: string; country_code: string; name: string };
 
 export const Route = createFileRoute("/chofer")({
   head: () => ({ meta: [
-    { title: "OBER Choferes" },
+    { title: "Over Choferes" },
     { name: "description", content: "Activa tu disponibilidad y recibe solicitudes de OBER." },
   ] }),
   component: DriverAppPage,
