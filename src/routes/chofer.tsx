@@ -321,7 +321,7 @@ function DriverAppPage() {
     <main className="ober-driver-app">
       <style>{driverStyles}</style>
       <header className="driver-header">
-        <a href="/" className="driver-brand" aria-label="Over, inicio"><picture><source media="(prefers-color-scheme: light)" srcSet="/over-logo-light.png" /><img src="/over-logo-dark.png" alt="Over" /></picture><small>CHOFER</small></a>
+        <a href="/" className="driver-brand" aria-label="Over, inicio"><picture><source media="(prefers-color-scheme: light)" srcSet="/over-logo-light.svg" /><img src="/over-logo-dark.svg" alt="Over" /></picture><small>CHOFER</small></a>
         {session && <div className="driver-header-actions">
           <button className="driver-menu-trigger" type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>☰ Menú</button>
           <button className="driver-signout" type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>
@@ -352,7 +352,7 @@ function DriverAppPage() {
       ) : (
         <section className="driver-workspace">
           {dashboardLoading || dashboardLoadFailed ? <div className="driver-brand-loading" role="status" aria-live="polite">
-            {!dashboardLoadFailed ? <picture><source media="(prefers-color-scheme: light)" srcSet="/over-logo-light.png" /><img src="/over-logo-dark.png" alt="Over" /></picture> :
+            {!dashboardLoadFailed ? <picture><source media="(prefers-color-scheme: light)" srcSet="/over-logo-light.svg" /><img src="/over-logo-dark.svg" alt="Over" /></picture> :
               <><p>No pudimos sincronizar tu panel de conductor.</p><button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(error instanceof Error ? error.message : "No se pudo actualizar el estado del conductor."); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button></>}
           </div> : <>
           <div className="driver-welcome"><div><span className="driver-kicker">OBER CONDUCTOR</span><h1>Hola, {session.user.email || "conductor"}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
