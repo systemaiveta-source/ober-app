@@ -11,7 +11,7 @@ type DriverCity = { id: string; country_code: string; name: string };
 export const Route = createFileRoute("/chofer")({
   head: () => ({ meta: [
     { title: "Over Conductores" },
-    { name: "description", content: "Activa tu disponibilidad y recibe solicitudes de OBER." },
+    { name: "description", content: "Activa tu disponibilidad y recibe solicitudes de Over." },
   ] }),
   component: DriverAppPage,
 });
@@ -110,7 +110,7 @@ function DriverAppPage() {
       throw new Error(result.error || "No se pudo enviar tu solicitud.");
     }
     setApplicationSent(true);
-    setNotice("Solicitud enviada. OBER revisará tus datos y te avisará cuando puedas comenzar.");
+    setNotice("Solicitud enviada. Over revisará tus datos y te avisará cuando puedas comenzar.");
   }
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
@@ -248,7 +248,7 @@ function DriverAppPage() {
           headingDegrees: position.coords.heading, speedMps: position.coords.speed,
         }, dashboard.active_ride?.id ?? null);
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "No se pudo actualizar tu ubicación GPS.");
+        if (active) setNotice(toSpanishMessage(error, "No se pudo actualizar tu ubicación GPS."));
       } finally { sending = false; }
     }, 4000);
     return () => { active = false; window.clearInterval(timer); navigator.geolocation.clearWatch(watchId); };
@@ -272,7 +272,7 @@ function DriverAppPage() {
           latitude: position.coords.latitude, longitude: position.coords.longitude,
           headingDegrees: position.coords.heading, speedMps: position.coords.speed,
         });
-        setNotice("Estás en servicio. OBER buscará solicitudes cercanas.");
+        setNotice("Estás en servicio. Over buscará solicitudes cercanas.");
       }
       await refreshDashboard();
     } catch (error) {
@@ -307,7 +307,7 @@ function DriverAppPage() {
         "Estado del servicio actualizado.");
     } catch (error) {
       if (navigationWindow && !navigationWindow.closed) navigationWindow.close();
-      setNotice(error instanceof Error ? error.message : "No se pudo actualizar el viaje.");
+      setNotice(toSpanishMessage(error, "No se pudo actualizar el viaje."));
     } finally { setRideBusy(false); }
   }
 
@@ -331,7 +331,7 @@ function DriverAppPage() {
 
       {sessionLoading ? <section className="driver-loading">Recuperando tu sesión…</section> : !session ? (
         <section className="driver-auth" id="registro">
-          <div className="driver-auth-heading"><span className="driver-kicker">OBER DRIVER</span>
+          <div className="driver-auth-heading"><span className="driver-kicker">Over DRIVER</span>
             <h1>{authMode === "register" ? "Crea tu cuenta de conductor" : "Bienvenido de nuevo"}</h1>
             <p>{authMode === "register" ? "Regístrate para comenzar tu proceso de verificación." : "Inicia sesión para conectarte y recibir solicitudes."}</p>
           </div>
@@ -356,10 +356,10 @@ function DriverAppPage() {
             {!dashboardLoadFailed ? <picture><source media="(prefers-color-scheme: light)" srcSet="/over-logo-light.svg" /><img src="/over-logo-dark.svg" alt="Over" /></picture> :
               <><p>No pudimos sincronizar tu panel de conductor.</p><button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button></>}
           </div> : <>
-          <div className="driver-welcome"><div><span className="driver-kicker">OBER CONDUCTOR</span><h1>Hola, {session.user.email || "conductor"}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
+          <div className="driver-welcome"><div><span className="driver-kicker">CONDUCTOR OVER</span><h1>Hola, {session.user.email || "conductor"}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
 
           {!dashboard?.profile && !applicationSent && <div className="driver-approval">
-            <h2>Completa tu solicitud</h2><p>Registra tus datos para que OBER pueda verificar tu cuenta.</p>
+            <h2>Completa tu solicitud</h2><p>Registra tus datos para que Over pueda verificar tu cuenta.</p>
             <form className="driver-form" onSubmit={async (event) => { event.preventDefault(); setBusy(true); try { await submitApplication(session); await refreshDashboard(); } catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar la solicitud.")); } finally { setBusy(false); } }}>
               <label>Nombre legal completo<input required minLength={2} value={legalName} onChange={(event) => setLegalName(event.target.value)} /></label>
               <label>País<select value={countryCode} onChange={(event) => setCountryCode(event.target.value)}>{countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}</select></label>
@@ -371,7 +371,7 @@ function DriverAppPage() {
 
           {dashboard?.profile && !dashboard.approved && <div className="driver-approval">
             <span className="driver-kicker">VERIFICACIÓN</span><h2>{status === "rejected" ? "Solicitud rechazada" : status === "suspended" ? "Cuenta suspendida" : "Cuenta en revisión"}</h2>
-            <p>{status === "approved" ? "" : "Todavía no puedes conectarte. OBER debe aprobar tu cuenta y al menos uno de tus vehículos."}</p>
+            <p>{status === "approved" ? "" : "Todavía no puedes conectarte. Over debe aprobar tu cuenta y al menos uno de tus vehículos."}</p>
             <span className="driver-pending-state">{status || "pendiente"}</span>
           </div>}
 
@@ -428,7 +428,7 @@ function DriverAppPage() {
           </>}
         </section>
       )}
-      <footer className="driver-footer">© {new Date().getFullYear()} OBER · Conduce con seguridad.</footer>
+      <footer className="driver-footer">© {new Date().getFullYear()} Over · Conduce con seguridad.</footer>
     </main>
   );
 }
