@@ -196,18 +196,6 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       {section === "overview" && <>
         <AdminApplicationAccess />
         <div className="ober-admin-welcome"><div><span>VISIÓN GENERAL · {new Date().toLocaleDateString("es-NI", { weekday: "long", day: "numeric", month: "long" })}</span><h2>Centro de operaciones OBER</h2><p>Supervisa movilidad, flota, conductores, usuarios y movimientos financieros desde un solo lugar.</p></div><div className="ober-admin-welcome-icon">✦</div></div>
-        <section className="ober-admin-grid" aria-label="Acceso a aplicaciones">
-          <article className="ober-admin-card">
-            <div className="ober-admin-card-head"><div><span className="ober-admin-kicker">ACCESO DIRECTO</span><h3>Aplicación de usuario</h3></div><span aria-hidden="true">◎</span></div>
-            <p className="ober-admin-muted">Abre la experiencia que utilizan los pasajeros para solicitar viajes, entregas y envíos.</p>
-            <button type="button" onClick={onOpenUserApp} disabled={!onOpenUserApp}>Abrir aplicación de usuario ↗</button>
-          </article>
-          <article className="ober-admin-card">
-            <div className="ober-admin-card-head"><div><span className="ober-admin-kicker">ACCESO DIRECTO</span><h3>Aplicación de chofer</h3></div><span aria-hidden="true">♙</span></div>
-            <p className="ober-admin-muted">Abre la interfaz de conductores para revisar su experiencia y panel operativo.</p>
-            <button type="button" onClick={onOpenDriverApp} disabled={!onOpenDriverApp}>Abrir aplicación de chofer ↗</button>
-          </article>
-        </section>
         <div className="ober-admin-metrics">
           <Metric label="Usuarios registrados" value={directory.length} detail="Cuentas con correo de registro" icon="◎"></Metric>
           <Metric label="Choferes aprobados" value={approvedDrivers} detail={`${drivers.length} perfiles de conductor`} icon="♙"></Metric>

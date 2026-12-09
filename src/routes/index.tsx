@@ -270,7 +270,7 @@ function OberHome() {
       if (!active) return;
       const approved = Boolean(dashboard.approved);
       setHasDriverAccess(approved);
-      if (approved && !requestedUserMode && adminStatus !== "admin") setView("driver");
+      if (approved && !requestedUserMode) setView("driver");
     }).catch(() => {
       if (active) setHasDriverAccess(false);
     });
@@ -882,8 +882,8 @@ function OberHome() {
           <p className="hero-lede">Llega a tu destino, envía lo que necesites o acércalo a quien quieras. Una experiencia para cada viaje y cada entrega.</p>
           <div className="view-tabs" role="tablist" aria-label="OBER experiences">
             <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { void switchToUserMode(); setNotice(""); }}><Icon name="user" size={16}></Icon> Usuario</button>
-            {(hasDriverAccess || (adminStatus === "admin" && adminPreview)) && <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}></Icon> Chofer</button>}
-            {!hasDriverAccess && <a className="view-tab" href="/chofer" style={{ textDecoration: "none" }}><Icon name="bike" size={16}></Icon> App de choferes</a>}
+            {hasDriverAccess && <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}></Icon> Chofer</button>}
+            {!hasDriverAccess && <Link className="view-tab" to="/chofer" style={{ textDecoration: "none" }}><Icon name="bike" size={16}></Icon> App de choferes</Link>}
             {adminStatus === "admin" && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Admin</button>}
           </div>
           {inspection && <AdminInspectionBanner application="usuario" />}
@@ -1197,7 +1197,7 @@ function OberHome() {
           </div>}
 
           {activeView === "admin" && <div className="ober-admin-workspace">
-            <OberAdminDashboard session={session} onOpenUserApp={() => { setView("rider"); setAdminPreview(true); setNotice("Vista de aplicación de usuario abierta desde administración."); window.scrollTo({ top: 0, behavior: "smooth" }); }} onOpenDriverApp={() => { setView("driver"); setAdminPreview(true); setNotice("Vista de aplicación de chofer abierta desde administración."); window.scrollTo({ top: 0, behavior: "smooth" }); }}></OberAdminDashboard>
+            <OberAdminDashboard session={session}></OberAdminDashboard>
           </div>}
         </div>
 
