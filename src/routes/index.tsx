@@ -8,7 +8,7 @@ import { getPreferredLocale } from "../lib/locale";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadCustomerMapDrivers, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, saveProfileLocale, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode, type NearbyMapDriver } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -117,6 +117,8 @@ function OberHome() {
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [customerRide, setCustomerRide] = useState<import("../lib/ride").DriverRide | null>(null);
   const [customerDriverLocation, setCustomerDriverLocation] = useState<{ latitude: number; longitude: number; recorded_at: string } | null>(null);
+  const [customerMapDrivers, setCustomerMapDrivers] = useState<NearbyMapDriver[]>([]);
+  const [customerMapRadius, setCustomerMapRadius] = useState(25);
   const [adminRates, setAdminRates] = useState<AdminFareRate[]>([]);
   const [adminRatesLoading, setAdminRatesLoading] = useState(false);
   const [adminRatesError, setAdminRatesError] = useState("");
@@ -536,6 +538,40 @@ function OberHome() {
       socket?.close(1000, "Customer page closed");
     };
   }, [activeView, session?.user.id, session?.access_token, customerRide?.driver_user_id]);
+
+
+  useEffect(() => {
+    if (activeView !== "rider" || !session || customerRide?.driver_user_id) {
+      setCustomerMapDrivers([]);
+      return;
+    }
+    const center = pickupCoordinates ?? (locationBias ? { ...locationBias, label: "Tu ubicación" } : null);
+    if (!center || !countryCode) {
+      setCustomerMapDrivers([]);
+      return;
+    }
+    let active = true;
+    const refreshNearby = async () => {
+      try {
+        const result = await loadCustomerMapDrivers({
+          session,
+          latitude: center.latitude,
+          longitude: center.longitude,
+          countryCode,
+          cityId: cityId || null,
+        });
+        if (active) {
+          setCustomerMapDrivers(result.drivers);
+          setCustomerMapRadius(result.radius_km);
+        }
+      } catch (error) {
+        if (active) console.warn("OBER nearby vehicle map refresh failed", error);
+      }
+    };
+    void refreshNearby();
+    const timer = window.setInterval(() => void refreshNearby(), 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [activeView, session?.user.id, session?.access_token, pickupCoordinates?.latitude, pickupCoordinates?.longitude, locationBias?.latitude, locationBias?.longitude, countryCode, cityId, customerRide?.driver_user_id]);
 
   async function runDriverAction(rideId: string, action: "accept" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) { setAuthMode("signin"); setAuthOpen(true); return; }
@@ -1011,9 +1047,17 @@ function OberHome() {
         </div>
 
         {activeView !== "admin" && <LiveMap
-          origin={customerRide ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) } : pickupCoordinates}
-          destination={customerRide ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) } : destinationCoordinates}
-          driver={customerDriverLocation ? { label: "Conductor OBER", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude } : null}
+          origin={customerRide?.driver_user_id && customerDriverLocation
+            ? { label: "Vehículo en camino", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude }
+            : customerRide ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) } : pickupCoordinates}
+          destination={customerRide?.driver_user_id
+            ? customerRide.status === "in_progress"
+              ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) }
+              : { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) }
+            : customerRide ? null : destinationCoordinates}
+          driver={customerDriverLocation ? { label: customerRide?.status === "in_progress" ? "Tu vehículo rumbo al destino" : "Tu vehículo viene a recogerte", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude } : null}
+          availableDrivers={customerMapDrivers}
+          dispatchRadiusKm={customerMapRadius}
         ></LiveMap>}
       </section>
 
