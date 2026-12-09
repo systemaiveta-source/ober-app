@@ -38,7 +38,7 @@ export function ExternalDeliveryPricing({ session }: { session: OberSession }) {
 
   const { url, key } = supabaseConfig();
   const headers = useMemo(() => ({ apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json", Accept: "application/json" }), [key, session.access_token]);
-  const request = useCallback(async (path: string, init?: RequestInit) => {
+  const request = useCallback(async (path: string, init?: { method?: string; body?: string; headers?: Record<string, string> }) => {
     const response = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { ...headers, ...(init?.headers || {}) }, cache: "no-store" });
     const body = await response.json().catch(() => []);
     if (!response.ok) throw new Error(body?.message || body?.details || body?.hint || `Error ${response.status}`);
