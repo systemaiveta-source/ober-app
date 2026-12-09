@@ -883,7 +883,7 @@ function OberHome() {
             <label style={{ display: "grid", gap: 7, margin: "14px 0", color: "#dbe7f1", fontSize: 13, fontWeight: 700 }}>Forma de pago
               <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as "cash" | "bank_transfer")} style={{ width: "100%", padding: 12, borderRadius: 10, border: "1px solid #425264", background: "#101b27", color: "white" }}>
                 <option value="cash">Efectivo al conductor</option>
-                <option value="bank_transfer">Transferencia bancaria</option>
+                <option value="bank_transfer">Pago bancario o financiero (transferencia, billetera digital u otro)</option>
               </select>
             </label>
             <button className="main-cta" disabled={bookingBusy || quoteLoading || !fareQuote || !countryCode || !currencyCode || !pickupCoordinates || !destinationCoordinates || marketCatalog.countries.length === 0} onClick={async () => {
@@ -924,11 +924,11 @@ function OberHome() {
                 {(customerRide.driver_details.payment_methods ?? []).length > 0 && <div style={{ marginTop: 10 }}><b>Métodos de pago del chofer</b>{customerRide.driver_details.payment_methods!.map(method=><small key={method.id} style={{ display: "block", color: "#cbd5e1", marginTop: 4 }}>{method.name}{method.account_number ? ` · ${method.account_number}` : ""}</small>)}</div>}
               </div>}
               {customerRide.payment_method === "bank_transfer" && <section style={{ marginTop: 14, padding: 13, borderRadius: 11, border: "1px solid #64748b", background: "#111d2b" }}>
-                <b>Pago por transferencia</b>
+                <b>Pago bancario o financiero</b>
                 {(customerRide.driver_details?.payment_methods ?? []).map((method) => <p key={method.id} style={{ margin: "8px 0", fontSize: 12, color: "#dbeafe" }}><strong>{method.name}</strong>{method.account_name ? ` · ${method.account_name}` : ""}{method.account_number ? ` · Cuenta: ${method.account_number}` : ""}{method.instructions ? ` · ${method.instructions}` : ""}</p>)}
-                {customerRide.payment_status === "pending_review" && <p role="status" style={{ color: "#fbbf24", fontSize: 12 }}>Comprobante enviado correctamente. Esperando revisión del conductor.</p>}
+                {customerRide.payment_status === "pending_review" && <p role="status" style={{ color: "#fbbf24", fontSize: 12 }}>Comprobante enviado correctamente. El viaje seguirá activo hasta que el conductor valide el pago.</p>}
                 {customerRide.payment_status === "rejected" && <p role="alert" style={{ color: "#fca5a5", fontSize: 12 }}>El conductor rechazó el comprobante. Puedes enviar uno nuevo.</p>}
-                {customerRide.payment_status === "paid" && <p role="status" style={{ color: "#86efac", fontSize: 12 }}>Pago aprobado y viaje completado.</p>}
+                {customerRide.payment_status === "paid" && <p role="status" style={{ color: "#86efac", fontSize: 12 }}>Pago bancario o financiero validado por el conductor. Viaje completado.</p>}
                 {customerRide.status === "in_progress" && ["unpaid", "rejected"].includes(customerRide.payment_status ?? "unpaid") && <div style={{ display: "grid", gap: 9, marginTop: 10, fontSize: 12, color: "#e2e8f0" }}>
                   <label style={{ display: "grid", gap: 8 }}>Adjuntar comprobante (imagen o PDF)
                     <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={paymentProofBusy} onChange={async (event) => {
@@ -954,7 +954,7 @@ function OberHome() {
                       await submitRidePaymentProof({ session, rideId: customerRide.id, proofPath: paymentProofPath });
                       setPaymentProofSent(true);
                       setCustomerRide(await loadCustomerActiveRide(session));
-                      setNotice("✓ Comprobante enviado correctamente. Esperando revisión del conductor.");
+                      setNotice("✓ Comprobante enviado correctamente. El viaje seguirá activo hasta que el conductor valide el pago.");
                     } catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar el comprobante.")); }
                     finally { setPaymentProofBusy(false); }
                   }}>{paymentProofSent || customerRide.payment_status === "pending_review" ? "✓ COMPROBANTE ENVIADO" : paymentProofBusy ? "ENVIANDO…" : "ENVIAR COMPROBANTE"}</button>
