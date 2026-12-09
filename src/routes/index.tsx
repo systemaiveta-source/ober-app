@@ -278,12 +278,37 @@ function OberHome() {
 
   useEffect(() => {
     let active = true;
-    getCurrentSession().then((value) => {
-      if (!active) return;
-      setSession(value);
-      if (value) void loadMarketContext(value).then(setMarketContext).catch(() => undefined);
-    }).catch(() => undefined);
-    return () => { active = false; };
+    let restoring = false;
+    const restoreSession = async () => {
+      if (restoring) return;
+      restoring = true;
+      try {
+        const value = await getCurrentSession();
+        if (!active) return;
+        setSession(value);
+        if (value) void loadMarketContext(value).then(setMarketContext).catch(() => undefined);
+      } catch {
+        // Keep the last known UI state during temporary network failures.
+      } finally {
+        restoring = false;
+      }
+    };
+    void restoreSession();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === "ober.auth.session") void restoreSession();
+    };
+    const onFocus = () => {
+      if (document.visibilityState === "visible") void restoreSession();
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      active = false;
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
   }, []);
 
   useEffect(() => {
