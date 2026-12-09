@@ -321,7 +321,7 @@ function DriverAppPage() {
     <main className="ober-driver-app">
       <style>{driverStyles}</style>
       <header className="driver-header">
-        <a href="/" className="driver-brand" aria-label="Over, inicio"><picture><source media="(prefers-color-scheme: light)" srcSet="/over-logo-light.svg" /><img src="/over-logo-dark.svg" alt="Over" /></picture><small>CHOFER</small></a>
+        <a href="/" className="driver-brand" aria-label="Over, inicio"><img className="over-brand-logo" src="/over-logo-dark.svg" alt="Over" /><small>CHOFER</small></a>
         {session && <div className="driver-header-actions">
           <button className="driver-menu-trigger" type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>☰ Menú</button>
           <button className="driver-signout" type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>
