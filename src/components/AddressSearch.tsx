@@ -31,7 +31,7 @@ function uniqueFeatures(features: PhotonFeature[]): PhotonFeature[] {
     if (!c || !label || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) return false;
     // Suppress repeated display labels even when geocoders return slightly
     // different coordinates for the same named place.
-    const key = label.trim().replace(/\\s+/g, " ").toLocaleLowerCase();
+    const key = label.trim().replace(/\s+/g, " ").toLocaleLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -228,7 +228,7 @@ export function AddressSearch({
           value={value}
           onChange={(event) => { selectedValue.current = null; onChange(event.target.value); setOpen(true); }}
           onFocus={() => {
-            const committedValue = value.trim().replace(/\\s+/g, " ");
+            const committedValue = value.trim().replace(/\s+/g, " ");
             if (selectedValue.current !== committedValue) setOpen(true);
           }}
           onKeyDown={(event) => {
