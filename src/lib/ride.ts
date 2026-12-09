@@ -195,6 +195,7 @@ export type DriverRide = {
   service_code: string;
   payment_method?: "cash" | "bank_transfer";
   payment_method_id?: string | null;
+  payment_method_details?: { id: string; name: string; payment_type: string; account_name: string | null; account_number: string | null; instructions: string | null } | null;
   payment_status?: "unpaid" | "pending_review" | "rejected" | "paid";
   payment_proof_path?: string | null;
   payment_proof_url?: string | null;
