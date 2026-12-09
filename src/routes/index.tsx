@@ -3,7 +3,7 @@ import { fetchIsSuperAdmin, resolveView, type AdminStatus } from "../lib/roles";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
-import { EnablePushNotifications } from "../components/EnablePushNotifications";
+import { PassengerPermissionOnboarding } from "../components/PassengerPermissionOnboarding";
 import { getPreferredLocale, statusLabel, toSpanishMessage } from "../lib/locale";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
@@ -558,7 +558,24 @@ function OberHome() {
     const refresh = async () => {
       try {
         const ride = await loadCustomerActiveRide(session);
-        if (active) setCustomerRide(ride);
+        if (active) {
+          if (!ride && customerRide?.status === "in_progress") {
+            setPickup("");
+            setDestination("");
+            setPickupCoordinates(null);
+            setDestinationCoordinates(null);
+            setPickupSearchBias(null);
+            setDestinationSearchBias(null);
+            setFareQuote(null);
+            setPaymentProofPath("");
+            setPaymentProofSent(false);
+            setCustomerDriverLocation(null);
+            setCustomerRide(null);
+            setNotice("Viaje completado. La ruta anterior se eliminó; ya puedes agregar un nuevo destino.");
+          } else {
+            setCustomerRide(ride);
+          }
+        }
       } catch (error) {
         if (active) setNotice(toSpanishMessage(error, "No se pudo actualizar el estado de tu viaje."));
       }
@@ -657,7 +674,7 @@ function OberHome() {
       if (heartbeatTimer !== undefined) window.clearInterval(heartbeatTimer);
       socket?.close(1000, "Customer page closed");
     };
-  }, [activeView, session?.user.id, session?.access_token, customerRide?.driver_user_id]);
+  }, [activeView, session?.user.id, session?.access_token, customerRide?.driver_user_id, customerRide?.status]);
 
   async function runDriverAction(rideId: string, action: "accept" | "decline" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) { setAuthMode("signin"); setAuthOpen(true); return; }
@@ -812,6 +829,7 @@ function OberHome() {
           <p style={{ fontSize: 13, color: "#b9c4d0", marginTop: 18 }}>{authMode === "signin" ? "¿Nuevo en Over?" : "¿Ya tienes una cuenta?"} <button type="button" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMessage(""); }} style={{ color: "#8bd3ff", background: "none", border: 0, padding: 0, cursor: "pointer" }}>{authMode === "signin" ? "Crear cuenta" : "Iniciar sesión"}</button></p>
         </section>
       </div>}
+      {session && <PassengerPermissionOnboarding session={session} enabled={activeView === "rider"} onComplete={(message) => setNotice(message)} />}
       <section className={activeView === "admin" ? "hero-section admin-mode" : "hero-section"}>
         <div className="hero-content">
           <div className="overline"><span className="overline-line"></span> MOVILIDAD SIN LÍMITES</div>
@@ -964,7 +982,7 @@ function OberHome() {
                 {customerRide.payment_status === "rejected" && <p role="alert" style={{ color: "#fca5a5", fontSize: 12 }}>El conductor rechazó el comprobante. Puedes enviar uno nuevo.</p>}
                 {customerRide.payment_status === "paid" && <p role="status" style={{ color: "#86efac", fontSize: 12 }}>Pago bancario o financiero validado por el conductor. Viaje completado.</p>}
                 {customerRide.status === "in_progress" && ["unpaid", "rejected"].includes(customerRide.payment_status ?? "unpaid") && <div style={{ display: "grid", gap: 9, marginTop: 10, fontSize: 12, color: "#e2e8f0" }}>
-                  <label style={{ display: "grid", gap: 8 }}>Adjuntar comprobante (imagen o PDF)
+                  <label className="payment-proof-upload"><span>Subir archivo del comprobante (imagen o PDF)</span>
                     <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={paymentProofBusy} onChange={async (event) => {
                       const input = event.currentTarget;
                       const file = input.files?.[0];
@@ -997,8 +1015,7 @@ function OberHome() {
                 {customerRide.status !== "in_progress" && customerRide.payment_status !== "paid" && <small style={{ color: "#cbd5e1" }}>Podrás adjuntar el comprobante cuando el viaje esté en curso.</small>}
               </section>}
               <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, Over vuelve a consultar automáticamente.</small>
-              {session && <div style={{ marginTop: 10 }}><EnablePushNotifications session={session} className="sign-in" /></div>}
-              {["requested", "searching", "no_driver"].includes(customerRide.status) && <div style={{ marginTop: 12 }}><button className="sign-in" disabled={driverActionBusy} onClick={async () => {
+              {["requested", "searching", "no_driver"].includes(customerRide.status) && <div style={{ marginTop: 12 }}><button className="sign-in cancel-trip-button" disabled={driverActionBusy} onClick={async () => {
                 if (!session) return;
                 setDriverActionBusy(true);
                 try {
@@ -1129,7 +1146,7 @@ function OberHome() {
 
         {activeView === "rider" && <div className="hero-map-column">
           <LiveMap
-            autoTrack
+            autoTrack={Boolean(session)}
             origin={customerRide?.driver_user_id ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) } : null}
             destination={customerRide?.driver_user_id ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) } : null}
             driver={customerDriverLocation ? { label: "Conductor Over", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude } : null}
