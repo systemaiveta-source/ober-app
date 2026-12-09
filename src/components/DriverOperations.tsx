@@ -211,21 +211,17 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     try {
       const value = Math.round(Number(amount) * 100);
       if (!Number.isFinite(value) || value < 100) throw new Error("La recarga mínima es 1 unidad monetaria.");
-      const created = await api(session, "/rest/v1/wallet_topup_requests", {
+      const created = await api(session, "/rest/v1/rpc/ober_driver_submit_wallet_topup", {
         method: "POST",
-        headers: { Prefer: "return=representation" },
         body: JSON.stringify({
-          driver_user_id: session.user.id,
-          payment_method_id: paymentMethod,
-          amount_minor: value,
-          currency_code: currency,
-          proof_path: proofPath,
-          status: "pending"
+          p_payment_method_id: paymentMethod,
+          p_amount_minor: value,
+          p_currency_code: currency,
+          p_proof_path: proofPath
         })
       });
-      if (!Array.isArray(created) || !created[0]?.id) {
-        throw new Error("El servidor no confirmó el registro de la recarga. Tu comprobante sigue cargado; vuelve a intentar.");
-      }
+      const requestId = typeof created === "string" ? created : created?.id;
+      if (!requestId) throw new Error("El servidor no confirmó la solicitud. Tu comprobante sigue cargado; vuelve a intentar.");
       setProofPath("");
       setNotice("✓ Comprobante enviado y solicitud registrada. El administrador ya recibió el reporte para validar tu pago.");
       try { await refresh(); } catch { /* The insert is confirmed; refresh is only for the visible history. */ }
