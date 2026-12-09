@@ -24,6 +24,7 @@ const services: { value: OberServiceCode; label: string }[] = [
 
 function DriverAppPage() {
   const seenOfferIds = useRef<Set<string>>(new Set());
+  const offerAlarmKey = dashboard?.available_rides.map((ride) => ride.id).sort().join("|") ?? "";
   const [session, setSession] = useState<OberSession | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [authMode, setAuthMode] = useState<"register" | "login">("login");
@@ -172,23 +173,7 @@ function DriverAppPage() {
     const incoming = dashboard.available_rides.filter((ride) => !seenOfferIds.current.has(ride.id));
     dashboard.available_rides.forEach((ride) => seenOfferIds.current.add(ride.id));
     if (!incoming.length) return;
-    try { if ("vibrate" in navigator) navigator.vibrate([180, 90, 180]); } catch { /* optional */ }
-    try {
-      const audio = new AudioContext();
-      void audio.resume().then(() => {
-        [0, 0.2, 0.4].forEach((offset) => {
-          const oscillator = audio.createOscillator();
-          const gain = audio.createGain();
-          oscillator.frequency.value = 880;
-          gain.gain.setValueAtTime(0.0001, audio.currentTime + offset);
-          gain.gain.exponentialRampToValueAtTime(0.16, audio.currentTime + offset + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + offset + 0.13);
-          oscillator.connect(gain); gain.connect(audio.destination);
-          oscillator.start(audio.currentTime + offset); oscillator.stop(audio.currentTime + offset + 0.14);
-        });
-        window.setTimeout(() => void audio.close(), 1200);
-      }).catch(() => void audio.close());
-    } catch { /* sound is optional */ }
+    try { if ("vibrate" in navigator) navigator.vibrate([180, 90, 180, 90, 180]); } catch { /* optional */ }
     if (document.visibilityState !== "visible" && typeof Notification !== "undefined" && Notification.permission === "granted") {
       try {
         const offer = incoming[0];
@@ -200,7 +185,43 @@ function DriverAppPage() {
         notification.onclick = () => { window.focus(); notification.close(); };
       } catch { /* browser notifications are optional */ }
     }
-  }, [dashboard?.approved, dashboard?.available_rides]);
+  }, [dashboard?.approved, offerAlarmKey]);
+
+  // Keep ringing while at least one offer is assigned to this driver.
+  // The backend removes/reassigns an offer after its 30-second response window.
+  useEffect(() => {
+    if (!dashboard?.approved || dashboard.active_ride || !offerAlarmKey) return;
+    const AudioContextConstructor = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextConstructor) return;
+    let audio: AudioContext;
+    try { audio = new AudioContextConstructor(); } catch { return; }
+    let stopped = false;
+    const ring = () => {
+      if (stopped || audio.state !== "running") return;
+      [0, 0.24, 0.48].forEach((offset, index) => {
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = index === 1 ? 1046 : 880;
+        gain.gain.setValueAtTime(0.0001, audio.currentTime + offset);
+        gain.gain.exponentialRampToValueAtTime(0.18, audio.currentTime + offset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + offset + 0.19);
+        oscillator.connect(gain);
+        gain.connect(audio.destination);
+        oscillator.start(audio.currentTime + offset);
+        oscillator.stop(audio.currentTime + offset + 0.2);
+      });
+      try { if ("vibrate" in navigator) navigator.vibrate([180, 90, 180]); } catch { /* optional */ }
+    };
+    void audio.resume().then(() => { if (!stopped) ring(); }).catch(() => { /* browser may require prior audio permission */ });
+    const timer = window.setInterval(ring, 1800);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      try { if (audio.state !== "closed") void audio.close(); } catch { /* optional */ }
+      try { if ("vibrate" in navigator) navigator.vibrate(0); } catch { /* optional */ }
+    };
+  }, [dashboard?.approved, dashboard?.active_ride?.id, offerAlarmKey]);
 
   useEffect(() => {
     if (!session || !dashboard?.approved || !online) return;
@@ -255,6 +276,11 @@ function DriverAppPage() {
 
   async function rideAction(ride: DriverRide, action: "accept" | "decline" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) return;
+    // Open a browsing context directly from the driver's tap so Android/browser
+    // popup protection does not block Google Maps after the API request resolves.
+    const navigationWindow = action === "accept" || action === "start"
+      ? window.open("about:blank", "_blank")
+      : null;
     setRideBusy(true);
     setNotice("");
     try {
@@ -264,8 +290,17 @@ function DriverAppPage() {
           vehicle.service_code === ride.service_code && vehicle.is_active && vehicle.verification_status === "approved")?.id ?? null : null,
       });
       await refreshDashboard();
-      setNotice(action === "accept" ? "Viaje aceptado." : "Estado del servicio actualizado.");
+      if (action === "accept" || action === "start") {
+        const navigationRide = action === "start" ? { ...ride, status: "in_progress" } : { ...ride, status: "accepted" };
+        const navigationUrl = getGoogleMapsNavigationUrl(navigationRide);
+        if (navigationWindow && !navigationWindow.closed) navigationWindow.location.replace(navigationUrl);
+        else window.location.assign(navigationUrl);
+      }
+      setNotice(action === "accept" ? "Viaje aceptado. Abriendo la ruta hacia el punto de recogida." :
+        action === "start" ? "Viaje iniciado. Abriendo la ruta hacia el destino del pasajero." :
+        "Estado del servicio actualizado.");
     } catch (error) {
+      if (navigationWindow && !navigationWindow.closed) navigationWindow.close();
       setNotice(error instanceof Error ? error.message : "No se pudo actualizar el servicio.");
     } finally { setRideBusy(false); }
   }
