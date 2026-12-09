@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { DriverOperations } from "../components/DriverOperations";
 import { EnablePushNotifications } from "../components/EnablePushNotifications";
+import { PassengerPermissionOnboarding } from "../components/PassengerPermissionOnboarding";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode } from "../lib/ride";
 
@@ -416,6 +417,7 @@ function DriverAppPage() {
         </section>
       ) : (
         <section className="driver-workspace">
+          {session && <PassengerPermissionOnboarding session={session} enabled={!dashboardLoading && !dashboardLoadFailed} onComplete={setNotice} />}
           {dashboardLoading || dashboardLoadFailed ? <div className="driver-quiet-loading" aria-busy="true" aria-label={dashboardLoadFailed ? "No se pudo sincronizar" : "Cargando"}>{dashboardLoadFailed && <button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button>}</div> : <>
           <div className="driver-welcome"><div><span className="driver-kicker">CONDUCTOR OVER</span><h1>Hola, {session.user.email || "conductor"}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
 
@@ -545,4 +547,45 @@ html[data-theme="light"] .driver-refresh-emblem img{content:url("/over-logo-ligh
   .driver-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
   .driver-actions button{width:100%;padding:10px}
 }
+
+/* Driver dashboard: explicit contrast fixes in dark and light themes. */
+html[data-theme="dark"] .ober-driver-app :is(h1,h2,h3,h4,p,label,small,span,b,strong,em,li,dt,dd){color:#edf3e9!important}
+html[data-theme="dark"] .ober-driver-app :is(.driver-kicker,.driver-brand small,.driver-rides-heading>span,.driver-empty>span,.driver-switch button){color:#d9ff54!important}
+html[data-theme="dark"] .ober-driver-app :is(.driver-sync,.driver-footer,.driver-auth-heading p,.driver-approval p,.driver-ride-card p,.driver-presence-copy p,.driver-switch){color:#c5d0c0!important}
+html[data-theme="dark"] .ober-driver-app .driver-presence.is-online .driver-presence-copy h2{color:#69e69b!important}
+html[data-theme="dark"] .ober-driver-app .driver-presence.is-offline .driver-presence-copy h2{color:#ff9999!important}
+html[data-theme="dark"] .ober-driver-app .driver-block-reason{color:#ffc0ba!important}
+html[data-theme="dark"] .ober-driver-app .driver-pending-state{color:#ffe0a6!important}
+html[data-theme="dark"] .ober-driver-app .driver-toggle.active{color:#062413!important}
+html[data-theme="dark"] .ober-driver-app .driver-toggle.inactive{color:#fff!important}
+html[data-theme="dark"] .ober-driver-app :is(.driver-actions button:not(.driver-secondary),.driver-primary){color:#15180f!important}
+html[data-theme="dark"] .ober-driver-app :is(.driver-actions button.driver-secondary,.driver-menu-heading button,.driver-menu-panel button){color:#f3f7ef!important}
+html[data-theme="dark"] .ober-driver-app :is(.driver-user-app-link,.driver-menu-trigger,.driver-signout){color:#17200d!important}
+html[data-theme="dark"] .ober-driver-app :is(.driver-menu-trigger,.driver-signout){background:#d9ff54!important}
+html[data-theme="dark"] .ober-driver-app .driver-notice{color:#f2f7e8!important}
+html[data-theme="dark"] .ober-driver-app :is(.driver-ride-card,.driver-approval,.driver-auth,.driver-menu-panel){background:#171e19;border-color:#53634d}
+html[data-theme="dark"] .ober-driver-app .driver-form :is(input,select){background:#0c100b!important;color:#f4f7f1!important;border-color:#66775d!important}
+html[data-theme="dark"] .ober-driver-app .driver-form input::placeholder{color:#b7c2b1!important;opacity:1}
+html[data-theme="light"] .ober-driver-app{background:#f7f9f5;color:#182016}
+html[data-theme="light"] .ober-driver-app :is(h1,h2,h3,h4,p,label,small,span,b,strong,em,li,dt,dd){color:#202b1c!important}
+html[data-theme="light"] .ober-driver-app :is(.driver-kicker,.driver-brand small,.driver-rides-heading>span,.driver-empty>span,.driver-switch button){color:#557b18!important}
+html[data-theme="light"] .ober-driver-app :is(.driver-sync,.driver-footer,.driver-auth-heading p,.driver-approval p,.driver-ride-card p,.driver-presence-copy p,.driver-switch){color:#53604c!important}
+html[data-theme="light"] .ober-driver-app .driver-presence.is-online{background:linear-gradient(145deg,#e4f5e9,#f4fbf5);border-color:#6fc58e}
+html[data-theme="light"] .ober-driver-app .driver-presence.is-offline{background:linear-gradient(145deg,#fff0ef,#fff8f7);border-color:#e3a2a0}
+html[data-theme="light"] .ober-driver-app .driver-presence.is-online .driver-presence-copy h2{color:#167542!important}
+html[data-theme="light"] .ober-driver-app .driver-presence.is-offline .driver-presence-copy h2{color:#a52d2d!important}
+html[data-theme="light"] .ober-driver-app .driver-block-reason{color:#9d332d!important}
+html[data-theme="light"] .ober-driver-app .driver-pending-state{color:#704411!important}
+html[data-theme="light"] .ober-driver-app .driver-toggle.active{color:#062413!important}
+html[data-theme="light"] .ober-driver-app .driver-toggle.inactive{color:#fff!important}
+html[data-theme="light"] .ober-driver-app :is(.driver-actions button:not(.driver-secondary),.driver-primary){color:#15180f!important}
+html[data-theme="light"] .ober-driver-app :is(.driver-actions button.driver-secondary,.driver-menu-heading button,.driver-menu-panel button){color:#f3f7ef!important}
+html[data-theme="light"] .ober-driver-app :is(.driver-user-app-link,.driver-menu-trigger,.driver-signout){color:#17200d!important}
+html[data-theme="light"] .ober-driver-app :is(.driver-ride-card,.driver-approval,.driver-auth,.driver-menu-panel){background:#fff!important;border-color:#d5dfce!important}
+html[data-theme="light"] .ober-driver-app .driver-form :is(input,select){background:#f8faf6!important;color:#172015!important;border-color:#b9c8ae!important}
+html[data-theme="light"] .ober-driver-app .driver-form input::placeholder{color:#6c7865!important;opacity:1}
+html[data-theme="light"] .ober-driver-app .driver-notice{background:#f1f8e7;color:#34451e!important;border-color:#a8c978}
+.ober-permission-error{padding:10px 12px;border:1px solid #d47b71;border-radius:9px;background:#8b2f281f;color:#ffd7d1!important;font-size:12px;line-height:1.5}
+html[data-theme="light"] .ober-permission-error{background:#fff0ed;color:#8a2922!important;border-color:#d88d84}
+
 `;
