@@ -10,7 +10,7 @@
 .ober-admin-shell *{box-sizing:border-box}
 .ober-admin-sidebar{position:relative;display:flex;flex-direction:column;gap:7px;min-width:0;padding:25px 16px;background:#0d1727;border-right:1px solid var(--oa-line)}
 .ober-admin-brand{display:flex;align-items:center;gap:12px;padding:2px 8px 27px}
-.ober-admin-mark{display:grid;flex:0 0 42px;width:42px;height:42px;place-items:center;border:1px solid rgba(69,197,232,.32);border-radius:14px;background:linear-gradient(145deg,#17435a,#142a43);color:#70ddf5;font:900 26px/1 Inter,system-ui,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,.2)}
+.ober-admin-mark{display:block;flex:0 0 132px;width:132px;height:auto;max-height:48px;object-fit:contain;object-position:left center;border:0;border-radius:0;background:transparent;box-shadow:none}
 .ober-admin-brand div{display:grid;gap:4px;min-width:0}
 .ober-admin-brand b{font:850 20px/1 Inter,system-ui,sans-serif;letter-spacing:.02em;color:#f5f8ff}
 .ober-admin-brand small{font-size:9px;letter-spacing:1.35px;color:#7f93ac;white-space:nowrap}
@@ -114,7 +114,8 @@
  .ober-admin-shell{display:block;min-height:0;margin:12px 0 24px;border-radius:14px}
  .ober-admin-sidebar{display:flex;flex-direction:row;align-items:center;gap:6px;overflow-x:auto;padding:10px 11px;border-right:0;border-bottom:1px solid var(--oa-line);scrollbar-width:thin;scrollbar-color:#3d5a73 #0d1727}
  .ober-admin-brand{flex:0 0 auto;justify-content:flex-start;padding:0 10px 0 0}
- .ober-admin-mark{width:36px;height:36px;flex-basis:36px;border-radius:11px;font-size:22px}
+ .ober-admin-mark{width:105px;height:auto;max-height:38px;flex-basis:105px}
+ .ober-admin-mark{width:58px;height:auto;max-height:30px;flex-basis:58px}
  .ober-admin-brand div{display:grid}
  .ober-admin-brand b{font-size:15px}
  .ober-admin-brand small{font-size:7px;letter-spacing:.9px}
