@@ -26,7 +26,7 @@ const statusLabel: Record<string, string> = {
   available: "Disponible", online: "En línea", on_trip: "En viaje",
   requested: "Solicitado", searching: "Buscando chofer", accepted: "Aceptado",
   driver_arriving: "Chofer en camino", in_progress: "En curso", completed: "Completado",
-  cancelled: "Cancelado", no_driver: "Sin conductor",
+  cancelled: "Cancelado", no_driver: "Sin conductor", on_trip: "En viaje",
 };
 const serviceLabel: Record<string, string> = { taxi: "Taxi", moto_taxi: "Moto", delivery: "Entregas", package: "Envíos" };
 const money = (minor: number, currency = "NIO", exponent = 2) => {
