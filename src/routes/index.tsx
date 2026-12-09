@@ -438,7 +438,10 @@ function OberHome() {
     const refresh = async () => {
       try {
         const ride = await loadCustomerActiveRide(session);
-        if (active) setCustomerRide(ride);
+        if (active) {
+          setCustomerRide(ride);
+          if (!ride?.driver_user_id) setCustomerDriverLocation(null);
+        }
       } catch (error) {
         if (active) setNotice(error instanceof Error ? error.message : "No se pudo actualizar el estado de tu viaje.");
       }
