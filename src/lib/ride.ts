@@ -36,6 +36,37 @@ export async function loadCustomerMapDrivers(input: {
   return { drivers: Array.isArray(result.drivers) ? result.drivers : [], radius_km: Number(result.radius_km ?? 25) };
 }
 
+export type NearbyMapDriver = {
+  id: string;
+  driver_user_id: string;
+  latitude: number;
+  longitude: number;
+  service_code: "taxi" | "moto_taxi";
+  vehicle_type: string | null;
+  make: string | null;
+  model: string | null;
+  color: string | null;
+  registration_number: string | null;
+  distance_km: number;
+  recorded_at: string;
+};
+
+export async function loadCustomerMapDrivers(input: {
+  session: OberSession;
+  latitude: number;
+  longitude: number;
+  countryCode: string;
+  cityId?: string | null;
+}): Promise<{ drivers: NearbyMapDriver[]; radius_km: number }> {
+  const result = await invoke<{ drivers?: NearbyMapDriver[]; radius_km?: number }>("customer-map-drivers", input.session, {
+    latitude: input.latitude,
+    longitude: input.longitude,
+    country_code: input.countryCode,
+    city_id: input.cityId ?? null,
+  });
+  return { drivers: Array.isArray(result.drivers) ? result.drivers : [], radius_km: Number(result.radius_km ?? 25) };
+}
+
 export type FareQuote = {
   id: string;
   amount_minor: number;
