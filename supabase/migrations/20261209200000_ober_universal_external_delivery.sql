@@ -90,6 +90,7 @@ begin
      and dv.service_code='delivery'
      and dv.verification_status='approved' and dv.is_active
      and dl.recorded_at >= now()-interval '90 seconds'
+     and exists (select 1 from public.driver_wallets dw where dw.driver_user_id=p_driver_user_id and dw.balance_minor > 0)
      and not exists (
        select 1 from public.ride_requests rr
         where rr.driver_user_id=p_driver_user_id
