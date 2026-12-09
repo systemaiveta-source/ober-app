@@ -147,9 +147,13 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     setBusy(true); setNotice(""); setUploadingDocumentType(type); setDocumentUploadProgress(0);
     setUploadedDocumentNames(current => ({ ...current, [type]: "" }));
     try {
-      const allowedTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+      const imageOnlyTypes = ["driver_profile_photo", "driver_cover_photo", "vehicle_front"];
+      const imageTypes = ["image/jpeg", "image/png", "image/webp"];
+      const allowedTypes = [...imageTypes, "application/pdf"];
       const mimeType = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
-      if (!allowedTypes.includes(mimeType)) throw new Error("El archivo debe ser JPG, PNG, WebP o PDF.");
+      if (imageOnlyTypes.includes(type) ? !imageTypes.includes(mimeType) : !allowedTypes.includes(mimeType)) {
+        throw new Error(imageOnlyTypes.includes(type) ? "Esta fotografía debe ser JPG, PNG o WebP." : "El archivo debe ser JPG, PNG, WebP o PDF.");
+      }
       if (file.size <= 0) throw new Error("El archivo está vacío. Selecciona otra imagen o documento.");
       if (file.size > 12 * 1024 * 1024) throw new Error("Cada archivo debe pesar como máximo 12 MB.");
       const { url, key } = supabaseConfig();
@@ -347,6 +351,8 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     });
     const personalDocs = requiredDocs.filter(([type]) => ["identity_front","identity_back","driver_license","driver_profile_photo","driver_cover_photo"].includes(type));
     const vehicleDocs = requiredDocs.filter(([type]) => type.startsWith("vehicle_"));
+    const publicPhotoDocs = requiredDocs.filter(([type]) => ["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type));
+    const otherRequiredDocs = requiredDocs.filter(([type]) => !["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type));
     const approvedBalance = wallet ? Number(wallet["balance_minor"]) : 0;
     const lowBalance = wallet?.["currency_code"] === "NIO" && approvedBalance > 0 && approvedBalance <= 5000;
     const tabs = [
@@ -407,13 +413,17 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
           <button className="main-cta" onClick={()=>setDriverTab("wallet")}>Recargar saldo</button>
         </>}
         {driverTab==="profile" && <>
-          <h2>Mi información</h2><p>Consulta el estado de tu cuenta y mantén actualizados tus datos.</p>
+          <h2>Mi información y fotografías</h2>
+          <p>Actualiza las imágenes que verá el pasajero cuando acepte tu viaje. Las fotografías nuevas pasan por revisión antes de mostrarse públicamente.</p>
           <p>Estado de cuenta: <b>{statusLabel(driverProfile?.["onboarding_status"])}</b></p>
           <p>Correcciones solicitadas: {applicationNote||"No hay observaciones pendientes."}</p>
+          <h3 style={{marginTop:18}}>Tu perfil visible para los pasajeros</h3>
+          <div style={{display:"grid",gap:9}}>{docGroup(publicPhotoDocs)}</div>
+          <p className="inline-notice">La foto de perfil identifica tu rostro; la portada es la imagen horizontal de tu perfil; la foto frontal del vehículo permite al pasajero reconocer el automóvil o motocicleta que llegará por él. Usa imágenes JPG, PNG o WebP.</p>
         </>}
         {driverTab==="documents" && <>
-          <h2>Mis documentos</h2><p>Puedes reemplazar un documento desde aquí. Cada actualización vuelve a revisión y no sustituye el historial anterior.</p>
-          <div style={{display:"grid",gap:9}}>{docGroup(requiredDocs)}</div>
+          <h2>Mis documentos</h2><p>Puedes reemplazar un documento desde aquí. Cada actualización vuelve a revisión y no sustituye el historial anterior. Las tres fotografías visibles para el pasajero se administran en “Mi información”.</p>
+          <div style={{display:"grid",gap:9}}>{docGroup(otherRequiredDocs)}</div>
         </>}
         {driverTab==="category" && <>
           <h2>Cambiar categoría de servicio</h2><p>El cambio de categoría del vehículo requiere una nueva revisión antes de operar en esa modalidad.</p>
