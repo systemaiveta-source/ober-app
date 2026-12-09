@@ -526,9 +526,30 @@ function OberHome() {
         if (active && rows[0]) setCustomerDriverLocation(rows[0]);
       }).catch(() => undefined);
     }
+    const refreshDriverLocation = async () => {
+      if (!customerRide?.driver_user_id) return;
+      try {
+        const { url, key } = supabaseConfig();
+        const query = new URLSearchParams({
+          select: "latitude,longitude,recorded_at",
+          driver_user_id: "eq." + customerRide.driver_user_id,
+          limit: "1",
+        });
+        const response = await fetch(url + "/rest/v1/driver_live_locations?" + query.toString(), {
+          headers: { apikey: key, Authorization: "Bearer " + session.access_token },
+        });
+        if (!response.ok) return;
+        const rows = await response.json() as { latitude: number; longitude: number; recorded_at: string }[];
+        if (active && rows[0]) setCustomerDriverLocation(rows[0]);
+      } catch { /* Realtime remains primary; polling is the location fallback. */ }
+    };
     connect();
-    // Fallback for browsers with suspended or unavailable Realtime sockets.
-    const timer = window.setInterval(() => void refresh(), 3000);
+    void refreshDriverLocation();
+    // Realtime is primary; polling recovers both ride state and GPS when sockets sleep.
+    const timer = window.setInterval(() => {
+      void refresh();
+      void refreshDriverLocation();
+    }, 3000);
     return () => {
       active = false;
       stopped = true;
