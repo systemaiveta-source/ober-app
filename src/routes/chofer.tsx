@@ -40,7 +40,8 @@ function DriverAppPage() {
   const [notice, setNotice] = useState("");
   const [dashboard, setDashboard] = useState<DriverDashboard | null>(null);
   const offerAlarmKey = dashboard?.available_rides.map((ride) => ride.id).sort().join("|") ?? "";
-  const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardLoadFailed, setDashboardLoadFailed] = useState(false);
   const [applicationSent, setApplicationSent] = useState(false);
   const [rideBusy, setRideBusy] = useState(false);
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
@@ -129,10 +130,14 @@ function DriverAppPage() {
           setNotice("Cuenta creada. Inicia sesión para enviar tu solicitud.");
           return;
         }
+        setDashboardLoading(true);
+        setDashboardLoadFailed(false);
         setSession(result.session);
         await submitApplication(result.session);
       } else {
         const next = await signInWithPassword(email, password);
+        setDashboardLoading(true);
+        setDashboardLoadFailed(false);
         setSession(next);
         setApplicationSent(false);
         setNotice("Sesión iniciada.");
@@ -152,14 +157,14 @@ function DriverAppPage() {
   }
 
   useEffect(() => {
-    if (!session) { setDashboard(null); return; }
+    if (!session) { setDashboard(null); setDashboardLoading(false); setDashboardLoadFailed(false); return; }
     let active = true;
     const refresh = async () => {
       try {
         const result = await loadDriverDashboard(session);
-        if (active) setDashboard(result);
+        if (active) { setDashboard(result); setDashboardLoadFailed(false); }
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "No se pudo actualizar el estado del conductor.");
+        if (active) { setDashboardLoadFailed(true); setNotice(error instanceof Error ? error.message : "No se pudo actualizar el estado del conductor."); }
       }
     };
     setDashboardLoading(true);
@@ -346,6 +351,10 @@ function DriverAppPage() {
         </section>
       ) : (
         <section className="driver-workspace">
+          {dashboardLoading || dashboardLoadFailed ? <div className="driver-brand-loading" role="status" aria-live="polite">
+            {!dashboardLoadFailed ? <picture><source media="(prefers-color-scheme: light)" srcSet="/over-logo-light.png" /><img src="/over-logo-dark.png" alt="Over" /></picture> :
+              <><p>No pudimos sincronizar tu panel de conductor.</p><button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(error instanceof Error ? error.message : "No se pudo actualizar el estado del conductor."); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button></>}
+          </div> : <>
           <div className="driver-welcome"><div><span className="driver-kicker">OBER CONDUCTOR</span><h1>Hola, {session.user.email || "conductor"}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
 
           {!dashboard?.profile && !applicationSent && <div className="driver-approval">
@@ -415,6 +424,7 @@ function DriverAppPage() {
             <DriverOperations mode="driver" session={session} />
           </div>}
           {notice && <p className="driver-notice" role="status">{notice}</p>}
+          </>}
         </section>
       )}
       <footer className="driver-footer">© {new Date().getFullYear()} OBER · Conduce con seguridad.</footer>
@@ -433,7 +443,11 @@ const driverStyles = `
 .driver-rides{margin:24px 0}.driver-rides-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}.driver-rides-heading h2{font-size:18px;margin:0}.driver-rides-heading>span{font-size:10px;color:#d9ff54}.driver-empty{border:1px dashed #ffffff28;border-radius:16px;padding:30px 18px;text-align:center;margin-top:12px;color:#aab5a8}.driver-empty>span{font-size:30px;color:#d9ff54}.driver-empty b{display:block;color:#edf2e9;margin:8px 0}.driver-empty p{font-size:11px;margin:0}
 .driver-ride-card{margin:12px 0;padding:18px;border-radius:14px;border:1px solid #ffffff1c;background:#171e19}.driver-ride-card h2{margin:8px 0}.driver-ride-card p{font-size:12px;color:#d1d9cd;line-height:1.55;margin:8px 0}.driver-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:15px}.driver-actions button{min-height:42px;padding:0 16px;border:0;border-radius:9px;background:#d9ff54;color:#15180f;font-size:11px;font-weight:850}.driver-actions button.driver-secondary{background:#303a32;color:#fff}.driver-actions button:disabled{opacity:.5}
 .driver-approval{padding:20px;border:1px solid #ffffff20;background:#171e19;border-radius:15px;margin:20px 0}.driver-approval h2{margin:9px 0}.driver-approval p{color:#aeb9aa;font-size:12px;line-height:1.6}.driver-pending-state{display:inline-block;padding:7px 11px;border-radius:20px;background:#49371e;color:#ffd99b;font-size:10px}
-.driver-auth{width:min(100%,560px);margin:48px auto;padding:clamp(18px,4vw,30px);border:1px solid #ffffff1c;background:#171e19;border-radius:18px}.driver-auth-heading h1{font-size:26px;margin:9px 0}.driver-auth-heading p{font-size:12px;color:#aeb9aa;line-height:1.6}.driver-form{display:grid;gap:13px;margin-top:18px}.driver-form label{display:grid;gap:7px;color:#dce4d7;font-size:11px}.driver-form input,.driver-form select{width:100%;box-sizing:border-box;min-height:44px;border:1px solid #46513b;border-radius:9px;background:#0c100b;color:#fff;padding:11px 12px;font:inherit;font-size:12px}.driver-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.driver-primary{min-height:46px;padding:0 17px;border:0;border-radius:10px;background:#d9ff54;color:#15180f;font-size:12px;font-weight:900}.driver-primary:disabled{opacity:.5}.driver-switch{font-size:11px;color:#aab0a3;margin:18px 0 0}.driver-switch button{border:0;background:none;color:#d9ff54;font-weight:800}.driver-loading{text-align:center;padding:100px 15px;color:#b9c4b4}.driver-notice{border:1px solid #d9ff5450;background:#d9ff540d;color:#e4edcf;padding:12px;border-radius:9px;font-size:11px;line-height:1.6}
+.driver-auth{width:min(100%,560px);margin:48px auto;padding:clamp(18px,4vw,30px);border:1px solid #ffffff1c;background:#171e19;border-radius:18px}.driver-auth-heading h1{font-size:26px;margin:9px 0}.driver-auth-heading p{font-size:12px;color:#aeb9aa;line-height:1.6}.driver-form{display:grid;gap:13px;margin-top:18px}.driver-form label{display:grid;gap:7px;color:#dce4d7;font-size:11px}.driver-form input,.driver-form select{width:100%;box-sizing:border-box;min-height:44px;border:1px solid #46513b;border-radius:9px;background:#0c100b;color:#fff;padding:11px 12px;font:inherit;font-size:12px}.driver-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.driver-primary{min-height:46px;padding:0 17px;border:0;border-radius:10px;background:#d9ff54;color:#15180f;font-size:12px;font-weight:900}.driver-primary:disabled{opacity:.5}.driver-switch{font-size:11px;color:#aab0a3;margin:18px 0 0}.driver-switch button{border:0;background:none;color:#d9ff54;font-weight:800}.driver-loading{text-align:center;padding:100px 15px;color:#b9c4b4}
+.driver-brand-loading{min-height:54vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#aeb9aa;text-align:center}
+.driver-brand-loading picture{display:block;width:min(64vw,300px)}
+.driver-brand-loading img{display:block;width:100%;height:auto;object-fit:contain}
+@media(prefers-color-scheme:light){.driver-brand-loading{color:#343a32}}.driver-notice{border:1px solid #d9ff5450;background:#d9ff540d;color:#e4edcf;padding:12px;border-radius:9px;font-size:11px;line-height:1.6}
 .driver-menu-panel{margin:28px 0;padding:18px;border:1px solid #ffffff20;background:#141a16;border-radius:16px}.driver-menu-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.driver-menu-heading h2{font-size:19px;margin:6px 0 14px}.driver-menu-heading button{border:0;background:#29332b;color:#fff;padding:9px 12px;border-radius:8px;font-size:11px}
 .driver-footer{border-top:1px solid #ffffff17;padding:20px 0 26px;text-align:center;color:#778174;font-size:10px}
 @media(max-width:600px){.driver-header{height:62px}.driver-workspace{padding-top:22px}.driver-welcome{align-items:flex-start}.driver-form-grid{grid-template-columns:1fr}.driver-menu-panel{padding:13px}.driver-header-actions{gap:5px}.driver-menu-trigger,.driver-signout{padding:9px 10px;font-size:10px}}
