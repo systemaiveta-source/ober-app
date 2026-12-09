@@ -91,7 +91,7 @@ function OberHome() {
   const [countryCode, setCountryCode] = useState("");
   const [cityId, setCityId] = useState("");
   const [currencyCode, setCurrencyCode] = useState("");
-  const [locale] = useState("es");
+  const [locale, setLocale] = useState("es");
   const [adminMarketSettings, setAdminMarketSettings] = useState<AdminMarketSettings | null>(null);
   const [adminPlatformCurrency, setAdminPlatformCurrency] = useState("NIO");
   const [adminMarketCountry, setAdminMarketCountry] = useState("NI");
@@ -415,8 +415,9 @@ function OberHome() {
       : [];
   useEffect(() => {
     if (!availableServiceItems.length) { setFareQuote(null); return; }
-    if (!availableServiceItems.some((item) => item.id === service)) {
-      setService(availableServiceItems[0].id);
+    const firstAvailable = availableServiceItems[0];
+    if (firstAvailable && !availableServiceItems.some((item) => item.id === service)) {
+      setService(firstAvailable.id);
       setFareQuote(null);
     }
   }, [marketContext?.country_code, marketContext?.market_enabled, marketContext?.enabled_service_codes?.join(","), service]);
@@ -807,7 +808,7 @@ function OberHome() {
           <h1>Tu mundo.<br></br><em>En movimiento.</em></h1>
           <p className="hero-lede">Llega a tu destino, envía lo que necesites o acércalo a quien quieras. Una experiencia para cada viaje y cada entrega.</p>
           <div className="view-tabs" role="tablist" aria-label="Over experiences">
-            <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setManualUserMode(true); setNotice(""); }}><Icon name="user" size={16}></Icon> Usuario</button>
+            <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setNotice(""); }}><Icon name="user" size={16}></Icon> Usuario</button>
             {hasDriverAccess && <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}></Icon> Chofer</button>}
             {!hasDriverAccess && <a className="view-tab" href="/chofer" style={{ textDecoration: "none" }}><Icon name="bike" size={16}></Icon> App de choferes</a>}
             {adminStatus === "admin" && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Admin</button>}

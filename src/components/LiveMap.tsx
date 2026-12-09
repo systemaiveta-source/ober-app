@@ -154,7 +154,6 @@ export function LiveMap({ origin = null, destination = null, driver = null, auto
         markersRef.current = [pickupMarker];
         map.flyTo({ center: [origin.longitude, origin.latitude], zoom: 15, duration: 900 });
         setRouteStatus("Ubicación de recogida detectada");
-        setRouteSteps([]);
       }).catch(() => setRouteStatus("Ubicación detectada; no se pudo mostrar el marcador."));
       return () => { cancelled = true; markersRef.current.forEach((marker) => marker.remove()); markersRef.current = []; };
     }

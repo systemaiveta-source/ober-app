@@ -104,11 +104,11 @@ async function searchLocations(
     if (placeResponse.ok) {
       const placeData = await placeResponse.json();
       const placeFeatures = (Array.isArray(placeData) ? placeData : []).map((item: Record<string, any>) => {
-        const address = item.address ?? {};
+        const address = item["address"] ?? {};
         return {
-          geometry: { coordinates: [Number(item.lon), Number(item.lat)] as [number, number] },
+          geometry: { coordinates: [Number(item["lon"]), Number(item["lat"])] as [number, number] },
           properties: {
-            name: item.name || address.amenity || address.shop || address.tourism || address.leisure || "",
+            name: item["name"] || address.amenity || address.shop || address.tourism || address.leisure || "",
             housenumber: address.house_number,
             street: address.road || address.pedestrian || address.residential,
             district: address.suburb || address.neighbourhood || address.quarter,
@@ -141,10 +141,10 @@ async function searchLocations(
   if (!fallbackResponse.ok) throw new Error("No se pudo completar la búsqueda de ubicaciones.");
   const fallbackData = await fallbackResponse.json();
   const fallbackFeatures = (Array.isArray(fallbackData.results) ? fallbackData.results : []).map((item: Record<string, any>) => ({
-    geometry: { coordinates: [Number(item.longitude), Number(item.latitude)] as [number, number] },
+    geometry: { coordinates: [Number(item["longitude"]), Number(item["latitude"])] as [number, number] },
     properties: {
-      name: item.name, city: item.name, state: item.admin1, country: item.country,
-      countrycode: String(item.country_code || "").toUpperCase(),
+      name: item["name"], city: item["name"], state: item["admin1"], country: item["country"],
+      countrycode: String(item["country_code"] || "").toUpperCase(),
     },
   } as PhotonFeature));
   return prioritizeCountry(fallbackFeatures, countryCode, countryName).slice(0, 20);
@@ -239,6 +239,7 @@ export function AddressSearch({
             if (event.key === "Enter" && results.length > 0) {
               event.preventDefault();
               const feature = results[0];
+              if (!feature) return;
               const coordinates = feature.geometry?.coordinates;
               const text = featureLabel(feature);
               if (coordinates && text) {

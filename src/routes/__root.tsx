@@ -22,7 +22,7 @@ export const Route = createRootRoute({
 function RootShell({ children }: { children: ReactNode }) {
   return <html lang="es"><head><HeadContent></HeadContent></head><body>
     {children}
-    <style>{`.ober-global-loader{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#090b08;opacity:1;animation:over-loader-in .12s ease-out both}.ober-global-loader picture{display:block;width:min(68vw,340px)}.ober-global-loader img{display:block;width:100%;height:auto;object-fit:contain}@media(prefers-color-scheme:light){.ober-global-loader{background:#fff}}@keyframes over-loader-in{from{opacity:.75}to{opacity:1}}`}
+    <style>{`.ober-global-loader{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#090b08;opacity:1;animation:over-loader-in .12s ease-out both}.ober-global-loader picture{display:block;width:min(68vw,340px)}.ober-global-loader img{display:block;width:100%;height:auto;object-fit:contain}@media(prefers-color-scheme:light){.ober-global-loader{background:#fff}}@keyframes over-loader-in{from{opacity:.75}to{opacity:1}}
 .wordmark .over-brand-logo{display:block;width:136px;max-width:34vw;height:auto}.driver-brand .over-brand-logo{display:block;width:112px;height:auto}
 html[data-theme="light"] .over-brand-logo{content:url("/over-logo-light.svg")}
 .over-theme-toggle{position:fixed;right:16px;bottom:16px;z-index:100001;display:flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:1px solid #8ee90066;border-radius:999px;background:#171e19;color:#f8fff1;box-shadow:0 8px 28px #0005;font:700 12px/1 "DM Sans",Arial,sans-serif}
@@ -76,7 +76,7 @@ html[data-theme="light"] .driver-notice{background:#f1f8e7;color:#34451e}
 html[data-theme="light"] .driver-footer{border-color:#d8e0d2;color:#687362}
 html[data-theme="light"] .over-theme-toggle{background:#fff;color:#263124;border-color:#9cc45e;box-shadow:0 8px 25px #18201618}
 html[data-theme="light"] .over-theme-toggle span:first-child{color:#658d16}
-@media(max-width:480px){.over-theme-toggle{right:12px;bottom:12px;min-height:40px;padding:0 12px}}
+@media(max-width:480px){.over-theme-toggle{right:12px;bottom:12px;min-height:40px;padding:0 12px}}`}
 </style>
     <Scripts></Scripts>
   </body></html>;
@@ -85,14 +85,16 @@ html[data-theme="light"] .over-theme-toggle span:first-child{color:#658d16}
 function RootRouteContent() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [showBrandLoader, setShowBrandLoader] = useState(true);
-  const [theme, setTheme] = useState<"dark" | "light">(() => {
-    if (typeof window === "undefined") return "dark";
-    const saved = window.localStorage.getItem("over.theme");
-    if (saved === "dark" || saved === "light") return saved;
-    return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
-  });
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    const saved = window.localStorage.getItem("over.theme");
+    const preferred = saved === "dark" || saved === "light"
+      ? saved
+      : window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    setTheme(preferred);
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset["theme"] = theme;
     document.documentElement.style.colorScheme = theme;
     window.localStorage.setItem("over.theme", theme);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#10120f" : "#f7f9f5");

@@ -166,7 +166,7 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
     if (!session || !selectedCountry) return;
     setBusy("fare"); setError(""); setNotice("");
     try {
-      const body = { ...(currentRate?.id ? { id: currentRate.id } : { country_code: selectedCode, city_id: null, service_code: selectedService, currency_code: currency }), base_fare_minor: minor(fare.base, exponent), booking_fee_minor: minor(fare.booking, exponent), per_kilometer_minor: minor(fare.km, exponent), per_minute_minor: minor(fare.minute, exponent), minimum_fare_minor: minor(fare.minimum, exponent), rounding_increment_minor: Math.max(1, minor(fare.rounding, exponent)), surge_multiplier: Math.max(1, Math.min(10, Number(fare.surge) || 1)), is_active: true };
+      const body = { ...(currentRate?.id ? { id: currentRate.id } : { country_code: selectedCode, city_id: null, service_code: selectedService, currency_code: currency }), base_fare_minor: minor(fare["base"] ?? "0", exponent), booking_fee_minor: minor(fare["booking"] ?? "0", exponent), per_kilometer_minor: minor(fare["km"] ?? "0", exponent), per_minute_minor: minor(fare["minute"] ?? "0", exponent), minimum_fare_minor: minor(fare["minimum"] ?? "0", exponent), rounding_increment_minor: Math.max(1, minor(fare["rounding"] ?? "0", exponent)), surge_multiplier: Math.max(1, Math.min(10, Number(fare["surge"]) || 1)), is_active: true };
       const result = await ratesRequest(session, "POST", body);
       setRates((all: Rate[]) => currentRate ? all.map(r => r.id === currentRate.id ? result.rate : r) : [...all, result.rate]);
       setNotice(serviceItems.find(s => s.code === selectedService)?.title + " guardado para " + selectedCountry.name + ".");
@@ -180,13 +180,13 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
     if (marketEnabled && next.length === 0) setMarketEnabled(false);
   }
 
-  const countryDriverIds = new Set(snapshot.drivers.map(d => d.user_id));
-  const countryVehicles = snapshot.vehicles.filter(v => countryDriverIds.has(v.driver_user_id));
-  const countryTopups = snapshot.topups.filter(t => countryDriverIds.has(t.driver_user_id));
-  const activeRides = snapshot.rides.filter(r => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r.status));
-  const onlineDrivers = snapshot.drivers.filter(d => d.onboarding_status === "approved" && d.availability_status === "available" && !d.archived_at);
-  const activeLocations = snapshot.locations.filter(l => countryDriverIds.has(l.driver_user_id) && Date.now() - new Date(l.recorded_at).getTime() < 120000).length;
-  const serviceStats = serviceItems.map(s => ({ ...s, count: snapshot.rides.filter(r => r.service_code === s.code).length, active: snapshot.rides.filter(r => r.service_code === s.code && ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r.status)).length }));
+  const countryDriverIds = new Set(snapshot.drivers.map(d => d["user_id"]));
+  const countryVehicles = snapshot.vehicles.filter(v => countryDriverIds.has(v["driver_user_id"]));
+  const countryTopups = snapshot.topups.filter(t => countryDriverIds.has(t["driver_user_id"]));
+  const activeRides = snapshot.rides.filter(r => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r["status"]));
+  const onlineDrivers = snapshot.drivers.filter(d => d["onboarding_status"] === "approved" && d["availability_status"] === "available" && !d["archived_at"]);
+  const activeLocations = snapshot.locations.filter(l => countryDriverIds.has(l["driver_user_id"]) && Date.now() - new Date(l["recorded_at"]).getTime() < 120000).length;
+  const serviceStats = serviceItems.map(s => ({ ...s, count: snapshot.rides.filter(r => r["service_code"] === s.code).length, active: snapshot.rides.filter(r => r["service_code"] === s.code && ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r["status"])).length }));
 
   if (!session) return <div style={card}>Inicia sesión con una cuenta administradora.</div>;
 
@@ -242,7 +242,7 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b>{serviceItems.find(s => s.code === selectedService)?.title} · {currency}</b><small style={{ color: "#94a3b8" }}>{currentRate ? "Tarifa existente" : "Nueva tarifa"}</small></div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 9 }}>
                 {([["base","Tarifa base"],["booking","Cargo por reserva"],["km","Precio por km"],["minute","Precio por minuto"],["minimum","Tarifa mínima"],["rounding","Redondeo"]] as [string,string][]).map(([key,label]) => <label key={key} style={{ display: "grid", gap: 5, color: "#a9bbce", fontSize: 12 }}>{label} ({currency})<input style={field} type="number" min="0" step="any" value={fare[key]} onChange={e => setFare(v => ({ ...v, [key]: e.target.value }))} /></label>)}
-                <label style={{ display: "grid", gap: 5, color: "#a9bbce", fontSize: 12 }}>Multiplicador dinámico<input style={field} type="number" min="1" max="10" step=".1" value={fare.surge} onChange={e => setFare(v => ({ ...v, surge: e.target.value }))} /></label>
+                <label style={{ display: "grid", gap: 5, color: "#a9bbce", fontSize: 12 }}>Multiplicador dinámico<input style={field} type="number" min="1" max="10" step=".1" value={fare["surge"]} onChange={e => setFare(v => ({ ...v, surge: e.target.value }))} /></label>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}><small style={{ color: "#94a3b8" }}>{currentRate ? "Actual: " + money(currentRate.base_fare_minor, currency, exponent) + " base" : "Todavía no hay tarifa para esta categoría."}</small><button style={primary} onClick={() => void saveFare()} disabled={busy === "fare"}>{busy === "fare" ? "Guardando tarifa…" : currentRate ? "Actualizar tarifa" : "Crear tarifa"}</button></div>
             </div>
@@ -258,7 +258,7 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
               <Metric label="Viajes y servicios" value={snapshot.rides.length} detail={activeRides.length + " activos"}></Metric>
               <Metric label="Solicitudes chofer" value={snapshot.applications.length} detail="Altas y revisiones"></Metric>
               <Metric label="GPS recientes" value={activeLocations} detail="Reportes últimos 2 min"></Metric>
-              <Metric label="Recargas" value={countryTopups.length} detail={countryTopups.filter(t => t.status === "pending").length + " pendientes"} />
+              <Metric label="Recargas" value={countryTopups.length} detail={countryTopups.filter(t => t["status"] === "pending").length + " pendientes"} />
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 8 }}>
               {serviceStats.map(s => <div key={s.code} style={{ ...card, padding: 12 }}><b>{s.icon} {s.title}</b><div style={{ fontSize: 22, fontWeight: 900, marginTop: 6 }}>{s.count}</div><small style={{ color: "#94a3b8" }}>{s.active} activos</small></div>)}

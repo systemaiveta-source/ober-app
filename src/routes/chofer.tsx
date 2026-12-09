@@ -121,9 +121,10 @@ function DriverAppPage() {
       if (authMode === "register") {
         if (legalName.trim().length < 2) throw new Error("Escribe tu nombre legal completo.");
         const selectedCountry = countries.find((country) => country.code === countryCode);
+        const defaultCurrency = selectedCountry?.default_currency_code;
         const result = await signUpWithPassword(email, password, {
           country_code: countryCode,
-          preferred_currency_code: selectedCountry?.default_currency_code || undefined,
+          ...(defaultCurrency ? { preferred_currency_code: defaultCurrency } : {}),
           locale: "es",
         });
         if (!result.session) {
@@ -183,12 +184,14 @@ function DriverAppPage() {
     if (document.visibilityState !== "visible" && typeof Notification !== "undefined" && Notification.permission === "granted") {
       try {
         const offer = incoming[0];
-        const notification = new Notification("Nueva solicitud de Over", {
-          body: offer.pickup_label + " → " + offer.destination_label,
-          tag: "ober-driver-offer-" + offer.id,
-          requireInteraction: true,
-        });
-        notification.onclick = () => { window.focus(); notification.close(); };
+        if (offer) {
+          const notification = new Notification("Nueva solicitud de Over", {
+            body: offer.pickup_label + " → " + offer.destination_label,
+            tag: "ober-driver-offer-" + offer.id,
+            requireInteraction: true,
+          });
+          notification.onclick = () => { window.focus(); notification.close(); };
+        }
       } catch { /* browser notifications are optional */ }
     }
   }, [dashboard?.approved, offerAlarmKey]);

@@ -91,7 +91,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   async function refresh() {
     if (!session) return;
     if (mode === "driver") {
-      const [w, m, d, p, t, v, a] = await Promise.all([
+      const [w, m, d, p, t, v] = await Promise.all([
         api(session, `/rest/v1/driver_wallets?select=*&driver_user_id=eq.${session.user.id}`),
         api(session, `/rest/v1/platform_payment_methods?select=*&is_active=eq.true&order=sort_order.asc`),
         api(session, `/rest/v1/driver_documents?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
@@ -103,7 +103,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
       setWallet(w?.[0] ?? null);
       setMethods(availableMethods);
       setPaymentMethod(current => {
-        if (current && availableMethods.some(method => method["id"] === current)) return current;
+        if (current && availableMethods.some((method: Record<string, any>) => method["id"] === current)) return current;
         const first = availableMethods[0];
         if (first) setCurrency(first["currency_code"] || "NIO");
         return first?.["id"] || "";
