@@ -113,9 +113,18 @@ for delete to authenticated using (
 drop policy if exists external_delivery_pricing_audit_admin_read on public.external_delivery_pricing_audit;
 create policy external_delivery_pricing_audit_admin_read on public.external_delivery_pricing_audit
 for select to authenticated using (
-  exists (select 1 from public.user_roles ur
+  exists (
+    select 1
+    from public.user_roles ur
+    left join public.external_delivery_pricing_rules r
+      on r.id = external_delivery_pricing_audit.rule_id
     where ur.user_id = (select auth.uid())
-      and ur.role in ('super_admin','country_admin','city_admin'))
+      and (
+        ur.role = 'super_admin'
+        or (ur.role = 'country_admin' and r.country_code = ur.country_code)
+        or (ur.role = 'city_admin' and r.city_id = ur.city_id)
+      )
+  )
 );
 
 create or replace function public.stamp_external_delivery_pricing_rule_actor()
