@@ -1,5 +1,6 @@
 import { supabaseConfig, type OberSession } from "./auth";
 import type { SelectedLocation } from "../components/AddressSearch";
+import { toSpanishMessage } from "./locale";
 
 export type OberServiceCode = "taxi" | "moto_taxi" | "delivery" | "package";
 
@@ -30,7 +31,7 @@ async function invoke<T>(name: string, session: OberSession, body: Record<string
     body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({})) as { error?: string; quote?: FareQuote; ride_id?: string; status?: string };
-  if (!response.ok) throw new Error(data.error || `No se pudo completar ${name}.`);
+  if (!response.ok) throw new Error(toSpanishMessage(data.error, `No se pudo completar ${name}.`));
   return data as T;
 }
 
@@ -105,7 +106,7 @@ export async function loadMarketContext(session?: OberSession | null): Promise<M
     headers: { apikey: key, ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}) },
   });
   const data = await response.json().catch(() => ({})) as MarketContext & { error?: string };
-  if (!response.ok) throw new Error(data.error || "No se pudo detectar el mercado.");
+  if (!response.ok) throw new Error(toSpanishMessage(data.error, "No se pudo detectar el mercado."));
   return data;
 }
 
@@ -123,7 +124,7 @@ export async function loadAdminMarketSettings(session: OberSession): Promise<Adm
   const { url, key } = supabaseConfig();
   const response = await fetch(`${url}/functions/v1/manage-market-settings`, { headers: { apikey: key, Authorization: `Bearer ${session.access_token}` } });
   const data = await response.json().catch(() => ({})) as AdminMarketSettings & { error?: string };
-  if (!response.ok) throw new Error(data.error || "No se pudo cargar la configuración de mercados.");
+  if (!response.ok) throw new Error(toSpanishMessage(data.error, "No se pudo cargar la configuración de mercados."));
   return data;
 }
 
@@ -278,7 +279,7 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
     headers: { apikey: key, Authorization: `Bearer ${session.access_token}` },
   });
   const data = await response.json().catch(() => ({})) as Partial<DriverDashboard> & { error?: string };
-  if (!response.ok) throw new Error(data.error || "No se pudo cargar tu panel de chofer.");
+  if (!response.ok) throw new Error(toSpanishMessage(data.error, "No se pudo cargar tu panel de conductor."));
   const dashboard: DriverDashboard = {
     approved: Boolean(data.approved),
     profile: data.profile ?? null,
@@ -364,7 +365,7 @@ export async function loadAdminFareRates(session: OberSession): Promise<AdminFar
     headers: { apikey: key, Authorization: `Bearer ${session.access_token}` },
   });
   const data = await response.json().catch(() => ({})) as { rates?: AdminFareRate[]; error?: string };
-  if (!response.ok) throw new Error(data.error || "No se pudieron cargar las tarifas.");
+  if (!response.ok) throw new Error(toSpanishMessage(data.error, "No se pudieron cargar las tarifas."));
   return (data.rates ?? []).map((rate) => ({
     ...rate,
     base_fare_minor: Number(rate.base_fare_minor),
