@@ -62,7 +62,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, auto
           if (event.error && !cancelled) setMapError("No se pudo cargar una parte del mapa. Comprueba tu conexión.");
         });
       } catch (error) {
-        console.error("Over: error al iniciar el mapa", error);
+        console.error("OBER: error al iniciar el mapa", error);
         if (!cancelled) setMapError("El mapa no está disponible en este momento.");
       }
     }
@@ -206,7 +206,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, auto
         setRouteStatus(`${distanceKm} km · ${minutes} min estimados`);
       } catch (error) {
         if (!cancelled) {
-          console.error("Over: error al mostrar la ruta", error);
+          console.error("OBER: error al mostrar la ruta", error);
           setRouteStatus("No se pudo calcular la ruta en este momento. Las ubicaciones sí están seleccionadas; inténtalo nuevamente.");
         }
       }
@@ -238,7 +238,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, auto
   }, [driver?.latitude, driver?.longitude, driver?.label, mapReady]);
 
   return (
-    <section className="live-map-shell" aria-label="Mapa interactivo de Over">
+    <section className="live-map-shell" aria-label="Mapa interactivo de OBER">
       <div className="live-map-heading">
         <span className="live-map-kicker"><i></i> MAPA EN VIVO</span>
         <span className="live-map-provider">OpenStreetMap · OpenFreeMap</span>
