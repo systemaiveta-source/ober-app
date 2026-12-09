@@ -343,7 +343,7 @@ function OberHome() {
         if (!detected.country_code && defaultCountry) setCountryCode(defaultCountry.code);
         if (!detected.currency_code && defaultCountry?.default_currency_code) setCurrencyCode(defaultCountry.default_currency_code);
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "No se pudo detectar el mercado.");
+        if (active) setNotice(toSpanishMessage(error, "No se pudo detectar el mercado."));
       } finally {
         if (active) setMarketLoading(false);
       }
@@ -387,7 +387,7 @@ function OberHome() {
       setNewRateCountry(initialCountry);
       setNewRateCurrency(initialMarket?.default_currency_code || initialCountryRow?.default_currency_code || "NIO");
     }).catch((error) => {
-      if (active) setAdminRatesError(error instanceof Error ? error.message : "No se pudo cargar la configuración de mercados.");
+      if (active) setAdminRatesError(toSpanishMessage(error, "No se pudo cargar la configuración de mercados."));
     }).finally(() => { if (active) setAdminRatesLoading(false); });
     return () => { active = false; };
   }, [activeView, session]);
@@ -401,7 +401,7 @@ function OberHome() {
       setAdminRates((current) => current.map((item) => item.id === saved.id ? { ...item, ...saved } : item));
       setNotice("Tarifa guardada. Los próximos cálculos usarán los nuevos montos.");
     } catch (error) {
-      setAdminRatesError(error instanceof Error ? error.message : "No se pudo guardar la tarifa.");
+      setAdminRatesError(toSpanishMessage(error, "No se pudo guardar la tarifa."));
     } finally {
       setAdminSavingId("");
     }
@@ -448,7 +448,7 @@ function OberHome() {
       } catch (error) {
         if (active) {
           setFareQuote(null);
-          setNotice(error instanceof Error ? error.message : "No se pudo calcular el precio de este recorrido.");
+          setNotice(toSpanishMessage(error, "No se pudo calcular el precio de este recorrido."));
         }
       } finally {
         if (active) setQuoteLoading(false);
@@ -721,7 +721,7 @@ function OberHome() {
      
       setNotice("Modo usuario activado. Tu cuenta de chofer quedó desconectada y no aparecerás en el mapa.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "No se pudo cambiar al modo de usuario.");
+      setNotice(toSpanishMessage(error, "No se pudo cambiar al modo de usuario."));
     } finally {
       setDriverAvailabilityBusy(false);
     }
@@ -888,7 +888,7 @@ function OberHome() {
                 setNotice("Estamos buscando al conductor disponible más cercano. Te avisaremos cuando acepte.");
                 setCustomerRide(await loadCustomerActiveRide(session));
                 setFareQuote(null);
-              } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo solicitar este viaje."); }
+              } catch (error) { setNotice(toSpanishMessage(error, "No se pudo solicitar este viaje.")); }
               finally { setBookingBusy(false); }
             }}>{bookingBusy ? "Buscando chofer…" : quoteLoading ? "Calculando precio…" : "Aceptar precio y solicitar chofer"}<Icon name="arrow" size={18}></Icon></button>
             {session && customerRide && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)" }}>
@@ -920,7 +920,7 @@ function OberHome() {
                   await transitionRide({ session, rideId: customerRide.id, action: "cancel" });
                   setCustomerRide(null);
                   setNotice("Tu solicitud de viaje fue cancelada.");
-                } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo cancelar el viaje."); }
+                } catch (error) { setNotice(toSpanishMessage(error, "No se pudo cancelar el viaje.")); }
                 finally { setDriverActionBusy(false); }
               }}>Cancelar solicitud de viaje</button></div>}
             </article>}
@@ -965,7 +965,7 @@ function OberHome() {
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(result.error || "No se pudo enviar la solicitud de conductor.");
                 setNotice("Solicitud enviada. Tu perfil permanecerá inactivo hasta que Over revise y apruebe tus datos.");
-              } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo enviar la solicitud de conductor."); }
+              } catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar la solicitud de conductor.")); }
               finally { setDriverApplicationBusy(false); }
             }}>{driverApplicationBusy ? "Submitting…" : "Apply to drive"}<Icon name="arrow" size={18}></Icon></button>
             {!session && <p className="inline-notice">Iniciar sesión is required to apply.</p>}
@@ -991,7 +991,7 @@ function OberHome() {
                       await setDriverCurrency(session!, event.target.value);
                       setDriverDashboard((current) => current?.profile ? { ...current, profile: { ...current.profile, payout_currency_code: event.target.value, accepted_currency_codes: [event.target.value] } } : current);
                       setNotice("Moneda de cobro actualizada.");
-                    } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo guardar la moneda."); }
+                    } catch (error) { setNotice(toSpanishMessage(error, "No se pudo guardar la moneda.")); }
                   }} style={{ padding: 11, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
                     {marketContext.accepted_driver_currency_codes.map((code) => <option key={code} value={code}>{code}</option>)}
                   </select>
@@ -1010,7 +1010,7 @@ function OberHome() {
                       try {
                         window.open(getGoogleMapsNavigationUrl(driverDashboard.active_ride!), "_blank", "noopener,noreferrer");
                       } catch (error) {
-                        setNotice(error instanceof Error ? error.message : "No se pudo abrir Google Maps.");
+                        setNotice(toSpanishMessage(error, "No se pudo abrir Google Maps."));
                       }
                     }}>↗ {driverDashboard.active_ride.status === "in_progress" ? "Navegar al destino" : "Navegar al punto de recogida"}</button>}
                     {driverDashboard.active_ride.status === "accepted" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "arrive")}>Llegué al punto</button>}
