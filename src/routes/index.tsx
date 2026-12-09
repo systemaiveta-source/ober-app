@@ -796,7 +796,7 @@ function OberHome() {
         setAuthOpen(false);
         setAuthPassword("");
       } else {
-        const result = await signUpWithPassword(authEmail, authPassword, { country_code: countryCode, preferred_currency_code: currencyCode, locale, display_name: authName.trim() });
+        const result = await signUpWithPassword(authEmail, authPassword, { country_code: countryCode, preferred_currency_code: currencyCode, locale, display_name: authName.trim(), username: authName.trim() });
         // If signup did not return a session, try password sign-in immediately.
         // This supports projects where email confirmation is disabled but the
         // signup response does not include the session for a transient reason.
@@ -852,7 +852,7 @@ function OberHome() {
             <button type="button" aria-label="Cerrar" onClick={() => setAuthOpen(false)} style={{ background: "transparent", color: "inherit", border: 0, fontSize: 25, cursor: "pointer" }}>×</button>
           </div>
           <form onSubmit={submitAuth} style={{ display: "grid", gap: 12, marginTop: 18 }}>
-            {authMode === "signup" && <label style={{ display: "grid", gap: 6, fontSize: 14, fontWeight: 650 }}>Nombre completo<input type="text" autoComplete="name" minLength={2} maxLength={80} required value={authName} onChange={(event) => setAuthName(event.target.value)} placeholder="Escribe tu nombre" style={{ padding: 14, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white", fontSize: 16 }} /></label>}
+            {authMode === "signup" && <label style={{ display: "grid", gap: 6, fontSize: 14, fontWeight: 650 }}>Nombre de usuario<input type="text" autoComplete="username" minLength={3} maxLength={32} pattern="[A-Za-z0-9_.-]+" required value={authName} onChange={(event) => setAuthName(event.target.value)} placeholder="Elige tu nombre de usuario" style={{ padding: 14, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white", fontSize: 16 }} /></label>}
             <label style={{ display: "grid", gap: 6, fontSize: 14, fontWeight: 650 }}>Correo electrónico<input type="email" autoComplete="email" required value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} style={{ padding: 13, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input></label>
             <label style={{ display: "grid", gap: 6, fontSize: 14, fontWeight: 650 }}>Contraseña<input type="password" autoComplete={authMode === "signin" ? "current-password" : "new-password"} minLength={6} required value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="Mínimo 6 caracteres" style={{ padding: 14, borderRadius: 10, border: "1px solid #425264", background: "#0b1420", color: "white", fontSize: 16 }}></input></label>
             <button className="main-cta" type="submit" disabled={authBusy}>{authBusy ? "Espera un momento…" : authMode === "signin" ? "Iniciar sesión" : "Crear cuenta"}<Icon name="arrow" size={18}></Icon></button>
