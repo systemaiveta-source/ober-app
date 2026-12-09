@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { supabaseConfig, type OberSession } from "../lib/auth";
 
 type Mode = "driver" | "admin";
@@ -29,12 +29,29 @@ async function api(session: OberSession, path: string, init: RequestInit = {}) {
   if (!response.ok) throw new Error(body?.message || body?.error || "No se pudo completar la operación.");
   return body;
 }
+async function uploadPrivateFile(baseUrl: string, apiKey: string, accessToken: string, path: string, file: File, mimeType: string): Promise<Response> {
+  const endpoint = baseUrl + "/storage/v1/object/ober-driver-private/" + path.split("/").map(encodeURIComponent).join("/");
+  return await new Promise((resolve,reject)=>{
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", endpoint, true); xhr.timeout = 120000;
+    xhr.setRequestHeader("apikey", apiKey); xhr.setRequestHeader("Authorization", "Bearer " + accessToken);
+    xhr.setRequestHeader("Content-Type", mimeType); xhr.setRequestHeader("x-upsert", "false");
+    xhr.onload = () => resolve(new Response(xhr.responseText, {status:xhr.status,statusText:xhr.statusText}));
+    xhr.onerror = () => reject(new Error("Se perdió la conexión durante la carga. El archivo no se ha confirmado; vuelve a intentarlo con la aplicación abierta."));
+    xhr.ontimeout = () => reject(new Error("La carga tardó demasiado. Comprueba tu conexión y vuelve a intentarlo; no cierres la aplicación."));
+    xhr.onabort = () => reject(new Error("La carga fue interrumpida antes de terminar."));
+    xhr.send(file);
+  });
+}
+
 function money(value: number, currency: string) {
   return new Intl.NumberFormat("es-NI", { style: "currency", currency, maximumFractionDigits: 2 }).format(value / 100);
 }
 
 export function DriverOperations({ mode, session }: { mode: Mode; session: OberSession | null }) {
   const [notice, setNotice] = useState("");
+  const documentInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const proofInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [wallet, setWallet] = useState<Row | null>(null);
   const [methods, setMethods] = useState<Row[]>([]);
@@ -115,11 +132,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
       const { url, key } = supabaseConfig();
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100) || "documento";
       const path = `${session.user.id}/${Date.now()}-${safeName}`;
-      const upload = await fetch(`${url}/storage/v1/object/ober-driver-private/${path}`, {
-        method: "POST",
-        headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": mimeType, "x-upsert": "false" },
-        body: file,
-      });
+      const upload = await uploadPrivateFile(url, key, session.access_token, path, file, mimeType);
       if (!upload.ok) {
         const details = await upload.json().catch(() => null);
         throw new Error(details?.message || details?.error || `No se pudo guardar el archivo (HTTP ${upload.status}).`);
@@ -164,11 +177,7 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
       }
       const { url, key } = supabaseConfig();
       const path = `${session.user.id}/proof-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100)}`;
-      const response = await fetch(`${url}/storage/v1/object/ober-driver-private/${path}`, {
-        method: "POST",
-        headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": mimeType, "x-upsert": "false" },
-        body: file,
-      });
+      const response = await uploadPrivateFile(url, key, session.access_token, path, file, mimeType);
       if (!response.ok) {
         const details = await response.json().catch(() => null);
         throw new Error(details?.message || details?.error || `No se pudo subir el comprobante (HTTP ${response.status}).`);
