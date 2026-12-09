@@ -72,7 +72,20 @@ begin
         join public.delivery_partners p on p.id = d.partner_id
         where d.id = o.delivery_order_id and p.is_active
       )
-    order by o.created_at
+      -- Preserve event order per delivery: never send a later transition while
+      -- an earlier event for the same order is still waiting or retrying.
+      and not exists (
+        select 1
+        from public.external_delivery_webhook_outbox earlier
+        where earlier.delivery_order_id = o.delivery_order_id
+          and earlier.sent_at is null
+          and earlier.dead_lettered_at is null
+          and (
+            earlier.created_at < o.created_at
+            or (earlier.created_at = o.created_at and earlier.id < o.id)
+          )
+      )
+    order by o.created_at, o.id
     for update skip locked
     limit greatest(1, least(coalesce(p_limit, 20), 100))
   ), claimed as (
