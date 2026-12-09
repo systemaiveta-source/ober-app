@@ -7,7 +7,7 @@ import { getPreferredLocale, statusLabel, toSpanishMessage } from "../lib/locale
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, changeRidePaymentMethod, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -123,6 +123,8 @@ function OberHome() {
   const [customerRide, setCustomerRide] = useState<import("../lib/ride").DriverRide | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank_transfer">("cash");
   const [paymentProofBusy, setPaymentProofBusy] = useState(false);
+  const [paymentMethodSwitchBusy, setPaymentMethodSwitchBusy] = useState(false);
+  const [showAlternativePaymentMethods, setShowAlternativePaymentMethods] = useState(false);
   const [paymentProofPath, setPaymentProofPath] = useState("");
   const [paymentProofSent, setPaymentProofSent] = useState(false);
   const [customerDriverLocation, setCustomerDriverLocation] = useState<{ latitude: number; longitude: number; recorded_at: string } | null>(null);
@@ -923,6 +925,34 @@ function OberHome() {
                 {customerRide.eta_minutes != null && <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>Llegada estimada al punto de recogida: {customerRide.eta_minutes} min</p>}
                 {(customerRide.driver_details.payment_methods ?? []).length > 0 && <div style={{ marginTop: 10 }}><b>Métodos de pago del chofer</b>{customerRide.driver_details.payment_methods!.map(method=><small key={method.id} style={{ display: "block", color: "#cbd5e1", marginTop: 4 }}>{method.name}{method.account_number ? ` · ${method.account_number}` : ""}</small>)}</div>}
               </div>}
+              {customerRide.payment_method === "cash" && (customerRide.driver_details?.payment_methods ?? []).length > 0 && ["accepted", "driver_arriving", "in_progress"].includes(customerRide.status) && (customerRide.payment_status ?? "unpaid") === "unpaid" && <section style={{ marginTop: 14, padding: 13, borderRadius: 11, border: "1px solid #64748b", background: "#111d2b", color: "#e2e8f0" }}>
+                <label style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, lineHeight: 1.5, cursor: paymentMethodSwitchBusy ? "wait" : "pointer" }}>
+                  <input type="checkbox" checked={showAlternativePaymentMethods} disabled={paymentMethodSwitchBusy} onChange={(event) => setShowAlternativePaymentMethods(event.target.checked)} style={{ width: 18, height: 18, marginTop: 1, accentColor: "#d9ff54" }} />
+                  <span><strong>¿Deseas pagar por transferencia o billetera digital en lugar de efectivo?</strong><small style={{ display: "block", color: "#b9c4d0", marginTop: 3 }}>Puedes cambiar el método de pago durante el viaje y enviar el comprobante al conductor.</small></span>
+                </label>
+                {showAlternativePaymentMethods && <label style={{ display: "grid", gap: 7, marginTop: 12, fontSize: 12, fontWeight: 700 }}>
+                  Selecciona el método de pago del conductor
+                  <select disabled={paymentMethodSwitchBusy} defaultValue="" onChange={async (event) => {
+                    const methodId = event.currentTarget.value;
+                    if (!methodId || !session) return;
+                    setPaymentMethodSwitchBusy(true);
+                    setNotice("");
+                    try {
+                      await changeRidePaymentMethod({ session, rideId: customerRide.id, paymentMethodId: methodId });
+                      setCustomerRide(await loadCustomerActiveRide(session));
+                      setShowAlternativePaymentMethods(false);
+                      setPaymentProofPath("");
+                      setPaymentProofSent(false);
+                      setNotice("Método de pago cambiado correctamente. Cuando el viaje esté en curso podrás adjuntar y enviar el comprobante al conductor.");
+                    } catch (error) { setNotice(toSpanishMessage(error, "No se pudo cambiar el método de pago.")); }
+                    finally { setPaymentMethodSwitchBusy(false); }
+                  }} style={{ width: "100%", padding: 11, borderRadius: 9, border: "1px solid #64748b", background: "#0b1420", color: "white" }}>
+                    <option value="">Elige una cuenta o billetera…</option>
+                    {(customerRide.driver_details?.payment_methods ?? []).map((method) => <option key={method.id} value={method.id}>{method.name}{method.account_number ? " · " + method.account_number : ""}</option>)}
+                  </select>
+                  {paymentMethodSwitchBusy && <small role="status">Actualizando método de pago…</small>}
+                </label>}
+              </section>}
               {customerRide.payment_method === "bank_transfer" && <section style={{ marginTop: 14, padding: 13, borderRadius: 11, border: "1px solid #64748b", background: "#111d2b" }}>
                 <b>Pago bancario o financiero</b>
                 {(customerRide.driver_details?.payment_methods ?? []).map((method) => <p key={method.id} style={{ margin: "8px 0", fontSize: 12, color: "#dbeafe" }}><strong>{method.name}</strong>{method.account_name ? ` · ${method.account_name}` : ""}{method.account_number ? ` · Cuenta: ${method.account_number}` : ""}{method.instructions ? ` · ${method.instructions}` : ""}</p>)}
