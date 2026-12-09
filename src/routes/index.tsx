@@ -890,7 +890,7 @@ function OberHome() {
           {session && adminStatus === "loading" && <p role="status">Verificando permisos de la cuenta…</p>}
           {session && adminStatus === "error" && <p role="alert">No se pudieron verificar los permisos. Vuelve a iniciar sesión para reintentar; los accesos administrativos permanecen bloqueados.</p>}
 
-          {activeView === "rider" && <fieldset disabled={Boolean(session) && adminStatus !== "none"} className="ober-inspection-controls action-panel" id="services">
+          {activeView === "rider" && <div className="action-panel" id="services">
             <div className="panel-top"><div><span className="panel-eyebrow">COMIENZA CON OVER</span><h2>¿A dónde vamos hoy?</h2></div><span className="availability"><i></i> Listo para tu ciudad</span></div>
             <div className="service-options">
               {availableServiceItems.map((item) => <button key={item.id} onClick={() => { setService(item.id); setFareQuote(null); }} className={service === item.id ? "service-card chosen" : "service-card"}>
@@ -939,6 +939,7 @@ function OberHome() {
                 countryCode={countryCode || "NI"}
                 municipalityOptions={marketCatalog.cities.filter((city) => city.country_code === (countryCode || "NI")).map((city) => city.name)}></AddressSearch>
             </div>
+            <fieldset disabled={Boolean(session) && adminStatus !== "none"} className="ober-inspection-controls">
             {(quoteLoading || fareQuote) && <article style={{ margin: "14px 0", padding: 18, borderRadius: 14, background: "rgba(139,211,255,.08)", border: "1px solid rgba(139,211,255,.35)" }}>
               <span className="panel-eyebrow">{quoteLoading ? "CALCULANDO TU VIAJE" : "PRECIO ESTIMADO DEL VIAJE"}</span>
               {quoteLoading ? <p style={{ margin: "8px 0 0", color: "#b9c4d0", fontSize: 13 }}>Calculando distancia, duración y tarifa de tu ruta…</p> : fareQuote && <>
@@ -1083,12 +1084,13 @@ function OberHome() {
                 </small>
               </div>}
             </article>}
+            </fieldset>
             {!session && <p className="inline-notice">Iniciar sesión is required to request a quote and book.</p>}
             {marketCatalog.countries.length === 0 && !marketLoading && <p className="inline-notice">Todavía no hay mercados habilitados. OBER no calculará ni cobrará tarifas hasta que se configure un país, una ciudad y sus tarifas.</p>}
             <div className="panel-foot"><Icon name="shield" size={14}></Icon> Precios claros desde el inicio. Socios verificados. Atención que te acompaña.</div>
             {(pickupCoordinates || destinationCoordinates) && <p className="inline-notice">{pickupCoordinates ? "Recogida seleccionada" : "Selecciona la recogida"} · {destinationCoordinates ? "Destino seleccionado" : "Selecciona el destino"}</p> }
             {notice && <p className="inline-notice" role="status">{notice}</p>}
-          </fieldset>}
+          </div>}
 
           {activeView === "driver" && <div className="action-panel partner-panel" id="partner">
             {hasDriverAccess && <div style={{display:"flex",justifyContent:"flex-end",marginBottom:12}}>

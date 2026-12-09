@@ -50,7 +50,7 @@ function money(value: number, currency: string) {
   return new Intl.NumberFormat("es-NI", { style: "currency", currency, maximumFractionDigits: 2 }).format(value / 100);
 }
 
-export function DriverOperations({ mode, session, adminView = "all" }: { mode: Mode; session: OberSession | null; adminView?: "all" | "finance-config" }) {
+export function DriverOperations({ mode, session, adminView = "all", readOnly = false }: { mode: Mode; session: OberSession | null; adminView?: "all" | "finance-config"; readOnly?: boolean }) {
   const [notice, setNotice] = useState("");
   const documentInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const proofInputRef = useRef<HTMLInputElement | null>(null);
@@ -143,6 +143,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   }, [session?.access_token, session?.user.id, mode]);
 
   async function uploadDocument(type: string, file?: File) {
+    if (readOnly) return;
     if (!session || !file || busy) return;
     setBusy(true); setNotice(""); setUploadingDocumentType(type); setDocumentUploadProgress(0);
     setUploadedDocumentNames(current => ({ ...current, [type]: "" }));
@@ -182,6 +183,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   }
 
   async function addVehicle() {
+    if (readOnly) return;
     if (!session || !vehicleMake.trim() || !vehicleModel.trim() || !vehiclePlate.trim()) return;
     setBusy(true);
     try {
@@ -198,6 +200,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   }
 
   async function uploadProof(file?: File) {
+    if (readOnly) return;
     if (!session || !file || busy) return;
     setBusy(true); setNotice("");
     try {
@@ -232,6 +235,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   }
 
   async function submitTopup() {
+    if (readOnly) return;
     if (busy) return;
     if (!session) { setNotice("Tu sesión expiró. Inicia sesión nuevamente para enviar la recarga."); return; }
     if (!paymentMethod) { setNotice("Selecciona primero un método de pago."); return; }
@@ -263,6 +267,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   }
 
   async function addPayoutMethod() {
+    if (readOnly) return;
     if (!session || !payoutName.trim()) return;
     setBusy(true);
     try {
@@ -273,6 +278,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   }
 
   async function adminRpc(fn: string, body: Row) {
+    if (readOnly) return;
     if (!session) return;
     setBusy(true);
     try { const result = await api(session, `/rest/v1/rpc/${fn}`, { method: "POST", body: JSON.stringify(body) }); setNotice("Cambio guardado correctamente."); await refresh(); return result; }
@@ -281,10 +287,12 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   }
 
   async function saveCommission() {
+    if (readOnly) return;
     const bps = Math.round(Number(commissionPct) * 100);
     await adminRpc("ober_admin_upsert_commission", { p_country_code: commissionCountry, p_service_code: commissionService, p_commission_bps: bps, p_minimum_commission_minor: 0 });
   }
   async function addPlatformMethod() {
+    if (readOnly) return;
     if (!session || !methodName.trim() || !methodInstructions.trim()) return;
     setBusy(true);
     try {
@@ -294,9 +302,11 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     finally { setBusy(false); }
   }
   async function reviewDoc(id: string, status: "approved" | "rejected") {
+    if (readOnly) return;
     await adminRpc("ober_review_driver_document", { p_document_id: id, p_status: status, p_reason: status === "rejected" ? "Documento rechazado por administración. Revisa y vuelve a enviarlo." : null });
   }
   async function reviewTopup(id: string, approve: boolean) {
+    if (readOnly) return;
     await adminRpc("ober_apply_wallet_topup", { p_request_id: id, p_approve: approve, p_note: null });
   }
 
@@ -312,7 +322,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
       <label>Servicio<select value={commissionService} onChange={e=>setCommissionService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Entregas</option><option value="package">Envíos</option></select></label>
       <label>Comisión (%)<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
     </div>
-    <button className="main-cta" disabled={busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
+    <button className="main-cta" disabled={readOnly || busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
     <p className="inline-notice">Comisiones: {commissions.map(x=>`${x["country_code"]}/${x["service_code"]}: ${Number(x["commission_bps"])/100}%`).join(" · ") || "Aún no hay tarifas"}</p>
     <h3>Métodos de recarga</h3>
     <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
@@ -320,7 +330,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} style={fieldStyle}></input></label>
     <label>Cuenta / referencia<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} style={fieldStyle}></input></label>
     <label>Instrucciones de pago<textarea value={methodInstructions} onChange={e=>setMethodInstructions(e.target.value)} style={fieldStyle}></textarea></label>
-    <button className="sign-in" disabled={busy || !methodName.trim() || !methodInstructions.trim()} onClick={()=>void addPlatformMethod()}>Publicar método de pago</button>
+    <button className="sign-in" disabled={readOnly || busy || !methodName.trim() || !methodInstructions.trim()} onClick={()=>void addPlatformMethod()}>Publicar método de pago</button>
     {adminMethods.map(m=><p key={m["id"]} className="inline-notice">{m["country_code"]} · {m["name"]} · {m["currency_code"]} · {m["is_active"] ? "Activo" : "Inactivo"}</p>)}
     {notice && <p className="inline-notice" role="status">{notice}</p>}
   </section>;
@@ -344,8 +354,8 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
           {!isUploading && uploadedName && <small role="status" style={{display:"block",marginTop:6,color:"#16803d",fontWeight:800}}>✓ Documento cargado: {uploadedName}</small>}
         </span>
         <div style={{display:"grid",justifyItems:"end",gap:5}}>
-          <button type="button" disabled={busy} onClick={()=>documentInputRefs.current[type]?.click()} style={{padding:"9px 12px",border:0,borderRadius:9,background:"#1d4ed8",color:"#fff",fontWeight:700,fontSize:12,whiteSpace:"nowrap"}}>{isUploading ? "Cargando…" : latest ? "Actualizar" : "Adjuntar"}</button>
-          <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept={["driver_profile_photo","driver_cover_photo","vehicle_front","vehicle_side"].includes(type) ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"} disabled={busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
+          <button type="button" disabled={readOnly || busy} onClick={()=>documentInputRefs.current[type]?.click()} style={{padding:"9px 12px",border:0,borderRadius:9,background:"#1d4ed8",color:"#fff",fontWeight:700,fontSize:12,whiteSpace:"nowrap"}}>{isUploading ? "Cargando…" : latest ? "Actualizar" : "Adjuntar"}</button>
+          <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept={["driver_profile_photo","driver_cover_photo","vehicle_front","vehicle_side"].includes(type) ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"} disabled={readOnly || busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
         </div>
       </div>;
     });
@@ -382,7 +392,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
             <label>Color<input value={vehicleColor} onChange={e=>setVehicleColor(e.target.value)} style={fieldStyle}/></label>
             <label>Placa<input value={vehiclePlate} onChange={e=>setVehiclePlate(e.target.value)} style={fieldStyle}/></label>
           </div>
-          <button className="main-cta" disabled={busy||!vehicleMake.trim()||!vehicleModel.trim()||!vehiclePlate.trim()} onClick={()=>void addVehicle()}>{busy?"Guardando…":"Guardar vehículo"}</button>
+          <button className="main-cta" disabled={readOnly || busy||!vehicleMake.trim()||!vehicleModel.trim()||!vehiclePlate.trim()} onClick={()=>void addVehicle()}>{busy?"Guardando…":"Guardar vehículo"}</button>
           {vehicles.map(v=><p key={v["id"]} className="inline-notice">{v["make"]} {v["model"]} · {v["registration_number"]} · {statusLabel(v["verification_status"])}</p>)}
         </>}
         {onboardingStep===1 && <>
@@ -430,7 +440,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
           <h2>Cambiar categoría de servicio</h2><p>El cambio de categoría del vehículo requiere una nueva revisión antes de operar en esa modalidad.</p>
           <label>Vehículo<select value={categoryVehicle} onChange={e=>setCategoryVehicle(e.target.value)} style={fieldStyle}><option value="">Selecciona un vehículo</option>{vehicles.map(v=><option key={v["id"]} value={v["id"]}>{v["make"]} {v["model"]} · {v["registration_number"]}</option>)}</select></label>
           <label>Nueva categoría<select value={categoryService} onChange={e=>setCategoryService(e.target.value)} style={fieldStyle}><option value="taxi">OBER Taxi</option><option value="moto_taxi">OBER Moto</option><option value="delivery">OBER Entregas</option><option value="package">OBER Envíos</option></select></label>
-          <button className="main-cta" disabled={busy||!categoryVehicle} onClick={async()=>{setBusy(true);try{await api(session,"/rest/v1/driver_vehicles?id=eq."+categoryVehicle+"&driver_user_id=eq."+session.user.id,{method:"PATCH",body:JSON.stringify({service_code:categoryService,verification_status:"pending",is_active:false})});setNotice("Solicitud de cambio de categoría enviada. El vehículo quedará fuera de servicio hasta que OBER apruebe el cambio.");await refresh();}catch(e){setNotice(toSpanishMessage(e,"No se pudo solicitar el cambio de categoría."));}finally{setBusy(false);}}}>Solicitar cambio de categoría</button>
+          <button className="main-cta" disabled={readOnly || busy||!categoryVehicle} onClick={async()=>{if(readOnly)return;setBusy(true);try{await api(session,"/rest/v1/driver_vehicles?id=eq."+categoryVehicle+"&driver_user_id=eq."+session.user.id,{method:"PATCH",body:JSON.stringify({service_code:categoryService,verification_status:"pending",is_active:false})});setNotice("Solicitud de cambio de categoría enviada. El vehículo quedará fuera de servicio hasta que OBER apruebe el cambio.");await refresh();}catch(e){setNotice(toSpanishMessage(e,"No se pudo solicitar el cambio de categoría."));}finally{setBusy(false);}}}>Solicitar cambio de categoría</button>
         </>}
         {driverTab==="wallet" && <>
           <h2>Saldo y recargas</h2>
@@ -439,10 +449,10 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
           <label>Método de pago<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);const selected=methods.find(m=>m["id"]===e.target.value);if(selected)setCurrency(selected["currency_code"]);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m["id"]} value={m["id"]}>{m["name"]} · {m["currency_code"]}</option>)}</select></label>
           {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["account_number"]? " · Cuenta: "+m["account_number"]:""}</p>)}
           <label>Moneda<input value={currency} readOnly style={fieldStyle}/></label><label>Monto a recargar<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
-          <b>Comprobante de pago</b><button type="button" className="sign-in" disabled={busy} onClick={()=>proofInputRef.current?.click()}>Adjuntar comprobante</button>
-          <input ref={proofInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadProof(selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}}/>
+          <b>Comprobante de pago</b><button type="button" className="sign-in" disabled={readOnly || busy} onClick={()=>proofInputRef.current?.click()}>Adjuntar comprobante</button>
+          <input ref={proofInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={readOnly || busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadProof(selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}}/>
           {proofPath&&<p role="status">✓ Comprobante cargado</p>}
-          <button type="button" className="main-cta" disabled={busy||!paymentMethod||!proofPath} onClick={()=>void submitTopup()}>{busy?"Enviando…":"Enviar comprobante y solicitar recarga"}</button>
+          <button type="button" className="main-cta" disabled={readOnly || busy||!paymentMethod||!proofPath} onClick={()=>void submitTopup()}>{busy?"Enviando…":"Enviar comprobante y solicitar recarga"}</button>
           {!methods.length&&<p className="inline-notice">No hay métodos de pago habilitados. Contacta con administración.</p>}
           <h3>Historial de recargas</h3>{topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {statusLabel(t["status"])}</p>)}
         </>}
@@ -460,7 +470,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
       <label>Servicio<select value={commissionService} onChange={e=>setCommissionService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Entregas</option><option value="package">Envíos</option></select></label>
       <label>Comisión (%)<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
     </div>
-    <button className="main-cta" disabled={busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
+    <button className="main-cta" disabled={readOnly || busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
     <p className="inline-notice">Comisiones configuradas: {commissions.map(c=>`${c["country_code"]}/${c["service_code"]}: ${Number(c["commission_bps"])/100}%`).join(" · ") || "Aún no hay tarifas"}</p>
     <h3>Métodos para recargar saldo</h3>
     <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
@@ -468,31 +478,31 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} style={fieldStyle}></input></label>
     <label>Cuenta / referencia<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} style={fieldStyle}></input></label>
     <label>Instrucciones de pago<textarea value={methodInstructions} onChange={e=>setMethodInstructions(e.target.value)} style={fieldStyle}></textarea></label>
-    <button className="sign-in" disabled={busy || !methodName.trim() || !methodInstructions.trim()} onClick={()=>void addPlatformMethod()}>Publicar método de pago</button>
+    <button className="sign-in" disabled={readOnly || busy || !methodName.trim() || !methodInstructions.trim()} onClick={()=>void addPlatformMethod()}>Publicar método de pago</button>
     {adminMethods.map(m=><p key={m["id"]} className="inline-notice">{m["country_code"]} · {m["name"]} · {m["currency_code"]}</p>)}
     <h3>Vehículos pendientes de verificación</h3>
     {vehicles.filter(v=>v["verification_status"]==="pending").map(v=><article key={v["id"]} style={{padding:12,border:"1px solid #334155",borderRadius:10,marginTop:8}}>
       <b>{v["make"]} {v["model"]} · {v["registration_number"]}</b><small style={{display:"block"}}>Chofer: {v["driver_user_id"]} · {v["service_code"]}</small>
-      <div style={{display:"flex",gap:8,marginTop:8}}><button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_review_driver_vehicle",{p_vehicle_id:v["id"],p_status:"approved",p_active:true})}>Aprobar vehículo</button><button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_review_driver_vehicle",{p_vehicle_id:v["id"],p_status:"rejected",p_active:false})}>Rechazar</button></div>
+      <div style={{display:"flex",gap:8,marginTop:8}}><button className="sign-in" disabled={readOnly || busy} onClick={()=>void adminRpc("ober_review_driver_vehicle",{p_vehicle_id:v["id"],p_status:"approved",p_active:true})}>Aprobar vehículo</button><button className="sign-in" disabled={readOnly || busy} onClick={()=>void adminRpc("ober_review_driver_vehicle",{p_vehicle_id:v["id"],p_status:"rejected",p_active:false})}>Rechazar</button></div>
     </article>)}
     <h3>Solicitudes de recarga pendientes</h3>
     {topups.filter(t=>t["status"]==="pending").map(t=><article key={t["id"]} style={{ padding: 12, border: "1px solid #16a34a", background: "#14532d22", borderRadius: 10, marginTop: 8 }}>
        <b>{money(Number(t["amount_minor"]),t["currency_code"])}</b>
        <small style={{ display: "block" }}>Reporte recibido · Chofer: {t["driver_user_id"]} · {t["created_at"] ? new Date(t["created_at"]).toLocaleString("es-NI") : "—"}</small>
        {t["proof_path"] ? <button className="sign-in" onClick={()=>void openPrivateFile(t["proof_path"])}>Abrir comprobante de pago</button> : <p role="alert" style={{ color: "#fbbf24" }}>Solicitud sin comprobante adjunto. No se puede acreditar.</p>}
-       <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="main-cta" disabled={busy || !t["proof_path"]} onClick={()=>void reviewTopup(t["id"],true)}>Validar y acreditar saldo</button><button className="sign-in" disabled={busy} onClick={()=>void reviewTopup(t["id"],false)}>Rechazar comprobante</button></div>
+       <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="main-cta" disabled={readOnly || busy || !t["proof_path"]} onClick={()=>void reviewTopup(t["id"],true)}>Validar y acreditar saldo</button><button className="sign-in" disabled={readOnly || busy} onClick={()=>void reviewTopup(t["id"],false)}>Rechazar comprobante</button></div>
      </article>)}
     <h3>Choferes registrados · {drivers.length}</h3>
     {drivers.map(d=><article key={d["user_id"]} style={{ padding: 12, border: "1px solid #334155", borderRadius: 10, marginTop: 8 }}>
       <b>{d["user_id"]}</b><p style={{ margin: "4px 0" }}>Estado: {statusLabel(d["onboarding_status"])} · Disponibilidad: {statusLabel(d["availability_status"])}</p>
       {d["moderation_reason"] && <small>{d["moderation_reason"]}</small>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-        <button className="main-cta" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d["user_id"],p_status:"approved",p_reason:null})}>Aprobar chofer</button>
-        <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d["user_id"],p_status:"suspended",p_reason:"Suspendido por administración"})}>Banear / suspender</button>
-        <button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d["user_id"],p_status:"pending",p_reason:null})}>Reactivar revisión</button>
+        <button className="main-cta" disabled={readOnly || busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d["user_id"],p_status:"approved",p_reason:null})}>Aprobar chofer</button>
+        <button className="sign-in" disabled={readOnly || busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d["user_id"],p_status:"suspended",p_reason:"Suspendido por administración"})}>Banear / suspender</button>
+        <button className="sign-in" disabled={readOnly || busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d["user_id"],p_status:"pending",p_reason:null})}>Reactivar revisión</button>
         <button className="sign-in" onClick={()=>setSelectedDriver(selectedDriver===d["user_id"]?"":d["user_id"])}>Ver documentos</button>
       </div>
-      {selectedDriver===d["user_id"] && documents.filter(doc=>doc["driver_user_id"]===d["user_id"]).map(doc=><p key={doc["id"]} className="inline-notice">{statusLabel(doc["document_type"])} · {statusLabel(doc["status"])}<span style={{ display:"flex",gap:6,marginTop:5 }}><button className="sign-in" onClick={()=>void openPrivateFile(doc["storage_path"])}>Ver archivo</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc["id"],"approved")}>Aprobar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewDoc(doc["id"],"rejected")}>Rechazar</button></span></p>)}
+      {selectedDriver===d["user_id"] && documents.filter(doc=>doc["driver_user_id"]===d["user_id"]).map(doc=><p key={doc["id"]} className="inline-notice">{statusLabel(doc["document_type"])} · {statusLabel(doc["status"])}<span style={{ display:"flex",gap:6,marginTop:5 }}><button className="sign-in" onClick={()=>void openPrivateFile(doc["storage_path"])}>Ver archivo</button><button className="sign-in" disabled={readOnly || busy} onClick={()=>void reviewDoc(doc["id"],"approved")}>Aprobar</button><button className="sign-in" disabled={readOnly || busy} onClick={()=>void reviewDoc(doc["id"],"rejected")}>Rechazar</button></span></p>)}
     </article>)}
     {notice && <p className="inline-notice" role="status">{notice}</p>}
   </section>;

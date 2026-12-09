@@ -417,7 +417,7 @@ function DriverAppPage() {
         <AdminInspectionBanner application="chofer" />
         <h1>Aplicación de chofer</h1>
         <p>Revisas la interfaz existente con tu identidad administrativa, sin asumir una cuenta de conductor. No se consulta el despacho ni se reciben ofertas de viajes.</p>
-        <fieldset disabled className="ober-inspection-controls"><DriverOperations mode="driver" session={session} /></fieldset>
+        <DriverOperations mode="driver" session={session} readOnly />
       </section> : session && adminStatus === "error" ? <section className="driver-workspace" role="alert">No se pudieron verificar los permisos. Las operaciones están bloqueadas; vuelve a iniciar sesión para reintentar.</section> : !session ? (
         <section className="driver-auth" id="registro">
           <div className="driver-auth-heading"><span className="driver-kicker">OBER DRIVER</span>
