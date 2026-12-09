@@ -261,18 +261,18 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
                 <div><b>{profile?.["phone_e164"] || account?.["phone_e164"] || "Teléfono no registrado"}</b><small>Teléfono</small></div>
                 <div><b>{profile?.["country_code"] || account?.["country_code"] || driver?.["country_code"] || "—"}</b><small>País</small></div>
               </div>
-              <p className="ober-admin-muted">ID de cuenta del chofer: <b>{id}</b></p>
+              <p className="ober-admin-muted">ID único de cuenta del chofer: <b>{id}</b> · Viajes completados: <b>{driver?.["completed_trips"] ?? 0}</b> · Calificación: <b>{driver?.["rating"] ?? "—"}</b> · Moneda de pago: <b>{driver?.["payout_currency_code"] || profile?.["preferred_currency_code"] || "—"}</b></p>
               <div className="ober-admin-status-grid">
                 <div><b>{method?.["name"] || "Método no disponible"}</b><small>Método de pago</small></div>
                 <div><b>{date(t["created_at"])}</b><small>Fecha de envío</small></div>
                 <div><b>{driver?.["onboarding_status"] || "—"}</b><small>Estado del conductor</small></div>
                 <div><b>{driver?.["availability_status"] || "—"}</b><small>Disponibilidad</small></div>
               </div>
-              <h4>Vehículo(s) asociado(s) al chofer</h4>
-              {driverVehicles.length ? driverVehicles.map(v=><p className="ober-admin-muted" key={v["id"]}><b>{v["make"] || "Marca no indicada"} {v["model"] || ""}</b> · Año {v["model_year"] || "—"} · Color {v["color"] || "—"} · Placa {v["registration_number"] || "—"} · Servicio {serviceLabel[v["service_code"]] || v["service_code"] || "—"} · Verificación {v["verification_status"] || "—"}</p>) : <p className="ober-admin-muted">Este chofer todavía no tiene un vehículo registrado.</p>}
+              <p className="ober-admin-muted">Referencia de pago: <b>{t["reference"] || "No indicada"}</b> · Cuenta destino: <b>{method?.["account_name"] || "—"} {method?.["account_number"] || ""}</b></p><h4>Vehículo(s) asociado(s) al chofer</h4>
+              {driverVehicles.length ? driverVehicles.map(v=><p className="ober-admin-muted" key={v["id"]}><b>{v["make"] || "Marca no indicada"} {v["model"] || ""}</b> · Tipo {v["vehicle_type"] || "—"} · Año {v["model_year"] || "—"} · Color {v["color"] || "—"} · País/placa {v["registration_country"] || "—"} / {v["registration_number"] || "—"} · Servicio {serviceLabel[v["service_code"]] || v["service_code"] || "—"} · Verificación {v["verification_status"] || "—"} · {v["is_active"] ? "Activo" : "Inactivo"}</p>) : <p className="ober-admin-muted">Este chofer todavía no tiene un vehículo registrado.</p>}
               <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
                 {t["proof_path"] ? <button onClick={()=>void openTopupProof(t["proof_path"])}>Abrir comprobante de pago</button> : <span className="ober-admin-muted">No hay comprobante adjunto.</span>}
-                {t["status"] === "pending" && <><button className="ober-admin-primary" disabled={!!topupActionBusy || !t["proof_path"]} onClick={()=>void reviewTopupFromDashboard(t["id"],true)}>{topupActionBusy===t["id"] ? "Procesando…" : "Validar y acreditar a este chofer"}</button><button disabled={!!topupActionBusy} onClick={()=>void reviewTopupFromDashboard(t["id"],false)}>Rechazar comprobante</button></>}
+                {t["status"] === "pending" && <><button style={{background:"#176b43",border:"1px solid #2fa66b",color:"#fff",borderRadius:9,padding:"10px 13px",fontWeight:700}} disabled={!!topupActionBusy || !t["proof_path"]} onClick={()=>void reviewTopupFromDashboard(t["id"],true)}>{topupActionBusy===t["id"] ? "Procesando…" : "Validar y acreditar a este chofer"}</button><button disabled={!!topupActionBusy} onClick={()=>void reviewTopupFromDashboard(t["id"],false)}>Rechazar comprobante</button></>}
               </div>
               {t["reviewed_at"] && <small className="ober-admin-muted">Revisada: {date(t["reviewed_at"])} · {t["reviewed_by"] ? `Admin: ${t["reviewed_by"]}` : ""}</small>}
             </article>;
