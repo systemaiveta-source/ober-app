@@ -829,7 +829,7 @@ function OberHome() {
           <p style={{ fontSize: 13, color: "#b9c4d0", marginTop: 18 }}>{authMode === "signin" ? "¿Nuevo en OBER?" : "¿Ya tienes una cuenta?"} <button type="button" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMessage(""); }} style={{ color: "#8bd3ff", background: "none", border: 0, padding: 0, cursor: "pointer" }}>{authMode === "signin" ? "Crear cuenta" : "Iniciar sesión"}</button></p>
         </section>
       </div>}
-      {session && <PassengerPermissionOnboarding session={session} enabled={activeView === "rider"} onComplete={(message) => setNotice(message)} />}
+      {session && <PassengerPermissionOnboarding session={session} enabled={activeView === "rider" && !customerRide} onComplete={(message) => setNotice(message)} />}
       <section className={activeView === "admin" ? "hero-section admin-mode" : "hero-section"}>
         <div className="hero-content">
           <div className="overline"><span className="overline-line"></span> MOVILIDAD SIN LÍMITES</div>
@@ -1015,16 +1015,24 @@ function OberHome() {
                 {customerRide.status !== "in_progress" && customerRide.payment_status !== "paid" && <small style={{ color: "#cbd5e1" }}>Podrás adjuntar el comprobante cuando el viaje esté en curso.</small>}
               </section>}
               <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, OBER vuelve a consultar automáticamente.</small>
-              {["requested", "searching", "no_driver"].includes(customerRide.status) && <div style={{ marginTop: 12 }}><button className="sign-in cancel-trip-button" disabled={driverActionBusy} onClick={async () => {
-                if (!session) return;
-                setDriverActionBusy(true);
-                try {
-                  await transitionRide({ session, rideId: customerRide.id, action: "cancel" });
-                  setCustomerRide(null);
-                  setNotice("Tu solicitud de viaje fue cancelada.");
-                } catch (error) { setNotice(toSpanishMessage(error, "No se pudo cancelar el viaje.")); }
-                finally { setDriverActionBusy(false); }
-              }}>Cancelar solicitud de viaje</button></div>}
+              {["requested", "searching", "no_driver", "accepted", "driver_arriving"].includes(customerRide.status) && <div style={{ marginTop: 14, padding: 12, borderRadius: 10, border: "1px solid rgba(248,113,113,.35)", background: "rgba(127,29,29,.12)" }}>
+                <button type="button" className="sign-in cancel-trip-button" disabled={driverActionBusy} aria-label="Cancelar viaje" onClick={async () => {
+                  if (!session || !window.confirm("¿Deseas cancelar este viaje? Se notificará al conductor y el viaje dejará de estar activo.")) return;
+                  setDriverActionBusy(true);
+                  setNotice("");
+                  try {
+                    await transitionRide({ session, rideId: customerRide.id, action: "cancel" });
+                    setCustomerRide(null);
+                    setNotice("Tu viaje fue cancelado correctamente. Puedes solicitar otro cuando quieras.");
+                  } catch (error) { setNotice(toSpanishMessage(error, "No se pudo cancelar el viaje. Inténtalo nuevamente.")); }
+                  finally { setDriverActionBusy(false); }
+                }}>{driverActionBusy ? "Cancelando viaje…" : "Cancelar viaje"}</button>
+                <small style={{ display: "block", marginTop: 7, color: "#fecaca", fontSize: 12, lineHeight: 1.45 }}>
+                  {customerRide.driver_user_id
+                    ? "Si ya no deseas realizar este viaje, puedes cancelarlo antes de que el conductor lo inicie. El conductor será notificado."
+                    : "Si ya no necesitas el servicio, puedes cancelar esta solicitud mientras buscamos un conductor."}
+                </small>
+              </div>}
             </article>}
             {!session && <p className="inline-notice">Iniciar sesión is required to request a quote and book.</p>}
             {marketCatalog.countries.length === 0 && !marketLoading && <p className="inline-notice">Todavía no hay mercados habilitados. OBER no calculará ni cobrará tarifas hasta que se configure un país, una ciudad y sus tarifas.</p>}
