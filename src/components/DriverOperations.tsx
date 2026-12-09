@@ -155,7 +155,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
       setNotice("Documento enviado correctamente. Queda pendiente de revisión de Over.");
       try { await refresh(); } catch { setNotice("Documento enviado correctamente. La lista se actualizará al volver a cargar el panel."); }
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "No se pudo enviar el documento. Inténtalo nuevamente.");
+      setNotice(toSpanishMessage(e, "No se pudo enviar el documento. Inténtalo nuevamente."));
     } finally {
       setBusy(false);
     }
@@ -173,7 +173,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
       }) });
       setNotice("Vehículo registrado. Debe ser verificado por administración antes de recibir viajes.");
       setVehicleMake(""); setVehicleModel(""); setVehiclePlate(""); await refresh();
-    } catch (e) { setNotice(e instanceof Error ? e.message : "No se pudo registrar el vehículo."); }
+    } catch (e) { setNotice(toSpanishMessage(e, "No se pudo registrar el vehículo.")); }
     finally { setBusy(false); }
   }
 
@@ -195,7 +195,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
       setProofPath(path);
       setNotice("Comprobante de pago cargado correctamente. Ya puedes enviar la solicitud de recarga.");
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "No se pudo cargar el comprobante.");
+      setNotice(toSpanishMessage(e, "No se pudo cargar el comprobante."));
     } finally {
       setBusy(false);
     }
@@ -208,7 +208,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
       const data = await response.json();
       if (!response.ok || !data.signedURL) throw new Error("No se pudo abrir el archivo.");
       window.open(data.signedURL.startsWith("http") ? data.signedURL : `${url}/storage/v1${data.signedURL}`, "_blank", "noopener,noreferrer");
-    } catch(e) { setNotice(e instanceof Error ? e.message : "No se pudo abrir el archivo."); }
+    } catch(e) { setNotice(toSpanishMessage(e, "No se pudo abrir el archivo.")); }
   }
 
   async function submitTopup() {
@@ -248,7 +248,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     try {
       await api(session, "/rest/v1/driver_payment_methods", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ driver_user_id: session.user.id, name: payoutName.trim(), account_name: payoutName.trim(), account_number: payoutAccount.trim(), payment_type: payoutType, is_active: true }) });
       setPayoutName(""); setPayoutAccount(""); setNotice("Método de cobro guardado."); await refresh();
-    } catch (e) { setNotice(e instanceof Error ? e.message : "No se pudo guardar el método."); }
+    } catch (e) { setNotice(toSpanishMessage(e, "No se pudo guardar el método.")); }
     finally { setBusy(false); }
   }
 
@@ -256,7 +256,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     if (!session) return;
     setBusy(true);
     try { const result = await api(session, `/rest/v1/rpc/${fn}`, { method: "POST", body: JSON.stringify(body) }); setNotice("Cambio guardado correctamente."); await refresh(); return result; }
-    catch (e) { setNotice(e instanceof Error ? e.message : "No se pudo guardar."); }
+    catch (e) { setNotice(toSpanishMessage(e, "No se pudo guardar.")); }
     finally { setBusy(false); }
   }
 
@@ -270,7 +270,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     try {
       await api(session, "/rest/v1/platform_payment_methods", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ country_code: commissionCountry, name: methodName.trim(), instructions: methodInstructions.trim(), account_name: methodName.trim(), account_number: methodAccount.trim(), payment_type: platformMethodType, currency_code: currency.toUpperCase(), is_active: true }) });
       setMethodName(""); setMethodInstructions(""); setMethodAccount(""); setNotice("Método de recarga publicado."); await refresh();
-    } catch (e) { setNotice(e instanceof Error ? e.message : "No se pudo guardar el método."); }
+    } catch (e) { setNotice(toSpanishMessage(e, "No se pudo guardar el método.")); }
     finally { setBusy(false); }
   }
   async function reviewDoc(id: string, status: "approved" | "rejected") {
