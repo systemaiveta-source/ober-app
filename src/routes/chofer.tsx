@@ -6,7 +6,7 @@ import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, sup
 import { DriverOperations } from "../components/DriverOperations";
 import { PassengerPermissionOnboarding } from "../components/PassengerPermissionOnboarding";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
-import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode } from "../lib/ride";
+import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode, actOnExternalDelivery, type ExternalDelivery } from "../lib/ride";
 
 type DriverCountry = { code: string; name: string; default_currency_code: string | null };
 type DriverCity = { id: string; country_code: string; name: string };
@@ -374,6 +374,26 @@ function DriverAppPage() {
     } finally { setRideBusy(false); }
   }
 
+  async function externalDeliveryAction(order: ExternalDelivery, action: "accept" | "arrive" | "picked_up" | "start_delivery" | "delivered") {
+    if (!session) return;
+    setRideBusy(true);
+    setNotice("");
+    try {
+      await actOnExternalDelivery({ session, orderId: order.id, action });
+      await refreshDashboard();
+      const messages: Record<string, string> = {
+        accept: "Entrega aceptada. Dirígete al comercio.",
+        arrive: "Llegada al comercio registrada.",
+        picked_up: "Pedido recogido. Continúa con la entrega.",
+        start_delivery: "Entrega en camino al cliente.",
+        delivered: "Entrega finalizada. La tarifa corresponde al pago directo del cliente al conductor.",
+      };
+      setNotice(messages[action]);
+    } catch (error) {
+      setNotice(toSpanishMessage(error, "No se pudo actualizar la entrega."));
+    } finally { setRideBusy(false); }
+  }
+
   async function reviewPayment(ride: DriverRide, approve: boolean) {
     if (!session) return;
     setRideBusy(true);
@@ -509,6 +529,35 @@ function DriverAppPage() {
                   <button disabled={rideBusy || !approvedVehicles.some((vehicle) => vehicle.service_code === ride.service_code)} onClick={() => void rideAction(ride, "accept")}>Aceptar viaje</button>
                   <button className="driver-secondary" disabled={rideBusy} onClick={() => void rideAction(ride, "decline")}>Rechazar</button>
                 </div>
+              </article>)}
+            </section>}
+            {dashboard.active_delivery && <article className="driver-ride-card active-trip">
+              <span className="driver-kicker">ENTREGA ACTIVA · {dashboard.active_delivery.status?.toUpperCase().replace("_", " ")}</span>
+              <h2>{dashboard.active_delivery.store_name}</h2>
+              <p><b>Cliente:</b> {dashboard.active_delivery.customer_name}</p>
+              <p><b>Recoger en:</b> {dashboard.active_delivery.pickup_address}</p>
+              <p><b>Entregar en:</b> {dashboard.active_delivery.delivery_address}</p>
+              <p><b>Pago de tu entrega:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: dashboard.active_delivery.currency_code || "NIO" }).format(dashboard.active_delivery.delivery_fee_minor / Math.pow(10, dashboard.active_delivery.currency_exponent ?? 2))}</p>
+              <p><b>El cliente te paga:</b> {dashboard.active_delivery.driver_payment_method === "cash" ? "En efectivo" : "Por transferencia bancaria"}. Este importe es únicamente la tarifa de entrega; los productos se pagan al comercio.</p>
+              <div className="driver-actions">
+                <button className="driver-secondary" onClick={() => window.open("https://www.google.com/maps/dir/?api=1&destination=" + (dashboard.active_delivery!.status === "in_transit" ? dashboard.active_delivery!.delivery_latitude + "," + dashboard.active_delivery!.delivery_longitude : dashboard.active_delivery!.pickup_latitude + "," + dashboard.active_delivery!.pickup_longitude) + "&travelmode=driving", "_blank", "noopener,noreferrer")}>Navegar</button>
+                {dashboard.active_delivery.status === "accepted" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "arrive")}>Llegué al comercio</button>}
+                {dashboard.active_delivery.status === "at_pickup" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "picked_up")}>Pedido recogido</button>}
+                {dashboard.active_delivery.status === "picked_up" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "start_delivery")}>Iniciar entrega</button>}
+                {dashboard.active_delivery.status === "in_transit" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "delivered")}>Confirmar entregado</button>}
+              </div>
+            </article>}
+            {!!dashboard.available_deliveries.length && <section className="driver-rides">
+              <div className="driver-rides-heading"><h2>Entregas de comercios</h2><span>{dashboard.available_deliveries.length} disponibles</span></div>
+              {dashboard.available_deliveries.map((order) => <article className="driver-ride-card" key={order.id}>
+                <span className="driver-kicker">NUEVA ENTREGA · WHATSShop / SOCIO</span>
+                <h3>{order.store_name}</h3>
+                <p><b>Recoger en:</b> {order.pickup_address}</p>
+                <p><b>Entregar en:</b> {order.delivery_address}</p>
+                <p><b>Distancia a recogida:</b> {Number(order.pickup_distance_km ?? 0).toFixed(1)} km</p>
+                <p><b>Tarifa que recibes:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: order.currency_code || "NIO" }).format(order.delivery_fee_minor / Math.pow(10, order.currency_exponent ?? 2))}</p>
+                <p><b>El cliente te paga:</b> {order.driver_payment_method === "cash" ? "En efectivo" : "Por transferencia bancaria"}. No cobres los productos: el cliente los paga directamente al comercio.</p>
+                <button disabled={rideBusy || Boolean(dashboard.active_ride) || Boolean(dashboard.active_delivery)} onClick={() => void externalDeliveryAction(order, "accept")}>Aceptar entrega</button>
               </article>)}
             </section>}
           </>}
