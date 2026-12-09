@@ -6,7 +6,7 @@ export function getPreferredLocale(_countryCode?: string | null): string {
 
 const STATUS_LABELS: Record<string, string> = {
   requested: "Solicitado", searching: "Buscando conductor", accepted: "Aceptado",
-  driver_arriving: "Conductor en camino", in_progress: "En curso", completed: "Completado",
+  driver_arriving: "Conductor llegó · esperando afuera", in_progress: "En curso", completed: "Completado",
   cancelled: "Cancelado", canceled: "Cancelado", no_driver: "Sin conductor disponible",
   pending: "Pendiente", under_review: "En revisión", approved: "Aprobado",
   rejected: "Rechazado", suspended: "Suspendido", available: "Disponible",
