@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { fetchIsSuperAdmin, resolveView, type AdminStatus } from "../lib/roles";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { createFileRoute } from "@tanstack/react-router";
-import { LiveMap } from "../components/LiveMap";
+import { LiveMap, type MapLocation } from "../components/LiveMap";
 import { PassengerPermissionOnboarding } from "../components/PassengerPermissionOnboarding";
 import { getPreferredLocale, statusLabel, toSpanishMessage } from "../lib/locale";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
-import { createRideFromQuote, changeRidePaymentMethod, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, changeRidePaymentMethod, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, loadOnlineDrivers, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -129,6 +129,7 @@ function OberHome() {
   const [paymentProofPath, setPaymentProofPath] = useState("");
   const [paymentProofSent, setPaymentProofSent] = useState(false);
   const [customerDriverLocation, setCustomerDriverLocation] = useState<{ latitude: number; longitude: number; recorded_at: string } | null>(null);
+  const [onlineDrivers, setOnlineDrivers] = useState<MapLocation[]>([]);
   const [adminRates, setAdminRates] = useState<AdminFareRate[]>([]);
   const [adminRatesLoading, setAdminRatesLoading] = useState(false);
   const [adminRatesError, setAdminRatesError] = useState("");
@@ -541,6 +542,33 @@ function OberHome() {
       navigator.geolocation.clearWatch(watchId);
     };
   }, [activeView, session?.user.id, driverDashboard?.approved, driverDashboard?.profile?.availability_status, driverDashboard?.active_ride?.id]);
+
+  useEffect(() => {
+    if (activeView !== "rider") {
+      setOnlineDrivers([]);
+      return;
+    }
+    let active = true;
+    let loading = false;
+    const refreshOnlineDrivers = async () => {
+      if (loading) return;
+      loading = true;
+      try {
+        const drivers = await loadOnlineDrivers();
+        if (active) setOnlineDrivers(drivers);
+      } catch (error) {
+        console.warn("OBER: no se pudo actualizar la flota conectada", error);
+      } finally {
+        loading = false;
+      }
+    };
+    void refreshOnlineDrivers();
+    const timer = window.setInterval(() => void refreshOnlineDrivers(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [activeView]);
 
   useEffect(() => {
     if (activeView !== "rider" || !session) {
@@ -1160,6 +1188,7 @@ function OberHome() {
         {activeView === "rider" && <div className="hero-map-column">
           <LiveMap
             autoTrack={Boolean(session)}
+            onlineDrivers={onlineDrivers}
             origin={customerRide?.driver_user_id ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) } : null}
             destination={customerRide?.driver_user_id ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) } : null}
             driver={customerDriverLocation ? { label: "Conductor OBER", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude } : null}
