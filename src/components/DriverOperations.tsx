@@ -88,6 +88,10 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   const [commissionPct, setCommissionPct] = useState("15");
   const [commissionCountry, setCommissionCountry] = useState("NI");
   const [commissionService, setCommissionService] = useState("taxi");
+  const [onboardingStep, setOnboardingStep] = useState(0);
+  const [driverTab, setDriverTab] = useState<"dashboard" | "documents" | "category" | "wallet" | "profile">("dashboard");
+  const [categoryVehicle, setCategoryVehicle] = useState("");
+  const [categoryService, setCategoryService] = useState("taxi");
 
   async function refresh() {
     if (!session) return;
@@ -313,75 +317,114 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   const approvedVehicle = vehicles.some(v => v["verification_status"] === "approved" && v["is_active"] === true);
   const canTopup = driverProfile?.["onboarding_status"] === "approved" && allRequiredDocsApproved && approvedVehicle;
 
-  if (mode === "driver") return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
-    <span className="panel-eyebrow">OVER CONDUCTOR · VERIFICACIÓN Y CRÉDITO</span>
-    <h2>Documentos y cuenta de conductor</h2>
-    <p>Completa tu expediente desde este panel: datos del vehículo, identidad, documentos personales, fotografías y pago de activación/recarga. Todo se almacena de forma privada.</p>
-    {applicationNote && <div role="alert" style={{ padding: 13, borderRadius: 10, border: "1px solid #f59e0b", background: "#78350f30", color: "#fde68a", margin: "12px 0" }}><b>OBER solicita correcciones o documentos adicionales</b><p style={{ margin: "6px 0 0", lineHeight: 1.6 }}>{applicationNote}</p></div>}
-    <article style={{ padding: 14, borderRadius: 12, background: "#0b1420", margin: "12px 0" }}>
-      <strong>Saldo disponible</strong>
-      <h2>{wallet ? money(Number(wallet["balance_minor"]), wallet["currency_code"]) : money(0, currency)}</h2>
-      <small>La comisión se descuenta automáticamente al completar cada viaje. Sin saldo suficiente no podrás aceptar nuevos viajes.</small>
-    </article>
-    <h3>Registrar vehículo</h3>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
-      <label>Tipo<select value={vehicleType} onChange={e=>setVehicleType(e.target.value)} style={fieldStyle}><option value="car">Automóvil</option><option value="motorcycle">Motocicleta</option><option value="van">Van</option></select></label>
-      <label>Servicio<select value={vehicleService} onChange={e=>setVehicleService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Entregas</option><option value="package">Envíos</option></select></label>
-      <label>Marca<input value={vehicleMake} onChange={e=>setVehicleMake(e.target.value)} style={fieldStyle}></input></label>
-      <label>Modelo<input value={vehicleModel} onChange={e=>setVehicleModel(e.target.value)} style={fieldStyle}></input></label>
-      <label>Año<input type="number" value={vehicleYear} onChange={e=>setVehicleYear(e.target.value)} style={fieldStyle}></input></label>
-      <label>Color<input value={vehicleColor} onChange={e=>setVehicleColor(e.target.value)} style={fieldStyle}></input></label>
-      <label>Placa<input value={vehiclePlate} onChange={e=>setVehiclePlate(e.target.value)} style={fieldStyle}></input></label>
-    </div>
-    <button className="sign-in" disabled={busy || !vehicleMake.trim() || !vehicleModel.trim() || !vehiclePlate.trim()} onClick={()=>void addVehicle()}>Registrar vehículo para revisión</button>
-    {vehicles.filter(v=>v["driver_user_id"]===session.user.id).map(v=><p key={v["id"]} className="inline-notice">{v["make"]} {v["model"]} · {v["registration_number"]} · {statusLabel(v["verification_status"])}</p>)}
-    <h3>Documentación obligatoria</h3>
-    <div style={{ display: "grid", gap: 9 }}>
-      {requiredDocs.map(([type,label]) => {
-        const latest = ownDocs.find(d => d["document_type"] === type);
-        return <div key={type} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: 10, border: "1px solid #334155", borderRadius: 10 }}>
-          <span><b>{label}</b><small style={{ display: "block", color: "#9ca3af" }}>{latest ? `Estado: ${latest["status"]}` : "Pendiente de enviar"}</small></span>
-          <div style={{display:"grid",justifyItems:"end",gap:5}}>
-            <button type="button" disabled={busy} onClick={()=>documentInputRefs.current[type]?.click()} style={{padding:"9px 12px",border:0,borderRadius:9,background:"#1d4ed8",color:"#fff",fontWeight:700,fontSize:12,opacity:busy?0.6:1,whiteSpace:"nowrap"}}>{busy ? "Enviando archivo…" : type.startsWith("vehicle_") ? "Seleccionar foto/documento" : "Seleccionar archivo"}</button>
-            <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={async(e:ChangeEvent<HTMLInputElement>)=>{e.preventDefault();e.stopPropagation();const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
+  if (mode === "driver") {
+    const approved = driverProfile?.["onboarding_status"] === "approved" && approvedVehicle && allRequiredDocsApproved;
+    const latestDoc = (type: string) => ownDocs.find(d => d["document_type"] === type);
+    const docGroup = (types: readonly (readonly [string,string])[]) => types.map(([type,label]) => {
+      const latest = latestDoc(type);
+      const expired = Boolean(latest?.["expires_at"] && latest["expires_at"] < new Date().toISOString().slice(0,10));
+      return <div key={type} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,padding:11,border:"1px solid #334155",borderRadius:10}}>
+        <span><b>{label}</b><small style={{display:"block",color:expired || latest?.["status"]==="rejected" ? "#fca5a5" : "#9ca3af"}}>{!latest ? "Pendiente de enviar" : expired ? "Vencido · requiere reemplazo" : "Estado: "+statusLabel(latest["status"])}</small></span>
+        <div style={{display:"grid",justifyItems:"end",gap:5}}>
+          <button type="button" disabled={busy} onClick={()=>documentInputRefs.current[type]?.click()} style={{padding:"9px 12px",border:0,borderRadius:9,background:"#1d4ed8",color:"#fff",fontWeight:700,fontSize:12,whiteSpace:"nowrap"}}>{latest ? "Actualizar" : "Adjuntar"}</button>
+          <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
+        </div>
+      </div>;
+    });
+    const personalDocs = requiredDocs.filter(([type]) => ["identity_front","identity_back","driver_license","driver_profile_photo","driver_cover_photo"].includes(type));
+    const vehicleDocs = requiredDocs.filter(([type]) => type.startsWith("vehicle_"));
+    const approvedBalance = wallet ? Number(wallet["balance_minor"]) : 0;
+    const lowBalance = wallet?.["currency_code"] === "NIO" && approvedBalance > 0 && approvedBalance <= 5000;
+    const tabs = [
+      ["dashboard","Dashboard"],["profile","Mi información"],["documents","Documentos"],["category","Categoría"],["wallet","Saldo y recargas"]
+    ] as const;
+    return <section className="action-panel" style={{marginTop:18,padding:18}}>
+      <span className="panel-eyebrow">OVER CONDUCTOR · {approved ? "PANEL DEL CONDUCTOR" : "SOLICITUD DE REGISTRO"}</span>
+      {applicationNote && <div role="alert" style={{padding:13,borderRadius:10,border:"1px solid #f59e0b",background:"#78350f30",color:"#fde68a",margin:"12px 0"}}><b>OBER solicita correcciones</b><p style={{margin:"6px 0 0",lineHeight:1.6}}>{applicationNote}</p></div>}
+      {!approved ? <>
+        <h2>Completa tu registro por secciones</h2>
+        <p>Avanza paso a paso. Puedes guardar cada parte y continuar con la siguiente; no necesitas recorrer una lista larga.</p>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:7,margin:"16px 0"}}>
+          {["Vehículo","Datos personales","Documentos del vehículo"].map((label,index)=><button key={label} type="button" onClick={()=>setOnboardingStep(index)} style={{padding:10,borderRadius:9,border:"1px solid "+(onboardingStep===index?"#60a5fa":"#334155"),background:onboardingStep===index?"#1d4ed833":"#0b1420",color:"#fff",fontSize:12,fontWeight:800}}>{index+1}. {label}</button>)}
+        </div>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}><b>Sección {onboardingStep+1} de 3</b><small>{Math.round(((onboardingStep+1)/3)*100)}% completado</small></div>
+        <div style={{height:6,background:"#263445",borderRadius:99,overflow:"hidden",marginBottom:18}}><div style={{height:"100%",width:((onboardingStep+1)/3*100)+"%",background:"#3b82f6",transition:"width .2s"}} /></div>
+        {onboardingStep===0 && <>
+          <h3>1. Información del vehículo</h3>
+          <p>Registra el vehículo que utilizarás para prestar el servicio.</p>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:8}}>
+            <label>Tipo<select value={vehicleType} onChange={e=>setVehicleType(e.target.value)} style={fieldStyle}><option value="car">Automóvil</option><option value="motorcycle">Motocicleta</option><option value="van">Van</option></select></label>
+            <label>Categoría<select value={vehicleService} onChange={e=>setVehicleService(e.target.value)} style={fieldStyle}><option value="taxi">Over Taxi</option><option value="moto_taxi">Over Moto</option><option value="delivery">Over Entregas</option><option value="package">Over Envíos</option></select></label>
+            <label>Marca<input value={vehicleMake} onChange={e=>setVehicleMake(e.target.value)} style={fieldStyle}/></label>
+            <label>Modelo<input value={vehicleModel} onChange={e=>setVehicleModel(e.target.value)} style={fieldStyle}/></label>
+            <label>Año<input type="number" value={vehicleYear} onChange={e=>setVehicleYear(e.target.value)} style={fieldStyle}/></label>
+            <label>Color<input value={vehicleColor} onChange={e=>setVehicleColor(e.target.value)} style={fieldStyle}/></label>
+            <label>Placa<input value={vehiclePlate} onChange={e=>setVehiclePlate(e.target.value)} style={fieldStyle}/></label>
           </div>
-        </div>;
-      })}
-    </div>
-    {canTopup ? <>
-    <h3 style={{ marginTop: 22 }}>Recargar crédito OBER</h3>
-    <label>Método de pago habilitado por OBER<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);const selected=methods.find(m=>m["id"]===e.target.value);if(selected)setCurrency(selected["currency_code"]);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m["id"]} value={m["id"]}>{m["name"]} · {m["currency_code"]}</option>)}</select></label>
-    {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["account_number"] ? ` · Cuenta: ${m["account_number"]}` : ""}</p>)}
-    <label>Moneda de recarga<input value={currency} readOnly style={fieldStyle}></input></label>
-    <label>Monto de recarga<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}></input></label>
-    <div style={{display:"grid",gap:7}}>
-      <b>Comprobante de pago (imagen o PDF)</b>
-      <button type="button" disabled={busy} onClick={()=>proofInputRef.current?.click()} className="sign-in">{busy ? "Procesando archivo…" : "Seleccionar comprobante"}</button>
-      <input ref={proofInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={async e=>{e.preventDefault();e.stopPropagation();const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadProof(selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
-    </div>
-    {proofPath && <p role="status" style={{ padding: 11, borderRadius: 9, border: "1px solid #16a34a", background: "#14532d55", color: "#86efac", fontWeight: 700 }}>✓ Comprobante cargado y listo para enviar</p>}
-    <button type="button" className="main-cta" style={busy ? { opacity: 0.65, cursor: "wait" } : !paymentMethod || !proofPath ? { opacity: 0.55, cursor: "not-allowed", background: "#475569", borderColor: "#64748b", color: "#fff" } : { background: "#15803d", borderColor: "#22c55e", color: "#fff" }} disabled={busy || !paymentMethod || !proofPath} onClick={()=>void submitTopup()}>{busy ? "Enviando comprobante…" : !paymentMethod ? "Selecciona un método de pago para continuar" : !proofPath ? "Adjunta el comprobante para continuar" : "✓ Enviar comprobante y solicitar recarga"}</button>
-    {!methods.length && <p role="alert" className="inline-notice">OBER no tiene métodos de recarga activos en este momento. Administración debe habilitar uno para poder enviar el comprobante.</p>}
-    </> : <article role="status" style={{ marginTop: 22, padding: 14, border: "1px solid #d97706", borderRadius: 12, background: "#78350f22" }}>
-      <h3 style={{ marginTop: 0 }}>Recarga de crédito bloqueada temporalmente</h3>
-      <p>La opción de recargar se habilitará automáticamente cuando OBER confirme todas estas aprobaciones:</p>
-      <ul style={{ paddingLeft: 20, lineHeight: 1.8 }}>
-        <li>Perfil del conductor: {driverProfile?.["onboarding_status"] === "approved" ? "Aprobado" : "Pendiente de aprobación"}</li>
-        <li>Documentos obligatorios: {allRequiredDocsApproved ? "Todos aprobados y vigentes" : "Hay documentos pendientes, rechazados o vencidos"}</li>
-        <li>Vehículo: {approvedVehicle ? "Aprobado y activado" : "Pendiente de aprobación o activación"}</li>
-      </ul>
-      <small>No necesitas volver a registrarte. Puedes consultar aquí el estado de tu expediente; la recarga aparecerá cuando las aprobaciones estén completas.</small>
-    </article>}
-    <h3>Historial de recargas</h3>
-    {topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {t["status"] === "pending" ? "En revisión por administración" : t["status"] === "approved" ? "Aprobada" : t["status"] === "rejected" ? "Rechazada" : statusLabel(t["status"])} · {t["proof_path"] ? "Comprobante enviado" : "Sin comprobante"}</p>)}
-    <h3>Cómo deseas recibir pagos de pasajeros</h3>
-    <label>Tipo de cobro<select value={payoutType} onChange={e=>setPayoutType(e.target.value)} style={fieldStyle}><option value="bank">Transferencia bancaria</option><option value="mobile_wallet">Billetera móvil</option><option value="cash">Efectivo</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
-    <label>Nombre del método<input value={payoutName} onChange={e=>setPayoutName(e.target.value)} placeholder="Ej. Transferencia bancaria" style={fieldStyle}></input></label>
-    <label>Cuenta / teléfono<input value={payoutAccount} onChange={e=>setPayoutAccount(e.target.value)} style={fieldStyle}></input></label>
-    <button className="sign-in" disabled={busy || !payoutName.trim()} onClick={()=>void addPayoutMethod()}>Agregar método de cobro</button>
-    {ownPayouts.map(p=><p key={p["id"]} className="inline-notice">{p["name"]} · {p["account_number"]}</p>)}
-    {notice && <p className="inline-notice" role="status">{notice}</p>}
-  </section>;
+          <button className="main-cta" disabled={busy||!vehicleMake.trim()||!vehicleModel.trim()||!vehiclePlate.trim()} onClick={()=>void addVehicle()}>{busy?"Guardando…":"Guardar vehículo"}</button>
+          {vehicles.map(v=><p key={v["id"]} className="inline-notice">{v["make"]} {v["model"]} · {v["registration_number"]} · {statusLabel(v["verification_status"])}</p>)}
+        </>}
+        {onboardingStep===1 && <>
+          <h3>2. Identidad y datos personales</h3><p>Adjunta tus documentos personales y fotografías de perfil.</p>
+          <div style={{display:"grid",gap:9}}>{docGroup(personalDocs)}</div>
+        </>}
+        {onboardingStep===2 && <>
+          <h3>3. Documentación del vehículo</h3><p>Adjunta los documentos y fotografías necesarios para verificar el vehículo.</p>
+          <div style={{display:"grid",gap:9}}>{docGroup(vehicleDocs)}</div>
+        </>}
+        <div style={{display:"flex",justifyContent:"space-between",gap:10,marginTop:20}}>
+          <button type="button" className="sign-in" disabled={onboardingStep===0} onClick={()=>setOnboardingStep(v=>Math.max(0,v-1))}>Anterior</button>
+          {onboardingStep<2 ? <button type="button" className="main-cta" onClick={()=>setOnboardingStep(v=>Math.min(2,v+1))}>Guardar y continuar</button> : <button type="button" className="main-cta" onClick={()=>setNotice("Tu expediente se enviará a revisión cuando todos los datos, el vehículo y los documentos estén cargados. OBER revisará las aprobaciones desde su panel.")}>Finalizar revisión del expediente</button>}
+        </div>
+        <p className="inline-notice">Estado de tu solicitud: {statusLabel(driverProfile?.["onboarding_status"] || "pending")}. La recarga y la recepción de viajes se habilitan únicamente después de la aprobación completa.</p>
+      </> : <>
+        <nav aria-label="Menú del conductor" style={{display:"flex",gap:7,overflowX:"auto",padding:"8px 0 14px"}}>
+          {tabs.map(([id,label])=><button key={id} type="button" onClick={()=>setDriverTab(id)} style={{whiteSpace:"nowrap",padding:"10px 13px",borderRadius:9,border:"1px solid "+(driverTab===id?"#60a5fa":"#334155"),background:driverTab===id?"#1d4ed833":"#0b1420",color:"#fff",fontWeight:800}}>{label}</button>)}
+        </nav>
+        {driverTab==="dashboard" && <>
+          <h2>Tu dashboard de conductor</h2>
+          <article style={{padding:18,borderRadius:14,background:"#0b1420",border:"1px solid #334155",margin:"12px 0"}}>
+            <small>Saldo disponible</small><h2 style={{fontSize:32,margin:"8px 0"}}>{wallet?money(approvedBalance,wallet["currency_code"]):money(0,driverProfile?.["payout_currency_code"]||"NIO")}</h2>
+            <small>Tu saldo se descuenta automáticamente según las comisiones de los viajes completados.</small>
+            {lowBalance && <p role="alert" style={{color:"#fbbf24",fontWeight:800,marginBottom:0}}>Tu saldo está llegando al mínimo de C$50. Recarga para evitar quedarte sin crédito.</p>}
+            {approvedBalance<=0 && <p role="alert" style={{color:"#fca5a5",fontWeight:800}}>Saldo agotado. No puedes recibir nuevos viajes hasta recargar.</p>}
+          </article>
+          <p>Estado de aprobación: <b>{statusLabel(driverProfile?.["onboarding_status"])}</b> · Vehículo aprobado: <b>{approvedVehicle?"Sí":"No"}</b> · Documentos vigentes: <b>{allRequiredDocsApproved?"Sí":"No"}</b></p>
+          <button className="main-cta" onClick={()=>setDriverTab("wallet")}>Recargar saldo</button>
+        </>}
+        {driverTab==="profile" && <>
+          <h2>Mi información</h2><p>Consulta el estado de tu cuenta y mantén actualizados tus datos.</p>
+          <p>Estado de cuenta: <b>{statusLabel(driverProfile?.["onboarding_status"])}</b></p>
+          <p>Correcciones solicitadas: {applicationNote||"No hay observaciones pendientes."}</p>
+        </>}
+        {driverTab==="documents" && <>
+          <h2>Mis documentos</h2><p>Puedes reemplazar un documento desde aquí. Cada actualización vuelve a revisión y no sustituye el historial anterior.</p>
+          <div style={{display:"grid",gap:9}}>{docGroup(requiredDocs)}</div>
+        </>}
+        {driverTab==="category" && <>
+          <h2>Cambiar categoría de servicio</h2><p>El cambio de categoría del vehículo requiere una nueva revisión antes de operar en esa modalidad.</p>
+          <label>Vehículo<select value={categoryVehicle} onChange={e=>setCategoryVehicle(e.target.value)} style={fieldStyle}><option value="">Selecciona un vehículo</option>{vehicles.map(v=><option key={v["id"]} value={v["id"]}>{v["make"]} {v["model"]} · {v["registration_number"]}</option>)}</select></label>
+          <label>Nueva categoría<select value={categoryService} onChange={e=>setCategoryService(e.target.value)} style={fieldStyle}><option value="taxi">Over Taxi</option><option value="moto_taxi">Over Moto</option><option value="delivery">Over Entregas</option><option value="package">Over Envíos</option></select></label>
+          <button className="main-cta" disabled={busy||!categoryVehicle} onClick={async()=>{setBusy(true);try{await api(session,"/rest/v1/driver_vehicles?id=eq."+categoryVehicle+"&driver_user_id=eq."+session.user.id,{method:"PATCH",body:JSON.stringify({service_code:categoryService,verification_status:"pending",is_active:false})});setNotice("Solicitud de cambio de categoría enviada. El vehículo quedará fuera de servicio hasta que OBER apruebe el cambio.");await refresh();}catch(e){setNotice(toSpanishMessage(e,"No se pudo solicitar el cambio de categoría."));}finally{setBusy(false);}}}>Solicitar cambio de categoría</button>
+        </>}
+        {driverTab==="wallet" && <>
+          <h2>Saldo y recargas</h2>
+          <article style={{padding:16,borderRadius:12,background:"#0b1420",margin:"10px 0"}}><small>Saldo actual</small><h2>{wallet?money(approvedBalance,wallet["currency_code"]):money(0,driverProfile?.["payout_currency_code"]||"NIO")}</h2>{lowBalance&&<p role="alert" style={{color:"#fbbf24"}}>Te quedan C$50 o menos. Recarga pronto.</p>}{approvedBalance<=0&&<p role="alert" style={{color:"#fca5a5"}}>No puedes recibir viajes hasta que tu recarga sea aprobada.</p>}</article>
+          <h3>Recargar crédito</h3>
+          <label>Método de pago<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);const selected=methods.find(m=>m["id"]===e.target.value);if(selected)setCurrency(selected["currency_code"]);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m["id"]} value={m["id"]}>{m["name"]} · {m["currency_code"]}</option>)}</select></label>
+          {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["account_number"]? " · Cuenta: "+m["account_number"]:""}</p>)}
+          <label>Moneda<input value={currency} readOnly style={fieldStyle}/></label><label>Monto a recargar<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
+          <b>Comprobante de pago</b><button type="button" className="sign-in" disabled={busy} onClick={()=>proofInputRef.current?.click()}>Adjuntar comprobante</button>
+          <input ref={proofInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadProof(selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}}/>
+          {proofPath&&<p role="status">✓ Comprobante cargado</p>}
+          <button type="button" className="main-cta" disabled={busy||!paymentMethod||!proofPath} onClick={()=>void submitTopup()}>{busy?"Enviando…":"Enviar comprobante y solicitar recarga"}</button>
+          {!methods.length&&<p className="inline-notice">No hay métodos de pago habilitados. Contacta con administración.</p>}
+          <h3>Historial de recargas</h3>{topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {statusLabel(t["status"])}</p>)}
+        </>}
+      </>}
+      {notice&&<p className="inline-notice" role="status">{notice}</p>}
+    </section>;
+  }
 
   return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
     <span className="panel-eyebrow">OVER · CENTRO DE CONTROL, SEGURIDAD Y FINANZAS</span>
