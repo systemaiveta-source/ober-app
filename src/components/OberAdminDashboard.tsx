@@ -179,7 +179,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
 
   return <section className="ober-admin-shell">
     <aside className="ober-admin-sidebar">
-      <div className="ober-admin-brand"><img className="ober-admin-mark" src="/favicon.svg" alt="OBER" /><div><b>OBER</b><small>ADMIN CONTROL CENTER</small></div></div>
+      <div className="ober-admin-brand"><img className="ober-admin-mark" src="/over-logo-dark.svg" alt="OBER" /><div><b>OBER</b><small>ADMIN CONTROL CENTER</small></div></div>
       <div className="ober-admin-nav-label">OPERACIONES</div>
       {navigation.map(item => <button key={item.id} className={section === item.id ? "ober-admin-nav active" : "ober-admin-nav"} onClick={() => setSection(item.id)}><span>{item.icon}</span>{item.label}{item.id === "drivers" && (data["applications"] ?? []).filter(a => a["status"] === "pending").length > 0 && <i>{(data["applications"] ?? []).filter(a => a["status"] === "pending").length}</i>}{item.id === "topups" && pendingTopups.length > 0 && <i>{pendingTopups.length}</i>}</button>)}
       <div className="ober-admin-sidebar-foot"><span className="ober-live-dot"></span> Sistema conectado <small>Actualización automática · 20 s</small></div>
