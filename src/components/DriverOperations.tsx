@@ -291,7 +291,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   if (!session) return <p className="inline-notice">Inicia sesión para administrar documentación y saldo del conductor.</p>;
 
   if (mode === "admin" && adminView === "finance-config") return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
-    <span className="panel-eyebrow">OVER · CONFIGURACIÓN FINANCIERA</span>
+    <span className="panel-eyebrow">OBER · CONFIGURACIÓN FINANCIERA</span>
     <h2>Métodos de pago y comisiones</h2>
     <p>Esta área administra únicamente los métodos habilitados para recargas y las comisiones por servicio. Los comprobantes se revisan en su bandeja independiente.</p>
     <h3>Comisión por viaje</h3>
@@ -339,7 +339,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
       ["dashboard","Dashboard"],["profile","Mi información"],["documents","Documentos"],["category","Categoría"],["wallet","Saldo y recargas"]
     ] as const;
     return <section className="action-panel" style={{marginTop:18,padding:18}}>
-      <span className="panel-eyebrow">OVER CONDUCTOR · {approved ? "PANEL DEL CONDUCTOR" : "SOLICITUD DE REGISTRO"}</span>
+      <span className="panel-eyebrow">OBER CONDUCTOR · {approved ? "PANEL DEL CONDUCTOR" : "SOLICITUD DE REGISTRO"}</span>
       {applicationNote && <div role="alert" style={{padding:13,borderRadius:10,border:"1px solid #f59e0b",background:"#78350f30",color:"#fde68a",margin:"12px 0"}}><b>OBER solicita correcciones</b><p style={{margin:"6px 0 0",lineHeight:1.6}}>{applicationNote}</p></div>}
       {!approved ? <>
         <h2>Completa tu registro por secciones</h2>
@@ -427,7 +427,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   }
 
   return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
-    <span className="panel-eyebrow">OVER · CENTRO DE CONTROL, SEGURIDAD Y FINANZAS</span>
+    <span className="panel-eyebrow">OBER · CENTRO DE CONTROL, SEGURIDAD Y FINANZAS</span>
     <h2>Choferes, verificaciones y comisiones</h2>
     <h3>Comisión por viaje</h3>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
