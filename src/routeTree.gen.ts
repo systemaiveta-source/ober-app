@@ -17,7 +17,6 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const ChoferRoute = ChoferRouteImport.update({
   id: '/chofer',
   path: '/chofer',
