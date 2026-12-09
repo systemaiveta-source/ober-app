@@ -84,7 +84,7 @@ begin
     where dp.user_id=p_driver_user_id
       and dp.onboarding_status='approved'
       and dp.availability_status='available'
-      and dp.archived_at is null and dp.suspended_at is null
+      and dp.archived_at is null
       and dv.service_code='delivery'
       and dv.verification_status='approved' and dv.is_active
       and dl.recorded_at >= now()-interval '90 seconds'
