@@ -22,10 +22,10 @@ const fareFieldLabels: { key: "base_fare_minor" | "booking_fee_minor" | "per_kil
 ];
 
 const serviceItems: { id: Service; name: string; subtitle: string; icon: string; badge: string }[] = [
-  { id: "taxi", name: "OBER Taxi", subtitle: "Viajes en automóvil", icon: "car", badge: "Todos los días" },
-  { id: "moto", name: "OBER Moto", subtitle: "Viajes en motocicleta", icon: "bike", badge: "Trayectos rápidos" },
-  { id: "delivery", name: "OBER Delivery", subtitle: "Comida y compras", icon: "bag", badge: "Hasta tu puerta" },
-  { id: "parcel", name: "OBER Envíos", subtitle: "Paquetes y documentos", icon: "box", badge: "Envía lo que necesites" },
+  { id: "taxi", name: "Over Taxi", subtitle: "Viajes en automóvil", icon: "car", badge: "Todos los días" },
+  { id: "moto", name: "Over Moto", subtitle: "Viajes en motocicleta", icon: "bike", badge: "Trayectos rápidos" },
+  { id: "delivery", name: "Over Entregas", subtitle: "Comida y compras", icon: "bag", badge: "Hasta tu puerta" },
+  { id: "parcel", name: "Over Envíos", subtitle: "Paquetes y documentos", icon: "box", badge: "Envía lo que necesites" },
 ];
 
 export const Route = createFileRoute("/")({
@@ -208,7 +208,7 @@ function OberHome() {
     }, (error) => {
       setLocatingPickup(false);
       const message = error.code === error.PERMISSION_DENIED
-        ? "No autorizaste el GPS. Activa el permiso de ubicación para OBER en tu navegador o dispositivo y vuelve a intentarlo."
+        ? "No autorizaste el GPS. Activa el permiso de ubicación para Over en tu navegador o dispositivo y vuelve a intentarlo."
         : error.code === error.POSITION_UNAVAILABLE
           ? "No pudimos detectar tu ubicación. Comprueba que el GPS esté activado e inténtalo de nuevo."
           : "La ubicación tardó demasiado. Inténtalo otra vez o escribe la dirección manualmente.";
@@ -328,7 +328,7 @@ function OberHome() {
         if (!active) return;
         setMarketContext(detected);
         if (detected.detected && !detected.market_enabled) {
-          setNotice(`OBER detectó ${detected.country?.name || detected.country_code}, pero ese mercado aún no tiene tarifas aprobadas por el administrador.`);
+          setNotice(`Over detectó ${detected.country?.name || detected.country_code}, pero ese mercado aún no tiene tarifas aprobadas por el administrador.`);
         }
         const savedLocale = typeof window !== "undefined" ? window.localStorage.getItem("ober.locale") : null;
         const initialLocale = savedLocale || getPreferredLocale(detected.country_code);
@@ -471,8 +471,8 @@ function OberHome() {
           dashboard.available_rides.forEach((ride) => seenDriverOfferIds.current.add(ride.id));
           if (newOffers.length) {
             setNotice(newOffers.length === 1
-              ? "Nueva solicitud prioritaria de OBER: eres el conductor más cercano. Responde antes de que venza la oferta."
-              : `Tienes ${newOffers.length} nuevas solicitudes prioritarias de OBER.`);
+              ? "Nueva solicitud prioritaria de Over: eres el conductor más cercano. Responde antes de que venza la oferta."
+              : `Tienes ${newOffers.length} nuevas solicitudes prioritarias de Over.`);
           }
           setDriverDashboard(dashboard);
           if (!selectedVehicleId) {
@@ -657,7 +657,7 @@ function OberHome() {
       const refreshed = await loadDriverDashboard(session);
       setDriverDashboard(refreshed);
       setNotice(action === "decline"
-        ? "Oferta rechazada. OBER continuará con el siguiente conductor disponible."
+        ? "Oferta rechazada. Over continuará con el siguiente conductor disponible."
         : "Viaje actualizado: " + (refreshed.active_ride?.status ?? "solicitud actualizada"));
     } catch (error) {
       setNotice(toSpanishMessage(error, "No se pudo actualizar el viaje."));
@@ -879,7 +879,7 @@ function OberHome() {
               if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Inicia sesión para solicitar este viaje."); return; }
               if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
                 setFareQuote(null);
-                setNotice("La cotización venció. Espera a que OBER calcule el precio actualizado.");
+                setNotice("La cotización venció. Espera a que Over calcule el precio actualizado.");
                 return;
               }
               setBookingBusy(true); setNotice("");
@@ -897,13 +897,13 @@ function OberHome() {
               <p style={{ fontSize: 13, margin: "4px 0" }}>Recogida: {customerRide.pickup_label}</p>
               <p style={{ fontSize: 13, margin: "4px 0 8px" }}>Destino: {customerRide.destination_label}</p>
               {customerRide.estimated_fare_minor != null && <p style={{ fontSize: 14, fontWeight: 750, margin: "4px 0 12px" }}>Precio aceptado: {new Intl.NumberFormat(locale, { style: "currency", currency: customerRide.currency_code || currencyCode, maximumFractionDigits: customerRide.currency_exponent ?? 2 }).format(customerRide.estimated_fare_minor / (10 ** (customerRide.currency_exponent ?? 2)))}</p>}
-              {["requested", "searching"].includes(customerRide.status) && <p role="status" style={{ margin: "10px 0", color: "#b9c4d0", fontSize: 13 }}>Buscando al conductor disponible más cercano. La solicitud se ofrece a un conductor a la vez; si no responde, OBER pasa al siguiente.</p>}
+              {["requested", "searching"].includes(customerRide.status) && <p role="status" style={{ margin: "10px 0", color: "#b9c4d0", fontSize: 13 }}>Buscando al conductor disponible más cercano. La solicitud se ofrece a un conductor a la vez; si no responde, Over pasa al siguiente.</p>}
               {customerRide.status === "no_driver" && <p role="alert" style={{ margin: "10px 0", color: "#f5c66b", fontSize: 13 }}>No encontramos un conductor disponible en este momento. Puedes cancelar esta solicitud e intentarlo nuevamente más tarde.</p>}
               {customerRide.driver_details && <div style={{ margin: "14px 0", padding: 14, borderRadius: 12, background: "#101b27", border: "1px solid rgba(139,211,255,.25)" }}>
                 {customerRide.driver_details.cover_photo_url && <img src={customerRide.driver_details.cover_photo_url} alt="Portada del chofer" style={{ width: "100%", height: 110, objectFit: "cover", borderRadius: 9, marginBottom: 10 }}></img>}
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                   {customerRide.driver_details.profile_photo_url && <img src={customerRide.driver_details.profile_photo_url} alt="Foto del chofer" style={{ width: 58, height: 58, borderRadius: "50%", objectFit: "cover" }}></img>}
-                  <div><strong>{customerRide.driver_details.display_name}</strong><small style={{ display: "block", color: "#b9c4d0" }}>Chofer OBER · ★ {customerRide.driver_details.rating ?? "Nuevo"} · {customerRide.driver_details.completed_trips} viajes</small></div>
+                  <div><strong>{customerRide.driver_details.display_name}</strong><small style={{ display: "block", color: "#b9c4d0" }}>Chofer Over · ★ {customerRide.driver_details.rating ?? "Nuevo"} · {customerRide.driver_details.completed_trips} viajes</small></div>
                 </div>
                 {customerRide.driver_details.vehicle && <div style={{ display: "flex", gap: 10, marginTop: 12, alignItems: "center" }}>
                   {customerRide.driver_details.vehicle_photo_url && <img src={customerRide.driver_details.vehicle_photo_url} alt="Vehículo asignado" style={{ width: 84, height: 62, borderRadius: 8, objectFit: "cover" }}></img>}
@@ -912,7 +912,7 @@ function OberHome() {
                 {customerRide.eta_minutes != null && <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>Llegada estimada al punto de recogida: {customerRide.eta_minutes} min</p>}
                 {(customerRide.driver_details.payment_methods ?? []).length > 0 && <div style={{ marginTop: 10 }}><b>Métodos de pago del chofer</b>{customerRide.driver_details.payment_methods!.map(method=><small key={method.id} style={{ display: "block", color: "#cbd5e1", marginTop: 4 }}>{method.name}{method.account_number ? ` · ${method.account_number}` : ""}</small>)}</div>}
               </div>}
-              <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, OBER vuelve a consultar automáticamente.</small>
+              <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, Over vuelve a consultar automáticamente.</small>
               {["requested", "searching", "no_driver"].includes(customerRide.status) && <div style={{ marginTop: 12 }}><button className="sign-in" disabled={driverActionBusy} onClick={async () => {
                 if (!session) return;
                 setDriverActionBusy(true);
@@ -948,7 +948,7 @@ function OberHome() {
               <div className="market-detected" role="status"><Icon name="globe" size={14}></Icon> Mercado detectado: {marketCatalog.cities.find((city) => city.id === cityId)?.name ? `${marketCatalog.cities.find((city) => city.id === cityId)?.name}, ` : ""}{marketContext?.country?.name || countryCode} · {currencyCode}</div>
               <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Service
                 <select value={driverService} onChange={(event) => setDriverService(event.target.value as OberServiceCode)} style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
-                  <option value="taxi">OBER Taxi</option><option value="moto_taxi">OBER Moto</option><option value="delivery">OBER Delivery</option><option value="package">OBER Envíos</option>
+                  <option value="taxi">Over Taxi</option><option value="moto_taxi">Over Moto</option><option value="delivery">Over Entregas</option><option value="package">Over Envíos</option>
                 </select>
               </label>
             </div>
@@ -984,7 +984,7 @@ function OberHome() {
                   </button>}
                 </div>
                 <p className="inline-notice">Radio de asignación cercano: {driverDashboard.driver_dispatch_radius_km ?? 25} km · GPS en tiempo real</p>
-                {!driverDashboard.can_receive_rides && <p className="inline-notice" role="alert">{driverDashboard.wallet_message || "Tu saldo OBER está agotado. Recarga para volver a recibir viajes."}</p>}
+                {!driverDashboard.can_receive_rides && <p className="inline-notice" role="alert">{driverDashboard.wallet_message || "Tu saldo Over está agotado. Recarga para volver a recibir viajes."}</p>}
                 {marketContext?.accepted_driver_currency_codes && marketContext.accepted_driver_currency_codes.length > 0 && <label style={{ display: "grid", gap: 6, color: "#b9c4d0", fontSize: 12, margin: "12px 0" }}>Moneda en la que puedes cobrar
                   <select value={driverDashboard.profile?.payout_currency_code || marketContext.accepted_driver_currency_codes[0]} onChange={async (event) => {
                     try {
@@ -1047,7 +1047,7 @@ function OberHome() {
             autoTrack
             origin={customerRide?.driver_user_id ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) } : null}
             destination={customerRide?.driver_user_id ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) } : null}
-            driver={customerDriverLocation ? { label: "Conductor OBER", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude } : null}
+            driver={customerDriverLocation ? { label: "Conductor Over", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude } : null}
           ></LiveMap>
         </div>}
       </section>
@@ -1057,7 +1057,7 @@ function OberHome() {
         <div><Icon name="globe" size={21}></Icon><span><b>Designed for the world</b><small>Local currency, language and time</small></span></div>
         <div><Icon name="clock" size={21}></Icon><span><b>Tu tiempo importa</b><small>Viajes claros, menos obstáculos</small></span></div>
       </section>
-      <footer className="site-footer"><span>© {new Date().getFullYear()} OBER Mobility</span><span>Move beyond mobility.</span><span className="preview-label"><i></i> Product preview</span></footer>
+      <footer className="site-footer"><span>© {new Date().getFullYear()} Over Mobility</span><span>Move beyond mobility.</span><span className="preview-label"><i></i> Product preview</span></footer>
     </main>
   );
 }
