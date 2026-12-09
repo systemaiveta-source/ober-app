@@ -306,6 +306,9 @@ export type ExternalDelivery = {
   items: { name?: string; quantity?: number }[];
   currency_code: string;
   delivery_fee_minor: number;
+  driver_payout_minor?: number;
+  platform_fee_minor?: number;
+  quoted_distance_meters?: number;
   currency_exponent: number;
   driver_payment_method: "cash" | "bank_transfer";
   driver_payment_status?: string;
