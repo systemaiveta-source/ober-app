@@ -126,6 +126,13 @@ function OberHome() {
   const [adminRatesError, setAdminRatesError] = useState("");
   const [adminSavingId, setAdminSavingId] = useState("");
 
+  // Approved drivers use the dedicated, simplified driver application.
+  // Keep the legacy partner panel out of the normal driver experience.
+  useEffect(() => {
+    if (activeView !== "driver" || !session || adminStatus === "admin") return;
+    window.location.replace("/chofer");
+  }, [activeView, session?.user.id, adminStatus]);
+
   async function detectMarketFromCoordinates(latitude: number, longitude: number) {
     try {
       const url = new URL("https://photon.komoot.io/reverse");
