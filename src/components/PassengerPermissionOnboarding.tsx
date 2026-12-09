@@ -43,10 +43,8 @@ export function PassengerPermissionOnboarding({ session, enabled, onComplete }: 
         checkPushReady(),
       ]);
       let previouslyCompleted = false;
-      let deferred = false;
       try {
         previouslyCompleted = window.localStorage.getItem(storageKey) === "completed";
-        deferred = window.sessionStorage.getItem(storageKey) === "deferred";
       } catch { /* Permission APIs remain the source of truth. */ }
 
       const locationReady = geolocationGranted === true ||
@@ -55,7 +53,7 @@ export function PassengerPermissionOnboarding({ session, enabled, onComplete }: 
       if (allReady) {
         try { window.localStorage.setItem(storageKey, "completed"); } catch { /* optional */ }
       }
-      if (active) setVisible(enabled && !allReady && !deferred);
+      if (active) setVisible(enabled && !allReady);
     }
     if (enabled) void inspectPermissions();
     else setVisible(false);
@@ -100,7 +98,6 @@ export function PassengerPermissionOnboarding({ session, enabled, onComplete }: 
   }
 
   function skipForNow() {
-    try { window.sessionStorage.setItem(storageKey, "deferred"); } catch { /* optional */ }
     setVisible(false);
   }
 
