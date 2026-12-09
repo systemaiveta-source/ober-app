@@ -94,7 +94,14 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
       setDrivers(d ?? []); setDocuments(docs ?? []); setTopups(t ?? []); setCommissions(c ?? []); setAdminMethods(m ?? []); setVehicles(v ?? []);
     }
   }
-  useEffect(() => { void refresh().catch(e => setNotice(e.message)); }, [session?.user.id, mode]);
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    const run = () => { if (active) void refresh().catch(e => setNotice(e.message)); };
+    run();
+    const timer = mode === "admin" ? window.setInterval(run, 10000) : undefined;
+    return () => { active = false; if (timer) window.clearInterval(timer); };
+  }, [session?.access_token, session?.user.id, mode]);
 
   async function uploadDocument(type: string, file?: File) {
     if (!session || !file || busy) return;
@@ -186,14 +193,15 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
   }
 
   async function submitTopup() {
-    if (!session || !paymentMethod) return;
+    if (!session || !paymentMethod || !proofPath) { setNotice("Primero selecciona el método de pago y carga el comprobante."); return; }
     setBusy(true); setNotice("");
     try {
       const value = Math.round(Number(amount) * 100);
       if (!Number.isFinite(value) || value < 100) throw new Error("La recarga mínima es 1 unidad monetaria.");
       await api(session, "/rest/v1/wallet_topup_requests", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ driver_user_id: session.user.id, payment_method_id: paymentMethod, amount_minor: value, currency_code: currency, proof_path: proofPath || null, status: "pending" }) });
-      setNotice("Solicitud de recarga enviada. El saldo se acredita cuando administración verifica el pago.");
-      await refresh();
+      setProofPath("");
+      setNotice("✓ Comprobante y solicitud enviados correctamente. El administrador ya puede revisar tu pago. Te avisaremos cuando sea aprobado.");
+      try { await refresh(); } catch { /* The request is already saved; do not show a false upload failure. */ }
     } catch (e) { setNotice(e instanceof Error ? e.message : "No se pudo solicitar la recarga."); }
     finally { setBusy(false); }
   }
@@ -278,10 +286,13 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["account_number"] ? ` · Cuenta: ${m["account_number"]}` : ""}</p>)}
     <label>Moneda de recarga<input value={currency} readOnly style={fieldStyle}></input></label>
     <label>Monto de recarga<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}></input></label>
-    <label>Comprobante de pago (imagen o PDF)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={e=>{const selected=e.target.files?.[0];e.target.value="";void uploadProof(selected);}} style={fieldStyle}></input></label>
-    <button className="main-cta" disabled={busy || !paymentMethod || !proofPath} onClick={()=>void submitTopup()}>{busy ? "Enviando…" : "Solicitar recarga"}</button>
+    <label>Comprobante de pago (imagen o PDF)
+      <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={e=>{const selected=e.target.files?.[0];e.target.value="";void uploadProof(selected);}} style={fieldStyle}></input>
+    </label>
+    {proofPath && <p role="status" style={{ padding: 11, borderRadius: 9, border: "1px solid #16a34a", background: "#14532d55", color: "#86efac", fontWeight: 700 }}>✓ Comprobante cargado y listo para enviar</p>}
+    <button className="main-cta" style={proofPath ? { background: "#15803d", borderColor: "#22c55e", color: "#fff" } : undefined} disabled={busy || !paymentMethod || !proofPath} onClick={()=>void submitTopup()}>{busy ? "Enviando comprobante…" : proofPath ? "✓ Enviar comprobante y solicitar recarga" : "Carga el comprobante para continuar"}</button>
     <h3>Historial de recargas</h3>
-    {topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {t["status"]}</p>)}
+    {topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {t["status"] === "pending" ? "En revisión por administración" : t["status"] === "approved" ? "Aprobada" : t["status"] === "rejected" ? "Rechazada" : t["status"]} · {t["proof_path"] ? "Comprobante enviado" : "Sin comprobante"}</p>)}
     <h3>Cómo deseas recibir pagos de pasajeros</h3>
     <label>Tipo de cobro<select value={payoutType} onChange={e=>setPayoutType(e.target.value)} style={fieldStyle}><option value="bank">Transferencia bancaria</option><option value="mobile_wallet">Billetera móvil</option><option value="cash">Efectivo</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
     <label>Nombre del método<input value={payoutName} onChange={e=>setPayoutName(e.target.value)} placeholder="Ej. Transferencia bancaria" style={fieldStyle}></input></label>
