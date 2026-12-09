@@ -123,7 +123,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 begin
   if auth.uid() is not null then
     if tg_op = 'INSERT' then
@@ -133,7 +133,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.stamp_external_delivery_pricing_rule_actor() from public, anon, authenticated;
 
