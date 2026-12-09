@@ -62,7 +62,7 @@ function DriverAppPage() {
       setCities(cityRows as DriverCity[]);
       if (countryRows.some((country: DriverCountry) => country.code === "NI")) setCountryCode("NI");
       else if (countryRows[0]) setCountryCode(countryRows[0].code);
-    }).catch((error) => { if (active) setNotice(error instanceof Error ? error.message : "No se pudieron cargar los países."); })
+    }).catch((error) => { if (active) setNotice(toSpanishMessage(error, "No se pudieron cargar los países.")); })
       .finally(() => { if (active) setMarketLoading(false); });
     return () => { active = false; };
   }, []);
@@ -107,7 +107,7 @@ function DriverAppPage() {
     });
     const result = await response.json().catch(() => ({})) as { error?: string };
     if (!response.ok && !(response.status === 409 && /already have a driver application/i.test(result.error || ""))) {
-      throw new Error(result.error || "No se pudo enviar tu solicitud.");
+      throw new Error(toSpanishMessage(result.error, "No se pudo enviar tu solicitud."));
     }
     setApplicationSent(true);
     setNotice("Solicitud enviada. Over revisará tus datos y te avisará cuando puedas comenzar.");
