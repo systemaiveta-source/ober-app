@@ -93,7 +93,7 @@ Deno.serve(async (req: Request) => {
   if (countryLookupError || !countryRows?.length) return json({ error: "The delivery market is not enabled in OBER." }, 422);
   const { data: cityRows, error: cityLookupError } = await admin.from("cities")
     .select("id,country_code").in("country_code", countryRows.map((row) => row.code))
-    .eq("name", cityName).eq("is_enabled", true);
+    .ilike("name", cityName.replace(/[\\%_]/g, "\\.eq("name", cityName).eq("is_enabled", true);")).eq("is_enabled", true);
   if (cityLookupError) return json({ error: "Unable to resolve the delivery city." }, 500);
   if (!cityRows || cityRows.length !== 1) return json({ error: "The delivery city is ambiguous or not enabled. Configure a unique city in OBER." }, 422);
   const market = cityRows[0];
