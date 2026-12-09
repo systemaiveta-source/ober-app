@@ -418,12 +418,12 @@ function DriverAppPage() {
                 {["accepted", "driver_arriving", "in_progress"].includes(dashboard.active_ride.status) && <button className="driver-secondary" onClick={() => { try { window.open(getGoogleMapsNavigationUrl(dashboard.active_ride!), "_blank", "noopener,noreferrer"); } catch { setNotice("No se pudo abrir la navegación."); } }}>{dashboard.active_ride.status === "in_progress" ? "Navegar al destino" : "Navegar a recogida"}</button>}
                 {dashboard.active_ride.status === "accepted" && <button onClick={() => void rideAction(dashboard.active_ride!, "arrive")} disabled={rideBusy}>Llegué al punto</button>}
                 {dashboard.active_ride.status === "driver_arriving" && <button onClick={() => void rideAction(dashboard.active_ride!, "start")} disabled={rideBusy}>Iniciar viaje</button>}
-                {dashboard.active_ride.status === "in_progress" && dashboard.active_ride.payment_method !== "bank_transfer" && <button onClick={() => void rideAction(dashboard.active_ride!, "complete")} disabled={rideBusy}>FINALIZAR VIAJE · EFECTIVO RECIBIDO</button>}
-                {dashboard.active_ride.status === "in_progress" && dashboard.active_ride.payment_method === "bank_transfer" && <>
+                {dashboard.active_ride.status === "in_progress" && dashboard.active_ride.payment_method === "cash" && <button onClick={() => void rideAction(dashboard.active_ride!, "complete")} disabled={rideBusy}>FINALIZAR VIAJE · EFECTIVO RECIBIDO</button>}
+                {dashboard.active_ride.status === "in_progress" && dashboard.active_ride.payment_method !== "cash" && <>
                   {dashboard.active_ride.payment_status === "pending_review" && dashboard.active_ride.payment_proof_url && <a href={dashboard.active_ride.payment_proof_url} target="_blank" rel="noreferrer" className="driver-secondary" style={{ display: "inline-flex", alignItems: "center", minHeight: 42, padding: "0 16px", borderRadius: 9, color: "#fff", textDecoration: "none", fontSize: 11, fontWeight: 850 }}>VER COMPROBANTE</a>}
                   {dashboard.active_ride.payment_status === "pending_review" && <><button onClick={() => void reviewPayment(dashboard.active_ride!, true)} disabled={rideBusy}>APROBAR PAGO Y FINALIZAR</button><button className="driver-secondary" onClick={() => void reviewPayment(dashboard.active_ride!, false)} disabled={rideBusy}>RECHAZAR COMPROBANTE</button></>}
                   {dashboard.active_ride.payment_status === "rejected" && <p role="status">Comprobante rechazado. Esperando que el pasajero envíe uno nuevo.</p>}
-                  {(!dashboard.active_ride.payment_status || dashboard.active_ride.payment_status === "unpaid") && <p role="status">Esperando comprobante de transferencia del pasajero. El viaje no se cerrará hasta aprobarlo.</p>}
+                  {(!dashboard.active_ride.payment_status || dashboard.active_ride.payment_status === "unpaid") && <p role="status">Esperando el comprobante del pago bancario o financiero del pasajero. El viaje no se cerrará hasta que lo valides.</p>}
                 </>}
                 {["accepted", "driver_arriving"].includes(dashboard.active_ride.status) && <button className="driver-secondary" onClick={() => void rideAction(dashboard.active_ride!, "cancel")} disabled={rideBusy}>Cancelar</button>}
               </div>
@@ -476,4 +476,20 @@ const driverStyles = `
 .driver-menu-panel{margin:28px 0;padding:18px;border:1px solid #ffffff20;background:#141a16;border-radius:16px}.driver-menu-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.driver-menu-heading h2{font-size:19px;margin:6px 0 14px}.driver-menu-heading button{border:0;background:#29332b;color:#fff;padding:9px 12px;border-radius:8px;font-size:11px}
 .driver-footer{border-top:1px solid #ffffff17;padding:20px 0 26px;text-align:center;color:#778174;font-size:10px}
 @media(max-width:600px){.driver-header{height:62px}.driver-workspace{padding-top:22px}.driver-welcome{align-items:flex-start}.driver-form-grid{grid-template-columns:1fr}.driver-menu-panel{padding:13px}.driver-header-actions{gap:5px}.driver-menu-trigger,.driver-signout{padding:9px 10px;font-size:10px}}
+.ober-driver-app{width:100%;max-width:100%;min-width:0;overflow-x:clip;overscroll-behavior-x:none}
+.ober-driver-app *{box-sizing:border-box;min-width:0}
+.driver-header,.driver-workspace,.driver-rides,.driver-ride-card,.driver-approval,.driver-menu-panel,.driver-auth{max-width:100%}
+.driver-ride-card,.driver-approval,.driver-menu-panel{overflow-wrap:anywhere}
+.driver-actions button,.driver-header-actions button{max-width:100%;white-space:normal}
+@media(max-width:600px){
+  .ober-driver-app{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+  .driver-header{gap:8px}
+  .driver-brand{min-width:0}
+  .driver-brand img{max-width:min(34vw,112px)}
+  .driver-header-actions{min-width:0;flex-wrap:wrap;justify-content:flex-end}
+  .driver-workspace{padding-bottom:28px}
+  .driver-welcome{flex-wrap:wrap}
+  .driver-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+  .driver-actions button{width:100%;padding:10px}
+}
 `;
