@@ -30,14 +30,15 @@ async function api(session: OberSession, path: string, init: RequestInit = {}) {
   if (!response.ok) throw new Error(toSpanishMessage(body?.message || body?.error, "No se pudo completar la operación."));
   return body;
 }
-async function uploadPrivateFile(baseUrl: string, apiKey: string, accessToken: string, path: string, file: File, mimeType: string): Promise<Response> {
+async function uploadPrivateFile(baseUrl: string, apiKey: string, accessToken: string, path: string, file: File, mimeType: string, onProgress?: (percent: number) => void): Promise<Response> {
   const endpoint = baseUrl + "/storage/v1/object/ober-driver-private/" + path.split("/").map(encodeURIComponent).join("/");
   return await new Promise((resolve,reject)=>{
     const xhr = new XMLHttpRequest();
     xhr.open("POST", endpoint, true); xhr.timeout = 120000;
     xhr.setRequestHeader("apikey", apiKey); xhr.setRequestHeader("Authorization", "Bearer " + accessToken);
     xhr.setRequestHeader("Content-Type", mimeType); xhr.setRequestHeader("x-upsert", "false");
-    xhr.onload = () => resolve(new Response(xhr.responseText, {status:xhr.status,statusText:xhr.statusText}));
+    xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress?.(Math.min(99, Math.round((event.loaded / event.total) * 100))); };
+    xhr.onload = () => { if (xhr.status >= 200 && xhr.status < 300) onProgress?.(100); resolve(new Response(xhr.responseText, {status:xhr.status,statusText:xhr.statusText})); };
     xhr.onerror = () => reject(new Error("Se perdió la conexión durante la carga. El archivo no se ha confirmado; vuelve a intentarlo con la aplicación abierta."));
     xhr.ontimeout = () => reject(new Error("La carga tardó demasiado. Comprueba tu conexión y vuelve a intentarlo; no cierres la aplicación."));
     xhr.onabort = () => reject(new Error("La carga fue interrumpida antes de terminar."));
@@ -54,6 +55,9 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
   const documentInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const proofInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
+  const [uploadingDocumentType, setUploadingDocumentType] = useState<string | null>(null);
+  const [documentUploadProgress, setDocumentUploadProgress] = useState(0);
+  const [uploadedDocumentNames, setUploadedDocumentNames] = useState<Record<string, string>>({});
   const [wallet, setWallet] = useState<Row | null>(null);
   const [driverProfile, setDriverProfile] = useState<Row | null>(null);
   const [methods, setMethods] = useState<Row[]>([]);
@@ -140,7 +144,8 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
 
   async function uploadDocument(type: string, file?: File) {
     if (!session || !file || busy) return;
-    setBusy(true); setNotice("");
+    setBusy(true); setNotice(""); setUploadingDocumentType(type); setDocumentUploadProgress(0);
+    setUploadedDocumentNames(current => ({ ...current, [type]: "" }));
     try {
       const allowedTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
       const mimeType = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
@@ -150,7 +155,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
       const { url, key } = supabaseConfig();
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100) || "documento";
       const path = `${session.user.id}/${Date.now()}-${safeName}`;
-      const upload = await uploadPrivateFile(url, key, session.access_token, path, file, mimeType);
+      const upload = await uploadPrivateFile(url, key, session.access_token, path, file, mimeType, setDocumentUploadProgress);
       if (!upload.ok) {
         const details = await upload.json().catch(() => null);
         throw new Error(details?.message || details?.error || `No se pudo guardar el archivo (HTTP ${upload.status}).`);
@@ -160,12 +165,15 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({ driver_user_id: session.user.id, document_type: type, storage_path: path, status: "pending" }),
       });
-      setNotice("Documento enviado correctamente. Queda pendiente de revisión de OBER.");
+      setUploadedDocumentNames(current => ({ ...current, [type]: file.name }));
+      setNotice("Documento cargado correctamente: " + file.name + ". Queda pendiente de revisión de Ober.");
       try { await refresh(); } catch { setNotice("Documento enviado correctamente. La lista se actualizará al volver a cargar el panel."); }
     } catch (e) {
       setNotice(toSpanishMessage(e, "No se pudo enviar el documento. Inténtalo nuevamente."));
     } finally {
       setBusy(false);
+      setUploadingDocumentType(null);
+      setDocumentUploadProgress(0);
     }
   }
 
@@ -323,10 +331,16 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     const docGroup = (types: readonly (readonly [string,string])[]) => types.map(([type,label]) => {
       const latest = latestDoc(type);
       const expired = Boolean(latest?.["expires_at"] && latest["expires_at"] < new Date().toISOString().slice(0,10));
-      return <div key={type} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,padding:11,border:"1px solid #334155",borderRadius:10}}>
-        <span><b>{label}</b><small style={{display:"block",color:expired || latest?.["status"]==="rejected" ? "#fca5a5" : "#9ca3af"}}>{!latest ? "Pendiente de enviar" : expired ? "Vencido · requiere reemplazo" : "Estado: "+statusLabel(latest["status"])}</small></span>
+      const isUploading = uploadingDocumentType === type;
+      const uploadedName = uploadedDocumentNames[type];
+      return <div key={type} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,padding:11,border:"1px solid #334155",borderRadius:10,flexWrap:"wrap"}}>
+        <span style={{flex:"1 1 180px",minWidth:0}}><b>{label}</b><small style={{display:"block",color:expired || latest?.["status"]==="rejected" ? "#b42318" : "var(--muted-text, #9ca3af)"}}>{!latest ? "Pendiente de enviar" : expired ? "Vencido · requiere reemplazo" : "Estado: "+statusLabel(latest["status"])}</small>
+          {isUploading && <small role="status" aria-live="polite" style={{display:"block",marginTop:7,color:"#2563eb",fontWeight:800}}>Cargando documento… {documentUploadProgress}%</small>}
+          {isUploading && <div style={{height:6,background:"#dbe3ed",borderRadius:99,overflow:"hidden",marginTop:5}}><div style={{height:"100%",width:documentUploadProgress+"%",background:"#2563eb",transition:"width .15s"}} /></div>}
+          {!isUploading && uploadedName && <small role="status" style={{display:"block",marginTop:6,color:"#16803d",fontWeight:800}}>✓ Documento cargado: {uploadedName}</small>}
+        </span>
         <div style={{display:"grid",justifyItems:"end",gap:5}}>
-          <button type="button" disabled={busy} onClick={()=>documentInputRefs.current[type]?.click()} style={{padding:"9px 12px",border:0,borderRadius:9,background:"#1d4ed8",color:"#fff",fontWeight:700,fontSize:12,whiteSpace:"nowrap"}}>{latest ? "Actualizar" : "Adjuntar"}</button>
+          <button type="button" disabled={busy} onClick={()=>documentInputRefs.current[type]?.click()} style={{padding:"9px 12px",border:0,borderRadius:9,background:"#1d4ed8",color:"#fff",fontWeight:700,fontSize:12,whiteSpace:"nowrap"}}>{isUploading ? "Cargando…" : latest ? "Actualizar" : "Adjuntar"}</button>
           <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
         </div>
       </div>;
