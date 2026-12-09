@@ -170,8 +170,8 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
         body: JSON.stringify({ driver_user_id: session.user.id, document_type: type, storage_path: path, status: "pending" }),
       });
       setUploadedDocumentNames(current => ({ ...current, [type]: file.name }));
-      setNotice("Documento cargado correctamente: " + file.name + ". Queda pendiente de revisión de Ober.");
-      try { await refresh(); } catch { setNotice("Documento enviado correctamente. La lista se actualizará al volver a cargar el panel."); }
+      try { await refresh(); } catch { /* El archivo y su registro ya quedaron guardados; no ocultar la confirmación por un fallo de refresco. */ }
+      setNotice("✓ " + (imageOnlyTypes.includes(type) ? "Imagen" : "Documento") + " enviada correctamente: " + file.name + ". No necesitas volver a cargarla. Queda pendiente de revisión de Ober.");
     } catch (e) {
       setNotice(toSpanishMessage(e, "No se pudo enviar el documento. Inténtalo nuevamente."));
     } finally {
@@ -360,6 +360,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     ] as const;
     return <section className="action-panel" style={{marginTop:18,padding:18}}>
       <span className="panel-eyebrow">OBER CONDUCTOR · {approved ? "PANEL DEL CONDUCTOR" : "SOLICITUD DE REGISTRO"}</span>
+      {notice && <p className="driver-upload-feedback" role="status" aria-live="polite">{notice}</p>}
       {applicationNote && <div role="alert" style={{padding:13,borderRadius:10,border:"1px solid #f59e0b",background:"#78350f30",color:"#fde68a",margin:"12px 0"}}><b>OBER solicita correcciones</b><p style={{margin:"6px 0 0",lineHeight:1.6}}>{applicationNote}</p></div>}
       {!approved ? <>
         <h2>Completa tu registro por secciones</h2>
