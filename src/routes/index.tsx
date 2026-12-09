@@ -3,6 +3,7 @@ import { fetchIsSuperAdmin, resolveView, type AdminStatus } from "../lib/roles";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap } from "../components/LiveMap";
+import { EnablePushNotifications } from "../components/EnablePushNotifications";
 import { getPreferredLocale, statusLabel, toSpanishMessage } from "../lib/locale";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
@@ -996,6 +997,7 @@ function OberHome() {
                 {customerRide.status !== "in_progress" && customerRide.payment_status !== "paid" && <small style={{ color: "#cbd5e1" }}>Podrás adjuntar el comprobante cuando el viaje esté en curso.</small>}
               </section>}
               <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, Over vuelve a consultar automáticamente.</small>
+              {session && <div style={{ marginTop: 10 }}><EnablePushNotifications session={session} className="sign-in" /></div>}
               {["requested", "searching", "no_driver"].includes(customerRide.status) && <div style={{ marginTop: 12 }}><button className="sign-in" disabled={driverActionBusy} onClick={async () => {
                 if (!session) return;
                 setDriverActionBusy(true);
