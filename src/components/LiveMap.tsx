@@ -264,22 +264,22 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
         }
         const element = document.createElement("div");
         element.className = "ober-online-driver-marker";
-        element.style.width = "42px";
-        element.style.height = "42px";
+        element.style.width = "66px";
+        element.style.height = "36px";
         element.style.display = "grid";
         element.style.placeItems = "center";
-        element.style.borderRadius = "50%";
+        element.style.borderRadius = "18px";
         element.style.background = "#111a12";
         element.style.border = "3px solid #d9ff54";
         element.style.boxShadow = "0 3px 12px #0009";
         element.style.overflow = "hidden";
         const logo = document.createElement("img");
-        logo.src = "/over-icon.svg";
+        logo.src = "/over-logo-dark.svg";
         logo.alt = "OBER";
-        logo.width = 32;
-        logo.height = 32;
-        logo.style.width = "32px";
-        logo.style.height = "32px";
+        logo.width = 58;
+        logo.height = 22;
+        logo.style.width = "58px";
+        logo.style.height = "22px";
         logo.style.objectFit = "contain";
         element.appendChild(logo);
         const marker = new maplibre.Marker({ element, anchor: "center" })
@@ -295,7 +295,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
   return (
     <section className="live-map-shell" aria-label="Mapa interactivo de OBER">
       <div className="live-map-heading">
-        <span className="live-map-kicker"><i></i> MAPA EN VIVO</span>
+        <span className="live-map-kicker"><i></i> MAPA EN VIVO · {onlineDrivers.length} CONECTADOS</span>
         <span className="live-map-provider">OpenStreetMap · OpenFreeMap</span>
       </div>
       <div className="live-map-canvas" ref={containerRef}>
