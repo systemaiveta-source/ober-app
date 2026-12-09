@@ -23,7 +23,7 @@ function RootShell({ children }: { children: ReactNode }) {
   return <html lang="es"><head><HeadContent></HeadContent><script dangerouslySetInnerHTML={{ __html: `try { var savedTheme = localStorage.getItem("OBER.theme"); document.documentElement.dataset.theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); } catch { document.documentElement.dataset.theme = "dark"; }` }}></script></head><body>
     {children}
     <style>{`.wordmark .OBER-brand-logo{display:block;width:136px;max-width:34vw;height:auto}.driver-brand .OBER-brand-logo{display:block;width:112px;height:auto}
-html[data-theme="light"] .OBER-brand-logo{content:url("/OBER-logo-light.svg")}
+html[data-theme="light"] .OBER-brand-logo{content:url("/over-logo-light.svg")}
 .OBER-theme-toggle{position:fixed;right:16px;bottom:16px;z-index:100001;display:flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:1px solid #8ee90066;border-radius:999px;background:#171e19;color:#f8fff1;box-shadow:0 8px 28px #0005;font:700 12px/1 "DM Sans",Arial,sans-serif}
 .OBER-theme-toggle span:first-child{font-size:17px;color:#b7f52c}
 html[data-theme="light"] body{background:#f7f9f5;color:#182016}
