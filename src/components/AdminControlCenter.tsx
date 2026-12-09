@@ -223,13 +223,13 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
               <div><small style={{ color: "#91a4b8" }}>Teléfono</small><b style={{ display: "block" }}>{profile?.["phone_e164"] || "No registrado"}</b></div>
               <div><small style={{ color: "#91a4b8" }}>País / ciudad</small><b style={{ display: "block" }}>{driver["country_code"]} · {app?.["city_id"] || "Ciudad no indicada"}</b></div>
               <div><small style={{ color: "#91a4b8" }}>Servicio solicitado</small><b style={{ display: "block" }}>{services[app?.["requested_service"]] || app?.["requested_service"] || "—"}</b></div>
-              <div><small style={{ color: "#91a4b8" }}>Solicitud</small><Status value={app?.["status"] || driver["onboarding_status"]}/></div>
+              <div><small style={{ color: "#91a4b8" }}>Solicitud</small><Status value={app?.["status"] || driver["onboarding_status"]}></Status></div>
               <div><small style={{ color: "#91a4b8" }}>Registro</small><b style={{ display: "block" }}>{time(app?.["submitted_at"] || driver["created_at"])}</b></div>
             </div>
             <div><h4 style={{ margin: "0 0 8px" }}>Documentos personales y fotografías</h4>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8 }}>
                 {docs.map((doc) => <article key={doc["id"]} style={{ ...panel, padding: 10 }}>
-                  <b>{String(doc["document_type"] || "Documento").replaceAll("_"," ")}</b><div style={{ margin: "6px 0" }}><Status value={doc["status"]}/></div>
+                  <b>{String(doc["document_type"] || "Documento").replaceAll("_"," ")}</b><div style={{ margin: "6px 0" }}><Status value={doc["status"]}></Status></div>
                   <small style={{ color: "#91a4b8" }}>Enviado: {time(doc["created_at"])} {doc["expires_at"] ? "· Vence: " + doc["expires_at"] : ""}</small>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
                     <button style={secondary} onClick={() => void openPrivateFile(doc["storage_path"])}>Ver archivo</button>
@@ -242,7 +242,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
             <div><h4 style={{ margin: "0 0 8px" }}>Vehículos registrados</h4>
               {data.vehicles.filter(v => v["driver_user_id"] === driver["user_id"]).map(v => <article key={v["id"]} style={{ ...panel, padding: 11, marginBottom: 8 }}>
                 <b>{v["make"] || "Marca pendiente"} {v["model"] || ""} {v["model_year"] || ""}</b><p style={{ margin: "5px 0", color: "#91a4b8", fontSize: 12 }}>{v["registration_number"] || "Sin matrícula"} · {v["color"] || "Color no indicado"} · {services[v["service_code"]] || v["service_code"]}</p>
-                <Status value={v["verification_status"]}/>
+                <Status value={v["verification_status"]}></Status>
                 <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 8 }}>
                   {v["verification_status"] === "pending" && <><button style={primary} disabled={!!busy} onClick={() => void rpc("ober_review_driver_vehicle", { p_vehicle_id: v["id"], p_status: "approved", p_active: true }, "Vehículo aprobado y habilitado.")}>Aprobar vehículo</button><button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_review_driver_vehicle", { p_vehicle_id: v["id"], p_status: "rejected", p_active: false }, "Vehículo rechazado.")}>Rechazar vehículo</button></>}
                   {v["verification_status"] === "approved" && <button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_review_driver_vehicle", { p_vehicle_id: v["id"], p_status: "suspended", p_active: false }, "Vehículo suspendido.")}>Desactivar vehículo</button>}
@@ -254,7 +254,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
               {data.topups.filter(t => t["driver_user_id"] === driver["user_id"]).map(t => {
                 const method = data.paymentMethods.find(m => m["id"] === t["payment_method_id"]);
                 return <article key={t["id"]} style={{ ...panel, padding: 11, marginBottom: 8 }}>
-                  <b>{amount(t["amount_minor"], t["currency_code"], minorUnit(t["currency_code"], data.currencies))}</b><div style={{ margin: "5px 0" }}><Status value={t["status"]}/></div>
+                  <b>{amount(t["amount_minor"], t["currency_code"], minorUnit(t["currency_code"], data.currencies))}</b><div style={{ margin: "5px 0" }}><Status value={t["status"]}></Status></div>
                   <p style={{ margin: "5px 0", color: "#91a4b8", fontSize: 12 }}>Método: {method?.["name"] || "Método no disponible"} · {method?.["payment_type"] || "—"} · Titular: {method?.["account_name"] || "—"} · Cuenta: {method?.["account_number"] || "—"} · Referencia: {t["reference"] || "—"}</p>
                   {method?.["instructions"] && <small style={{ color: "#91a4b8" }}>Instrucciones: {method["instructions"]}</small>}
                   <div style={{ display: "flex", gap: 7, marginTop: 8, flexWrap: "wrap" }}>{t["proof_path"] && <button style={secondary} onClick={() => void openPrivateFile(t["proof_path"])}>Ver comprobante de pago</button>}
