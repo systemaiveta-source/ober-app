@@ -60,3 +60,29 @@
 .hero-map-column{min-width:0;align-self:stretch;display:flex;align-items:center}
 .hero-map-column .live-map-shell{width:100%;height:600px;min-height:440px}
 @media(max-width:760px){.hero-map-column{width:100%}.hero-map-column .live-map-shell{height:420px;min-height:360px}}
+
+
+/* Responsive viewport guard: prevent accidental horizontal page dragging on touch devices. */
+html, body, #root {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+body { position: relative; }
+img, video, canvas, svg, iframe { max-width: 100%; }
+.ober-app, .ober-app-admin, .ober-driver-app, main, header, footer, section, article, nav { min-width: 0; }
+.ober-app, .ober-app-admin {
+  width: 100%;
+  max-width: 1500px;
+  overflow-x: clip;
+}
+@media (max-width: 760px) {
+  .ober-app, .ober-app-admin {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .ober-app * { min-width: 0; }
+  .ober-app input, .ober-app select, .ober-app textarea, .ober-app button { max-width: 100%; }
+}
