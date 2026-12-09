@@ -47,17 +47,19 @@ Deno.serve(async (req: Request) => {
   const pickupAddress = text(body.pickup_address, 500);
   const deliveryAddress = text(body.delivery_address, 500);
   const currencyCode = text(body.currency_code, 3).toUpperCase();
+  const callingCode = text(body.country_calling_code, 8);
+  const cityName = text(body.city_name, 120);
   const paymentMethod = text(body.driver_payment_method, 30);
   const items = Array.isArray(body.items) ? body.items : null;
   const pickupLat = body.pickup_latitude;
   const pickupLon = body.pickup_longitude;
   const deliveryLat = body.delivery_latitude;
   const deliveryLon = body.delivery_longitude;
-  const feeMinor = body.delivery_fee_minor;
+
   const exponent = body.currency_exponent ?? 2;
   const approvedAt = body.merchant_approved_at;
   if (!externalOrderId || !storeId || !storeName || !customerName || !customerPhone ||
-      !pickupAddress || !deliveryAddress || !/^[A-Z]{3}$/.test(currencyCode) ||
+      !pickupAddress || !deliveryAddress || !/^\\+[1-9][0-9]{0,3}$/.test(callingCode) || !cityName || !/^[A-Z]{3}$/.test(currencyCode) ||
       !["cash", "bank_transfer"].includes(paymentMethod) || !items || items.length > 100 ||
       !finite(pickupLat) || pickupLat < -90 || pickupLat > 90 ||
       !finite(pickupLon) || pickupLon < -180 || pickupLon > 180 ||
@@ -76,6 +78,30 @@ Deno.serve(async (req: Request) => {
   if (currencyError) return json({ error: "Unable to validate currency." }, 500);
   if (!currency || Number(currency.minor_unit) !== Number(exponent)) {
     return json({ error: "Unsupported currency or currency exponent mismatch." }, 400);
+  }
+
+  const { data: countryRows, error: countryLookupError } = await admin.from("countries")
+    .select("code").eq("phone_calling_code", callingCode).eq("is_enabled", true);
+  if (countryLookupError || !countryRows?.length) return json({ error: "The delivery market is not enabled in OBER." }, 422);
+  const { data: cityRows, error: cityLookupError } = await admin.from("cities")
+    .select("id,country_code").in("country_code", countryRows.map((row) => row.code))
+    .ilike("name", cityName).eq("is_enabled", true);
+  if (cityLookupError) return json({ error: "Unable to resolve the delivery city." }, 500);
+  if (!cityRows || cityRows.length !== 1) return json({ error: "The delivery city is ambiguous or not enabled. Configure a unique city in OBER." }, 422);
+  const market = cityRows[0];
+
+  const { data: quote, error: quoteError } = await admin.rpc("ober_quote_external_delivery", {
+    p_country_code: market.country_code,
+    p_city_id: market.id,
+    p_currency_code: currencyCode,
+    p_pickup_latitude: pickupLat,
+    p_pickup_longitude: pickupLon,
+    p_delivery_latitude: deliveryLat,
+    p_delivery_longitude: deliveryLon,
+  });
+  if (quoteError || !quote) {
+    console.error("External delivery quote rejected", quoteError?.code, quoteError?.message);
+    return json({ error: quoteError?.message || "No active delivery tariff is configured for this city and currency." }, 422);
   }
 
   const row = {
@@ -112,5 +138,5 @@ Deno.serve(async (req: Request) => {
     console.error("External delivery insert failed", insertError?.message);
     return json({ error: "Unable to create delivery request." }, 500);
   }
-  return json({ delivery: inserted, idempotent_replay: false }, 201);
+  return json({ delivery: inserted, quote: { fee_minor: quote.customer_fee_minor, driver_payout_minor: quote.driver_payout_minor, platform_fee_minor: quote.platform_fee_minor, currency_code: currencyCode, distance_meters: quote.distance_meters, expires_at: quote.quote_expires_at }, idempotent_replay: false }, 201);
 });
