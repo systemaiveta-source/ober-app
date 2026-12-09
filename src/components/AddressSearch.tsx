@@ -243,7 +243,6 @@ export function AddressSearch({
               const text = featureLabel(feature);
               if (coordinates && text) {
                 selectedValue.current = text;
-                onChange(text);
                 onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1] });
                 setOpen(false);
                 setResults([]);
@@ -270,8 +269,7 @@ export function AddressSearch({
               <li key={coordinates[0] + "-" + coordinates[1] + "-" + index}>
                 <button type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => {
                   selectedValue.current = text;
-                  onChange(text);
-                  onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1] });
+                    onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1] });
                   setOpen(false);
                   setResults([]);
                   setError("");
