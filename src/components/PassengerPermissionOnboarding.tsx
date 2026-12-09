@@ -8,116 +8,99 @@ type Props = {
   onComplete: (message: string) => void;
 };
 
-async function checkGeolocationGranted(): Promise<boolean | null> {
-  if (!navigator.permissions?.query) return null;
-  try {
-    const permission = await navigator.permissions.query({ name: "geolocation" });
-    return permission.state === "granted";
-  } catch {
-    return null;
-  }
-}
-
 async function checkPushReady(): Promise<boolean> {
   if (typeof Notification === "undefined" || Notification.permission !== "granted" ||
       !("serviceWorker" in navigator) || !("PushManager" in window)) return false;
   try {
     const registration = await navigator.serviceWorker.getRegistration("/");
     return Boolean(await registration?.pushManager.getSubscription());
-  } catch {
-    return false;
-  }
+  } catch { return false; }
 }
 
 export function PassengerPermissionOnboarding({ session, enabled, onComplete }: Props) {
-  const storageKey = "ober.passenger.permissions.v1." + session.user.id;
-  const [visible, setVisible] = useState(false);
+  const key = "ober.permissions.v2." + session.user.id;
+  const [showPushAction, setShowPushAction] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
-    async function inspectPermissions() {
-      const [geolocationGranted, pushReady] = await Promise.all([
-        checkGeolocationGranted(),
-        checkPushReady(),
-      ]);
-      let previouslyCompleted = false;
-      try {
-        previouslyCompleted = window.localStorage.getItem(storageKey) === "completed";
-      } catch { /* Permission APIs remain the source of truth. */ }
 
-      const locationReady = geolocationGranted === true ||
-        (geolocationGranted === null && previouslyCompleted);
-      const allReady = locationReady && pushReady;
-      if (allReady) {
-        try { window.localStorage.setItem(storageKey, "completed"); } catch { /* optional */ }
-      }
-      if (active) setVisible(enabled && !allReady);
+    // Ask for GPS only once on the first authenticated entry. The browser owns
+    // the native permission prompt; no blocking modal is shown by OBER.
+    const locationKey = key + ".location-requested";
+    let locationRequested = false;
+    try { locationRequested = localStorage.getItem(locationKey) === "1"; } catch { /* optional */ }
+    if (!locationRequested && navigator.geolocation) {
+      try { localStorage.setItem(locationKey, "1"); } catch { /* optional */ }
+      navigator.geolocation.getCurrentPosition(
+        () => undefined,
+        () => undefined,
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 10000 },
+      );
     }
-    if (enabled) void inspectPermissions();
-    else setVisible(false);
+
+    void (async () => {
+      const [pushReady, dismissed] = await Promise.all([
+        checkPushReady(),
+        Promise.resolve((() => { try { return localStorage.getItem(key + ".push-dismissed") === "1"; } catch { return false; } })()),
+      ]);
+      if (!active) return;
+      const permission = typeof Notification === "undefined" ? "unsupported" : Notification.permission;
+      // If the user denied or dismissed the prompt, do not keep showing it on
+      // every refresh. A granted permission without a subscription can be retried.
+      setShowPushAction(!pushReady && !dismissed && permission !== "denied" && permission !== "unsupported");
+    })();
+
     return () => { active = false; };
-  }, [enabled, storageKey]);
+  }, [enabled, key]);
 
-  if (!visible) return null;
+  if (!enabled || !showPushAction) return null;
 
-  async function activatePermissions() {
+  async function activatePush() {
     setBusy(true);
     setMessage("");
-    const locationPermission = new Promise<void>((resolve, reject) => {
-      if (!("geolocation" in navigator)) {
-        reject(new Error("Este dispositivo no admite ubicación GPS."));
-        return;
+    try {
+      await enableOberPush(session);
+      try { localStorage.setItem(key + ".push-dismissed", "1"); } catch { /* optional */ }
+      setShowPushAction(false);
+      onComplete("Notificaciones de OBER activadas correctamente en este dispositivo.");
+    } catch (error) {
+      const text = error instanceof Error ? error.message : "No se pudieron activar las notificaciones.";
+      setMessage(text);
+      // Do not repeat the prompt after an explicit denial.
+      if (typeof Notification !== "undefined" && Notification.permission === "denied") {
+        try { localStorage.setItem(key + ".push-dismissed", "1"); } catch { /* optional */ }
+        setShowPushAction(false);
       }
-      navigator.geolocation.getCurrentPosition(
-        () => resolve(),
-        (error) => reject(new Error(error.code === error.PERMISSION_DENIED
-          ? "No se concedió el permiso de ubicación."
-          : "No se pudo obtener la ubicación GPS.")),
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 },
-      );
-    });
-    const pushPermission = enableOberPush(session);
-    const [location, push] = await Promise.allSettled([locationPermission, pushPermission]);
-    const locationOk = location.status === "fulfilled";
-    const pushOk = push.status === "fulfilled";
-    const summary = [
-      locationOk ? "Ubicación GPS activada." : (location.reason instanceof Error ? location.reason.message : "No se pudo activar el GPS."),
-      pushOk ? "Notificaciones push activadas." : (push.reason instanceof Error ? push.reason.message : "No se pudieron activar las notificaciones."),
-    ].join(" ");
-    if (locationOk && pushOk) {
-      try { window.localStorage.setItem(storageKey, "completed"); } catch { /* Storage may be unavailable. */ }
-      setVisible(false);
-      onComplete(summary + " Over ya puede mostrar tu ubicación y enviarte avisos. No volveremos a solicitar estos permisos mientras sigan activos.");
-    } else {
-      try { window.localStorage.setItem(storageKey, "attempted"); } catch { /* optional */ }
-      setMessage(summary + " Activa el permiso que falta para terminar la configuración.");
-    }
-    setBusy(false);
+    } finally { setBusy(false); }
   }
 
-  function skipForNow() {
-    setVisible(false);
+  function dismiss() {
+    try { localStorage.setItem(key + ".push-dismissed", "1"); } catch { /* optional */ }
+    setShowPushAction(false);
   }
 
   return (
-    <div className="ober-permission-backdrop" role="presentation">
-      <section className="ober-permission-dialog" role="dialog" aria-modal="true" aria-labelledby="ober-permission-title">
-        <span className="panel-eyebrow">CONFIGURA TU EXPERIENCIA</span>
-        <h2 id="ober-permission-title">Activa los permisos de OBER</h2>
-        <p>Permite la ubicación GPS para mostrar tu posición en tiempo real y activa las notificaciones para recibir avisos del viaje, incluso cuando no tengas OBER abierto.</p>
-        <div className="ober-permission-items">
-          <div><span aria-hidden="true">⌖</span><span><b>Ubicación en tiempo real</b><small>Para ubicarte y actualizar tu posición en el mapa.</small></span></div>
-          <div><span aria-hidden="true">♧</span><span><b>Notificaciones push</b><small>Para recibir alertas de aceptación, llegada y cambios del viaje.</small></span></div>
-        </div>
-        {message && <p className="ober-permission-error" role="alert">{message}</p>}
-        <button className="main-cta" type="button" disabled={busy} onClick={() => void activatePermissions()}>
-          {busy ? "Solicitando permisos…" : "Activar ubicación y notificaciones"}
-        </button>
-        <button className="ober-permission-later" type="button" disabled={busy} onClick={skipForNow}>Ahora no</button>
-        <small className="ober-permission-foot">Tu elección se puede cambiar después desde los ajustes del dispositivo o navegador.</small>
-      </section>
+    <div role="region" aria-label="Notificaciones OBER" style={{
+      display: "flex", alignItems: "center", justifyContent: "space-between",
+      gap: 10, padding: "9px 12px", margin: "8px 0",
+      border: "1px solid var(--ober-border, rgba(148,163,184,.28))",
+      borderRadius: 12, background: "var(--ober-card, rgba(100,116,139,.08))",
+      color: "var(--ober-text, inherit)", fontSize: 13,
+    }}>
+      <span style={{ minWidth: 0 }}>Activa los avisos de viaje de OBER.</span>
+      <button type="button" disabled={busy} onClick={() => void activatePush()} style={{
+        flex: "0 0 auto", border: 0, borderRadius: 9, padding: "8px 11px",
+        background: "var(--ober-accent, #b7ed62)", color: "#14210b",
+        fontWeight: 700, fontSize: 12, cursor: "pointer",
+      }}>{busy ? "Activando…" : "Activar avisos"}</button>
+      <button type="button" aria-label="Cerrar aviso" onClick={dismiss} style={{
+        border: 0, background: "transparent", color: "inherit", padding: 4,
+        fontSize: 18, lineHeight: 1, cursor: "pointer",
+      }}>×</button>
+      {message && <span role="status" style={{ flexBasis: "100%" }}>{message}</span>}
     </div>
   );
 }
