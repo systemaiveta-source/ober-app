@@ -72,7 +72,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body?.message || body?.hint || `No se pudo cargar ${name} (${response.status}).`);
+        throw new Error(toSpanishMessage(body?.message || body?.hint, `No se pudo cargar ${name} (${response.status}).`));
       }
       return [name, await response.json()] as const;
     }));
@@ -81,7 +81,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
       cache: "no-store",
     });
     const directoryBody = await directoryResponse.json().catch(() => ({}));
-    if (!directoryResponse.ok) throw new Error(directoryBody?.error || "No se pudo cargar el directorio de correos.");
+    if (!directoryResponse.ok) throw new Error(toSpanishMessage(directoryBody?.error, "No se pudo cargar el directorio de correos."));
     entries.push(["directory", Array.isArray(directoryBody.users) ? directoryBody.users : []] as const);
     setData(Object.fromEntries(entries));
     setLastUpdated(new Date());
@@ -93,7 +93,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
     let active = true;
     const run = async () => {
       try { await load(); }
-      catch (e) { if (active) setError(e instanceof Error ? e.message : "No se pudo cargar el back office."); }
+      catch (e) { if (active) setError(toSpanishMessage(e, "No se pudo cargar el back office.")); }
       finally { if (active) setLoading(false); }
     };
     void run();
@@ -154,7 +154,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
       const body = await response.json().catch(() => ({}));
       if (!response.ok || !body.signedURL) throw new Error(body.message || "No se pudo abrir el comprobante.");
       window.open(body.signedURL.startsWith("http") ? body.signedURL : `${url}/storage/v1${body.signedURL}`, "_blank", "noopener,noreferrer");
-    } catch (e) { setTopupNotice(e instanceof Error ? e.message : "No se pudo abrir el comprobante."); }
+    } catch (e) { setTopupNotice(toSpanishMessage(e, "No se pudo abrir el comprobante.")); }
   };
   const reviewTopupFromDashboard = async (id: string, approve: boolean) => {
     if (!session || topupActionBusy) return;
@@ -170,7 +170,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
       if (!response.ok) throw new Error(body?.message || body?.details || body?.hint || "No se pudo procesar la recarga.");
       setTopupNotice(approve ? "Recarga aprobada y saldo acreditado al chofer asociado a esta solicitud." : "Comprobante rechazado.");
       await load();
-    } catch (e) { setTopupNotice(e instanceof Error ? e.message : "No se pudo procesar la solicitud."); }
+    } catch (e) { setTopupNotice(toSpanishMessage(e, "No se pudo procesar la solicitud.")); }
     finally { setTopupActionBusy(null); }
   };
 
