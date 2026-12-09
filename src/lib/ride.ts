@@ -346,7 +346,7 @@ export async function transitionRide(input: {
   });
 }
 
-export async function submitRidePaymentProof(input: { session: OberSession; rideId: string; file: File }): Promise<void> {
+export async function uploadRidePaymentProof(input: { session: OberSession; rideId: string; file: File }): Promise<string> {
   const { url, key } = supabaseConfig();
   const safeName = input.file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "comprobante";
   const path = input.session.user.id + "/" + input.rideId + "/" + Date.now() + "-" + safeName;
@@ -365,9 +365,13 @@ export async function submitRidePaymentProof(input: { session: OberSession; ride
     const detail = await upload.json().catch(() => ({})) as { message?: string };
     throw new Error(detail.message || "No se pudo cargar el comprobante.");
   }
+  return path;
+}
+
+export async function submitRidePaymentProof(input: { session: OberSession; rideId: string; proofPath: string }): Promise<void> {
   await invoke("submit-ride-payment-proof", input.session, {
     ride_id: input.rideId,
-    proof_path: path,
+    proof_path: input.proofPath,
   });
 }
 
