@@ -33,7 +33,7 @@ Deno.serve(async (req: Request) => {
       admin.from("profiles").select("display_name,avatar_path,cover_image_path").eq("id", ride.driver_user_id).maybeSingle(),
       admin.from("driver_profiles").select("rating,completed_trips").eq("user_id", ride.driver_user_id).maybeSingle(),
       ride.vehicle_id ? admin.from("driver_vehicles").select("vehicle_type,make,model,model_year,color,registration_number").eq("id", ride.vehicle_id).maybeSingle() : Promise.resolve({ data: null }),
-      admin.from("driver_documents").select("document_type,storage_path,status").eq("driver_user_id", ride.driver_user_id).in("document_type", ["driver_profile_photo","driver_cover_photo","vehicle_front"]).eq("status","approved").order("created_at",{ascending:false}),
+      admin.from("driver_documents").select("document_type,storage_path,status").eq("driver_user_id", ride.driver_user_id).in("document_type", ["driver_profile_photo","driver_cover_photo","vehicle_front","vehicle_side"]).eq("status","approved").order("created_at",{ascending:false}),
       admin.from("driver_live_locations").select("latitude,longitude,recorded_at").eq("driver_user_id",ride.driver_user_id).maybeSingle(),
       admin.from("driver_payment_methods").select("id,name,payment_type,account_name,account_number,instructions").eq("driver_user_id",ride.driver_user_id).eq("is_active",true),
     ]);
@@ -61,7 +61,8 @@ Deno.serve(async (req: Request) => {
         rating: driverProfile?.rating ?? null,
         completed_trips: driverProfile?.completed_trips ?? 0,
         profile_photo_url: await signed("driver_profile_photo"),
-        cover_photo_url: await signed("driver_cover_photo"),
+        cover_photo_url: null,
+        vehicle_side_photo_url: await signed("vehicle_side"),
         vehicle_photo_url: await signed("vehicle_front"),
         vehicle,
         payment_methods: (payoutMethods ?? []).filter((method) => ["bank", "mobile_wallet", "crypto", "other"].includes(method.payment_type)),
