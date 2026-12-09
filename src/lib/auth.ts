@@ -23,16 +23,17 @@ type AuthResponse = {
 };
 
 const storageKey = "ober.auth.session";
-
-// Public client configuration for the dedicated OBER Supabase project.
-// Environment variables override these defaults when the hosting platform provides them.
 const defaultSupabaseUrl = "https://xttnnyykvhbajfkqjuxx.supabase.co";
 const defaultSupabasePublishableKey = "sb_publishable_K_0Kjg3vhkX5-i3CqG_bxw_RFSOEDC1";
+
+// A single refresh request prevents tabs/components from rotating the same refresh
+// token concurrently and invalidating each other's sessions.
+let refreshInFlight: Promise<OberSession | null> | null = null;
 
 export function supabaseConfig() {
   const url = (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) || defaultSupabaseUrl;
   const key = (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined) || defaultSupabasePublishableKey;
-  return { url: url.replace(/\/$/, ""), key };
+  return { url: url.replace(/\\/$/, ""), key };
 }
 
 function readSession(): OberSession | null {
@@ -64,21 +65,22 @@ async function request(path: string, body: Record<string, unknown>, token?: stri
   });
   const data = (await response.json().catch(() => ({}))) as AuthResponse;
   if (!response.ok) {
-    throw new Error(data.message || data.msg || data.error_description || data.error || "No se pudo completar la operación.");
+    const error = new Error(data.message || data.msg || data.error_description || data.error || "No se pudo completar la operación.");
+    Object.assign(error, { status: response.status, code: data.error || data.msg });
+    throw error;
   }
   return data;
 }
 
 function toSession(data: AuthResponse): OberSession | null {
   if (!data.access_token || !data.refresh_token || !data.user) return null;
-  const session: OberSession = {
+  const expiresAt = data.expires_at ?? (data.expires_in ? Math.floor(Date.now() / 1000) + data.expires_in : undefined);
+  return {
     access_token: data.access_token,
     refresh_token: data.refresh_token,
     user: data.user,
+    ...(expiresAt !== undefined ? { expires_at: expiresAt } : {}),
   };
-  const expiresAt = data.expires_at ?? (data.expires_in ? Math.floor(Date.now() / 1000) + data.expires_in : undefined);
-  if (expiresAt !== undefined) session.expires_at = expiresAt;
-  return session;
 }
 
 export async function signInWithPassword(email: string, password: string) {
@@ -104,20 +106,33 @@ export async function signUpWithPassword(email: string, password: string, market
 }
 
 export async function getCurrentSession(): Promise<OberSession | null> {
-  const session = readSession();
-  if (!session) return null;
-  if (session.expires_at && session.expires_at > Math.floor(Date.now() / 1000) + 60) return session;
+  const stored = readSession();
+  if (!stored) return null;
+  if (!stored.expires_at || stored.expires_at > Math.floor(Date.now() / 1000) + 60) return stored;
 
-  try {
-    const refreshed = await request("token?grant_type=refresh_token", { refresh_token: session.refresh_token });
-    const next = toSession(refreshed);
-    if (!next) throw new Error("No se pudo renovar la sesión.");
-    saveSession(next);
-    return next;
-  } catch {
-    saveSession(null);
-    return null;
-  }
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const refreshed = await request("token?grant_type=refresh_token", { refresh_token: stored.refresh_token });
+      const next = toSession(refreshed);
+      if (!next) throw new Error("No se pudo renovar la sesión.");
+      saveSession(next);
+      return next;
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      const code = String((error as { code?: string }).code || "");
+      // Network/server failures must not sign the user out. Clear only when
+      // Supabase explicitly rejects the refresh credential.
+      if (status === 400 || status === 401 || /invalid_grant|refresh_token_not_found|refresh_token_already_used/i.test(code)) {
+        saveSession(null);
+        return null;
+      }
+      return readSession() || stored;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
 }
 
 export async function signOut() {
