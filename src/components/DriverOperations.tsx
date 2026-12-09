@@ -237,7 +237,10 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
         const latest = ownDocs.find(d => d["document_type"] === type);
         return <label key={type} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: 10, border: "1px solid #334155", borderRadius: 10 }}>
           <span><b>{label}</b><small style={{ display: "block", color: "#9ca3af" }}>{latest ? `Estado: ${latest["status"]}` : "Pendiente de enviar"}</small></span>
-          <input type="file" accept="image/*,application/pdf" disabled={busy} onChange={(e: ChangeEvent<HTMLInputElement>) => void uploadDocument(type,e.target.files?.[0])} style={{ maxWidth: 150 }}></input>
+          <label style={{ position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "9px 12px", borderRadius: 9, background: "#1d4ed8", color: "#fff", fontWeight: 700, fontSize: 12, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.6 : 1, whiteSpace: "nowrap" }}>
+            {type.startsWith("vehicle_") ? "Enviar documento del vehículo" : "Enviar documento"}
+            <input type="file" accept="image/*,application/pdf" disabled={busy} onChange={(e: ChangeEvent<HTMLInputElement>) => void uploadDocument(type,e.target.files?.[0])} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer" }}></input>
+          </label>
         </label>;
       })}
     </div>
