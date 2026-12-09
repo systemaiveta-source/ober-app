@@ -7,3 +7,5 @@
 - Keep environment credentials out of new commits; runtime configuration is not part of source recovery.
 
 - Admin access is granted only by a fresh query of public.user_roles (role super_admin) for the signed-in user ID, via src/lib/roles.ts; never by email, metadata or local storage. Edge Functions stay the authority for privileged writes.
+
+- Admin application inspection uses the existing `/` passenger view and `/chofer` screen in read-only mode; suppress driver dispatch/GPS/availability and passenger mutations, and bind role verification to the current identity and token to prevent impersonation or stale authorization.

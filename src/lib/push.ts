@@ -1,7 +1,7 @@
 import type { OberSession } from "./auth";
 import { supabaseConfig } from "./auth";
 
-function decodeBase64Url(value: string): Uint8Array {
+function decodeBase64Url(value: string): Uint8Array<ArrayBuffer> {
   const padded = value + "=".repeat((4 - (value.length % 4)) % 4);
   const binary = window.atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
@@ -43,7 +43,7 @@ export async function enableOberPush(session: OberSession): Promise<void> {
   }
 
   const json = subscription.toJSON();
-  if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) {
+  if (!json.endpoint || !json.keys?.["p256dh"] || !json.keys["auth"]) {
     throw new Error("El navegador no devolvió una suscripción push válida.");
   }
 
@@ -58,8 +58,8 @@ export async function enableOberPush(session: OberSession): Promise<void> {
     body: JSON.stringify({
       user_id: session.user.id,
       endpoint: json.endpoint,
-      p256dh: json.keys.p256dh,
-      auth_secret: json.keys.auth,
+      p256dh: json.keys["p256dh"],
+      auth_secret: json.keys["auth"],
       updated_at: new Date().toISOString(),
     }),
   });

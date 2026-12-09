@@ -1,3 +1,4 @@
+import { AdminApplicationAccess } from "./AdminApplicationAccess";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OberSession } from "../lib/auth";
 import { supabaseConfig } from "../lib/auth";
@@ -193,6 +194,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       {error && <div className="ober-admin-alert" role="alert">{error}<button onClick={() => void load()}>Reintentar</button></div>}
       {loading && !Object.keys(data).length && <div className="ober-admin-empty">Cargando datos operativos…</div>}
       {section === "overview" && <>
+        <AdminApplicationAccess />
         <div className="ober-admin-welcome"><div><span>VISIÓN GENERAL · {new Date().toLocaleDateString("es-NI", { weekday: "long", day: "numeric", month: "long" })}</span><h2>Centro de operaciones OBER</h2><p>Supervisa movilidad, flota, conductores, usuarios y movimientos financieros desde un solo lugar.</p></div><div className="ober-admin-welcome-icon">✦</div></div>
         <section className="ober-admin-grid" aria-label="Acceso a aplicaciones">
           <article className="ober-admin-card">

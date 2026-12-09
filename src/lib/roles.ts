@@ -20,3 +20,13 @@ export async function fetchIsSuperAdmin(session: OberSession, fetcher: typeof fe
 export function resolveView(requested: AppView, status: AdminStatus): AppView {
   return requested === "admin" && status !== "admin" ? "rider" : requested;
 }
+
+/** A stale result from another identity/token must never authorize the current session. */
+export function currentAdminStatus(session: OberSession | null, checkedCredential: string, status: AdminStatus): AdminStatus {
+  if (!session) return "none";
+  return checkedCredential === session.user.id + ":" + session.access_token ? status : "loading";
+}
+
+export function isAdminInspection(status: AdminStatus, view: AppView): boolean {
+  return status === "admin" && view !== "admin";
+}

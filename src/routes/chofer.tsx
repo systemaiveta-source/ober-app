@@ -1,5 +1,7 @@
+import { AdminInspectionBanner } from "../components/AdminApplicationAccess";
+import { currentAdminStatus, fetchIsSuperAdmin, type AdminStatus } from "../lib/roles";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { DriverOperations } from "../components/DriverOperations";
 import { PassengerPermissionOnboarding } from "../components/PassengerPermissionOnboarding";
@@ -13,6 +15,10 @@ export const Route = createFileRoute("/chofer")({
   head: () => ({ meta: [
     { title: "OBER Conductores" },
     { name: "description", content: "Activa tu disponibilidad y recibe solicitudes de OBER." },
+    { property: "og:title", content: "OBER Conductores" },
+    { property: "og:description", content: "Aplicación de conductores OBER." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: DriverAppPage,
 });
@@ -28,6 +34,19 @@ function DriverAppPage() {
   const seenOfferIds = useRef<Set<string>>(new Set());
   const lowWalletNotified = useRef(false);
   const [session, setSession] = useState<OberSession | null>(null);
+  const [roleStatus, setRoleStatus] = useState<AdminStatus>("none");
+  const [checkedCredential, setCheckedCredential] = useState("");
+  const adminStatus = currentAdminStatus(session, checkedCredential, roleStatus);
+  const inspection = adminStatus === "admin";
+  useEffect(() => {
+    if (!session) { setRoleStatus("none"); setCheckedCredential(""); return; }
+    let active = true;
+    setRoleStatus("loading"); setCheckedCredential("");
+    fetchIsSuperAdmin(session).then((allowed) => {
+      if (active) { setCheckedCredential(session.user.id + ":" + session.access_token); setRoleStatus(allowed ? "admin" : "none"); }
+    }).catch(() => { if (active) { setCheckedCredential(session.user.id + ":" + session.access_token); setRoleStatus("error"); } });
+    return () => { active = false; };
+  }, [session?.user.id, session?.access_token]);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [authMode, setAuthMode] = useState<"register" | "login">("login");
   const [email, setEmail] = useState("");
@@ -155,13 +174,13 @@ function DriverAppPage() {
   }
 
   async function refreshDashboard() {
-    if (!session) return;
+    if (!session || adminStatus !== "none") return;
     const result = await loadDriverDashboard(session);
     setDashboard(result);
   }
 
   useEffect(() => {
-    if (!session) { setDashboard(null); setDashboardLoading(false); setDashboardLoadFailed(false); return; }
+    if (!session || adminStatus !== "none") { setDashboard(null); setDashboardLoading(false); setDashboardLoadFailed(false); return; }
     let active = true;
     const refresh = async () => {
       try {
@@ -175,7 +194,7 @@ function DriverAppPage() {
     void refresh().finally(() => { if (active) setDashboardLoading(false); });
     const timer = window.setInterval(() => void refresh(), 3000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [session?.user.id, session?.access_token]);
+  }, [session?.user.id, session?.access_token, adminStatus]);
 
   useEffect(() => {
     if (!dashboard?.approved) { lowWalletNotified.current = false; return; }
@@ -251,7 +270,7 @@ function DriverAppPage() {
   }, [dashboard?.approved, dashboard?.active_ride?.id, offerAlarmKey]);
 
   useEffect(() => {
-    if (!session || !dashboard?.approved || !online) return;
+    if (!session || adminStatus !== "none" || !dashboard?.approved || !online) return;
     if (!navigator.geolocation) { setNotice("Este dispositivo no permite compartir la ubicación GPS."); return; }
     let active = true;
     let latestPosition: GeolocationPosition | null = null;
@@ -273,9 +292,10 @@ function DriverAppPage() {
       } finally { sending = false; }
     }, 4000);
     return () => { active = false; window.clearInterval(timer); navigator.geolocation.clearWatch(watchId); };
-  }, [session?.user.id, dashboard?.approved, online, dashboard?.active_ride?.id]);
+  }, [session?.user.id, dashboard?.approved, online, dashboard?.active_ride?.id, adminStatus]);
 
   async function switchToUserApp() {
+    if (adminStatus !== "none") return;
     if (!session || !dashboard?.approved) {
       window.location.assign("/?mode=usuario");
       return;
@@ -359,7 +379,7 @@ function DriverAppPage() {
     setRideBusy(true);
     setNotice("");
     try {
-      await reviewRidePayment({ session, rideId: ride.id, approve, note: approve ? undefined : "Comprobante rechazado por el conductor" });
+      await reviewRidePayment({ session, rideId: ride.id, approve, ...(approve ? {} : { note: "Comprobante rechazado por el conductor" }) });
       await refreshDashboard();
       setNotice(approve ? "Comprobante aprobado. Pago registrado y viaje finalizado." : "Comprobante rechazado. El pasajero puede enviar uno nuevo.");
     } catch (error) {
@@ -379,7 +399,7 @@ function DriverAppPage() {
   return (
     <main className="ober-driver-app">
       <style>{driverStyles}</style>
-      {sessionLoading || (Boolean(session) && dashboardLoading && !dashboardLoadFailed) ? (
+      {sessionLoading || (Boolean(session) && adminStatus === "loading") || (Boolean(session) && adminStatus === "none" && dashboardLoading && !dashboardLoadFailed) ? (
         <section className="driver-refresh-splash" aria-busy="true" aria-label="Cargando aplicación del conductor">
           <div className="driver-refresh-emblem"><span className="driver-refresh-glow"></span><img src="/over-logo-dark.svg" alt="OBER" /></div>
         </section>
@@ -387,13 +407,18 @@ function DriverAppPage() {
       <header className="driver-header">
         <a href="/" className="driver-brand" aria-label="OBER, inicio"><img className="OBER-brand-logo" src="/over-logo-dark.svg" alt="OBER" /><small>CHOFER</small></a>
         {session && <div className="driver-header-actions">
-          <button type="button" className="driver-user-app-link" onClick={() => void switchToUserApp()} disabled={availabilityBusy || rideBusy}>APP DE USUARIO</button>
+          {inspection ? <Link to="/" search={{ view: "rider" }} className="driver-user-app-link">APP DE USUARIO</Link> : <button type="button" className="driver-user-app-link" onClick={() => void switchToUserApp()} disabled={adminStatus !== "none" || availabilityBusy || rideBusy}>APP DE USUARIO</button>}
           <button className="driver-menu-trigger" type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>☰ Menú</button>
           <button className="driver-signout" type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>
         </div>}
       </header>
 
-      {!session ? (
+      {inspection ? <section className="driver-workspace">
+        <AdminInspectionBanner application="chofer" />
+        <h1>Aplicación de chofer</h1>
+        <p>Revisas la interfaz existente con tu identidad administrativa, sin asumir una cuenta de conductor. No se consulta el despacho ni se reciben ofertas de viajes.</p>
+        <fieldset disabled className="ober-inspection-controls"><DriverOperations mode="driver" session={session} /></fieldset>
+      </section> : session && adminStatus === "error" ? <section className="driver-workspace" role="alert">No se pudieron verificar los permisos. Las operaciones están bloqueadas; vuelve a iniciar sesión para reintentar.</section> : !session ? (
         <section className="driver-auth" id="registro">
           <div className="driver-auth-heading"><span className="driver-kicker">OBER DRIVER</span>
             <h1>{authMode === "register" ? "Crea tu cuenta de conductor" : "Bienvenido de nuevo"}</h1>

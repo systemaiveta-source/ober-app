@@ -1,7 +1,8 @@
+import { AdminInspectionBanner } from "../components/AdminApplicationAccess";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { fetchIsSuperAdmin, resolveView, type AdminStatus } from "../lib/roles";
+import { fetchIsSuperAdmin, resolveView, currentAdminStatus, isAdminInspection, type AdminStatus } from "../lib/roles";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
 import { LiveMap, type MapLocation } from "../components/LiveMap";
 import { PassengerPermissionOnboarding } from "../components/PassengerPermissionOnboarding";
 import { getPreferredLocale, statusLabel, toSpanishMessage } from "../lib/locale";
@@ -30,6 +31,10 @@ const serviceItems: { id: Service; name: string; subtitle: string; icon: string;
 ];
 
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): { view?: "rider" | "admin"; mode?: "usuario" } => ({
+    ...(search["view"] === "rider" || search["view"] === "admin" ? { view: search["view"] } : {}),
+    ...(search["mode"] === "usuario" ? { mode: "usuario" as const } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "OBER — Tu mundo en movimiento" },
@@ -66,9 +71,11 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 function OberHome() {
   const seenDriverOfferIds = useRef<Set<string>>(new Set());
   const [view, setView] = useState<View>("rider");
-  const [adminStatus, setAdminStatus] = useState<AdminStatus>("none");
+  const search = getRouteApi("/").useSearch();
+  const [roleStatus, setAdminStatus] = useState<AdminStatus>("none");
+  const [checkedCredential, setCheckedCredential] = useState("");
   const [adminPreview, setAdminPreview] = useState(false);
-  const activeView = resolveView(view, adminStatus);
+
   const [service, setService] = useState<Service>("taxi");
   const [pickup, setPickup] = useState("");
   const [destination, setDestination] = useState("");
@@ -80,6 +87,9 @@ function OberHome() {
   const [locatingPickup, setLocatingPickup] = useState(false);
   const [notice, setNotice] = useState("");
   const [session, setSession] = useState<OberSession | null>(null);
+  const adminStatus = currentAdminStatus(session, checkedCredential, roleStatus);
+  const activeView = resolveView(view, adminStatus);
+  const inspection = isAdminInspection(adminStatus, activeView);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [authName, setAuthName] = useState("");
@@ -230,21 +240,23 @@ function OberHome() {
     if (!session) { setAdminStatus("none"); setAdminPreview(false); setView((current) => current === "admin" ? "rider" : current); return; }
     let active = true;
     setAdminStatus("loading");
+    setCheckedCredential("");
     fetchIsSuperAdmin(session).then((isAdmin) => {
       if (!active) return;
+      setCheckedCredential(session.user.id + ":" + session.access_token);
       setAdminStatus(isAdmin ? "admin" : "none");
-      if (isAdmin) { setView("admin"); setAdminPreview(false); }
+      if (isAdmin) { setView(search.view === "rider" ? "rider" : "admin"); setAdminPreview(search.view === "rider"); }
       else setView((current) => current === "admin" ? "rider" : current);
     }).catch(() => {
-      if (active) { setAdminStatus("error"); setView((current) => current === "admin" ? "rider" : current); }
+      if (active) { setCheckedCredential(session.user.id + ":" + session.access_token); setAdminStatus("error"); setView((current) => current === "admin" ? "rider" : current); }
     });
     return () => { active = false; };
-  }, [sessionUserId]);
+  }, [sessionUserId, session?.access_token, search.view]);
 
   // Detect approved driver accounts on every sign-in/session restore.
   // Once approved, open the driver workspace automatically; the user can switch back.
   useEffect(() => {
-    if (!session) {
+    if (!session || adminStatus !== "none") {
       setHasDriverAccess(false);
       return;
     }
@@ -263,12 +275,12 @@ function OberHome() {
       if (active) setHasDriverAccess(false);
     });
     return () => { active = false; };
-  }, [session?.user.id, session?.access_token]);
+  }, [session?.user.id, session?.access_token, adminStatus]);
 
   // Keep an open passenger session synchronized with admin approval.
   // The moment the account becomes approved, switch into the driver workspace.
   useEffect(() => {
-    if (!session || hasDriverAccess || activeView === "admin") return;
+    if (!session || adminStatus !== "none" || hasDriverAccess || activeView === "admin") return;
     let active = true;
     let checking = false;
     const checkApproval = async () => {
@@ -295,7 +307,7 @@ function OberHome() {
     void checkApproval();
     const timer = window.setInterval(() => void checkApproval(), 6000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [session?.user.id, session?.access_token, hasDriverAccess, activeView]);
+  }, [session?.user.id, session?.access_token, hasDriverAccess, activeView, adminStatus]);
 
   useEffect(() => {
     let active = true;
@@ -435,7 +447,7 @@ function OberHome() {
   }, [marketContext?.country_code, marketContext?.market_enabled, marketContext?.enabled_service_codes?.join(","), service]);
 
   useEffect(() => {
-    if (!session || !pickupCoordinates || !destinationCoordinates || !countryCode || !currencyCode || marketLoading) {
+    if (adminStatus !== "none" || !session || !pickupCoordinates || !destinationCoordinates || !countryCode || !currencyCode || marketLoading) {
       setQuoteLoading(false);
       return;
     }
@@ -468,7 +480,7 @@ function OberHome() {
       }
     }, 350);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, quoteServiceCode, marketLoading]);
+  }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, quoteServiceCode, marketLoading, adminStatus]);
 
   useEffect(() => {
     if (activeView !== "driver" || !session) {
@@ -762,6 +774,7 @@ function OberHome() {
   }
 
   async function switchToUserMode() {
+    if (adminStatus !== "none") { setView("rider"); setAdminPreview(adminStatus === "admin"); return; }
     if (!session || !hasDriverAccess) { setView("rider"); return; }
     if (driverDashboard?.active_ride) {
       setNotice("Completa o resuelve tu viaje activo antes de cambiar al modo usuario.");
@@ -841,7 +854,7 @@ function OberHome() {
     <main className={activeView === "admin" ? "ober-app ober-app-admin" : "ober-app"}>
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="OBER, inicio"><img className="OBER-brand-logo" src="/over-logo-dark.svg" alt="OBER" /></a>
-        <nav className="desktop-nav"><a href="#services">Servicios</a><a href="#promise">Por qué OBER</a><a href="#partner" onClick={() => setView("driver")}>Conviértete en socio</a></nav>
+        <nav className="desktop-nav"><a href="#services">Servicios</a><a href="#promise">Por qué OBER</a><a href="#partner" onClick={(event) => { if (adminStatus !== "none") { event.preventDefault(); window.location.assign("/chofer"); } else setView("driver"); }}>Conviértete en socio</a></nav>
         <div className="header-actions"><span className="market-button"><Icon name="globe" size={16}></Icon> {marketContext?.country?.name || marketContext?.country_code || "Detectando…"}</span>{session && adminStatus === "admin" && <button className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Panel admin</button>}{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}></Icon> {session.user.email?.split("@")[0] ?? "Cuenta"} · Cerrar sesión</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}></Icon> Iniciar sesión</button>}</div>
       </header>
 
@@ -861,7 +874,7 @@ function OberHome() {
           <p style={{ fontSize: 13, color: "#b9c4d0", marginTop: 18 }}>{authMode === "signin" ? "¿Nuevo en OBER?" : "¿Ya tienes una cuenta?"} <button type="button" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMessage(""); }} style={{ color: "#8bd3ff", background: "none", border: 0, padding: 0, cursor: "pointer" }}>{authMode === "signin" ? "Crear cuenta" : "Iniciar sesión"}</button></p>
         </section>
       </div>}
-      {session && <PassengerPermissionOnboarding session={session} enabled={activeView === "rider" && !customerRide} onComplete={(message) => setNotice(message)} />}
+      {session && <PassengerPermissionOnboarding session={session} enabled={adminStatus === "none" && activeView === "rider" && !customerRide} onComplete={(message) => setNotice(message)} />}
       <section className={activeView === "admin" ? "hero-section admin-mode" : "hero-section"}>
         <div className="hero-content">
           <div className="overline"><span className="overline-line"></span> MOVILIDAD SIN LÍMITES</div>
@@ -873,12 +886,11 @@ function OberHome() {
             {!hasDriverAccess && <a className="view-tab" href="/chofer" style={{ textDecoration: "none" }}><Icon name="bike" size={16}></Icon> App de choferes</a>}
             {adminStatus === "admin" && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Admin</button>}
           </div>
-          {adminStatus === "admin" && adminPreview && activeView !== "admin" && <div role="status" aria-label="Modo de prueba de administrador" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "0 0 14px", padding: "10px 14px", borderRadius: 12, background: "rgba(139,211,255,.12)", border: "1px solid rgba(139,211,255,.45)", color: "#dff3ff", fontSize: 13 }}>
-            <span><strong>Modo prueba (Admin):</strong> {activeView === "driver" ? "App de chofer" : `App de pasajero · ${serviceItems.find((item) => item.id === service)?.name ?? ""}`} — datos y reglas reales</span>
-            <button type="button" className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={15}></Icon> Volver a Admin</button>
-          </div>}
+          {inspection && <AdminInspectionBanner application="usuario" />}
+          {session && adminStatus === "loading" && <p role="status">Verificando permisos de la cuenta…</p>}
+          {session && adminStatus === "error" && <p role="alert">No se pudieron verificar los permisos. Vuelve a iniciar sesión para reintentar; los accesos administrativos permanecen bloqueados.</p>}
 
-          {activeView === "rider" && <div className="action-panel" id="services">
+          {activeView === "rider" && <fieldset disabled={Boolean(session) && adminStatus !== "none"} className="ober-inspection-controls action-panel" id="services">
             <div className="panel-top"><div><span className="panel-eyebrow">COMIENZA CON OVER</span><h2>¿A dónde vamos hoy?</h2></div><span className="availability"><i></i> Listo para tu ciudad</span></div>
             <div className="service-options">
               {availableServiceItems.map((item) => <button key={item.id} onClick={() => { setService(item.id); setFareQuote(null); }} className={service === item.id ? "service-card chosen" : "service-card"}>
@@ -1076,7 +1088,7 @@ function OberHome() {
             <div className="panel-foot"><Icon name="shield" size={14}></Icon> Precios claros desde el inicio. Socios verificados. Atención que te acompaña.</div>
             {(pickupCoordinates || destinationCoordinates) && <p className="inline-notice">{pickupCoordinates ? "Recogida seleccionada" : "Selecciona la recogida"} · {destinationCoordinates ? "Destino seleccionado" : "Selecciona el destino"}</p> }
             {notice && <p className="inline-notice" role="status">{notice}</p>}
-          </div>}
+          </fieldset>}
 
           {activeView === "driver" && <div className="action-panel partner-panel" id="partner">
             {hasDriverAccess && <div style={{display:"flex",justifyContent:"flex-end",marginBottom:12}}>
@@ -1191,7 +1203,7 @@ function OberHome() {
 
         {activeView === "rider" && <div className="hero-map-column">
           <LiveMap
-            autoTrack={Boolean(session)}
+            autoTrack={Boolean(session) && adminStatus === "none"}
             onlineDrivers={onlineDrivers}
             origin={customerRide?.driver_user_id ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) } : null}
             destination={customerRide?.driver_user_id ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) } : null}
