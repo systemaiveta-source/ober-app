@@ -156,7 +156,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({ driver_user_id: session.user.id, document_type: type, storage_path: path, status: "pending" }),
       });
-      setNotice("Documento enviado correctamente. Queda pendiente de revisión de Over.");
+      setNotice("Documento enviado correctamente. Queda pendiente de revisión de OBER.");
       try { await refresh(); } catch { setNotice("Documento enviado correctamente. La lista se actualizará al volver a cargar el panel."); }
     } catch (e) {
       setNotice(toSpanishMessage(e, "No se pudo enviar el documento. Inténtalo nuevamente."));
@@ -309,7 +309,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     {notice && <p className="inline-notice" role="status">{notice}</p>}
   </section>;
 
-  const allRequiredDocsApproved = requiredDocs.every(([type]) => ownDocs.some(d => d["document_type"] === type && d["status"] === "approved" && (!d["expires_at"] || d["expires_at"] >= new Date().toISOString().slice(0, 10))));
+  const allRequiredDocsApproved = requiredDocs.every(([type]) => { const latest = ownDocs.find(d => d["document_type"] === type); return Boolean(latest && latest["status"] === "approved" && (!latest["expires_at"] || latest["expires_at"] >= new Date().toISOString().slice(0, 10))); });
   const approvedVehicle = vehicles.some(v => v["verification_status"] === "approved" && v["is_active"] === true);
   const canTopup = driverProfile?.["onboarding_status"] === "approved" && allRequiredDocsApproved && approvedVehicle;
 
@@ -364,7 +364,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     {!methods.length && <p role="alert" className="inline-notice">OBER no tiene métodos de recarga activos en este momento. Administración debe habilitar uno para poder enviar el comprobante.</p>}
     </> : <article role="status" style={{ marginTop: 22, padding: 14, border: "1px solid #d97706", borderRadius: 12, background: "#78350f22" }}>
       <h3 style={{ marginTop: 0 }}>Recarga de crédito bloqueada temporalmente</h3>
-      <p>La opción de recargar se habilitará automáticamente cuando Over confirme todas estas aprobaciones:</p>
+      <p>La opción de recargar se habilitará automáticamente cuando OBER confirme todas estas aprobaciones:</p>
       <ul style={{ paddingLeft: 20, lineHeight: 1.8 }}>
         <li>Perfil del conductor: {driverProfile?.["onboarding_status"] === "approved" ? "Aprobado" : "Pendiente de aprobación"}</li>
         <li>Documentos obligatorios: {allRequiredDocsApproved ? "Todos aprobados y vigentes" : "Hay documentos pendientes, rechazados o vencidos"}</li>
