@@ -327,10 +327,12 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
       <div style={{display:"flex",gap:8,marginTop:8}}><button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_review_driver_vehicle",{p_vehicle_id:v["id"],p_status:"approved",p_active:true})}>Aprobar vehículo</button><button className="sign-in" disabled={busy} onClick={()=>void adminRpc("ober_review_driver_vehicle",{p_vehicle_id:v["id"],p_status:"rejected",p_active:false})}>Rechazar</button></div>
     </article>)}
     <h3>Solicitudes de recarga pendientes</h3>
-    {topups.filter(t=>t["status"]==="pending").map(t=><article key={t["id"]} style={{ padding: 12, border: "1px solid #334155", borderRadius: 10, marginTop: 8 }}>
-      <b>{money(Number(t["amount_minor"]),t["currency_code"])}</b><small style={{ display: "block" }}>Chofer: {t["driver_user_id"]}</small>{t["proof_path"] && <button className="sign-in" onClick={()=>void openPrivateFile(t["proof_path"])}>Ver comprobante</button>}
-      <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="main-cta" disabled={busy} onClick={()=>void reviewTopup(t["id"],true)}>Aprobar y acreditar</button><button className="sign-in" disabled={busy} onClick={()=>void reviewTopup(t["id"],false)}>Rechazar</button></div>
-    </article>)}
+    {topups.filter(t=>t["status"]==="pending").map(t=><article key={t["id"]} style={{ padding: 12, border: "1px solid #16a34a", background: "#14532d22", borderRadius: 10, marginTop: 8 }}>
+       <b>{money(Number(t["amount_minor"]),t["currency_code"])}</b>
+       <small style={{ display: "block" }}>Reporte recibido · Chofer: {t["driver_user_id"]} · {t["created_at"] ? new Date(t["created_at"]).toLocaleString("es-NI") : "—"}</small>
+       {t["proof_path"] ? <button className="sign-in" onClick={()=>void openPrivateFile(t["proof_path"])}>Abrir comprobante de pago</button> : <p role="alert" style={{ color: "#fbbf24" }}>Solicitud sin comprobante adjunto. No se puede acreditar.</p>}
+       <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button className="main-cta" disabled={busy || !t["proof_path"]} onClick={()=>void reviewTopup(t["id"],true)}>Validar y acreditar saldo</button><button className="sign-in" disabled={busy} onClick={()=>void reviewTopup(t["id"],false)}>Rechazar comprobante</button></div>
+     </article>)}
     <h3>Choferes registrados · {drivers.length}</h3>
     {drivers.map(d=><article key={d["user_id"]} style={{ padding: 12, border: "1px solid #334155", borderRadius: 10, marginTop: 8 }}>
       <b>{d["user_id"]}</b><p style={{ margin: "4px 0" }}>Estado: {d["onboarding_status"]} · Disponibilidad: {d["availability_status"]}</p>
