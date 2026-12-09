@@ -953,7 +953,7 @@ function OberHome() {
               </label>
             </div>
             <button className="main-cta" disabled={driverApplicationBusy || !countryCode || !driverLegalName.trim()} onClick={async () => {
-              if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Iniciar sesión to submit a driver application."); return; }
+              if (!session) { setAuthMode("signin"); setAuthOpen(true); setNotice("Inicia sesión para enviar una solicitud de conductor."); return; }
               setDriverApplicationBusy(true); setNotice("");
               try {
                 const { url: baseUrl, key: publicKey } = supabaseConfig();
@@ -967,9 +967,9 @@ function OberHome() {
                 setNotice("Solicitud enviada. Tu perfil permanecerá inactivo hasta que Over revise y apruebe tus datos.");
               } catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar la solicitud de conductor.")); }
               finally { setDriverApplicationBusy(false); }
-            }}>{driverApplicationBusy ? "Submitting…" : "Apply to drive"}<Icon name="arrow" size={18}></Icon></button>
-            {!session && <p className="inline-notice">Iniciar sesión is required to apply.</p>}
-            {!session && <p className="inline-notice">Iniciar sesión to access your driver workspace.</p>}
+            }}>{driverApplicationBusy ? "Enviando solicitud…" : "Solicitar registro como conductor"}<Icon name="arrow" size={18}></Icon></button>
+            {!session && <p className="inline-notice">Inicia sesión para enviar tu solicitud de conductor.</p>}
+            {!session && <p className="inline-notice">Inicia sesión para acceder a tu panel de conductor.</p>}
             {session && <section style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgba(255,255,255,.12)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
                 <div><span className="panel-eyebrow">PANEL DEL CONDUCTOR</span><h3 style={{ margin: "6px 0 12px" }}>Tus viajes</h3></div>
@@ -1022,10 +1022,10 @@ function OberHome() {
                   <strong>Viajes disponibles ({driverDashboard.available_rides.length})</strong>
                   {driverDashboard.available_rides.length === 0 && <p className="inline-notice">No hay viajes disponibles en tus mercados y servicios aprobados en este momento.</p>}
                   {driverDashboard.available_rides.map((ride) => <article key={ride.id} style={{ padding: 14, borderRadius: 12, background: "#0b1420", border: "1px solid rgba(139,211,255,.28)", marginTop: 10 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><strong>{ride.service_code}</strong><small>{new Date(ride.requested_at).toLocaleTimeString()}</small></div>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><strong>{statusLabel(ride.service_code)}</strong><small>{new Date(ride.requested_at).toLocaleTimeString("es-NI")}</small></div>
                     <p style={{ fontSize: 13, margin: "8px 0 4px" }}>Recogida: {ride.pickup_label}</p>
                     <p style={{ fontSize: 13, margin: "4px 0 8px" }}>Destino: {ride.destination_label}</p>
-                    <p className="inline-notice" style={{ margin: "4px 0 12px" }}>Solicitud prioritaria · {Number(ride.offer_distance_km ?? 0).toFixed(1)} km de distancia · Responde antes de {ride.offer_expires_at ? new Date(ride.offer_expires_at).toLocaleTimeString() : "que venza la oferta"}</p>
+                    <p className="inline-notice" style={{ margin: "4px 0 12px" }}>Solicitud prioritaria · {Number(ride.offer_distance_km ?? 0).toFixed(1)} km de distancia · Responde antes de {ride.offer_expires_at ? new Date(ride.offer_expires_at).toLocaleTimeString("es-NI") : "que venza la oferta"}</p>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                       <button className="main-cta" disabled={driverActionBusy || !selectedVehicleId} onClick={() => runDriverAction(ride.id, "accept")}>Aceptar viaje<Icon name="arrow" size={16}></Icon></button>
                       <button className="sign-in" disabled={driverActionBusy} onClick={() => runDriverAction(ride.id, "decline")}>Rechazar oferta</button>
@@ -1053,11 +1053,11 @@ function OberHome() {
       </section>
 
       <section className="promise-strip" id="promise">
-        <div><Icon name="shield" size={21}></Icon><span><b>Safety comes first</b><small>Trust built into every step</small></span></div>
-        <div><Icon name="globe" size={21}></Icon><span><b>Designed for the world</b><small>Local currency, language and time</small></span></div>
+        <div><Icon name="shield" size={21}></Icon><span><b>La seguridad es lo primero</b><small>Confianza en cada paso</small></span></div>
+        <div><Icon name="globe" size={21}></Icon><span><b>Diseñado para todo el mundo</b><small>Moneda, idioma y horario locales</small></span></div>
         <div><Icon name="clock" size={21}></Icon><span><b>Tu tiempo importa</b><small>Viajes claros, menos obstáculos</small></span></div>
       </section>
-      <footer className="site-footer"><span>© {new Date().getFullYear()} Over Mobility</span><span>Move beyond mobility.</span><span className="preview-label"><i></i> Product preview</span></footer>
+      <footer className="site-footer"><span>© {new Date().getFullYear()} Over Mobility</span><span>Mucho más que movilidad.</span><span className="preview-label"><i></i> Vista previa de la aplicación</span></footer>
     </main>
   );
 }
