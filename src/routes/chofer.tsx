@@ -371,7 +371,7 @@ function DriverAppPage() {
       ) : (
         <section className="driver-workspace">
           {dashboardLoading || dashboardLoadFailed ? <div className="driver-brand-loading" role="status" aria-live="polite">
-            {!dashboardLoadFailed ? <picture><source media="(prefers-color-scheme: light)" srcSet="/over-logo-light.svg" /><img src="/over-logo-dark.svg" alt="Over" /></picture> :
+            {!dashboardLoadFailed ? <img className="over-brand-logo" src="/over-logo-dark.svg" alt="Over" /> :
               <><p>No pudimos sincronizar tu panel de conductor.</p><button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button></>}
           </div> : <>
           <div className="driver-welcome"><div><span className="driver-kicker">CONDUCTOR OVER</span><h1>Hola, {session.user.email || "conductor"}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
