@@ -33,7 +33,7 @@ let refreshInFlight: Promise<OberSession | null> | null = null;
 export function supabaseConfig() {
   const url = (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) || defaultSupabaseUrl;
   const key = (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined) || defaultSupabasePublishableKey;
-  return { url: url.replace(/\\/$/, ""), key };
+  return { url: url.replace(/\/$/, ""), key };
 }
 
 function readSession(): OberSession | null {
