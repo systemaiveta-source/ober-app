@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { statusLabel } from "../lib/locale";
 import { supabaseConfig, type OberSession } from "../lib/auth";
 
 type Row = Record<string, any>;
@@ -193,7 +194,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
           ["Vehículos por aprobar", pendingVehicles.length, "vehicles"],
           ["Recargas sin verificar", pendingTopups.length, "payments"]
         ].map(([label, count, target]) => <button key={String(target)} onClick={() => setSection(target as Section)} style={{ ...secondary, display: "flex", justifyContent: "space-between", width: "100%", margin: "7px 0", textAlign: "left" }}><span>{label}</span><b>{count}</b></button>)}</article>
-        <article style={panel}><h3 style={{ marginTop: 0 }}>Actividad reciente</h3>{data.rides.slice(0, 5).map((ride) => <div key={ride["id"]} style={{ padding: "9px 0", borderBottom: "1px solid #223246" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b style={{ fontSize: 12 }}>{services[ride["service_code"]] || ride["service_code"]}</b><Status value={ride["status"]}></Status></div><small style={{ display: "block", color: "#91a4b8", marginTop: 4 }}>{ride["pickup_label"]} → {ride["destination_label"]}</small><small style={{ color: "#647b91" }}>{time(ride["requested_at"])}</small></div>)}</article>
+        <article style={panel}><h3 style={{ marginTop: 0 }}>Actividad reciente</h3>{data.rides.slice(0, 5).map((ride) => <div key={ride["id"]} style={{ padding: "9px 0", borderBottom: "1px solid #223246" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b style={{ fontSize: 12 }}>{services[ride["service_code"]] || statusLabel(ride["service_code"])}</b><Status value={ride["status"]}></Status></div><small style={{ display: "block", color: "#91a4b8", marginTop: 4 }}>{ride["pickup_label"]} → {ride["destination_label"]}</small><small style={{ color: "#647b91" }}>{time(ride["requested_at"])}</small></div>)}</article>
       </div>
     </>}
 
