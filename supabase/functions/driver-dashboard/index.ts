@@ -165,7 +165,7 @@ Deno.serve(async (req: Request) => {
     activeDelivery = assignedDelivery ?? null;
     if (!activeDelivery && canReceiveRides && !activeRide && hasFreshLocation) {
       const { data: searching, error: searchingError } = await admin.from("external_delivery_orders")
-        .select("id,external_order_id,store_name,customer_name,pickup_address,pickup_latitude,pickup_longitude,delivery_address,delivery_latitude,delivery_longitude,items,currency_code,delivery_fee_minor,currency_exponent,driver_payment_method,created_at")
+        .select("id,external_order_id,store_name,customer_name,pickup_address,pickup_latitude,pickup_longitude,delivery_address,delivery_latitude,delivery_longitude,items,currency_code,delivery_fee_minor,driver_payout_minor,platform_fee_minor,quoted_distance_meters,currency_exponent,driver_payment_method,created_at")
         .eq("status", "searching").is("assigned_driver_user_id", null)
         .order("created_at", { ascending: true }).limit(30);
       if (searchingError) return json({ error: "Unable to load available deliveries." }, 500);
