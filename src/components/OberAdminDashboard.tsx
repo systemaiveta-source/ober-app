@@ -7,7 +7,7 @@ import { CountryManagement } from "./CountryManagement";
 import "./OberAdminDashboard.css";
 
 type Row = Record<string, any>;
-type Section = "overview" | "markets" | "drivers" | "fleet" | "trips" | "users" | "topups" | "finance";
+type Section = "overview" | "markets" | "drivers" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config";
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "Resumen", icon: "▦" },
   { id: "markets", label: "Países y servicios", icon: "◎" },
@@ -15,8 +15,9 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "fleet", label: "Flota y vehículos", icon: "▱" },
   { id: "trips", label: "Viajes y rutas", icon: "⌁" },
   { id: "users", label: "Usuarios", icon: "◎" },
-  { id: "topups", label: "Solicitudes de recarga", icon: "↥" },
-  { id: "finance", label: "Finanzas", icon: "$" },
+  { id: "topups", label: "Comprobantes de pago", icon: "↥" },
+  { id: "finance", label: "Finanzas y movimientos", icon: "$" },
+  { id: "finance-config", label: "Métodos y comisiones", icon: "⚙" },
 ];
 const statusLabel: Record<string, string> = {
   pending: "Pendiente", under_review: "En revisión", approved: "Aprobado",
@@ -43,6 +44,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [topupActionBusy, setTopupActionBusy] = useState<string | null>(null);
   const [topupNotice, setTopupNotice] = useState("");
+  const [topupView, setTopupView] = useState<"pending" | "approved" | "rejected">("pending");
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -122,7 +124,10 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
   const onlineDrivers = onlineDriverRows.length;
   const availableVehicles = vehicles.filter(v => v["verification_status"] === "approved" && v["is_active"] && onlineDriverRows.some(d => d["user_id"] === v["driver_user_id"])).length;
   const activeRides = rides.filter(r => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(r["status"]));
-  const pendingTopups = topups.filter(t => t["status"] === "pending");
+  const pendingTopups = topups.filter(t => !["approved", "rejected"].includes(t["status"]));
+  const approvedTopups = topups.filter(t => t["status"] === "approved");
+  const rejectedTopups = topups.filter(t => t["status"] === "rejected");
+  const visibleTopups = topupView === "pending" ? pendingTopups : topupView === "approved" ? approvedTopups : rejectedTopups;
   const directory = data["directory"] ?? [];
   const filteredDirectory = useMemo(() => directory.filter(p => !query || [p["email"],p["display_name"],p["phone_e164"],p["id"],p["country_code"],...(p["roles"] ?? [])].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())), [directory, query]);
   const driverAccounts = filteredDirectory.filter(p => (p["roles"] ?? []).includes("driver") || p["driver"]);
@@ -195,7 +200,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
           <Metric label="Vehículos habilitados" value={availableVehicles} detail={`${vehicles.length} vehículos registrados`} icon="▱"></Metric>
           <Metric label="Viajes activos" value={activeRides.length} detail="Solicitudes y servicios en curso" icon="↗"></Metric>
           <Metric label="Documentos pendientes" value={pendingDocs} detail="Expedientes por revisar" icon="▤"></Metric>
-          <Metric label="Recargas pendientes" value={pendingTopups.length} detail="Comprobantes por verificar" icon="$"></Metric>
+          
         </div>
         <div className="ober-admin-grid">
           <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">CENTRO DE DESPACHO</span><h3>Actividad de viajes</h3></div><button onClick={() => setSection("trips")}>Ver todos ↗</button></div>
@@ -209,7 +214,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
           </article>
         </div>
         <div className="ober-admin-grid">
-          <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">SALDOS DE CONDUCTORES</span><h3>Crédito en circulación</h3></div><button onClick={() => setSection("finance")}>Ver finanzas ↗</button></div><div className="ober-admin-balance"><b>{walletTotals || "—"}</b><small>Saldos agrupados por moneda · Sin conversiones</small></div><p className="ober-admin-muted">{wallets.length} billeteras registradas · {pendingTopups.length} recargas por verificar</p></article>
+          <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">SALDOS DE CONDUCTORES</span><h3>Crédito en circulación</h3></div><button onClick={() => setSection("finance")}>Ver finanzas ↗</button></div><div className="ober-admin-balance"><b>{walletTotals || "—"}</b><small>Saldos agrupados por moneda · Sin conversiones</small></div><p className="ober-admin-muted">{wallets.length} billeteras registradas</p></article>
           <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">FLOTA</span><h3>Disponibilidad actual</h3></div><button onClick={() => setSection("fleet")}>Abrir flota ↗</button></div><div className="ober-admin-status-grid"><div><b>{onlineDrivers}</b><small>Choferes en línea</small></div><div><b>{availableVehicles}</b><small>Unidades habilitadas</small></div><div><b>{locations.filter(l=>Date.now()-new Date(l["recorded_at"]).getTime()<120000 && onlineDriverRows.some(d=>d["user_id"]===l["driver_user_id"])).length}</b><small>GPS recientes</small></div></div></article>
         </div>
       </>}
@@ -234,16 +239,20 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
         <div className="ober-admin-table-wrap"><table><thead><tr><th>Chofer</th><th>Correo electrónico</th><th>Teléfono</th><th>País</th><th>Estado del chofer</th><th>Registro</th></tr></thead><tbody>{driverAccounts.map(p=><tr key={p["id"]}><td><b>{p["display_name"] || "Chofer OBER"}</b><small>{p["id"]}</small></td><td>{p["email"] || "Sin correo registrado"}</td><td>{p["phone_e164"] || "No indicado"}</td><td>{p["country_code"] || "—"}</td><td>{status(p["driver"]?.["onboarding_status"] || "pending")}</td><td>{date(p["created_at"])}</td></tr>)}</tbody></table>{!driverAccounts.length && <Empty text="No hay choferes que coincidan con la búsqueda."></Empty>}</div>
       </>}
       {section === "topups" && <>
-        <div className="ober-admin-section-intro"><h2>Historial individual de solicitudes de recarga</h2><p>Cada comprobante se muestra asociado al ID único del chofer que creó la solicitud. Al aprobar, Supabase acredita el saldo a ese mismo identificador, no a una selección manual.</p></div>
+        <div className="ober-admin-section-intro"><h2>Bandeja independiente de comprobantes</h2><p>Esta pantalla recibe los comprobantes de los choferes. Los pendientes permanecen aquí hasta que administración los revise; los aprobados pasan al historial y los rechazados quedan en su propio registro.</p></div>
         <div className="ober-admin-metrics">
-          <Metric label="Solicitudes totales" value={topups.length} detail="Historial de comprobantes recibidos" icon="↥"></Metric>
-          <Metric label="Pendientes" value={pendingTopups.length} detail="Esperando validación" icon="◷"></Metric>
-          <Metric label="Aprobadas" value={topups.filter(t=>t["status"]==="approved").length} detail="Saldo acreditado" icon="✓"></Metric>
-          <Metric label="Rechazadas" value={topups.filter(t=>t["status"]==="rejected").length} detail="No acreditadas" icon="×"></Metric>
+          <Metric label="Pendientes de revisión" value={pendingTopups.length} detail="Notificaciones por atender" icon="◷"></Metric>
+          <Metric label="Historial aprobados" value={approvedTopups.length} detail="Recargas acreditadas" icon="✓"></Metric>
+          <Metric label="Historial rechazados" value={rejectedTopups.length} detail="No acreditados" icon="×"></Metric>
         </div>
         {topupNotice && <div className="ober-admin-alert" role="status">{topupNotice}</div>}
+        <div className="ober-admin-tabs" style={{display:"flex",gap:8,flexWrap:"wrap",margin:"18px 0"}}>
+          <button className={topupView==="pending"?"active":""} onClick={()=>setTopupView("pending")}>Pendientes ({pendingTopups.length})</button>
+          <button className={topupView==="approved"?"active":""} onClick={()=>setTopupView("approved")}>Historial aprobados ({approvedTopups.length})</button>
+          <button className={topupView==="rejected"?"active":""} onClick={()=>setTopupView("rejected")}>Rechazados ({rejectedTopups.length})</button>
+        </div>
         <div style={{display:"grid",gap:14}}>
-          {topups.map(t => {
+          {visibleTopups.map(t => {
             const id = t["driver_user_id"] as string;
             const account = topupDriver(id);
             const profile = topupProfile(id);
@@ -277,18 +286,22 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
               {t["reviewed_at"] && <small className="ober-admin-muted">Revisada: {date(t["reviewed_at"])} · {t["reviewed_by"] ? `Admin: ${t["reviewed_by"]}` : ""}</small>}
             </article>;
           })}
-          {!topups.length && <Empty text="Todavía no se han recibido solicitudes de recarga."></Empty>}
+          {!visibleTopups.length && <Empty text={topupView==="pending" ? "No hay comprobantes pendientes de revisión." : topupView==="approved" ? "Todavía no hay comprobantes aprobados." : "No hay comprobantes rechazados."}></Empty>}
         </div>
       </>}
       {section === "finance" && <>
-        <div className="ober-admin-section-intro"><h2>Finanzas y crédito OBER</h2><p>Supervisa saldos, recargas, comprobantes, comisiones y métodos de pago configurados por administración.</p></div>
-        <div className="ober-admin-metrics"><Metric label="Billeteras registradas" value={wallets.length} detail="Cuentas de crédito de conductores" icon="$"></Metric><Metric label="Saldos por moneda" value={walletTotals || "—"} detail="Sin conversiones entre monedas" icon="◈"></Metric><Metric label="Recargas pendientes" value={pendingTopups.length} detail="Requieren revisión" icon="◷"></Metric><Metric label="Movimientos" value={ledger.length} detail="Registros contables disponibles" icon="↕"></Metric></div>
+        <div className="ober-admin-section-intro"><h2>Finanzas y crédito OBER</h2><p>Consulta saldos y movimientos contables. La revisión de comprobantes y la configuración de métodos tienen áreas independientes.</p></div>
+        <div className="ober-admin-metrics"><Metric label="Billeteras registradas" value={wallets.length} detail="Cuentas de crédito de conductores" icon="$"></Metric><Metric label="Saldos por moneda" value={walletTotals || "—"} detail="Sin conversiones entre monedas" icon="◈"></Metric><Metric label="Movimientos" value={ledger.length} detail="Registros contables disponibles" icon="↕"></Metric></div>
         <article className="ober-admin-card"><h3>Últimos movimientos del libro de crédito</h3>
           {ledger.slice(0,12).map(t=><div className="ober-admin-list-row" key={t["id"]}><div><b>{t["type"]} · {money(t["amount_minor"],t["currency_code"],exponentFor(t["currency_code"]))}</b><small>{profileName(t["driver_user_id"])} · {t["description"] || t["reference"] || "—"} · {date(t["created_at"])}</small></div>{status(t["status"])}</div>)}
           {!ledger.length && <Empty text="Todavía no hay movimientos contables registrados."></Empty>}
         </article>
         <div className="ober-admin-section-intro"><h3>Métodos de pago y comisiones</h3><p>Agrega los bancos, billeteras, agentes y cuentas donde los conductores depositarán sus recargas.</p></div>
-        <DriverOperations mode="admin" session={session}></DriverOperations>
+        
+      </>}
+      {section === "finance-config" && <>
+        <div className="ober-admin-section-intro"><h2>Configuración financiera</h2><p>Administra bancos, cuentas de depósito, métodos de recarga y comisiones por servicio. Esta área no contiene comprobantes ni decisiones de aprobación.</p></div>
+        <DriverOperations mode="admin" adminView="finance-config" session={session}></DriverOperations>
       </>}
       <footer className="ober-admin-footer"><span>OBER · Back Office</span><span>Acceso restringido a administradores autorizados</span></footer>
     </div>
