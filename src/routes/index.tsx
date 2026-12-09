@@ -158,7 +158,8 @@ function OberHome() {
         ? marketCatalog.cities.find((city) => city.country_code === nextCountryCode && city.name.toLocaleLowerCase() === cityName)
         : undefined;
       setCityId(detectedCity?.id || "");
-      setFareQuote(null);
+      // Keep the last quote visible while market metadata settles; the quote
+      // effect will refresh it if country/city pricing context actually changed.
     } catch {
       // GPS and address selection remain usable even if reverse geocoding is unavailable.
     }
