@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OberSession } from "../lib/auth";
 import { supabaseConfig } from "../lib/auth";
 import { DriverOperations } from "./DriverOperations";
+import { statusLabel } from "../lib/locale";
 import { AdminControlCenter } from "./AdminControlCenter";
 import { CountryManagement } from "./CountryManagement";
 import "./OberAdminDashboard.css";
@@ -205,7 +206,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
         <div className="ober-admin-grid">
           <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">CENTRO DE DESPACHO</span><h3>Actividad de viajes</h3></div><button onClick={() => setSection("trips")}>Ver todos ↗</button></div>
             <div className="ober-admin-status-grid"><div><b>{rides.length}</b><small>Viajes totales</small></div><div><b>{activeRides.length}</b><small>Activos</small></div><div><b>{rides.filter(r=>r["status"]==="completed").length}</b><small>Completados</small></div><div><b>{rides.filter(r=>r["status"]==="cancelled").length}</b><small>Cancelados</small></div></div>
-            {activeRides.slice(0,5).map(r=><div className="ober-admin-list-row" key={r["id"]}><div><b>{serviceLabel[r["service_code"]] || r["service_code"]}</b><small>{r["pickup_label"]} → {r["destination_label"]}</small></div><div>{status(r["status"])}<small>{date(r["requested_at"])}</small></div></div>)}
+            {activeRides.slice(0,5).map(r=><div className="ober-admin-list-row" key={r["id"]}><div><b>{serviceLabel[r["service_code"]] || statusLabel(r["service_code"])}</b><small>{r["pickup_label"]} → {r["destination_label"]}</small></div><div>{status(r["status"])}<small>{date(r["requested_at"])}</small></div></div>)}
             {!activeRides.length && <Empty text="No hay viajes activos en este momento."></Empty>}
           </article>
           <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">CONTROL DE ACCESO</span><h3>Solicitudes de conductor</h3></div><button onClick={() => setSection("drivers")}>Gestionar ↗</button></div>
@@ -303,7 +304,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
         <div className="ober-admin-section-intro"><h2>Configuración financiera</h2><p>Administra bancos, cuentas de depósito, métodos de recarga y comisiones por servicio. Esta área no contiene comprobantes ni decisiones de aprobación.</p></div>
         <DriverOperations mode="admin" adminView="finance-config" session={session}></DriverOperations>
       </>}
-      <footer className="ober-admin-footer"><span>OBER · Back Office</span><span>Acceso restringido a administradores autorizados</span></footer>
+      <footer className="ober-admin-footer"><span>OVER · ADMINISTRACIÓN</span><span>Acceso restringido a administradores autorizados</span></footer>
     </div>
   </section>;
 }
