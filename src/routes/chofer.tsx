@@ -61,7 +61,7 @@ function DriverAppPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [dashboard, setDashboard] = useState<DriverDashboard | null>(null);
-  const offerAlarmKey = dashboard?.available_rides.map((ride) => ride.id).sort().join("|") ?? "";
+  const offerAlarmKey = [...(dashboard?.available_rides.map((ride) => "ride:" + ride.id) ?? []), ...(dashboard?.available_deliveries.map((order) => "delivery:" + order.id) ?? [])].sort().join("|");
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardLoadFailed, setDashboardLoadFailed] = useState(false);
   const [applicationSent, setApplicationSent] = useState(false);
@@ -214,21 +214,20 @@ function DriverAppPage() {
 
   useEffect(() => {
     if (!dashboard?.approved) return;
-    const incoming = dashboard.available_rides.filter((ride) => !seenOfferIds.current.has(ride.id));
-    dashboard.available_rides.forEach((ride) => seenOfferIds.current.add(ride.id));
-    if (!incoming.length) return;
+    const incomingRides = dashboard.available_rides.filter((ride) => !seenOfferIds.current.has("ride:" + ride.id));
+    const incomingDeliveries = dashboard.available_deliveries.filter((order) => !seenOfferIds.current.has("delivery:" + order.id));
+    dashboard.available_rides.forEach((ride) => seenOfferIds.current.add("ride:" + ride.id));
+    dashboard.available_deliveries.forEach((order) => seenOfferIds.current.add("delivery:" + order.id));
+    if (!incomingRides.length && !incomingDeliveries.length) return;
     try { if ("vibrate" in navigator) navigator.vibrate([180, 90, 180, 90, 180]); } catch { /* optional */ }
     if (document.visibilityState !== "visible" && typeof Notification !== "undefined" && Notification.permission === "granted") {
       try {
-        const offer = incoming[0];
-        if (offer) {
-          const notification = new Notification("Nueva solicitud de OBER", {
-            body: offer.pickup_label + " → " + offer.destination_label,
-            tag: "ober-driver-offer-" + offer.id,
-            requireInteraction: true,
-          });
-          notification.onclick = () => { window.focus(); notification.close(); };
-        }
+        const ride = incomingRides[0];
+        const delivery = incomingDeliveries[0];
+        const notification = delivery
+          ? new Notification("Nueva entrega OBER", { body: delivery.store_name + " · " + delivery.pickup_address, tag: "ober-delivery-offer-" + delivery.id, requireInteraction: true })
+          : ride ? new Notification("Nueva solicitud de OBER", { body: ride.pickup_label + " → " + ride.destination_label, tag: "ober-driver-offer-" + ride.id, requireInteraction: true }) : null;
+        if (notification) notification.onclick = () => { window.focus(); notification.close(); };
       } catch { /* browser notifications are optional */ }
     }
   }, [dashboard?.approved, offerAlarmKey]);
@@ -236,7 +235,7 @@ function DriverAppPage() {
   // Keep ringing while at least one offer is assigned to this driver.
   // The backend removes/reassigns an offer after its 30-second response window.
   useEffect(() => {
-    if (!dashboard?.approved || dashboard.active_ride || !offerAlarmKey) return;
+    if (!dashboard?.approved || dashboard.active_ride || dashboard.active_delivery || !offerAlarmKey) return;
     const AudioContextConstructor = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextConstructor) return;
     let audio: AudioContext;
@@ -267,7 +266,7 @@ function DriverAppPage() {
       try { if (audio.state !== "closed") void audio.close(); } catch { /* optional */ }
       try { if ("vibrate" in navigator) navigator.vibrate(0); } catch { /* optional */ }
     };
-  }, [dashboard?.approved, dashboard?.active_ride?.id, offerAlarmKey]);
+  }, [dashboard?.approved, dashboard?.active_ride?.id, dashboard?.active_delivery?.id, offerAlarmKey]);
 
   useEffect(() => {
     if (!session || adminStatus !== "none" || !dashboard?.approved || !online) return;
