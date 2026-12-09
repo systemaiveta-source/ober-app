@@ -931,7 +931,7 @@ function OberHome() {
               {customerRide.payment_method === "cash" && (customerRide.driver_details?.payment_methods ?? []).length > 0 && ["accepted", "driver_arriving", "in_progress"].includes(customerRide.status) && (customerRide.payment_status ?? "unpaid") === "unpaid" && <section style={{ marginTop: 14, padding: 13, borderRadius: 11, border: "1px solid #64748b", background: "#111d2b", color: "#e2e8f0" }}>
                 <label style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, lineHeight: 1.5, cursor: paymentMethodSwitchBusy ? "wait" : "pointer" }}>
                   <input type="checkbox" checked={showAlternativePaymentMethods} disabled={paymentMethodSwitchBusy} onChange={(event) => setShowAlternativePaymentMethods(event.target.checked)} style={{ width: 18, height: 18, marginTop: 1, accentColor: "#d9ff54" }} />
-                  <span><strong>¿Deseas pagar por transferencia o billetera digital en lugar de efectivo?</strong><small style={{ display: "block", color: "#b9c4d0", marginTop: 3 }}>Puedes cambiar el método de pago durante el viaje y enviar el comprobante al conductor.</small></span>
+                  <span><strong>¿Deseas pagar por transferencia, billetera digital, cripto u otro método en lugar de efectivo?</strong><small style={{ display: "block", color: "#b9c4d0", marginTop: 3 }}>Puedes cambiar el método de pago durante el viaje y enviar el comprobante al conductor.</small></span>
                 </label>
                 {showAlternativePaymentMethods && <label style={{ display: "grid", gap: 7, marginTop: 12, fontSize: 12, fontWeight: 700 }}>
                   Selecciona el método de pago del conductor
