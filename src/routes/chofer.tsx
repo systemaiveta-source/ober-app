@@ -24,7 +24,6 @@ const services: { value: OberServiceCode; label: string }[] = [
 
 function DriverAppPage() {
   const seenOfferIds = useRef<Set<string>>(new Set());
-  const offerAlarmKey = dashboard?.available_rides.map((ride) => ride.id).sort().join("|") ?? "";
   const [session, setSession] = useState<OberSession | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [authMode, setAuthMode] = useState<"register" | "login">("login");
@@ -40,6 +39,7 @@ function DriverAppPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [dashboard, setDashboard] = useState<DriverDashboard | null>(null);
+  const offerAlarmKey = dashboard?.available_rides.map((ride) => ride.id).sort().join("|") ?? "";
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [applicationSent, setApplicationSent] = useState(false);
   const [rideBusy, setRideBusy] = useState(false);
