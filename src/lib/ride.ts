@@ -4,6 +4,27 @@ import { toSpanishMessage } from "./locale";
 
 export type OberServiceCode = "taxi" | "moto_taxi" | "delivery" | "package";
 
+export type OnlineDriverLocation = {
+  id: string;
+  label: string;
+  latitude: number;
+  longitude: number;
+};
+
+export async function loadOnlineDrivers(): Promise<OnlineDriverLocation[]> {
+  const { url, key } = supabaseConfig();
+  const response = await fetch(`${url}/functions/v1/online-drivers`, {
+    method: "GET",
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+  });
+  const data = await response.json().catch(() => ({})) as {
+    drivers?: OnlineDriverLocation[];
+    error?: string;
+  };
+  if (!response.ok) throw new Error(data.error || "No se pudo actualizar el mapa de conductores.");
+  return Array.isArray(data.drivers) ? data.drivers : [];
+}
+
 export type FareQuote = {
   id: string;
   amount_minor: number;
