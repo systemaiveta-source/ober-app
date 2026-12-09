@@ -26,9 +26,9 @@ const statusLabel: Record<string, string> = {
   available: "Disponible", online: "En línea", on_trip: "En viaje",
   requested: "Solicitado", searching: "Buscando chofer", accepted: "Aceptado",
   driver_arriving: "Chofer en camino", in_progress: "En curso", completed: "Completado",
-  cancelled: "Cancelado", no_driver: "Sin conductor", on_trip: "En viaje",
+  cancelled: "Cancelado", no_driver: "Sin conductor",
 };
-const serviceLabel: Record<string, string> = { taxi: "Taxi", moto_taxi: "Moto", delivery: "Entregas", package: "Envíos" };
+const serviceLabel: Record<string, string> = { taxi: "Taxi", moto_taxi: "Mototaxi", delivery: "Entregas", package: "Envíos" };
 const money = (minor: number, currency = "NIO", exponent = 2) => {
   const divisor = 10 ** Math.max(0, Math.min(4, exponent));
   try { return new Intl.NumberFormat("es-NI", { style: "currency", currency, minimumFractionDigits: exponent, maximumFractionDigits: exponent }).format((Number(minor) || 0) / divisor); }
