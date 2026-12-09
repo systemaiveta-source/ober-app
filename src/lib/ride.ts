@@ -15,7 +15,7 @@ export async function loadOnlineDrivers(): Promise<OnlineDriverLocation[]> {
   const { url, key } = supabaseConfig();
   const response = await fetch(`${url}/functions/v1/online-drivers`, {
     method: "GET",
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
+    headers: { apikey: key },
   });
   const data = await response.json().catch(() => ({})) as {
     drivers?: OnlineDriverLocation[];
