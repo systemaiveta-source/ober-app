@@ -12,7 +12,7 @@ type Snapshot = { profiles: Row[]; drivers: Row[]; vehicles: Row[]; rides: Row[]
 const serviceItems: { code: ServiceCode; title: string; subtitle: string; icon: string }[] = [
   { code: "taxi", title: "Taxi", subtitle: "Viajes en automóvil", icon: "🚕" },
   { code: "moto_taxi", title: "Moto Taxi", subtitle: "Viajes en motocicleta", icon: "🏍️" },
-  { code: "delivery", title: "Delivery", subtitle: "Comida y compras", icon: "🛍️" },
+  { code: "delivery", title: "Entregas", subtitle: "Comida y compras", icon: "🛍️" },
   { code: "package", title: "Envíos", subtitle: "Paquetes y documentos", icon: "📦" },
 ];
 const emptySnapshot: Snapshot = { profiles: [], drivers: [], vehicles: [], rides: [], applications: [], locations: [], topups: [] };
