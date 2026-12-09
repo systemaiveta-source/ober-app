@@ -36,7 +36,7 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const authUsers: Record<string, unknown>[] = [];
+    const authUsers: Record<string, any>[] = [];
     for (let page = 1; page <= 10; page++) {
       const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
       if (error) throw error;
