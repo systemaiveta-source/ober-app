@@ -1191,7 +1191,6 @@ function OberHome() {
             onlineDrivers={onlineDrivers}
             origin={customerRide?.driver_user_id ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) } : null}
             destination={customerRide?.driver_user_id ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) } : null}
-            driver={customerDriverLocation ? { label: "Conductor OBER", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude } : null}
           ></LiveMap>
         </div>}
       </section>
