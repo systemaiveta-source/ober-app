@@ -488,7 +488,8 @@ function DriverAppPage() {
             </section>}
           </>}
 
-          {menuOpen && <div className="driver-menu-panel">
+          {dashboard?.profile && !dashboard.approved && <DriverOperations mode="driver" session={session} />}
+          {menuOpen && dashboard?.approved && <div className="driver-menu-panel">
             <div className="driver-menu-heading"><div><span className="driver-kicker">CUENTA Y CONFIGURACIÓN</span><h2>Menú del conductor</h2></div><button type="button" onClick={() => setMenuOpen(false)}>Cerrar ✕</button></div>
             <DriverOperations mode="driver" session={session}></DriverOperations>
           </div>}
