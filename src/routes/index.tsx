@@ -955,7 +955,7 @@ function OberHome() {
               </section>}
               {customerRide.payment_method === "bank_transfer" && <section style={{ marginTop: 14, padding: 13, borderRadius: 11, border: "1px solid #64748b", background: "#111d2b" }}>
                 <b>Pago bancario o financiero</b>
-                {(customerRide.driver_details?.payment_methods ?? []).map((method) => <p key={method.id} style={{ margin: "8px 0", fontSize: 12, color: "#dbeafe" }}><strong>{method.name}</strong>{method.account_name ? ` · ${method.account_name}` : ""}{method.account_number ? ` · Cuenta: ${method.account_number}` : ""}{method.instructions ? ` · ${method.instructions}` : ""}</p>)}
+                {(customerRide.driver_details?.payment_methods ?? []).map((method) => <p key={method.id} style={{ margin: "8px 0", fontSize: 12, color: "#dbeafe" }}><strong>{method.name}</strong>{customerRide.payment_method_id === method.id ? " · MÉTODO SELECCIONADO" : ""}{method.account_name ? ` · ${method.account_name}` : ""}{method.account_number ? ` · Cuenta: ${method.account_number}` : ""}{method.instructions ? ` · ${method.instructions}` : ""}</p>)}
                 {customerRide.payment_status === "pending_review" && <p role="status" style={{ color: "#fbbf24", fontSize: 12 }}>Comprobante enviado correctamente. El viaje seguirá activo hasta que el conductor valide el pago.</p>}
                 {customerRide.payment_status === "rejected" && <p role="alert" style={{ color: "#fca5a5", fontSize: 12 }}>El conductor rechazó el comprobante. Puedes enviar uno nuevo.</p>}
                 {customerRide.payment_status === "paid" && <p role="status" style={{ color: "#86efac", fontSize: 12 }}>Pago bancario o financiero validado por el conductor. Viaje completado.</p>}
