@@ -146,9 +146,9 @@ Deno.serve(async (req: Request) => {
     .insert(row).select("id,external_order_id,status,delivery_fee_minor,currency_code").maybeSingle();
   if (insertError?.code === "23505") {
     const { data: existing, error: lookupError } = await admin.from("external_delivery_orders")
-      .select("id,external_order_id,status,delivery_fee_minor,currency_code")
+      .select("id,external_order_id,status,delivery_fee_minor,currency_code,driver_payout_minor,platform_fee_minor,quoted_distance_meters,pricing_rule_id,pricing_snapshot,quote_expires_at,idempotency_key")
       .eq("partner_id", partner.id).eq("external_order_id", externalOrderId).maybeSingle();
-    if (lookupError || !existing) return json({ error: "Idempotency conflict." }, 409);
+    if (lookupError || !existing || existing.idempotency_key !== idempotencyKey) return json({ error: "Idempotency conflict." }, 409);
     return json({ delivery: existing, quote: { fee_minor: existing.delivery_fee_minor, driver_payout_minor: existing.driver_payout_minor, platform_fee_minor: existing.platform_fee_minor, currency_code: existing.currency_code, distance_meters: existing.quoted_distance_meters, pricing_rule_id: existing.pricing_rule_id, snapshot: existing.pricing_snapshot, expires_at: existing.quote_expires_at }, idempotent_replay: true });
   }
   if (insertError || !inserted) {
