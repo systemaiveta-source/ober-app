@@ -51,6 +51,39 @@ Deno.serve(async (req: Request) => {
     return json({ approved: false, profile: profile ?? null, vehicles: [], active_ride: null, available_rides: [], can_receive_rides: false });
   }
 
+  // A driver workspace is available only after the latest version of every
+  // required document is approved and at least one vehicle is approved/active.
+  const requiredDocumentTypes = [
+    "identity_front", "identity_back", "driver_license",
+    "vehicle_registration", "vehicle_insurance", "vehicle_inspection",
+    "vehicle_front", "vehicle_back", "vehicle_side", "vehicle_interior",
+    "driver_profile_photo", "driver_cover_photo",
+  ];
+  const [{ data: complianceDocs, error: complianceDocsError }, { data: complianceVehicles, error: complianceVehiclesError }] = await Promise.all([
+    admin.from("driver_documents").select("document_type,status,expires_at,created_at,id")
+      .eq("driver_user_id", user.id).in("document_type", requiredDocumentTypes)
+      .order("created_at", { ascending: false }).order("id", { ascending: false }),
+    admin.from("driver_vehicles").select("id,service_code,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active")
+      .eq("driver_user_id", user.id).order("created_at", { ascending: false }),
+  ]);
+  if (complianceDocsError || complianceVehiclesError) return json({ error: "Unable to verify driver approval requirements." }, 500);
+  const latestByType = new Map<string, Record<string, unknown>>();
+  for (const document of complianceDocs ?? []) {
+    if (!latestByType.has(String(document.document_type))) latestByType.set(String(document.document_type), document as Record<string, unknown>);
+  }
+  const documentsApproved = requiredDocumentTypes.every((type) => {
+    const latest = latestByType.get(type);
+    return latest?.status === "approved" && (!latest.expires_at || String(latest.expires_at) >= new Date().toISOString().slice(0, 10));
+  });
+  const approvedVehicleRows = (complianceVehicles ?? []).filter((vehicle) => vehicle.verification_status === "approved" && vehicle.is_active === true);
+  if (!documentsApproved || !approvedVehicleRows.length) {
+    return json({
+      approved: false, profile, vehicles: complianceVehicles ?? [],
+      active_ride: null, available_rides: [], can_receive_rides: false,
+      approval_requirements: { documents_approved: documentsApproved, vehicle_approved: approvedVehicleRows.length > 0 },
+    });
+  }
+
   const [{ data: wallet, error: walletError }, { data: vehicles, error: vehicleError }, { data: activeRide, error: activeError }, { data: liveLocation, error: locationError }, { data: marketSettings }] = await Promise.all([
     admin.from("driver_wallets").select("balance_minor,currency_code").eq("driver_user_id", user.id).maybeSingle(),
     admin.from("driver_vehicles").select("id,service_code,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active").eq("driver_user_id", user.id).order("created_at", { ascending: false }),
