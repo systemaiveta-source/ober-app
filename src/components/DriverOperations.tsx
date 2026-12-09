@@ -354,7 +354,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
           <p>Registra el vehículo que utilizarás para prestar el servicio.</p>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:8}}>
             <label>Tipo<select value={vehicleType} onChange={e=>setVehicleType(e.target.value)} style={fieldStyle}><option value="car">Automóvil</option><option value="motorcycle">Motocicleta</option><option value="van">Van</option></select></label>
-            <label>Categoría<select value={vehicleService} onChange={e=>setVehicleService(e.target.value)} style={fieldStyle}><option value="taxi">Over Taxi</option><option value="moto_taxi">Over Moto</option><option value="delivery">Over Entregas</option><option value="package">Over Envíos</option></select></label>
+            <label>Categoría<select value={vehicleService} onChange={e=>setVehicleService(e.target.value)} style={fieldStyle}><option value="taxi">OBER Taxi</option><option value="moto_taxi">OBER Moto</option><option value="delivery">OBER Entregas</option><option value="package">OBER Envíos</option></select></label>
             <label>Marca<input value={vehicleMake} onChange={e=>setVehicleMake(e.target.value)} style={fieldStyle}/></label>
             <label>Modelo<input value={vehicleModel} onChange={e=>setVehicleModel(e.target.value)} style={fieldStyle}/></label>
             <label>Año<input type="number" value={vehicleYear} onChange={e=>setVehicleYear(e.target.value)} style={fieldStyle}/></label>
@@ -404,7 +404,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
         {driverTab==="category" && <>
           <h2>Cambiar categoría de servicio</h2><p>El cambio de categoría del vehículo requiere una nueva revisión antes de operar en esa modalidad.</p>
           <label>Vehículo<select value={categoryVehicle} onChange={e=>setCategoryVehicle(e.target.value)} style={fieldStyle}><option value="">Selecciona un vehículo</option>{vehicles.map(v=><option key={v["id"]} value={v["id"]}>{v["make"]} {v["model"]} · {v["registration_number"]}</option>)}</select></label>
-          <label>Nueva categoría<select value={categoryService} onChange={e=>setCategoryService(e.target.value)} style={fieldStyle}><option value="taxi">Over Taxi</option><option value="moto_taxi">Over Moto</option><option value="delivery">Over Entregas</option><option value="package">Over Envíos</option></select></label>
+          <label>Nueva categoría<select value={categoryService} onChange={e=>setCategoryService(e.target.value)} style={fieldStyle}><option value="taxi">OBER Taxi</option><option value="moto_taxi">OBER Moto</option><option value="delivery">OBER Entregas</option><option value="package">OBER Envíos</option></select></label>
           <button className="main-cta" disabled={busy||!categoryVehicle} onClick={async()=>{setBusy(true);try{await api(session,"/rest/v1/driver_vehicles?id=eq."+categoryVehicle+"&driver_user_id=eq."+session.user.id,{method:"PATCH",body:JSON.stringify({service_code:categoryService,verification_status:"pending",is_active:false})});setNotice("Solicitud de cambio de categoría enviada. El vehículo quedará fuera de servicio hasta que OBER apruebe el cambio.");await refresh();}catch(e){setNotice(toSpanishMessage(e,"No se pudo solicitar el cambio de categoría."));}finally{setBusy(false);}}}>Solicitar cambio de categoría</button>
         </>}
         {driverTab==="wallet" && <>
