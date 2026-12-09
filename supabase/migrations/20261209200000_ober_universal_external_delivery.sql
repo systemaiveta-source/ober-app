@@ -71,27 +71,44 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
-declare v_order public.external_delivery_orders%rowtype;
+declare
+  v_order public.external_delivery_orders%rowtype;
+  v_vehicle_id uuid;
 begin
   select * into v_order from public.external_delivery_orders where id=p_order_id for update;
   if not found or v_order.status <> 'searching' or v_order.assigned_driver_user_id is not null then
     raise exception 'Delivery offer is no longer available' using errcode='40001';
   end if;
-  if not exists (
-    select 1 from public.driver_profiles dp
+  select dv.id into v_vehicle_id
+    from public.driver_profiles dp
     join public.driver_vehicles dv on dv.driver_user_id=dp.user_id
     join public.driver_live_locations dl on dl.driver_user_id=dp.user_id
-    where dp.user_id=p_driver_user_id
-      and dp.onboarding_status='approved'
-      and dp.availability_status='available'
-      and dp.archived_at is null
-      and dv.service_code='delivery'
-      and dv.verification_status='approved' and dv.is_active
-      and dl.recorded_at >= now()-interval '90 seconds'
-  ) then raise exception 'Driver is not eligible for delivery' using errcode='42501'; end if;
+   where dp.user_id=p_driver_user_id
+     and dp.onboarding_status='approved'
+     and dp.availability_status='available'
+     and dp.archived_at is null
+     and dv.service_code='delivery'
+     and dv.verification_status='approved' and dv.is_active
+     and dl.recorded_at >= now()-interval '90 seconds'
+     and not exists (
+       select 1 from public.ride_requests rr
+        where rr.driver_user_id=p_driver_user_id
+          and rr.status in ('accepted','driver_arriving','in_progress')
+     )
+     and not exists (
+       select 1 from public.external_delivery_orders eo
+        where eo.assigned_driver_user_id=p_driver_user_id
+          and eo.status in ('accepted','at_pickup','picked_up','in_transit')
+     )
+   order by dv.created_at desc
+   limit 1;
+  if v_vehicle_id is null then
+    raise exception 'Driver is not eligible for delivery' using errcode='42501';
+  end if;
 
   update public.external_delivery_orders
      set assigned_driver_user_id=p_driver_user_id,
+         assigned_vehicle_id=v_vehicle_id,
          status='accepted', accepted_at=now(), updated_at=now()
    where id=p_order_id;
   insert into public.external_delivery_events(delivery_order_id,actor_driver_user_id,event_type)
