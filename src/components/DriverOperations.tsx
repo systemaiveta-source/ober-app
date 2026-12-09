@@ -147,7 +147,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
     setBusy(true); setNotice(""); setUploadingDocumentType(type); setDocumentUploadProgress(0);
     setUploadedDocumentNames(current => ({ ...current, [type]: "" }));
     try {
-      const imageOnlyTypes = ["driver_profile_photo", "driver_cover_photo", "vehicle_front"];
+      const imageOnlyTypes = ["driver_profile_photo", "driver_cover_photo", "vehicle_front", "vehicle_side"];
       const imageTypes = ["image/jpeg", "image/png", "image/webp"];
       const allowedTypes = [...imageTypes, "application/pdf"];
       const mimeType = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
@@ -345,7 +345,7 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
         </span>
         <div style={{display:"grid",justifyItems:"end",gap:5}}>
           <button type="button" disabled={busy} onClick={()=>documentInputRefs.current[type]?.click()} style={{padding:"9px 12px",border:0,borderRadius:9,background:"#1d4ed8",color:"#fff",fontWeight:700,fontSize:12,whiteSpace:"nowrap"}}>{isUploading ? "Cargando…" : latest ? "Actualizar" : "Adjuntar"}</button>
-          <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept={["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type) ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"} disabled={busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
+          <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept={["driver_profile_photo","driver_cover_photo","vehicle_front","vehicle_side"].includes(type) ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"} disabled={busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
         </div>
       </div>;
     });
@@ -419,10 +419,10 @@ export function DriverOperations({ mode, session, adminView = "all" }: { mode: M
           <p>Correcciones solicitadas: {applicationNote||"No hay observaciones pendientes."}</p>
           <h3 style={{marginTop:18}}>Tu perfil visible para los pasajeros</h3>
           <div style={{display:"grid",gap:9}}>{docGroup(publicPhotoDocs)}</div>
-          <p className="inline-notice">La foto de perfil identifica tu rostro; la portada es la imagen horizontal de tu perfil; la foto frontal del vehículo permite al pasajero reconocer el automóvil o motocicleta que llegará por él. Usa imágenes JPG, PNG o WebP.</p>
+          <p className="inline-notice">La foto de perfil identifica tu rostro; la foto lateral del vehículo se mostrará al pasajero cuando el viaje sea aprobado; la foto frontal también ayuda a reconocer el vehículo. La portada del perfil se conserva para el expediente, pero ya no se muestra al pasajero. Usa imágenes JPG, PNG o WebP.</p>
         </>}
         {driverTab==="documents" && <>
-          <h2>Mis documentos</h2><p>Puedes reemplazar un documento desde aquí. Cada actualización vuelve a revisión y no sustituye el historial anterior. Las tres fotografías visibles para el pasajero se administran en “Mi información”.</p>
+          <h2>Mis documentos</h2><p>Puedes reemplazar un documento desde aquí. Cada actualización vuelve a revisión y no sustituye el historial anterior. Las fotografías visibles para el pasajero se administran en “Mi información”: rostro del chofer, vista lateral y vista frontal del vehículo.</p>
           <div style={{display:"grid",gap:9}}>{docGroup(otherRequiredDocs)}</div>
         </>}
         {driverTab==="category" && <>
