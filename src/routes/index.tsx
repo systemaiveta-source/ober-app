@@ -443,8 +443,8 @@ function OberHome() {
       return;
     }
     let active = true;
+    setQuoteLoading(true);
     const timer = window.setTimeout(async () => {
-      setQuoteLoading(true);
       setNotice("");
       try {
         const quote = await requestFareQuote({
@@ -848,7 +848,6 @@ function OberHome() {
                   setPickupCoordinates(location);
                   setPickupSearchBias({ latitude: location.latitude, longitude: location.longitude });
                   void detectMarketFromCoordinates(location.latitude, location.longitude);
-                  setFareQuote(null);
                 }}
                 locationBias={pickupSearchBias}
                 countryName={marketCatalog.countries.find((country) => country.code === countryCode)?.name || "Nicaragua"}
@@ -868,7 +867,6 @@ function OberHome() {
                   setDestination(location.label);
                   setDestinationCoordinates(location);
                   setDestinationSearchBias({ latitude: location.latitude, longitude: location.longitude });
-                  setFareQuote(null);
                 }}
                 locationBias={destinationSearchBias || (pickupCoordinates ? { latitude: pickupCoordinates.latitude, longitude: pickupCoordinates.longitude } : null)}
                 countryName={marketCatalog.countries.find((country) => country.code === countryCode)?.name || "Nicaragua"}
