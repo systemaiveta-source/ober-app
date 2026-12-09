@@ -32,12 +32,14 @@ const serviceItems: { id: Service; name: string; subtitle: string; icon: string;
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "OBER — Tu mundo en movimiento" },
+      { title: "Over — Tu mundo en movimiento" },
       { name: "description", content: "Viajes, entregas y envíos en una sola experiencia de movilidad." },
-      { property: "og:title", content: "OBER — Tu mundo en movimiento" },
+      { property: "og:title", content: "Over — Tu mundo en movimiento" },
       { property: "og:description", content: "Una plataforma para viajar, entregar y enviar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { property: "og:image", content: "/over-logo-dark.png" },
+      { name: "twitter:image", content: "/over-logo-dark.png" },
     ],
   }),
   component: OberHome,
@@ -788,7 +790,7 @@ function OberHome() {
   return (
     <main className={activeView === "admin" ? "ober-app ober-app-admin" : "ober-app"}>
       <header className="site-header">
-        <a className="wordmark" href="/" aria-label="OBER home"><span className="wordmark-symbol">O</span><span>OBER<span className="wordmark-dot">.</span></span></a>
+        <a className="wordmark" href="/" aria-label="Over, inicio"><picture><source media="(prefers-color-scheme: light)" srcSet="/over-logo-light.png" /><img src="/over-logo-dark.png" alt="Over" /></picture></a>
         <nav className="desktop-nav"><a href="#services">Services</a><a href="#promise">Why OBER</a><a href="#partner" onClick={() => setView("driver")}>Become a partner</a></nav>
         <div className="header-actions"><LanguageSelector value={locale} onChange={(nextLocale) => void changeLocale(nextLocale)}></LanguageSelector><span className="market-button"><Icon name="globe" size={16}></Icon> {marketContext?.country?.name || marketContext?.country_code || "Detecting…"}</span>{session && adminStatus === "admin" && <button className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Panel admin</button>}{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}></Icon> {session.user.email?.split("@")[0] ?? "Account"} · Sign out</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}></Icon> Sign in</button>}</div>
       </header>
@@ -813,7 +815,7 @@ function OberHome() {
           <div className="overline"><span className="overline-line"></span> MOBILITY, WITHOUT LIMITS</div>
           <h1>Your world.<br></br><em>In motion.</em></h1>
           <p className="hero-lede">Get there, send it, or bring it closer. One thoughtful experience for every journey and every delivery.</p>
-          <div className="view-tabs" role="tablist" aria-label="OBER experiences">
+          <div className="view-tabs" role="tablist" aria-label="Over experiences">
             <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setManualUserMode(true); setNotice(""); }}><Icon name="user" size={16}></Icon> Usuario</button>
             {hasDriverAccess && <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}></Icon> Chofer</button>}
             {!hasDriverAccess && <a className="view-tab" href="/chofer" style={{ textDecoration: "none" }}><Icon name="bike" size={16}></Icon> App de choferes</a>}
