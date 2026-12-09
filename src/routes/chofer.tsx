@@ -12,17 +12,17 @@ type DriverCity = { id: string; country_code: string; name: string };
 
 export const Route = createFileRoute("/chofer")({
   head: () => ({ meta: [
-    { title: "Over Conductores" },
-    { name: "description", content: "Activa tu disponibilidad y recibe solicitudes de Over." },
+    { title: "OBER Conductores" },
+    { name: "description", content: "Activa tu disponibilidad y recibe solicitudes de OBER." },
   ] }),
   component: DriverAppPage,
 });
 
 const services: { value: OberServiceCode; label: string }[] = [
-  { value: "taxi", label: "Over Taxi" },
-  { value: "moto_taxi", label: "Over Moto" },
-  { value: "delivery", label: "Over Entregas" },
-  { value: "package", label: "Over Envíos" },
+  { value: "taxi", label: "OBER Taxi" },
+  { value: "moto_taxi", label: "OBER Moto" },
+  { value: "delivery", label: "OBER Entregas" },
+  { value: "package", label: "OBER Envíos" },
 ];
 
 function DriverAppPage() {
@@ -113,7 +113,7 @@ function DriverAppPage() {
       throw new Error(toSpanishMessage(result.error, "No se pudo enviar tu solicitud."));
     }
     setApplicationSent(true);
-    setNotice("Solicitud enviada. Over revisará tus datos y te avisará cuando puedas comenzar.");
+    setNotice("Solicitud enviada. OBER revisará tus datos y te avisará cuando puedas comenzar.");
   }
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
@@ -204,7 +204,7 @@ function DriverAppPage() {
       try {
         const offer = incoming[0];
         if (offer) {
-          const notification = new Notification("Nueva solicitud de Over", {
+          const notification = new Notification("Nueva solicitud de OBER", {
             body: offer.pickup_label + " → " + offer.destination_label,
             tag: "ober-driver-offer-" + offer.id,
             requireInteraction: true,
@@ -316,7 +316,7 @@ function DriverAppPage() {
           latitude: position.coords.latitude, longitude: position.coords.longitude,
           headingDegrees: position.coords.heading, speedMps: position.coords.speed,
         });
-        setNotice("Estás en servicio. Over buscará solicitudes cercanas.");
+        setNotice("Estás en servicio. OBER buscará solicitudes cercanas.");
       }
       await refreshDashboard();
     } catch (error) {
@@ -382,11 +382,11 @@ function DriverAppPage() {
       <style>{driverStyles}</style>
       {sessionLoading || (Boolean(session) && dashboardLoading && !dashboardLoadFailed) ? (
         <section className="driver-refresh-splash" aria-busy="true" aria-label="Cargando aplicación del conductor">
-          <div className="driver-refresh-emblem"><span className="driver-refresh-glow"></span><img src="/over-logo-dark.svg" alt="Over" /></div>
+          <div className="driver-refresh-emblem"><span className="driver-refresh-glow"></span><img src="/OBER-logo-dark.svg" alt="OBER" /></div>
         </section>
       ) : <>
       <header className="driver-header">
-        <a href="/" className="driver-brand" aria-label="Over, inicio"><img className="over-brand-logo" src="/over-logo-dark.svg" alt="Over" /><small>CHOFER</small></a>
+        <a href="/" className="driver-brand" aria-label="OBER, inicio"><img className="OBER-brand-logo" src="/OBER-logo-dark.svg" alt="OBER" /><small>CHOFER</small></a>
         {session && <div className="driver-header-actions">
           <button type="button" className="driver-user-app-link" onClick={() => void switchToUserApp()} disabled={availabilityBusy || rideBusy}>APP DE USUARIO</button>
           <button className="driver-menu-trigger" type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>☰ Menú</button>
@@ -396,7 +396,7 @@ function DriverAppPage() {
 
       {!session ? (
         <section className="driver-auth" id="registro">
-          <div className="driver-auth-heading"><span className="driver-kicker">Over DRIVER</span>
+          <div className="driver-auth-heading"><span className="driver-kicker">OBER DRIVER</span>
             <h1>{authMode === "register" ? "Crea tu cuenta de conductor" : "Bienvenido de nuevo"}</h1>
             <p>{authMode === "register" ? "Regístrate para comenzar tu proceso de verificación." : "Inicia sesión para conectarte y recibir solicitudes."}</p>
           </div>
@@ -422,7 +422,7 @@ function DriverAppPage() {
           <div className="driver-welcome"><div><span className="driver-kicker">CONDUCTOR OVER</span><h1>Hola, {session.user.email || "conductor"}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
 
           {!dashboard?.profile && !applicationSent && <div className="driver-approval">
-            <h2>Completa tu solicitud</h2><p>Registra tus datos para que Over pueda verificar tu cuenta.</p>
+            <h2>Completa tu solicitud</h2><p>Registra tus datos para que OBER pueda verificar tu cuenta.</p>
             <form className="driver-form" onSubmit={async (event) => { event.preventDefault(); setBusy(true); try { await submitApplication(session); await refreshDashboard(); } catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar la solicitud.")); } finally { setBusy(false); } }}>
               <label>Nombre legal completo<input required minLength={2} value={legalName} onChange={(event) => setLegalName(event.target.value)} /></label>
               <label>País<select value={countryCode} onChange={(event) => setCountryCode(event.target.value)}>{countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}</select></label>
@@ -434,7 +434,7 @@ function DriverAppPage() {
 
           {dashboard?.profile && !dashboard.approved && <div className="driver-approval">
             <span className="driver-kicker">VERIFICACIÓN</span><h2>{status === "rejected" ? "Solicitud rechazada" : status === "suspended" ? "Cuenta suspendida" : status === "approved" ? "Expediente en revisión" : "Cuenta en revisión"}</h2>
-            <p>{status === "approved" ? "" : "Todavía no puedes acceder al dashboard ni recibir viajes. Over debe aprobar tu información, los 12 documentos vigentes y al menos un vehículo activo."}</p>
+            <p>{status === "approved" ? "" : "Todavía no puedes acceder al dashboard ni recibir viajes. OBER debe aprobar tu información, los 12 documentos vigentes y al menos un vehículo activo."}</p>
             <span className="driver-pending-state">{statusLabel(status)}</span>
           </div>}
 
@@ -457,7 +457,7 @@ function DriverAppPage() {
 
             {dashboard.active_ride ? <article className="driver-ride-card active-trip">
               <span className="driver-kicker">VIAJE EN CURSO · {statusLabel(dashboard.active_ride.status).toUpperCase()}</span>
-              <h2>{dashboard.active_ride.service_code === "moto_taxi" ? "Over Moto" : dashboard.active_ride.service_code === "taxi" ? "Over Taxi" : dashboard.active_ride.service_code === "delivery" ? "Over Entregas" : "Over Envíos"}</h2>
+              <h2>{dashboard.active_ride.service_code === "moto_taxi" ? "OBER Moto" : dashboard.active_ride.service_code === "taxi" ? "OBER Taxi" : dashboard.active_ride.service_code === "delivery" ? "OBER Entregas" : "OBER Envíos"}</h2>
               <p><b>Recogida:</b> {dashboard.active_ride.pickup_label}</p><p><b>Destino:</b> {dashboard.active_ride.destination_label}</p>
               {dashboard.active_ride.payment_method !== "cash" && dashboard.active_ride.payment_method_details && <div className="driver-notice" style={{ margin: "12px 0" }}><b>Método elegido por el pasajero: {dashboard.active_ride.payment_method_details.name}</b>{dashboard.active_ride.payment_method_details.account_name && <p style={{ margin: "5px 0 0" }}>Titular: {dashboard.active_ride.payment_method_details.account_name}</p>}{dashboard.active_ride.payment_method_details.account_number && <p style={{ margin: "5px 0 0" }}>Cuenta: {dashboard.active_ride.payment_method_details.account_number}</p>}{dashboard.active_ride.payment_method_details.instructions && <p style={{ margin: "5px 0 0" }}>{dashboard.active_ride.payment_method_details.instructions}</p>}</div>}
               <div className="driver-actions">
@@ -499,7 +499,7 @@ function DriverAppPage() {
           </>}
         </section>
       )}
-      <footer className="driver-footer">© {new Date().getFullYear()} Over · Conduce con seguridad.</footer>
+      <footer className="driver-footer">© {new Date().getFullYear()} OBER · Conduce con seguridad.</footer>
       </>}
     </main>
   );
@@ -526,7 +526,7 @@ const driverStyles = `
 html[data-theme="light"] .driver-refresh-splash{background:radial-gradient(ellipse at 50% 48%,#eef5e8 0%,#e4eddd 45%,#f7f9f5 82%)}
 html[data-theme="light"] .driver-refresh-splash::before{border-color:#79a83b35;box-shadow:0 0 0 18px #79a83b0c,0 0 0 38px #79a83b08,0 0 75px #79a83b14}
 html[data-theme="light"] .driver-refresh-emblem{background:linear-gradient(145deg,#ffffffed,#f3f7efed);border-color:#9bbd6b66;box-shadow:0 24px 80px #26391b18,0 0 42px #79a83b12}
-html[data-theme="light"] .driver-refresh-emblem img{content:url("/over-logo-light.svg")}
+html[data-theme="light"] .driver-refresh-emblem img{content:url("/OBER-logo-light.svg")}
 .driver-notice{border:1px solid #d9ff5450;background:#d9ff540d;color:#e4edcf;padding:12px;border-radius:9px;font-size:11px;line-height:1.6}
 .driver-menu-panel{margin:28px 0;padding:18px;border:1px solid #ffffff20;background:#141a16;border-radius:16px}.driver-menu-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.driver-menu-heading h2{font-size:19px;margin:6px 0 14px}.driver-menu-heading button{border:0;background:#29332b;color:#fff;padding:9px 12px;border-radius:8px;font-size:11px}
 .driver-footer{border-top:1px solid #ffffff17;padding:20px 0 26px;text-align:center;color:#778174;font-size:10px}
