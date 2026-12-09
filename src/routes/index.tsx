@@ -519,7 +519,7 @@ function OberHome() {
           speedMps: position.coords.speed,
         }, rideId);
       } catch (error) {
-        if (active && online) setNotice(error instanceof Error ? error.message : "No se pudo actualizar tu ubicación.");
+        if (active && online) setNotice(toSpanishMessage(error, "No se pudo actualizar tu ubicación."));
       } finally {
         sending = false;
       }
@@ -549,7 +549,7 @@ function OberHome() {
         const ride = await loadCustomerActiveRide(session);
         if (active) setCustomerRide(ride);
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "No se pudo actualizar el estado de tu viaje.");
+        if (active) setNotice(toSpanishMessage(error, "No se pudo actualizar el estado de tu viaje."));
       }
     };
     const connect = () => {
@@ -692,12 +692,12 @@ function OberHome() {
       }
       const refreshed = await loadDriverDashboard(session);
       setDriverDashboard(refreshed);
-      setNotice(currentlyAvailable ? "Has quedado desconectado. Ya no recibirás nuevas solicitudes." : "Estás en línea. OBER buscará solicitudes dentro del radio configurado.");
+      setNotice(currentlyAvailable ? "Te has desconectado. Ya no recibirás nuevas solicitudes." : "Estás en línea. Over buscará solicitudes dentro del radio configurado.");
     } catch (error) {
       const geoCode = error && typeof error === "object" && "code" in error ? Number((error as { code?: number }).code) : 0;
       const message = geoCode === 1 ? "Debes permitir el acceso al GPS para conectarte."
         : geoCode === 2 || geoCode === 3 ? "No se pudo obtener tu ubicación. Inténtalo de nuevo."
-        : error instanceof Error ? error.message : "No se pudo cambiar tu disponibilidad.";
+        : toSpanishMessage(error, "No se pudo cambiar tu disponibilidad.");
       setNotice(message);
     } finally {
       setDriverAvailabilityBusy(false);
@@ -721,7 +721,7 @@ function OberHome() {
      
       setNotice("Modo usuario activado. Tu cuenta de chofer quedó desconectada y no aparecerás en el mapa.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "No se pudo cambiar al modo usuario.");
+      setNotice(error instanceof Error ? error.message : "No se pudo cambiar al modo de usuario.");
     } finally {
       setDriverAvailabilityBusy(false);
     }
@@ -755,7 +755,7 @@ function OberHome() {
         }
       }
     } catch (error) {
-      setAuthMessage(error instanceof Error ? error.message : "No se pudo completar el acceso.");
+      setAuthMessage(toSpanishMessage(error, "No se pudo completar el acceso."));
     } finally {
       setAuthBusy(false);
     }
@@ -770,7 +770,7 @@ function OberHome() {
       setView("rider");
       setNotice("Sesión cerrada.");
     } catch {
-      setNotice("No se pudo cerrar la sesión en el servidor. Vuelve a intentarlo.");
+      setNotice("No se pudo cerrar la sesión. Vuelve a intentarlo.");
     }
   }
 
@@ -823,7 +823,7 @@ function OberHome() {
               {availableServiceItems.map((item) => <button key={item.id} onClick={() => { setService(item.id); setFareQuote(null); }} className={service === item.id ? "service-card chosen" : "service-card"}>
                 <span className="service-symbol"><Icon name={item.icon} size={21}></Icon></span><span className="service-copy"><strong>{item.name}</strong><small>{item.subtitle}</small></span>{service === item.id && <span className="selected-check"><Icon name="check" size={13}></Icon></span>}
               </button>)}
-              {!availableServiceItems.length && <p className="inline-notice">{marketContext?.detected ? "OBER todavía no tiene servicios habilitados en este país." : "Detectando los servicios disponibles…"}</p>}
+              {!availableServiceItems.length && <p className="inline-notice">{marketContext?.detected ? "Over todavía no tiene servicios habilitados en este país." : "Detectando los servicios disponibles…"}</p>}
             </div>
             <div className="market-detected" role="status" aria-live="polite">
               <Icon name="globe" size={14}></Icon> {marketLoading ? "Detectando tu mercado…" : [marketCatalog.cities.find((city) => city.id === cityId)?.name, marketContext?.country?.name || marketCatalog.countries.find((country) => country.code === countryCode)?.name, selectedCurrency ? selectedCurrency.code : currencyCode].filter(Boolean).join(" · ") || "Mercado automático"}
