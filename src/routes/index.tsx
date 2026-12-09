@@ -946,7 +946,7 @@ function OberHome() {
                 <input value={driverLegalName} onChange={(event) => setDriverLegalName(event.target.value)} maxLength={120} placeholder="Tu nombre legal completo" style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}></input>
               </label>
               <div className="market-detected" role="status"><Icon name="globe" size={14}></Icon> Mercado detectado: {marketCatalog.cities.find((city) => city.id === cityId)?.name ? `${marketCatalog.cities.find((city) => city.id === cityId)?.name}, ` : ""}{marketContext?.country?.name || countryCode} · {currencyCode}</div>
-              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Service
+              <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Servicio
                 <select value={driverService} onChange={(event) => setDriverService(event.target.value as OberServiceCode)} style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
                   <option value="taxi">Over Taxi</option><option value="moto_taxi">Over Moto</option><option value="delivery">Over Entregas</option><option value="package">Over Envíos</option>
                 </select>
@@ -978,13 +978,13 @@ function OberHome() {
               {!driverDashboard?.approved && <p className="inline-notice">Tu perfil de conductor aún no está aprobado. Over debe revisar tu solicitud y verificar tu vehículo antes de que puedas recibir viajes.</p>}
               {driverDashboard?.approved && <>
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "10px 0" }}>
-                  <p className="inline-notice" style={{ margin: 0 }}>Estado: {driverDashboard.profile?.availability_status} · Viajes completados: {driverDashboard.profile?.completed_trips ?? 0}</p>
+                  <p className="inline-notice" style={{ margin: 0 }}>Estado: {statusLabel(driverDashboard.profile?.availability_status)} · Viajes completados: {driverDashboard.profile?.completed_trips ?? 0}</p>
                   {!driverDashboard.active_ride && <button className="main-cta" type="button" disabled={driverAvailabilityBusy} onClick={() => void toggleDriverAvailability()}>
                     {driverAvailabilityBusy ? "Actualizando…" : driverDashboard.profile?.availability_status === "available" ? "Desconectarse" : "Conectarse y recibir viajes"}
                   </button>}
                 </div>
                 <p className="inline-notice">Radio de asignación cercano: {driverDashboard.driver_dispatch_radius_km ?? 25} km · GPS en tiempo real</p>
-                {!driverDashboard.can_receive_rides && <p className="inline-notice" role="alert">{driverDashboard.wallet_message || "Tu saldo Over está agotado. Recarga para volver a recibir viajes."}</p>}
+                {!driverDashboard.can_receive_rides && <p className="inline-notice" role="alert">{toSpanishMessage(driverDashboard.wallet_message, "Tu saldo Over está agotado. Recarga para volver a recibir viajes.")}</p>}
                 {marketContext?.accepted_driver_currency_codes && marketContext.accepted_driver_currency_codes.length > 0 && <label style={{ display: "grid", gap: 6, color: "#b9c4d0", fontSize: 12, margin: "12px 0" }}>Moneda en la que puedes cobrar
                   <select value={driverDashboard.profile?.payout_currency_code || marketContext.accepted_driver_currency_codes[0]} onChange={async (event) => {
                     try {
@@ -1002,7 +1002,7 @@ function OberHome() {
                   </select>
                 </label>}
                 {driverDashboard.active_ride ? <article style={{ padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)", margin: "12px 0" }}>
-                  <strong>Viaje activo · {driverDashboard.active_ride.status.replaceAll("_", " ")}</strong>
+                  <strong>Viaje activo · {statusLabel(driverDashboard.active_ride.status)}</strong>
                   <p style={{ margin: "10px 0 4px", fontSize: 13 }}>Recogida: {driverDashboard.active_ride.pickup_label}</p>
                   <p style={{ margin: "4px 0 12px", fontSize: 13 }}>Destino: {driverDashboard.active_ride.destination_label}</p>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -1019,12 +1019,12 @@ function OberHome() {
                     {["accepted", "driver_arriving"].includes(driverDashboard.active_ride.status) && <button className="sign-in" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "cancel")}>Cancelar</button>}
                   </div>
                 </article> : <div>
-                  <strong>Available trips ({driverDashboard.available_rides.length})</strong>
+                  <strong>Viajes disponibles ({driverDashboard.available_rides.length})</strong>
                   {driverDashboard.available_rides.length === 0 && <p className="inline-notice">No hay viajes disponibles en tus mercados y servicios aprobados en este momento.</p>}
                   {driverDashboard.available_rides.map((ride) => <article key={ride.id} style={{ padding: 14, borderRadius: 12, background: "#0b1420", border: "1px solid rgba(139,211,255,.28)", marginTop: 10 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><strong>{ride.service_code}</strong><small>{new Date(ride.requested_at).toLocaleTimeString()}</small></div>
-                    <p style={{ fontSize: 13, margin: "8px 0 4px" }}>Pickup: {ride.pickup_label}</p>
-                    <p style={{ fontSize: 13, margin: "4px 0 8px" }}>Destination: {ride.destination_label}</p>
+                    <p style={{ fontSize: 13, margin: "8px 0 4px" }}>Recogida: {ride.pickup_label}</p>
+                    <p style={{ fontSize: 13, margin: "4px 0 8px" }}>Destino: {ride.destination_label}</p>
                     <p className="inline-notice" style={{ margin: "4px 0 12px" }}>Solicitud prioritaria · {Number(ride.offer_distance_km ?? 0).toFixed(1)} km de distancia · Responde antes de {ride.offer_expires_at ? new Date(ride.offer_expires_at).toLocaleTimeString() : "que venza la oferta"}</p>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                       <button className="main-cta" disabled={driverActionBusy || !selectedVehicleId} onClick={() => runDriverAction(ride.id, "accept")}>Aceptar viaje<Icon name="arrow" size={16}></Icon></button>
