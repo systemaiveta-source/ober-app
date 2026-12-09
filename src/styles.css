@@ -158,3 +158,110 @@ html[data-theme="light"] .ober-driver-app .driver-notification{
 html[data-theme="light"] .ober-driver-app .driver-signout{
   background:#d9ff54!important;color:#17200d!important;border-color:#8ab832!important
 }
+
+
+/* OBER dark-mode contrast pass: readable text, fields, tables and overlays. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ober-text: #f4f7f1;
+  --ober-muted: #c2ccbd;
+  --ober-surface: #171e19;
+  --ober-surface-raised: #202a22;
+  --ober-border: #465443;
+}
+html[data-theme="dark"] body,
+html[data-theme="dark"] #root,
+html[data-theme="dark"] .ober-app,
+html[data-theme="dark"] .ober-app-admin,
+html[data-theme="dark"] .ober-driver-app,
+html[data-theme="dark"] .ober-admin-workspace {
+  color: var(--ober-text);
+}
+html[data-theme="dark"] :is(.ober-admin-workspace,.ober-app-admin,.ober-driver-app,.driver-workspace,.driver-menu-panel,.driver-auth,.driver-approval,.driver-ride-card,.driver-presence,.ober-permission-dialog) :is(h1,h2,h3,h4,h5,h6,b,strong,legend) {
+  color: #f6f8f3;
+}
+html[data-theme="dark"] :is(.ober-admin-workspace,.ober-app-admin,.ober-driver-app,.driver-workspace,.driver-menu-panel,.driver-auth,.driver-approval,.driver-ride-card) :is(p,label,small,em,figcaption,.ober-admin-muted,.driver-sync,.driver-switch,.driver-form label,.driver-ride-card p,.driver-presence-copy p) {
+  color: var(--ober-muted);
+}
+html[data-theme="dark"] :is(.ober-admin-card,.ober-admin-metric,.ober-admin-shell,.ober-admin-nav,.ober-admin-table-wrap,.ober-admin-section-intro,.ober-admin-list-row,.ober-admin-status-grid > div,.ober-admin-tabs,.driver-auth,.driver-approval,.driver-ride-card,.driver-menu-panel,.driver-form,.driver-empty) {
+  border-color: var(--ober-border);
+}
+html[data-theme="dark"] :is(.ober-admin-card,.ober-admin-metric,.ober-admin-shell,.ober-admin-nav,.ober-admin-table-wrap,.ober-admin-status-grid > div,.driver-auth,.driver-approval,.driver-ride-card,.driver-menu-panel,.driver-empty) {
+  background-color: var(--ober-surface);
+  color: var(--ober-text);
+}
+html[data-theme="dark"] :is(.ober-admin-workspace,.ober-app-admin,.ober-driver-app) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html[data-theme="dark"] :is(.ober-admin-workspace,.ober-app-admin,.ober-driver-app) select,
+html[data-theme="dark"] :is(.ober-admin-workspace,.ober-app-admin,.ober-driver-app) textarea {
+  background-color: #111813 !important;
+  color: #f5f8f2 !important;
+  border-color: #64745d !important;
+  caret-color: #d9ff54;
+}
+html[data-theme="dark"] :is(.ober-admin-workspace,.ober-app-admin,.ober-driver-app) :is(input,select,textarea)::placeholder {
+  color: #aeb9a8 !important;
+  opacity: 1;
+}
+html[data-theme="dark"] :is(.ober-admin-workspace,.ober-app-admin,.ober-driver-app) select option {
+  background: #171e19;
+  color: #f4f7f1;
+}
+html[data-theme="dark"] :is(.ober-admin-workspace,.ober-app-admin) table {
+  color: #edf3e9;
+  border-color: #465443;
+}
+html[data-theme="dark"] :is(.ober-admin-workspace,.ober-app-admin) :is(th,td) {
+  color: #e8eee3;
+  border-color: #465443;
+}
+html[data-theme="dark"] :is(.ober-admin-workspace,.ober-app-admin) td small,
+html[data-theme="dark"] :is(.ober-admin-workspace,.ober-app-admin) .ober-admin-muted {
+  color: #c2ccbd !important;
+}
+html[data-theme="dark"] :is(.ober-admin-workspace,.ober-app-admin) :is(button,a):focus-visible,
+html[data-theme="dark"] .ober-driver-app :is(button,a,input,select,textarea):focus-visible {
+  outline: 3px solid #d9ff54;
+  outline-offset: 3px;
+}
+html[data-theme="dark"] .driver-form :is(input,select),
+html[data-theme="dark"] .driver-form label {
+  color: #f2f6ee !important;
+}
+html[data-theme="dark"] .driver-form input::placeholder {
+  color: #aeb9a8 !important;
+}
+html[data-theme="dark"] .driver-notice,
+html[data-theme="dark"] .driver-approval .driver-pending-state {
+  color: #f4f7ef;
+}
+html[data-theme="dark"] .ober-admin-alert,
+html[data-theme="dark"] .ober-admin-empty {
+  color: #e9f1e3;
+}
+html[data-theme="dark"] .ober-admin-tabs button {
+  color: #dce6d5;
+}
+html[data-theme="dark"] .ober-admin-tabs button.active {
+  color: #17200d;
+}
+html[data-theme="dark"] .maplibregl-popup-content,
+html[data-theme="dark"] .maplibregl-ctrl,
+html[data-theme="dark"] .maplibregl-ctrl button {
+  color-scheme: light;
+}
+
+/* Keep normal vertical scrolling, but block pinch/double-tap zoom and sideways page dragging.
+   MapLibre keeps its own gestures inside the map canvas. */
+html, body, #root {
+  max-width: 100%;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+}
+body { position: relative; }
+#root { min-height: 100vh; }
+html[data-theme="dark"] .live-map-shell,
+html[data-theme="dark"] .maplibregl-canvas-container,
+html[data-theme="dark"] .maplibregl-canvas {
+  touch-action: auto;
+}
