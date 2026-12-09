@@ -73,7 +73,22 @@ html[data-theme="light"] .driver-notice{background:#f1f8e7;color:#34451e}
 html[data-theme="light"] .driver-footer{border-color:#d8e0d2;color:#687362}
 html[data-theme="light"] .OBER-theme-toggle{background:#fff;color:#263124;border-color:#9cc45e;box-shadow:0 8px 25px #18201618}
 html[data-theme="light"] .OBER-theme-toggle span:first-child{color:#658d16}
-@media(max-width:480px){.OBER-theme-toggle{right:12px;bottom:12px;min-height:40px;padding:0 12px}}`}
+@media(max-width:480px){.OBER-theme-toggle{right:12px;bottom:12px;min-height:40px;padding:0 12px}}
+.ober-install-backdrop{position:fixed;inset:0;z-index:100002;display:grid;place-items:center;padding:18px;background:#050805c9;backdrop-filter:blur(9px)}
+.ober-install-card{position:relative;width:min(100%,420px);padding:28px 24px 22px;border:1px solid #9be72e55;border-radius:24px;background:linear-gradient(155deg,#202a1c,#101510 72%);color:#f5f9ef;text-align:center;box-shadow:0 28px 90px #0009}
+.ober-install-card>img{width:66px;height:66px;object-fit:contain;margin:2px auto 10px;display:block}
+.ober-install-eyebrow{margin:0;color:#b7f52c;font-size:10px;font-weight:900;letter-spacing:2px}
+.ober-install-card h2{margin:9px 0;font-size:24px;line-height:1.15;color:#fff}
+.ober-install-card>p:not(.ober-install-eyebrow){margin:0 auto 20px;max-width:320px;color:#c5d0bd;font-size:13px;line-height:1.55}
+.ober-install-close{position:absolute;right:12px;top:10px;width:34px;height:34px;border:0;border-radius:50%;background:#ffffff14;color:#fff;font-size:25px}
+.ober-install-primary,.ober-install-later,.ober-install-help button{width:100%;min-height:48px;border:0;border-radius:12px;font-weight:850}
+.ober-install-primary{background:#b7f52c;color:#15200a;font-size:14px}
+.ober-install-later{margin-top:8px;background:transparent;color:#c8d1c2;font-size:12px}
+.ober-install-help{margin-top:16px;padding:14px;border:1px solid #b7f52c55;border-radius:13px;background:#ffffff0b;text-align:left}
+.ober-install-help strong{color:#d5ff8c;font-size:13px}
+.ober-install-help p{color:#e4ebdd;font-size:12px;line-height:1.6}
+.ober-install-help button{min-height:38px;background:#ffffff18;color:#fff}
+@media(max-width:480px){.ober-install-card{padding:24px 18px 18px}.ober-install-card h2{font-size:21px}}`}
 </style>
     <Scripts></Scripts>
   </body></html>;
@@ -81,6 +96,46 @@ html[data-theme="light"] .OBER-theme-toggle span:first-child{color:#658d16}
 
 function RootRouteContent() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
+  const [installVisible, setInstallVisible] = useState(false);
+  const [isInstalled, setIsInstalled] = useState(false);
+  const [isAppleMobile, setIsAppleMobile] = useState(false);
+  useEffect(() => {
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    const dismissed = window.localStorage.getItem("ober.install.dismissed") === "1";
+    setIsInstalled(standalone);
+    setIsAppleMobile(/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+    if (!standalone && !dismissed) setInstallVisible(true);
+    const onBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> });
+      if (!dismissed && !standalone) setInstallVisible(true);
+    };
+    const onInstalled = () => { setIsInstalled(true); setInstallVisible(false); setInstallHelpOpen(false); setInstallPrompt(null); };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+  async function startInstall() {
+    if (installPrompt) {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      setInstallPrompt(null);
+      if (choice.outcome === "accepted") { setIsInstalled(true); setInstallVisible(false); }
+      else setInstallHelpOpen(true);
+      return;
+    }
+    setInstallHelpOpen(true);
+  }
+  function dismissInstall() {
+    setInstallVisible(false);
+    window.localStorage.setItem("ober.install.dismissed", "1");
+  }
   useEffect(() => {
     const saved = window.localStorage.getItem("OBER.theme");
     const preferred = saved === "dark" || saved === "light"
@@ -96,6 +151,24 @@ function RootRouteContent() {
   }, [theme]);
   return <>
     <Outlet></Outlet>
+    {installVisible && !isInstalled && <div className="ober-install-backdrop" role="dialog" aria-modal="true" aria-labelledby="ober-install-title">
+      <section className="ober-install-card">
+        <button className="ober-install-close" type="button" aria-label="Cerrar" onClick={dismissInstall}>×</button>
+        <img src="/favicon.svg" alt="Ober" />
+        <p className="ober-install-eyebrow">APLICACIÓN OFICIAL</p>
+        <h2 id="ober-install-title">Lleva Ober a tu pantalla de inicio</h2>
+        <p>Accede más rápido, como una aplicación, sin tener que buscar Ober cada vez.</p>
+        <button className="ober-install-primary" type="button" onClick={() => void startInstall()}>Descargar Ober</button>
+        <button className="ober-install-later" type="button" onClick={dismissInstall}>Ahora no</button>
+        {installHelpOpen && <div className="ober-install-help">
+          <strong>{isAppleMobile ? "Instalar en iPhone o iPad" : "Añadir Ober a tu dispositivo"}</strong>
+          {isAppleMobile
+            ? <p>En Safari, toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. Confirma con <b>Añadir</b>. No necesitas buscar Ober en una tienda.</p>
+            : <p>Abre el menú de tu navegador y selecciona <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>. Si estás dentro de otra aplicación, abre esta página en Chrome, Safari o el navegador principal del dispositivo.</p>}
+          <button type="button" onClick={() => setInstallHelpOpen(false)}>Entendido</button>
+        </div>}
+      </section>
+    </div>}
     <button className="OBER-theme-toggle" type="button" aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} aria-pressed={theme === "light"} onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}>
       <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
       <span>{theme === "dark" ? "Modo claro" : "Modo oscuro"}</span>
