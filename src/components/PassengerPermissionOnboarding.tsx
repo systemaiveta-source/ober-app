@@ -42,15 +42,19 @@ export function PassengerPermissionOnboarding({ session, enabled, onComplete }: 
     }
 
     void (async () => {
-      const [pushReady, dismissed] = await Promise.all([
+      const [pushReady, alreadyShown] = await Promise.all([
         checkPushReady(),
-        Promise.resolve((() => { try { return localStorage.getItem(key + ".push-dismissed") === "1"; } catch { return false; } })()),
+        Promise.resolve((() => { try { return localStorage.getItem(key + ".push-prompt-shown") === "1"; } catch { return true; } })()),
       ]);
       if (!active) return;
       const permission = typeof Notification === "undefined" ? "unsupported" : Notification.permission;
-      // If the user denied or dismissed the prompt, do not keep showing it on
-      // every refresh. A granted permission without a subscription can be retried.
-      setShowPushAction(!pushReady && !dismissed && permission !== "denied" && permission !== "unsupported");
+      // Show the compact action only once per account/device. Never repeat it
+      // on refresh or after the user chooses not to enable notifications.
+      const shouldShow = !pushReady && !alreadyShown && permission !== "denied" && permission !== "unsupported";
+      if (shouldShow) {
+        try { localStorage.setItem(key + ".push-prompt-shown", "1"); } catch { /* optional */ }
+      }
+      setShowPushAction(shouldShow);
     })();
 
     return () => { active = false; };
