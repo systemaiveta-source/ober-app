@@ -98,7 +98,16 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
         api(session, `/rest/v1/wallet_topup_requests?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
         api(session, `/rest/v1/driver_vehicles?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
       ]);
-      setWallet(w?.[0] ?? null); setMethods(m ?? []); setOwnDocs(d ?? []); setOwnPayouts(p ?? []); setTopups(t ?? []); setVehicles(v ?? []);
+      const availableMethods = m ?? [];
+      setWallet(w?.[0] ?? null);
+      setMethods(availableMethods);
+      setPaymentMethod(current => {
+        if (current && availableMethods.some(method => method["id"] === current)) return current;
+        const first = availableMethods[0];
+        if (first) setCurrency(first["currency_code"] || "NIO");
+        return first?.["id"] || "";
+      });
+      setOwnDocs(d ?? []); setOwnPayouts(p ?? []); setTopups(t ?? []); setVehicles(v ?? []);
     } else {
       const [d, docs, t, c, m, v] = await Promise.all([
         api(session, "/rest/v1/driver_profiles?select=*&order=created_at.desc"),
@@ -318,7 +327,8 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
       <input ref={proofInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={async e=>{e.preventDefault();e.stopPropagation();const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadProof(selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
     </div>
     {proofPath && <p role="status" style={{ padding: 11, borderRadius: 9, border: "1px solid #16a34a", background: "#14532d55", color: "#86efac", fontWeight: 700 }}>✓ Comprobante cargado y listo para enviar</p>}
-    <button type="button" className="main-cta" style={proofPath ? { background: "#15803d", borderColor: "#22c55e", color: "#fff" } : undefined} disabled={busy || !paymentMethod || !proofPath} onClick={()=>void submitTopup()}>{busy ? "Enviando comprobante…" : proofPath ? "✓ Enviar comprobante y solicitar recarga" : "Carga el comprobante para continuar"}</button>
+    <button type="button" className="main-cta" style={busy ? { opacity: 0.65, cursor: "wait" } : !paymentMethod || !proofPath ? { opacity: 0.55, cursor: "not-allowed", background: "#475569", borderColor: "#64748b", color: "#fff" } : { background: "#15803d", borderColor: "#22c55e", color: "#fff" }} disabled={busy || !paymentMethod || !proofPath} onClick={()=>void submitTopup()}>{busy ? "Enviando comprobante…" : !paymentMethod ? "Selecciona un método de pago para continuar" : !proofPath ? "Adjunta el comprobante para continuar" : "✓ Enviar comprobante y solicitar recarga"}</button>
+    {!methods.length && <p role="alert" className="inline-notice">OBER no tiene métodos de recarga activos en este momento. Administración debe habilitar uno para poder enviar el comprobante.</p>}
     <h3>Historial de recargas</h3>
     {topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {t["status"] === "pending" ? "En revisión por administración" : t["status"] === "approved" ? "Aprobada" : t["status"] === "rejected" ? "Rechazada" : t["status"]} · {t["proof_path"] ? "Comprobante enviado" : "Sin comprobante"}</p>)}
     <h3>Cómo deseas recibir pagos de pasajeros</h3>
