@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { DriverOperations } from "../components/DriverOperations";
+import { EnablePushNotifications } from "../components/EnablePushNotifications";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode } from "../lib/ride";
 
@@ -432,7 +433,7 @@ function DriverAppPage() {
                 {availabilityBusy ? "ACTUALIZANDO…" : online ? "DESACTIVAR" : "ACTIVAR"}
               </button>
               {!online && !canGoOnline && <small className="driver-block-reason">{approvedVehicles.length ? (toSpanishMessage(dashboard.wallet_message, "Necesitas saldo disponible.")) : "Necesitas un vehículo aprobado para conectarte."}</small>}
-              {typeof Notification !== "undefined" && Notification.permission !== "granted" && <button className="driver-notification" type="button" onClick={() => void Notification.requestPermission()}>Activar alertas de este dispositivo</button>}
+              {session && <EnablePushNotifications session={session} />}
             </section>
 
             {dashboard.active_ride ? <article className="driver-ride-card active-trip">
