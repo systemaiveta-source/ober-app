@@ -66,6 +66,12 @@ begin
     where o.sent_at is null and o.dead_lettered_at is null
       and o.available_at <= now()
       and (o.locked_at is null or o.locked_at < now() - interval '5 minutes')
+      and exists (
+        select 1
+        from public.external_delivery_orders d
+        join public.delivery_partners p on p.id = d.partner_id
+        where d.id = o.delivery_order_id and p.is_active
+      )
     order by o.created_at
     for update skip locked
     limit greatest(1, least(coalesce(p_limit, 20), 100))
