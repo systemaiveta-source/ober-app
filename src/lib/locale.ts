@@ -12,7 +12,7 @@ const STATUS_LABELS: Record<string, string> = {
   rejected: "Rechazado", suspended: "Suspendido", available: "Disponible",
   offline: "Desconectado", unavailable: "No disponible", active: "Activo",
   inactive: "Inactivo", verified: "Verificado", paid: "Pagado", failed: "Fallido",
-  expired: "Vencido", online: "En línea", live_monitoring: "Monitoreo en vivo", under_review: "En revisión", moto_taxi: "Mototaxi", delivery: "Entregas", package: "Envíos", taxi: "Taxi",
+  expired: "Vencido", online: "En línea", live_monitoring: "Monitoreo en vivo", moto_taxi: "Mototaxi", delivery: "Entregas", package: "Envíos", taxi: "Taxi",
 };
 
 const ENGLISH_MESSAGES: Array<[RegExp, string]> = [
