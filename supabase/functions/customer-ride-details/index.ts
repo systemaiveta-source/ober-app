@@ -64,6 +64,7 @@ Deno.serve(async (req: Request) => {
         cover_photo_url: await signed("driver_cover_photo"),
         vehicle_photo_url: await signed("vehicle_front"),
         vehicle,
+        payment_methods: (payoutMethods ?? []).filter((method) => ["bank", "mobile_wallet"].includes(method.payment_type)),
       },
       eta_minutes: etaMinutes,
     });

@@ -46,6 +46,8 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json();
     const passengerCount = Number(body.passenger_count ?? 1);
+    const paymentMethod = String(body.payment_method ?? "cash");
+    if (!["cash", "bank_transfer"].includes(paymentMethod)) return json({ error: "Unsupported ride payment method." }, 400);
     if (!Number.isInteger(passengerCount) || passengerCount < 1 || passengerCount > 8) {
       return json({ error: "Passenger count must be between 1 and 8." }, 400);
     }
@@ -64,6 +66,7 @@ Deno.serve(async (req: Request) => {
       p_destination_latitude: coordinate(body.destination?.latitude, "destination.latitude", -90, 90),
       p_destination_longitude: coordinate(body.destination?.longitude, "destination.longitude", -180, 180),
       p_passenger_count: passengerCount,
+      p_payment_method: paymentMethod,
     };
     if (!args.p_fare_quote_id) return json({ error: "A fare quote is required." }, 400);
 

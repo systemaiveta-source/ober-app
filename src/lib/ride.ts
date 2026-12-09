@@ -62,6 +62,7 @@ export async function createRideFromQuote(input: {
   pickup: SelectedLocation;
   destination: SelectedLocation;
   passengerCount?: number;
+  paymentMethod?: "cash" | "bank_transfer";
 }): Promise<RideBookingResult> {
   const result = await invoke<RideBookingResult>("create-ride", input.session, {
     fare_quote_id: input.quoteId,
@@ -70,6 +71,7 @@ export async function createRideFromQuote(input: {
     destination_label: input.destination.label,
     destination: { latitude: input.destination.latitude, longitude: input.destination.longitude },
     passenger_count: input.passengerCount ?? 1,
+    payment_method: input.paymentMethod ?? "cash",
   });
   if (!result.ride_id || result.status !== "requested") {
     throw new Error("La reserva no devolvió un viaje válido.");
@@ -158,7 +160,7 @@ export async function loadMarketCatalog(): Promise<MarketCatalog> {
 export async function loadCustomerActiveRide(session: OberSession): Promise<DriverRide | null> {
   const { url, key } = supabaseConfig();
   const query = new URLSearchParams({
-    select: "id,status,service_code,driver_user_id,vehicle_id,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at",
+    select: "id,status,service_code,payment_method,payment_status,payment_proof_path,driver_user_id,vehicle_id,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at",
     customer_user_id: "eq." + session.user.id,
     status: "in.(requested,searching,no_driver,accepted,driver_arriving,in_progress)",
     order: "requested_at.desc",
@@ -184,6 +186,10 @@ export type DriverRide = {
   id: string;
   status: string;
   service_code: string;
+  payment_method?: "cash" | "bank_transfer";
+  payment_status?: "unpaid" | "pending_review" | "rejected" | "paid";
+  payment_proof_path?: string | null;
+  payment_proof_url?: string | null;
   pickup_label: string;
   pickup_latitude: number;
   pickup_longitude: number;
@@ -337,6 +343,48 @@ export async function transitionRide(input: {
     ride_id: input.rideId,
     action: input.action,
     vehicle_id: input.vehicleId ?? null,
+  });
+}
+
+export async function uploadRidePaymentProof(input: { session: OberSession; rideId: string; file: File }): Promise<string> {
+  const { url, key } = supabaseConfig();
+  const safeName = input.file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "comprobante";
+  const path = input.session.user.id + "/" + input.rideId + "/" + Date.now() + "-" + safeName;
+  const upload = await fetch(url + "/storage/v1/object/ober-ride-payment-proofs/" +
+    input.session.user.id + "/" + input.rideId + "/" + encodeURIComponent(path.split("/").pop()!), {
+    method: "POST",
+    headers: {
+      apikey: key,
+      Authorization: "Bearer " + input.session.access_token,
+      "Content-Type": input.file.type || "application/octet-stream",
+      "x-upsert": "false",
+    },
+    body: input.file,
+  });
+  if (!upload.ok) {
+    const detail = await upload.json().catch(() => ({})) as { message?: string };
+    throw new Error(detail.message || "No se pudo cargar el comprobante.");
+  }
+  return path;
+}
+
+export async function submitRidePaymentProof(input: { session: OberSession; rideId: string; proofPath: string }): Promise<void> {
+  await invoke("submit-ride-payment-proof", input.session, {
+    ride_id: input.rideId,
+    proof_path: input.proofPath,
+  });
+}
+
+export async function reviewRidePayment(input: {
+  session: OberSession;
+  rideId: string;
+  approve: boolean;
+  note?: string;
+}): Promise<void> {
+  await invoke("review-ride-payment", input.session, {
+    ride_id: input.rideId,
+    approve: input.approve,
+    note: input.note ?? null,
   });
 }
 
