@@ -929,13 +929,14 @@ function OberHome() {
                 {customerRide.payment_status === "paid" && <p role="status" style={{ color: "#86efac", fontSize: 12 }}>Pago aprobado y viaje completado.</p>}
                 {customerRide.status === "in_progress" && ["unpaid", "rejected"].includes(customerRide.payment_status ?? "unpaid") && <label style={{ display: "grid", gap: 8, marginTop: 10, fontSize: 12, color: "#e2e8f0" }}>Adjuntar comprobante (imagen o PDF)
                   <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={paymentProofBusy} onChange={async (event) => {
-                    const file = event.currentTarget.files?.[0];
+                    const input = event.currentTarget;
+                    const file = input.files?.[0];
                     if (!file || !session) return;
-                    if (file.size > 12 * 1024 * 1024) { setNotice("El comprobante no puede superar 12 MB."); event.currentTarget.value = ""; return; }
+                    if (file.size > 12 * 1024 * 1024) { setNotice("El comprobante no puede superar 12 MB."); input.value = ""; return; }
                     setPaymentProofBusy(true); setNotice("");
                     try { await submitRidePaymentProof({ session, rideId: customerRide.id, file }); setCustomerRide(await loadCustomerActiveRide(session)); setNotice("Comprobante cargado y enviado correctamente al conductor."); }
                     catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar el comprobante.")); }
-                    finally { setPaymentProofBusy(false); event.currentTarget.value = ""; }
+                    finally { setPaymentProofBusy(false); input.value = ""; }
                   }} />
                   {paymentProofBusy && <small>Subiendo y enviando comprobante…</small>}
                 </label>}
