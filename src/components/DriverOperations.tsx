@@ -304,10 +304,10 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
         const latest = ownDocs.find(d => d["document_type"] === type);
         return <div key={type} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: 10, border: "1px solid #334155", borderRadius: 10 }}>
           <span><b>{label}</b><small style={{ display: "block", color: "#9ca3af" }}>{latest ? `Estado: ${latest["status"]}` : "Pendiente de enviar"}</small></span>
-          <label style={{ position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "9px 12px", borderRadius: 9, background: "#1d4ed8", color: "#fff", fontWeight: 700, fontSize: 12, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.6 : 1, whiteSpace: "nowrap", flexShrink: 0 }}>
-            {busy ? "Enviando…" : type.startsWith("vehicle_") ? "Enviar documento del vehículo" : "Enviar documento"}
-            <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={(e: ChangeEvent<HTMLInputElement>) => { const selected = e.target.files?.[0]; e.target.value = ""; void uploadDocument(type, selected); }} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: busy ? "not-allowed" : "pointer" }}></input>
-          </label>
+          <div style={{display:"grid",justifyItems:"end",gap:5}}>
+            <button type="button" disabled={busy} onClick={()=>documentInputRefs.current[type]?.click()} style={{padding:"9px 12px",border:0,borderRadius:9,background:"#1d4ed8",color:"#fff",fontWeight:700,fontSize:12,opacity:busy?0.6:1,whiteSpace:"nowrap"}}>{busy ? "Enviando archivo…" : type.startsWith("vehicle_") ? "Seleccionar foto/documento" : "Seleccionar archivo"}</button>
+            <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={async(e:ChangeEvent<HTMLInputElement>)=>{e.preventDefault();e.stopPropagation();const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
+          </div>
         </div>;
       })}
     </div>
@@ -316,9 +316,11 @@ export function DriverOperations({ mode, session }: { mode: Mode; session: OberS
     {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["account_number"] ? ` · Cuenta: ${m["account_number"]}` : ""}</p>)}
     <label>Moneda de recarga<input value={currency} readOnly style={fieldStyle}></input></label>
     <label>Monto de recarga<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}></input></label>
-    <label>Comprobante de pago (imagen o PDF)
-      <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={e=>{const selected=e.target.files?.[0];e.target.value="";void uploadProof(selected);}} style={fieldStyle}></input>
-    </label>
+    <div style={{display:"grid",gap:7}}>
+      <b>Comprobante de pago (imagen o PDF)</b>
+      <button type="button" disabled={busy} onClick={()=>proofInputRef.current?.click()} className="sign-in">{busy ? "Procesando archivo…" : "Seleccionar comprobante"}</button>
+      <input ref={proofInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={async e=>{e.preventDefault();e.stopPropagation();const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadProof(selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
+    </div>
     {proofPath && <p role="status" style={{ padding: 11, borderRadius: 9, border: "1px solid #16a34a", background: "#14532d55", color: "#86efac", fontWeight: 700 }}>✓ Comprobante cargado y listo para enviar</p>}
     <button type="button" className="main-cta" style={proofPath ? { background: "#15803d", borderColor: "#22c55e", color: "#fff" } : undefined} disabled={busy || !paymentMethod || !proofPath} onClick={()=>void submitTopup()}>{busy ? "Enviando comprobante…" : proofPath ? "✓ Enviar comprobante y solicitar recarga" : "Carga el comprobante para continuar"}</button>
     <h3>Historial de recargas</h3>
