@@ -20,6 +20,7 @@ type Snapshot = {
 const emptySnapshot: Snapshot = { drivers: [], applications: [], vehicles: [], documents: [], profiles: [], rides: [], locations: [], topups: [], wallets: [], currencies: [], paymentMethods: [] };
 const labels: Record<Section, string> = { overview: "Resumen", drivers: "Choferes", vehicles: "Vehículos", dispatch: "Viajes y rutas", payments: "Finanzas" };
 const services: Record<string, string> = { taxi: "Taxi", moto_taxi: "Mototaxi", delivery: "Entregas", package: "Envíos" };
+const requiredDriverDocuments = ["identity_front","identity_back","driver_license","vehicle_registration","vehicle_insurance","vehicle_inspection","vehicle_front","vehicle_back","vehicle_side","vehicle_interior","driver_profile_photo","driver_cover_photo"] as const;
 const field: CSSProperties = { width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 10, border: "1px solid #26384b", background: "#0b1420", color: "#e7eef7" };
 const panel: CSSProperties = { padding: 16, borderRadius: 15, border: "1px solid rgba(148,163,184,.16)", background: "linear-gradient(145deg,#111e2c,#0b1420)" };
 const primary: CSSProperties = { border: 0, borderRadius: 9, padding: "9px 12px", background: "#38bdf8", color: "#07131f", fontWeight: 800, cursor: "pointer" };
@@ -204,13 +205,24 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
         const app = data.applications.find((x) => x["user_id"] === driver["user_id"]);
         const profile = data.profiles.find((x) => x["id"] === driver["user_id"]);
         const docs = data.documents.filter((x) => x["driver_user_id"] === driver["user_id"]);
+        const latestDocuments = new Map<string, Row>();
+        for (const document of docs) {
+          if (!latestDocuments.has(String(document["document_type"]))) latestDocuments.set(String(document["document_type"]), document);
+        }
+        const documentsApproved = requiredDriverDocuments.every((type) => {
+          const document = latestDocuments.get(type);
+          return document?.["status"] === "approved" && (!document["expires_at"] || String(document["expires_at"]) >= new Date().toISOString().slice(0, 10));
+        });
+        const vehicleApproved = data.vehicles.some((vehicle) => vehicle["driver_user_id"] === driver["user_id"] && vehicle["verification_status"] === "approved" && vehicle["is_active"] === true);
+        const canActivateAccount = Boolean(app && app["status"] !== "approved" && !driver["archived_at"] && documentsApproved && vehicleApproved);
         const wallet = data.wallets.find((x) => x["driver_user_id"] === driver["user_id"]);
         return <article key={driver["user_id"]} style={panel}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><div><b>{profileName(driver["user_id"], data.profiles, data.applications)}</b><small style={{ display: "block", color: "#91a4b8", marginTop: 4 }}>{profile?.["phone_e164"] || "Sin teléfono"} · {driver["country_code"]} · {services[app?.["requested_service"]] || app?.["requested_service"] || "Servicio pendiente"}</small><small style={{ color: "#647b91" }}>{driver["user_id"]}</small></div><Status value={driver["archived_at"] ? "archived" : driver["onboarding_status"]}></Status></div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><span style={{ color: "#9fb2c5", fontSize: 12 }}>Vehículos: {data.vehicles.filter((v) => v["driver_user_id"] === driver["user_id"]).length}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Documentos aprobados: {docs.filter((d) => d["status"] === "approved").length}/{docs.length}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Saldo: {wallet ? amount(wallet["balance_minor"], wallet["currency_code"], minorUnit(wallet["currency_code"], data.currencies)) : "Sin billetera"}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Viajes: {driver["completed_trips"] || 0}</span></div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
             <button style={primary} onClick={() => { setSelectedDriverId(selectedDriverId === driver["user_id"] ? null : driver["user_id"]); setReviewNote(""); }}>{selectedDriverId === driver["user_id"] ? "Cerrar expediente único" : "Abrir expediente completo"}</button>
-            {app && app["status"] !== "approved" && !driver["archived_at"] && <button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_admin_review_driver_application", { p_application_id: app["id"], p_status: "approved", p_reason: null }, "Solicitud aprobada. La base verificó requisitos obligatorios.")}>Aprobar solicitud</button>}
+            {canActivateAccount && <button style={primary} disabled={!!busy} onClick={() => void rpc("ober_admin_review_driver_application", { p_application_id: app["id"], p_status: "approved", p_reason: null }, "Cuenta activada. El conductor ya puede realizar su primera recarga desde su panel.")}>Activar cuenta</button>}
+            {app && app["status"] !== "approved" && !driver["archived_at"] && !canActivateAccount && <span style={{ color: "#fbbf24", fontSize: 12, alignSelf: "center" }}>Para activar: todos los documentos vigentes y el vehículo aprobado.</span>}
             {!driver["archived_at"] && <button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_admin_set_driver_status", { p_driver_user_id: driver["user_id"], p_status: "suspended", p_reason: "Suspensión administrativa" }, "Chofer suspendido.")}>Banear / suspender</button>}
             {!driver["archived_at"] && <button style={secondary} disabled={!!busy} onClick={() => { if (window.confirm("¿Retirar este chofer de la flota? La cuenta y su historial quedarán archivados, sin borrar los registros.")) void rpc("ober_admin_archive_driver", { p_driver_user_id: driver["user_id"], p_reason: "Retirado de la flota por administración" }, "Chofer retirado de la flota; historial conservado."); }}>Retirar de la flota</button>}
             {driver["archived_at"] && <button style={primary} disabled={!!busy} onClick={() => void rpc("ober_admin_restore_driver", { p_driver_user_id: driver["user_id"] }, "Cuenta restaurada; queda pendiente de nueva aprobación.")}>Restaurar cuenta</button>}
@@ -250,19 +262,9 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
               </article>)}
               {data.vehicles.filter(v => v["driver_user_id"] === driver["user_id"]).length === 0 && <p style={{ color: "#fbbf24" }}>No ha registrado vehículo.</p>}
             </div>
-            <div><h4 style={{ margin: "0 0 8px" }}>Métodos de pago y comprobantes enviados</h4>
-              {data.topups.filter(t => t["driver_user_id"] === driver["user_id"]).map(t => {
-                const method = data.paymentMethods.find(m => m["id"] === t["payment_method_id"]);
-                return <article key={t["id"]} style={{ ...panel, padding: 11, marginBottom: 8 }}>
-                  <b>{amount(t["amount_minor"], t["currency_code"], minorUnit(t["currency_code"], data.currencies))}</b><div style={{ margin: "5px 0" }}><Status value={t["status"]}></Status></div>
-                  <p style={{ margin: "5px 0", color: "#91a4b8", fontSize: 12 }}>Método: {method?.["name"] || "Método no disponible"} · {method?.["payment_type"] || "—"} · Titular: {method?.["account_name"] || "—"} · Cuenta: {method?.["account_number"] || "—"} · Referencia: {t["reference"] || "—"}</p>
-                  {method?.["instructions"] && <small style={{ color: "#91a4b8" }}>Instrucciones: {method["instructions"]}</small>}
-                  <div style={{ display: "flex", gap: 7, marginTop: 8, flexWrap: "wrap" }}>{t["proof_path"] && <button style={secondary} onClick={() => void openPrivateFile(t["proof_path"])}>Ver comprobante de pago</button>}
-                  {t["status"] === "pending" && <><button style={primary} disabled={!!busy || !t["proof_path"]} onClick={() => void rpc("ober_apply_wallet_topup", { p_request_id: t["id"], p_approve: true, p_note: "Pago verificado en expediente del conductor" }, "Pago aprobado y saldo acreditado.")}>Validar pago</button><button style={secondary} disabled={!!busy} onClick={() => void rpc("ober_apply_wallet_topup", { p_request_id: t["id"], p_approve: false, p_note: "Comprobante rechazado. Enviar uno nuevo." }, "Pago rechazado; puede enviar otro comprobante.")}>Rechazar comprobante</button></>}
-                  </div>
-                </article>;
-              })}
-              {data.topups.filter(t => t["driver_user_id"] === driver["user_id"]).length === 0 && <p style={{ color: "#fbbf24" }}>No ha enviado solicitudes de pago o recarga.</p>}
+            <div style={{ ...panel, padding: 11 }}>
+              <b>Recargas: gestión independiente</b>
+              <p style={{ margin: "6px 0 0", color: "#91a4b8", fontSize: 12 }}>Los comprobantes de recarga no forman parte de este expediente ni intervienen en la aprobación o activación de la cuenta. Administración revisa los pagos únicamente desde la sección Finanzas, cuando el conductor solicite una recarga después de ser aprobado.</p>
             </div>
             <div><h4 style={{ margin: "0 0 8px" }}>Solicitar correcciones o documentos adicionales</h4>
               <textarea value={reviewNote} onChange={e => setReviewNote(e.target.value)} placeholder="Indica exactamente qué documento debe corregir o enviar…" rows={3} style={{ ...field, resize: "vertical" }}/>
