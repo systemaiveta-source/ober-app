@@ -277,8 +277,11 @@ function OberHome() {
         if (dashboard.approved) {
           setHasDriverAccess(true);
           setDriverDashboard(dashboard);
-          setView("driver");
-          setNotice("¡Tu solicitud de chofer fue aprobada! Ya puedes usar la aplicación de chofer.");
+          const userModeRequested = new URLSearchParams(window.location.search).get("mode") === "usuario";
+          if (!userModeRequested) {
+            setView("driver");
+            setNotice("¡Tu solicitud de chofer fue aprobada! Ya puedes usar la aplicación de chofer.");
+          }
         }
       } catch {
         // Accounts without a driver application remain in passenger mode.
@@ -814,7 +817,7 @@ function OberHome() {
           <h1>Tu mundo.<br></br><em>En movimiento.</em></h1>
           <p className="hero-lede">Llega a tu destino, envía lo que necesites o acércalo a quien quieras. Una experiencia para cada viaje y cada entrega.</p>
           <div className="view-tabs" role="tablist" aria-label="Over experiences">
-            <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { setView("rider"); setNotice(""); }}><Icon name="user" size={16}></Icon> Usuario</button>
+            <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { void switchToUserMode(); setNotice(""); }}><Icon name="user" size={16}></Icon> Usuario</button>
             {hasDriverAccess && <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}></Icon> Chofer</button>}
             {!hasDriverAccess && <a className="view-tab" href="/chofer" style={{ textDecoration: "none" }}><Icon name="bike" size={16}></Icon> App de choferes</a>}
             {adminStatus === "admin" && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Admin</button>}
