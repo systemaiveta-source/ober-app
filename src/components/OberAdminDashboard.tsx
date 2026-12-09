@@ -123,7 +123,7 @@ export function OberAdminDashboard({ session }: { session: OberSession | null })
   const directory = data["directory"] ?? [];
   const filteredDirectory = useMemo(() => directory.filter(p => !query || [p["email"],p["display_name"],p["phone_e164"],p["id"],p["country_code"],...(p["roles"] ?? [])].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())), [directory, query]);
   const driverAccounts = filteredDirectory.filter(p => (p["roles"] ?? []).includes("driver") || p["driver"]);
-  const userAccounts = filteredDirectory.filter(p => !(p["roles"] ?? []).includes("driver") && !p["driver"]);
+  const userAccounts = filteredDirectory;
   const historyRides = useMemo(() => rides.filter(r => !query || [r["id"],r["pickup_label"],r["destination_label"],r["customer_user_id"],r["driver_user_id"],r["status"]].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())).slice(0,100), [rides, query]);
   const profileName = (id?: string | null) => profiles.find(p => p["id"] === id)?.["display_name"] || (id ? `${id.slice(0, 8)}…` : "Sin asignar");
   const roleName = (id: string) => roles.filter(r => r["user_id"] === id).map(r => r["role"]).join(", ") || "customer";
