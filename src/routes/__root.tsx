@@ -7,7 +7,7 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "theme-color", content: "#10120f" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" },
       { title: "Over — Tu mundo en movimiento" },
       { name: "description", content: "Over: viajes, entregas y envíos en una sola plataforma." },
     ],
