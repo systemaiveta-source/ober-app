@@ -10,7 +10,7 @@
 
 ## Commercial and payment rules
 - The partner platform / merchant collects and verifies the merchandise payment voucher.
-- OBER MUST NOT dispatch until the merchant has approved the order and verified the merchandise payment.
+- OBER MUST NOT dispatch until the merchant has confirmed the order. If the store requires a merchandise payment proof, it must be verified first; orders explicitly marked `not_required` may proceed after merchant confirmation.
 - OBER's delivery fee is separate from the merchandise total and is paid directly to the assigned driver using cash or bank_transfer.
 - OBER does not collect or verify the merchandise payment and does not receive the merchandise funds.
 
@@ -26,7 +26,7 @@
 
 ## API authentication and deployment requirements
 - Each partner receives a unique random API key. Store only its SHA-256 hash in delivery_partners.api_key_hash.
-- Send it as Authorization: Bearer <partner-key>; never expose it in browser code.
+- Send it as `x-ober-partner-key: <partner-key>`; never expose it in browser code.
 - Provision partner keys out-of-band through a trusted administrator process. Do not commit keys or service-role credentials.
 - Requests must use HTTPS, JSON, a unique Idempotency-Key, and signed server-to-server callbacks.
 - Configure webhook delivery with retry, signature verification, and event IDs before enabling production synchronization.
@@ -48,13 +48,16 @@
   "items": [{"name":"Producto","quantity":2,"notes":""}],
   "merchant_approved_at": "2026-12-09T18:00:00Z",
   "currency_code": "NIO",
-  "delivery_fee_minor": 5000,
   "currency_exponent": 2,
   "driver_payment_method": "cash"
 }
 ```
 
-The API must validate coordinates, currency, nonnegative fee, method, approval timestamp, payload size and idempotency. Do not expose this schema as a public endpoint until Edge Function authentication, partner provisioning, driver offer inbox, webhook retries and end-to-end tests are deployed.
+OBER calculates the delivery fee server-side from an active country/city/currency pricing rule; the partner must not submit or override the fee. The quote currently uses Haversine straight-line distance, not road routing. The API validates coordinates, currency, method, approval timestamp, payload size and idempotency. Do not expose this schema as a public endpoint until Edge Function authentication, partner provisioning, driver offer inbox, webhook retries and end-to-end tests are deployed.
 
-## Production gate
-This branch is an implementation proposal, not a live integration. The integrated marketplace screen, API endpoints, driver offers, webhook synchronization, partner secrets, migrations and end-to-end tests must all be implemented and verified before production enablement.
+## Current implementation and production gate
+- The partner API, server-side tariff engine, driver offer inbox, delivery status actions and signed webhook outbox are present on this development branch.
+- OBER's `/delivery` route currently hands off to WhatsShop with a first-party navigation; a fully native in-OBER marketplace screen is still pending.
+- Driver offer alerts currently use the driver's open app (sound/vibration and browser notifications when permitted); this is not a guaranteed background push notification when the app is closed.
+- Webhook outbox dispatch requires a configured scheduled worker, partner webhook URL, HMAC secret and retry monitoring.
+- This branch is not deployed. Partner credentials, HMAC secrets, real tariff rules, migration deployment, Edge Function deployment and end-to-end tests remain production prerequisites.
