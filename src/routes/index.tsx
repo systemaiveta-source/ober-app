@@ -934,6 +934,11 @@ function OberHome() {
               {customerRide.estimated_fare_minor != null && <p style={{ fontSize: 14, fontWeight: 750, margin: "4px 0 12px" }}>Precio aceptado: {new Intl.NumberFormat(locale, { style: "currency", currency: customerRide.currency_code || currencyCode, maximumFractionDigits: customerRide.currency_exponent ?? 2 }).format(customerRide.estimated_fare_minor / (10 ** (customerRide.currency_exponent ?? 2)))}</p>}
               {["requested", "searching"].includes(customerRide.status) && <p role="status" style={{ margin: "10px 0", color: "#b9c4d0", fontSize: 13 }}>Buscando al conductor disponible más cercano. La solicitud se ofrece a un conductor a la vez; si no responde, OBER pasa al siguiente.</p>}
               {customerRide.status === "no_driver" && <p role="alert" style={{ margin: "10px 0", color: "#f5c66b", fontSize: 13 }}>No encontramos un conductor disponible en este momento. Puedes cancelar esta solicitud e intentarlo nuevamente más tarde.</p>}
+              {customerRide.status === "driver_arriving" && <div role="alert" aria-live="assertive" style={{ margin: "12px 0", padding: 15, borderRadius: 12, border: "1px solid rgba(134,239,172,.55)", background: "rgba(20,83,45,.28)", color: "#dcfce7" }}>
+                <strong style={{ display: "block", fontSize: 16 }}>¡Tu conductor ya llegó!</strong>
+                <p style={{ margin: "6px 0 0", fontSize: 14, lineHeight: 1.5 }}>Está afuera, en el punto de recogida, esperándote. Revisa los datos y el vehículo del conductor para identificarlo.</p>
+              </div>}
+              {customerRide.status === "accepted" && <p role="status" style={{ margin: "10px 0", color: "#bfdbfe", fontSize: 13 }}>Tu conductor aceptó el viaje y se dirige al punto de recogida.</p>}
               {customerRide.driver_details && <div style={{ margin: "14px 0", padding: 14, borderRadius: 12, background: "#101b27", border: "1px solid rgba(139,211,255,.25)" }}>
                 {customerRide.driver_details.vehicle_side_photo_url && <img src={customerRide.driver_details.vehicle_side_photo_url} alt="Vista lateral del vehículo asignado" style={{ width: "100%", height: 150, objectFit: "cover", borderRadius: 9, marginBottom: 10 }}></img>}
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -1123,8 +1128,8 @@ function OberHome() {
                         setNotice(toSpanishMessage(error, "No se pudo abrir Google Maps."));
                       }
                     }}>↗ {driverDashboard.active_ride.status === "in_progress" ? "Navegar al destino" : "Navegar al punto de recogida"}</button>}
-                    {driverDashboard.active_ride.status === "accepted" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "arrive")}>Llegué al punto</button>}
-                    {driverDashboard.active_ride.status === "driver_arriving" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "start")}>Iniciar viaje</button>}
+                    {driverDashboard.active_ride.status === "accepted" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "arrive")}>{driverActionBusy ? "Actualizando…" : "Ya llegué, estoy afuera"}</button>}
+                    {driverDashboard.active_ride.status === "driver_arriving" && <><p role="status" style={{ flexBasis: "100%", margin: "4px 0", color: "#86efac", fontSize: 13 }}>✓ Avisamos al pasajero que ya estás afuera. Cuando esté listo, inicia el viaje.</p><button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "start")}>Iniciar viaje</button></>}
                     {driverDashboard.active_ride.status === "in_progress" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "complete")}>Completar viaje</button>}
                     {["accepted", "driver_arriving"].includes(driverDashboard.active_ride.status) && <button className="sign-in" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "cancel")}>Cancelar</button>}
                   </div>
