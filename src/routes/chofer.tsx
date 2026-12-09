@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { DriverOperations } from "../components/DriverOperations";
+import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode } from "../lib/ride";
 
 type DriverCountry = { code: string; name: string; default_currency_code: string | null };
@@ -9,17 +10,17 @@ type DriverCity = { id: string; country_code: string; name: string };
 
 export const Route = createFileRoute("/chofer")({
   head: () => ({ meta: [
-    { title: "Over Choferes" },
+    { title: "Over Conductores" },
     { name: "description", content: "Activa tu disponibilidad y recibe solicitudes de OBER." },
   ] }),
   component: DriverAppPage,
 });
 
 const services: { value: OberServiceCode; label: string }[] = [
-  { value: "taxi", label: "OBER Taxi" },
-  { value: "moto_taxi", label: "OBER Moto" },
-  { value: "delivery", label: "OBER Delivery" },
-  { value: "package", label: "OBER Envíos" },
+  { value: "taxi", label: "Over Taxi" },
+  { value: "moto_taxi", label: "Over Moto" },
+  { value: "delivery", label: "Over Entregas" },
+  { value: "package", label: "Over Envíos" },
 ];
 
 function DriverAppPage() {
@@ -144,7 +145,7 @@ function DriverAppPage() {
       }
       setPassword("");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "No se pudo completar el acceso.");
+      setNotice(toSpanishMessage(error, "No se pudo completar el acceso."));
     } finally {
       setBusy(false);
     }
@@ -164,7 +165,7 @@ function DriverAppPage() {
         const result = await loadDriverDashboard(session);
         if (active) { setDashboard(result); setDashboardLoadFailed(false); }
       } catch (error) {
-        if (active) { setDashboardLoadFailed(true); setNotice(error instanceof Error ? error.message : "No se pudo actualizar el estado del conductor."); }
+        if (active) { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }
       }
     };
     setDashboardLoading(true);
@@ -247,7 +248,7 @@ function DriverAppPage() {
           headingDegrees: position.coords.heading, speedMps: position.coords.speed,
         }, dashboard.active_ride?.id ?? null);
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "No se pudo actualizar tu GPS.");
+        if (active) setNotice(error instanceof Error ? error.message : "No se pudo actualizar tu ubicación GPS.");
       } finally { sending = false; }
     }, 4000);
     return () => { active = false; window.clearInterval(timer); navigator.geolocation.clearWatch(watchId); };
@@ -275,7 +276,7 @@ function DriverAppPage() {
       }
       await refreshDashboard();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "No se pudo cambiar tu disponibilidad.");
+      setNotice(toSpanishMessage(error, "No se pudo cambiar tu disponibilidad."));
     } finally { setAvailabilityBusy(false); }
   }
 
@@ -306,7 +307,7 @@ function DriverAppPage() {
         "Estado del servicio actualizado.");
     } catch (error) {
       if (navigationWindow && !navigationWindow.closed) navigationWindow.close();
-      setNotice(error instanceof Error ? error.message : "No se pudo actualizar el servicio.");
+      setNotice(error instanceof Error ? error.message : "No se pudo actualizar el viaje.");
     } finally { setRideBusy(false); }
   }
 
@@ -353,13 +354,13 @@ function DriverAppPage() {
         <section className="driver-workspace">
           {dashboardLoading || dashboardLoadFailed ? <div className="driver-brand-loading" role="status" aria-live="polite">
             {!dashboardLoadFailed ? <picture><source media="(prefers-color-scheme: light)" srcSet="/over-logo-light.svg" /><img src="/over-logo-dark.svg" alt="Over" /></picture> :
-              <><p>No pudimos sincronizar tu panel de conductor.</p><button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(error instanceof Error ? error.message : "No se pudo actualizar el estado del conductor."); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button></>}
+              <><p>No pudimos sincronizar tu panel de conductor.</p><button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button></>}
           </div> : <>
           <div className="driver-welcome"><div><span className="driver-kicker">OBER CONDUCTOR</span><h1>Hola, {session.user.email || "conductor"}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
 
           {!dashboard?.profile && !applicationSent && <div className="driver-approval">
             <h2>Completa tu solicitud</h2><p>Registra tus datos para que OBER pueda verificar tu cuenta.</p>
-            <form className="driver-form" onSubmit={async (event) => { event.preventDefault(); setBusy(true); try { await submitApplication(session); await refreshDashboard(); } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo enviar la solicitud."); } finally { setBusy(false); } }}>
+            <form className="driver-form" onSubmit={async (event) => { event.preventDefault(); setBusy(true); try { await submitApplication(session); await refreshDashboard(); } catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar la solicitud.")); } finally { setBusy(false); } }}>
               <label>Nombre legal completo<input required minLength={2} value={legalName} onChange={(event) => setLegalName(event.target.value)} /></label>
               <label>País<select value={countryCode} onChange={(event) => setCountryCode(event.target.value)}>{countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}</select></label>
               <label>Ciudad<select value={cityId} onChange={(event) => setCityId(event.target.value)}><option value="">Selecciona tu ciudad</option>{availableCities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
@@ -379,7 +380,7 @@ function DriverAppPage() {
               <div className="driver-presence-copy">
                 <span className="driver-kicker">TU DISPONIBILIDAD</span>
                 <h2>{online ? "ESTÁS EN SERVICIO" : "ESTÁS FUERA DE SERVICIO"}</h2>
-                <p>{online ? "Estás visible para recibir nuevas solicitudes de viaje." : "No recibirás solicitudes mientras estés desconectado."}</p>
+                <p>{online ? "Estás disponible para recibir nuevas solicitudes de viaje." : "No recibirás solicitudes mientras estés fuera de línea."}</p>
               </div>
               <button type="button" className={online ? "driver-toggle active" : "driver-toggle inactive"}
                 disabled={availabilityBusy || (!online && !canGoOnline)}
@@ -393,7 +394,7 @@ function DriverAppPage() {
 
             {dashboard.active_ride ? <article className="driver-ride-card active-trip">
               <span className="driver-kicker">VIAJE EN CURSO · {dashboard.active_ride.status.replaceAll("_", " ").toUpperCase()}</span>
-              <h2>{dashboard.active_ride.service_code === "moto_taxi" ? "OBER Moto" : dashboard.active_ride.service_code === "taxi" ? "OBER Taxi" : dashboard.active_ride.service_code === "delivery" ? "OBER Delivery" : "OBER Envíos"}</h2>
+              <h2>{dashboard.active_ride.service_code === "moto_taxi" ? "Over Moto" : dashboard.active_ride.service_code === "taxi" ? "Over Taxi" : dashboard.active_ride.service_code === "delivery" ? "Over Entregas" : "Over Envíos"}</h2>
               <p><b>Recogida:</b> {dashboard.active_ride.pickup_label}</p><p><b>Destino:</b> {dashboard.active_ride.destination_label}</p>
               <div className="driver-actions">
                 {["accepted", "driver_arriving", "in_progress"].includes(dashboard.active_ride.status) && <button className="driver-secondary" onClick={() => { try { window.open(getGoogleMapsNavigationUrl(dashboard.active_ride!), "_blank", "noopener,noreferrer"); } catch { setNotice("No se pudo abrir la navegación."); } }}>{dashboard.active_ride.status === "in_progress" ? "Navegar al destino" : "Navegar a recogida"}</button>}
