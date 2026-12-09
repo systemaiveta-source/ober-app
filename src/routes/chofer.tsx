@@ -26,6 +26,7 @@ const services: { value: OberServiceCode; label: string }[] = [
 
 function DriverAppPage() {
   const seenOfferIds = useRef<Set<string>>(new Set());
+  const lowWalletNotified = useRef(false);
   const [session, setSession] = useState<OberSession | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [authMode, setAuthMode] = useState<"register" | "login">("login");
@@ -175,6 +176,22 @@ function DriverAppPage() {
     const timer = window.setInterval(() => void refresh(), 3000);
     return () => { active = false; window.clearInterval(timer); };
   }, [session?.user.id, session?.access_token]);
+
+  useEffect(() => {
+    if (!dashboard?.approved) { lowWalletNotified.current = false; return; }
+    const balance = Number(dashboard.wallet_balance_minor ?? 0);
+    const currency = dashboard.wallet_currency_code ?? "NIO";
+    if (currency !== "NIO" || balance > 5000) { lowWalletNotified.current = false; return; }
+    if (lowWalletNotified.current) return;
+    lowWalletNotified.current = true;
+    const message = balance > 0
+      ? "Tu saldo está llegando al mínimo de C$50. Recarga pronto para seguir recibiendo viajes."
+      : "Tu saldo OBER se agotó. No puedes recibir nuevos viajes hasta que se apruebe una recarga.";
+    setNotice(message);
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      try { new Notification("Aviso de saldo OBER", { body: message, tag: "ober-low-wallet" }); } catch { /* notifications are optional */ }
+    }
+  }, [dashboard?.approved, dashboard?.wallet_balance_minor, dashboard?.wallet_currency_code]);
 
   useEffect(() => {
     if (!dashboard?.approved) return;
@@ -414,8 +431,8 @@ function DriverAppPage() {
           </div>}
 
           {dashboard?.profile && !dashboard.approved && <div className="driver-approval">
-            <span className="driver-kicker">VERIFICACIÓN</span><h2>{status === "rejected" ? "Solicitud rechazada" : status === "suspended" ? "Cuenta suspendida" : "Cuenta en revisión"}</h2>
-            <p>{status === "approved" ? "" : "Todavía no puedes conectarte. Over debe aprobar tu cuenta y al menos uno de tus vehículos."}</p>
+            <span className="driver-kicker">VERIFICACIÓN</span><h2>{status === "rejected" ? "Solicitud rechazada" : status === "suspended" ? "Cuenta suspendida" : status === "approved" ? "Expediente en revisión" : "Cuenta en revisión"}</h2>
+            <p>{status === "approved" ? "" : "Todavía no puedes acceder al dashboard ni recibir viajes. Over debe aprobar tu información, los 12 documentos vigentes y al menos un vehículo activo."}</p>
             <span className="driver-pending-state">{statusLabel(status)}</span>
           </div>}
 
