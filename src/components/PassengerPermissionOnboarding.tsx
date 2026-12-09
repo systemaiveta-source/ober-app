@@ -15,8 +15,9 @@ export function PassengerPermissionOnboarding({ session, enabled, onComplete }: 
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(storageKey);
-      setVisible(enabled && saved !== "completed" && saved !== "deferred");
+      const completed = window.localStorage.getItem(storageKey) === "completed";
+      const deferred = window.sessionStorage.getItem(storageKey) === "deferred";
+      setVisible(enabled && !completed && !deferred);
     } catch {
       setVisible(enabled);
     }
@@ -56,7 +57,7 @@ export function PassengerPermissionOnboarding({ session, enabled, onComplete }: 
   }
 
   function skipForNow() {
-    try { window.localStorage.setItem(storageKey, "deferred"); } catch { /* Storage may be unavailable. */ }
+    try { window.sessionStorage.setItem(storageKey, "deferred"); } catch { /* Storage may be unavailable. */ }
     setVisible(false);
   }
 
