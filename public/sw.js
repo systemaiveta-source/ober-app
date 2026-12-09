@@ -6,8 +6,8 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "OBER";
   const options = {
     body: payload.body || "Tienes una actualización de tu servicio.",
-    icon: "/OBER-logo-dark.svg",
-    badge: "/OBER-logo-dark.svg",
+    icon: "/favicon.svg",
+    badge: "/favicon.svg",
     tag: payload.tag || "ober-update",
     renotify: true,
     data: { url: payload.url || "/" },
