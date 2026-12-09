@@ -170,11 +170,11 @@ export function LiveMap({ origin = null, destination = null, driver = null, auto
         url.searchParams.set("steps", "false");
         url.searchParams.set("alternatives", "false");
         const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
-        if (!response.ok) throw new Error("Routing service unavailable");
+        if (!response.ok) throw new Error("El servicio de rutas no está disponible.");
         const data = await response.json();
         const route = data.routes?.[0];
         if (data.code !== "Ok" || !route?.geometry?.coordinates?.length) {
-          throw new Error("No route found");
+          throw new Error("No se encontró una ruta.");
         }
         if (cancelled) return;
 
