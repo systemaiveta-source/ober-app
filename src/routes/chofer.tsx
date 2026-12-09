@@ -183,7 +183,7 @@ function DriverAppPage() {
     if (document.visibilityState !== "visible" && typeof Notification !== "undefined" && Notification.permission === "granted") {
       try {
         const offer = incoming[0];
-        const notification = new Notification("Nueva solicitud de OBER", {
+        const notification = new Notification("Nueva solicitud de Over", {
           body: offer.pickup_label + " → " + offer.destination_label,
           tag: "ober-driver-offer-" + offer.id,
           requireInteraction: true,
@@ -263,7 +263,7 @@ function DriverAppPage() {
         await setDriverAvailability(session, false);
         setNotice("Estás fuera de servicio. No recibirás nuevas solicitudes.");
       } else {
-        if (!canGoOnline) throw new Error(approvedVehicles.length ? (dashboard.wallet_message || "Necesitas saldo disponible para conectarte.") : "Necesitas un vehículo aprobado para conectarte.");
+        if (!canGoOnline) throw new Error(approvedVehicles.length ? (toSpanishMessage(dashboard.wallet_message, "Necesitas saldo disponible para conectarte.")) : "Necesitas un vehículo aprobado para conectarte.");
         if (!navigator.geolocation) throw new Error("Tu dispositivo no permite acceder al GPS.");
         const position = await new Promise<GeolocationPosition>((resolve, reject) =>
           navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }),
