@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OberSession } from "../lib/auth";
 import { supabaseConfig } from "../lib/auth";
+import { toSpanishMessage } from "../lib/locale";
 import { DriverOperations } from "./DriverOperations";
 import { AdminControlCenter } from "./AdminControlCenter";
 import { CountryManagement } from "./CountryManagement";
