@@ -6,10 +6,11 @@ import { toSpanishMessage } from "../lib/locale";
 import { DriverOperations } from "./DriverOperations";
 import { AdminControlCenter } from "./AdminControlCenter";
 import { CountryManagement } from "./CountryManagement";
+import { ExternalDeliveryPricing } from "./ExternalDeliveryPricing";
 import "./OberAdminDashboard.css";
 
 type Row = Record<string, any>;
-type Section = "overview" | "markets" | "drivers" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config";
+type Section = "overview" | "markets" | "drivers" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config" | "delivery-pricing";
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "Resumen", icon: "▦" },
   { id: "markets", label: "Países y servicios", icon: "◎" },
@@ -20,6 +21,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "topups", label: "Comprobantes de pago", icon: "↥" },
   { id: "finance", label: "Finanzas y movimientos", icon: "$" },
   { id: "finance-config", label: "Métodos y comisiones", icon: "⚙" },
+  { id: "delivery-pricing", label: "Tarifas de entregas", icon: "🚚" },
 ];
 const statusLabel: Record<string, string> = {
   pending: "Pendiente", under_review: "En revisión", approved: "Aprobado",
@@ -302,6 +304,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
         <div className="ober-admin-section-intro"><h3>Métodos de pago y comisiones</h3><p>Agrega los bancos, billeteras, agentes y cuentas donde los conductores depositarán sus recargas.</p></div>
         
       </>}
+      {section === "delivery-pricing" && <ExternalDeliveryPricing session={session} />}
       {section === "finance-config" && <>
         <div className="ober-admin-section-intro"><h2>Configuración financiera</h2><p>Administra bancos, cuentas de depósito, métodos de recarga y comisiones por servicio. Esta área no contiene comprobantes ni decisiones de aprobación.</p></div>
         <DriverOperations mode="admin" adminView="finance-config" session={session}></DriverOperations>
