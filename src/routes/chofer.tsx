@@ -372,7 +372,7 @@ function DriverAppPage() {
           {dashboard?.profile && !dashboard.approved && <div className="driver-approval">
             <span className="driver-kicker">VERIFICACIÓN</span><h2>{status === "rejected" ? "Solicitud rechazada" : status === "suspended" ? "Cuenta suspendida" : "Cuenta en revisión"}</h2>
             <p>{status === "approved" ? "" : "Todavía no puedes conectarte. Over debe aprobar tu cuenta y al menos uno de tus vehículos."}</p>
-            <span className="driver-pending-state">{status || "pendiente"}</span>
+            <span className="driver-pending-state">{statusLabel(status)}</span>
           </div>}
 
           {dashboard?.approved && <>
@@ -388,12 +388,12 @@ function DriverAppPage() {
                 <span className="driver-toggle-dot"></span>
                 {availabilityBusy ? "ACTUALIZANDO…" : online ? "DESACTIVAR" : "ACTIVAR"}
               </button>
-              {!online && !canGoOnline && <small className="driver-block-reason">{approvedVehicles.length ? (dashboard.wallet_message || "Necesitas saldo disponible.") : "Necesitas un vehículo aprobado para conectarte."}</small>}
+              {!online && !canGoOnline && <small className="driver-block-reason">{approvedVehicles.length ? (toSpanishMessage(dashboard.wallet_message, "Necesitas saldo disponible.")) : "Necesitas un vehículo aprobado para conectarte."}</small>}
               {typeof Notification !== "undefined" && Notification.permission !== "granted" && <button className="driver-notification" type="button" onClick={() => void Notification.requestPermission()}>Activar alertas de este dispositivo</button>}
             </section>
 
             {dashboard.active_ride ? <article className="driver-ride-card active-trip">
-              <span className="driver-kicker">VIAJE EN CURSO · {dashboard.active_ride.status.replaceAll("_", " ").toUpperCase()}</span>
+              <span className="driver-kicker">VIAJE EN CURSO · {statusLabel(dashboard.active_ride.status).toUpperCase()}</span>
               <h2>{dashboard.active_ride.service_code === "moto_taxi" ? "Over Moto" : dashboard.active_ride.service_code === "taxi" ? "Over Taxi" : dashboard.active_ride.service_code === "delivery" ? "Over Entregas" : "Over Envíos"}</h2>
               <p><b>Recogida:</b> {dashboard.active_ride.pickup_label}</p><p><b>Destino:</b> {dashboard.active_ride.destination_label}</p>
               <div className="driver-actions">
@@ -407,7 +407,7 @@ function DriverAppPage() {
               <div className="driver-rides-heading"><h2>Solicitudes de viaje</h2><span>{dashboard.available_rides.length} disponibles</span></div>
               {!dashboard.available_rides.length && <div className="driver-empty"><span>⌖</span><b>Esperando solicitudes</b><p>Cuando haya un viaje cercano, aparecerá aquí automáticamente.</p></div>}
               {dashboard.available_rides.map((ride) => <article className="driver-ride-card" key={ride.id}>
-                <span className="driver-kicker">NUEVA SOLICITUD · {ride.service_code.toUpperCase()}</span>
+                <span className="driver-kicker">NUEVA SOLICITUD · {statusLabel(ride.service_code).toUpperCase()}</span>
                 {ride.estimated_fare_minor != null && <p><b>Tarifa:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: ride.currency_code || "NIO" }).format(ride.estimated_fare_minor / Math.pow(10, ride.currency_exponent ?? 2))}</p>}
                 {ride.offer_distance_km != null && <p><b>A recogida:</b> {Number(ride.offer_distance_km).toFixed(1)} km</p>}
                 {ride.offer_expires_at && <p><b>Responder antes de:</b> {new Date(ride.offer_expires_at).toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>}
