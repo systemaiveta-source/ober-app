@@ -78,6 +78,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, avai
   const markersRef = useRef<Marker[]>([]);
   const driverMarkerRef = useRef<Marker | null>(null);
   const availableMarkersRef = useRef<Map<string, Marker>>(new Map());
+  const lastLiveRouteRef = useRef<{ latitude: number; longitude: number; target: string } | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState("");
   const [routeStatus, setRouteStatus] = useState("");
@@ -138,6 +139,13 @@ export function LiveMap({ origin = null, destination = null, driver = null, avai
     const map = mapRef.current;
     if (!map || !mapReady) return;
     let cancelled = false;
+    const targetKey = destination ? destination.latitude + "," + destination.longitude : "";
+    if (driver && origin?.label === "Vehículo en camino" && destination && map.getSource(ROUTE_SOURCE)) {
+      const previous = lastLiveRouteRef.current;
+      const dLat = (origin.latitude - (previous?.latitude ?? origin.latitude)) * 111;
+      const dLon = (origin.longitude - (previous?.longitude ?? origin.longitude)) * 111 * Math.cos(origin.latitude * Math.PI / 180);
+      if (previous?.target === targetKey && Math.hypot(dLat, dLon) < 0.2) return;
+    }
     const clearRoute = () => {
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = [];
@@ -213,6 +221,9 @@ export function LiveMap({ origin = null, destination = null, driver = null, avai
         const distanceKm = (Number(route.distance) / 1000).toFixed(1);
         const minutes = Math.max(1, Math.round(Number(route.duration) / 60));
         setRouteStatus(`${distanceKm} km · ${minutes} min estimados`);
+        if (driver && origin?.label === "Vehículo en camino" && destination) {
+          lastLiveRouteRef.current = { latitude: origin.latitude, longitude: origin.longitude, target: targetKey };
+        }
         const legs = Array.isArray(route.legs) ? route.legs : [];
         const steps = legs.flatMap((leg: any) => Array.isArray(leg.steps) ? leg.steps : []);
         setRouteSteps(steps.map((step: any) => ({
@@ -231,7 +242,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, avai
 
     void drawRoute();
     return () => { cancelled = true; };
-  }, [origin, destination, mapReady]);
+  }, [origin?.latitude, origin?.longitude, origin?.label, destination?.latitude, destination?.longitude, destination?.label, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
