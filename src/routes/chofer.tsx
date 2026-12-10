@@ -5,6 +5,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { DriverOperations } from "../components/DriverOperations";
 import { PassengerPermissionOnboarding } from "../components/PassengerPermissionOnboarding";
+import { EnablePushNotifications } from "../components/EnablePushNotifications";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode, actOnExternalDelivery, type ExternalDelivery } from "../lib/ride";
 
@@ -495,8 +496,9 @@ function DriverAppPage() {
                 <span className="driver-toggle-dot"></span>
                 {availabilityBusy ? "ACTUALIZANDO…" : online ? "DESACTIVAR" : "ACTIVAR"}
               </button>
-              {!online && !canGoOnline && <small className="driver-block-reason">{approvedVehicles.length ? (toSpanishMessage(dashboard.wallet_message, "Necesitas saldo disponible.")) : "Necesitas un vehículo aprobado para conectarte."}</small>}
-                          </section>
+              {((online && !dashboard.can_receive_rides) || (!online && !canGoOnline)) && <small className="driver-block-reason">{toSpanishMessage(dashboard.wallet_message, approvedVehicles.length ? "Necesitas saldo disponible y GPS actualizado para recibir solicitudes." : "Necesitas un vehículo aprobado para conectarte.")}</small>}
+              {session && <EnablePushNotifications session={session} />}
+            </section>
 
             {dashboard.active_ride ? <article className="driver-ride-card active-trip">
               <span className="driver-kicker">VIAJE EN CURSO · {statusLabel(dashboard.active_ride.status).toUpperCase()}</span>
