@@ -155,7 +155,7 @@ Deno.serve(async (req: Request) => {
   const hasDeliveryVehicle = approvedVehicles.some((vehicle) => vehicle.service_code === "delivery");
   let activeDelivery: Record<string, unknown> | null = null;
   let availableDeliveries: Record<string, unknown>[] = [];
-  if (hasDeliveryVehicle) {
+  if (hasDeliveryVehicle && enabledServices.has('delivery')) {
     const { data: assignedDelivery, error: assignedDeliveryError } = await admin.from("external_delivery_orders")
       .select("id,external_order_id,store_name,customer_name,customer_phone,pickup_address,pickup_latitude,pickup_longitude,delivery_address,delivery_latitude,delivery_longitude,items,currency_code,delivery_fee_minor,driver_payout_minor,platform_fee_minor,quoted_distance_meters,currency_exponent,driver_payment_method,driver_payment_status,status,created_at,assigned_vehicle_id")
       .eq("assigned_driver_user_id", user.id)
