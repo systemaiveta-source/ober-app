@@ -68,6 +68,7 @@ function DriverAppPage() {
   const [applicationSent, setApplicationSent] = useState(false);
   const [rideBusy, setRideBusy] = useState(false);
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
+  const [gpsBusy, setGpsBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -270,7 +271,7 @@ function DriverAppPage() {
   }, [dashboard?.approved, dashboard?.active_ride?.id, dashboard?.active_delivery?.id, offerAlarmKey]);
 
   useEffect(() => {
-    if (!session || adminStatus !== "none" || !dashboard?.approved || !online) return;
+    if (!session || adminStatus !== "none" || dashboard?.profile?.onboarding_status !== "approved" || !online) return;
     if (!navigator.geolocation) { setNotice("Este dispositivo no permite compartir la ubicación GPS."); return; }
     let active = true;
     let latestPosition: GeolocationPosition | null = null;
@@ -305,8 +306,19 @@ function DriverAppPage() {
       if (!active || sending) return;
       requestFreshPosition();
     }, 12000);
-    return () => { active = false; window.clearInterval(timer); navigator.geolocation.clearWatch(watchId); };
-  }, [session?.user.id, dashboard?.approved, online, dashboard?.active_ride?.id, adminStatus]);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") requestFreshPosition();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", requestFreshPosition);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      navigator.geolocation.clearWatch(watchId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", requestFreshPosition);
+    };
+  }, [session?.user.id, dashboard?.profile?.onboarding_status, online, dashboard?.active_ride?.id, adminStatus]);
 
   async function switchToUserApp() {
     if (adminStatus !== "none") return;
@@ -328,6 +340,32 @@ function DriverAppPage() {
     } catch (error) {
       setNotice(toSpanishMessage(error, "No se pudo desconectar tu cuenta de chofer."));
       setAvailabilityBusy(false);
+    }
+  }
+
+  async function refreshDriverGpsNow() {
+    if (!session || !online) return;
+    setGpsBusy(true);
+    setNotice("");
+    try {
+      if (!navigator.geolocation) throw new Error("Este dispositivo no permite acceder al GPS.");
+      const position = await new Promise<GeolocationPosition>((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true, maximumAge: 0, timeout: 15000,
+        }),
+      );
+      await updateDriverLocation(session, {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        headingDegrees: position.coords.heading,
+        speedMps: position.coords.speed,
+      }, dashboard?.active_ride?.id ?? null);
+      await refreshDashboard();
+      setNotice("GPS actualizado correctamente. OBER ya puede asignarte solicitudes cercanas.");
+    } catch (error) {
+      setNotice(toSpanishMessage(error, "No se pudo actualizar el GPS. Activa la ubicación precisa y permite el acceso a OBER."));
+    } finally {
+      setGpsBusy(false);
     }
   }
 
@@ -525,6 +563,9 @@ function DriverAppPage() {
                 {availabilityBusy ? "ACTUALIZANDO…" : online ? "DESACTIVAR" : "ACTIVAR"}
               </button>
               {((online && !dashboard.can_receive_rides) || (!online && !canGoOnline)) && <small className="driver-block-reason">{toSpanishMessage(dashboard.wallet_message, approvedVehicles.length ? "Necesitas saldo disponible y GPS actualizado para recibir solicitudes." : "Necesitas un vehículo aprobado para conectarte.")}</small>}
+              {online && <button type="button" className="driver-notification" onClick={() => void refreshDriverGpsNow()} disabled={gpsBusy}>
+                {gpsBusy ? "ACTUALIZANDO GPS…" : "ACTUALIZAR MI GPS AHORA"}
+              </button>}
               {session && <EnablePushNotifications session={session} />}
             </section>
 
