@@ -271,7 +271,10 @@ function DriverAppPage() {
   }, [dashboard?.approved, dashboard?.active_ride?.id, dashboard?.active_delivery?.id, offerAlarmKey]);
 
   useEffect(() => {
-    if (!session || adminStatus !== "none" || dashboard?.profile?.onboarding_status !== "approved" || !online) return;
+    // Once a delivery is assigned, stop idle GPS heartbeats. The driver is
+    // navigating between fixed pickup/drop-off coordinates and must not be
+    // blocked by the idle-location rate limiter.
+    if (!session || adminStatus !== "none" || dashboard?.profile?.onboarding_status !== "approved" || !online || dashboard?.active_delivery) return;
     if (!navigator.geolocation) { setNotice("Este dispositivo no permite compartir la ubicación GPS."); return; }
     let active = true;
     let latestPosition: GeolocationPosition | null = null;
@@ -281,7 +284,7 @@ function DriverAppPage() {
       if (!active || sending) return;
       // The location endpoint applies a 1.5s server-side rate limit. GPS
       // watchPosition can emit several fixes in quick succession on Android.
-      if (Date.now() - lastPublishedAt < 2500) return;
+      if (Date.now() - lastPublishedAt < 5000) return;
       latestPosition = position;
       sending = true;
       lastPublishedAt = Date.now();
@@ -328,7 +331,7 @@ function DriverAppPage() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("focus", requestFreshPosition);
     };
-  }, [session?.user.id, dashboard?.profile?.onboarding_status, online, dashboard?.active_ride?.id, adminStatus]);
+  }, [session?.user.id, dashboard?.profile?.onboarding_status, online, dashboard?.active_ride?.id, dashboard?.active_delivery?.id, adminStatus]);
 
   async function switchToUserApp() {
     if (adminStatus !== "none") return;
@@ -440,7 +443,7 @@ function DriverAppPage() {
     if (!session) return;
     // Open the map tab synchronously from the driver's tap so mobile browsers
     // do not block navigation after the authenticated status update resolves.
-    const navigationWindow = action === "accept" || action === "picked_up"
+    const navigationWindow = action === "accept" || action === "picked_up" || action === "start_delivery"
       ? window.open("about:blank", "_blank")
       : null;
     setRideBusy(true);
@@ -448,10 +451,16 @@ function DriverAppPage() {
     try {
       await actOnExternalDelivery({ session, orderId: order.id, action });
       await refreshDashboard();
-      if (action === "accept" || action === "picked_up") {
-        const destination = action === "accept"
-          ? `${order.pickup_latitude},${order.pickup_longitude}`
-          : `${order.delivery_latitude},${order.delivery_longitude}`;
+      if (action === "accept" || action === "picked_up" || action === "start_delivery") {
+        const goingToStore = action === "accept";
+        const latitude = goingToStore ? order.pickup_latitude : order.delivery_latitude;
+        const longitude = goingToStore ? order.pickup_longitude : order.delivery_longitude;
+        if (latitude == null || longitude == null || !Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) {
+          throw new Error(goingToStore
+            ? "El comercio no tiene coordenadas GPS válidas para abrir la ruta."
+            : "El cliente no tiene coordenadas GPS válidas para abrir la ruta.");
+        }
+        const destination = `${latitude},${longitude}`;
         const navigationUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving`;
         if (navigationWindow && !navigationWindow.closed) navigationWindow.location.replace(navigationUrl);
         else window.location.assign(navigationUrl);
@@ -460,8 +469,8 @@ function DriverAppPage() {
         accept: "Entrega aceptada. Navega al comercio para recoger el pedido.",
         decline: "Solicitud rechazada. OBER buscará al siguiente conductor disponible.",
         arrive: "Llegada al comercio registrada.",
-        picked_up: "Pedido recogido. Abriendo la ruta hacia el cliente.",
-        start_delivery: "Entrega en camino al cliente.",
+        picked_up: "Pedido recogido. Abriendo el mapa con la ruta hacia la casa del cliente.",
+        start_delivery: "Entrega iniciada. Navega hacia la ubicación final del cliente.",
         delivered: "Entrega finalizada. La tarifa corresponde al pago directo del cliente al conductor.",
       };
       setNotice(messages[action]);
@@ -632,10 +641,10 @@ function DriverAppPage() {
               <p><b>El cliente te paga:</b> {dashboard.active_delivery.driver_payment_method === "cash" ? "En efectivo" : "Por transferencia bancaria"}. Este importe es únicamente la tarifa de entrega; los productos se pagan al comercio.</p>
               <div className="driver-actions">
                 <button className="driver-secondary" onClick={() => window.open("https://www.google.com/maps/dir/?api=1&destination=" + (["picked_up", "in_transit"].includes(dashboard.active_delivery!.status || "") ? dashboard.active_delivery!.delivery_latitude + "," + dashboard.active_delivery!.delivery_longitude : dashboard.active_delivery!.pickup_latitude + "," + dashboard.active_delivery!.pickup_longitude) + "&travelmode=driving", "_blank", "noopener,noreferrer")}>{["picked_up", "in_transit"].includes(dashboard.active_delivery.status || "") ? "Navegar al cliente" : "Navegar al comercio"}</button>
-                {dashboard.active_delivery.status === "accepted" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "arrive")}>Llegué al comercio</button>}
-                {dashboard.active_delivery.status === "at_pickup" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "picked_up")}>Pedido recogido</button>}
-                {dashboard.active_delivery.status === "picked_up" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "start_delivery")}>Iniciar entrega</button>}
-                {dashboard.active_delivery.status === "in_transit" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "delivered")}>Confirmar entregado</button>}
+                {dashboard.active_delivery.status === "accepted" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "arrive")}>YA LLEGUÉ AL COMERCIO</button>}
+                {dashboard.active_delivery.status === "at_pickup" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "picked_up")}>PEDIDO RECOGIDO · IR AL CLIENTE</button>}
+                {dashboard.active_delivery.status === "picked_up" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "start_delivery")}>INICIAR RUTA AL CLIENTE</button>}
+                {dashboard.active_delivery.status === "in_transit" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "delivered")}>CONFIRMAR PEDIDO ENTREGADO</button>}
               </div>
             </article>}
             {!!dashboard.available_deliveries.length && <section className="driver-rides">
