@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { DriverOperations } from "../components/DriverOperations";
-import { PassengerPermissionOnboarding } from "../components/PassengerPermissionOnboarding";
 import { enableOberPush } from "../lib/push";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode, actOnExternalDelivery, type ExternalDelivery } from "../lib/ride";
@@ -117,6 +116,23 @@ function DriverAppPage() {
   const online = dashboard?.profile?.availability_status === "available";
   const canGoOnline = Boolean(dashboard?.approved && approvedVehicles.length && (dashboard.wallet_balance_minor || 0) > 0);
   const status = dashboard?.profile?.onboarding_status;
+
+  // Ask the operating system for location access automatically when an
+  // approved driver opens the app. Actual live sharing starts while in service.
+  useEffect(() => {
+    if (!session || !dashboard?.approved || !navigator.geolocation) return;
+    let active = true;
+    navigator.geolocation.getCurrentPosition(
+      () => { /* permission and initial fix acquired */ },
+      (error) => {
+        if (active && error.code === error.PERMISSION_DENIED) {
+          setNotice("Activa el permiso de ubicación para que OBER pueda recibir tu posición GPS.");
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 12000 },
+    );
+    return () => { active = false; };
+  }, [session?.user.id, dashboard?.approved]);
 
   // Re-register push silently when this device already has notification
   // permission. Browsers do not allow an app to grant permission by itself.
@@ -532,7 +548,7 @@ function DriverAppPage() {
         </section>
       ) : (
         <section className="driver-workspace">
-          {session && <PassengerPermissionOnboarding session={session} enabled={!dashboardLoading && !dashboardLoadFailed} onComplete={setNotice} />}
+
           {dashboardLoading || dashboardLoadFailed ? <div className="driver-quiet-loading" aria-busy="true" aria-label={dashboardLoadFailed ? "No se pudo sincronizar" : "Cargando"}>{dashboardLoadFailed && <button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button>}</div> : <>
           <div className="driver-welcome"><div><span className="driver-kicker">CONDUCTOR OBER</span><h1>Hola, {session.user.email || "conductor"}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
 
