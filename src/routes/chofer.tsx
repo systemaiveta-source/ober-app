@@ -508,7 +508,17 @@ function DriverAppPage() {
                 {dashboard.active_ride.status === "driver_arriving" && <button onClick={() => void rideAction(dashboard.active_ride!, "start")} disabled={rideBusy}>Iniciar viaje</button>}
                 {dashboard.active_ride.status === "in_progress" && dashboard.active_ride.payment_method === "cash" && <button onClick={() => void rideAction(dashboard.active_ride!, "complete")} disabled={rideBusy}>FINALIZAR VIAJE · EFECTIVO RECIBIDO</button>}
                 {dashboard.active_ride.status === "in_progress" && dashboard.active_ride.payment_method !== "cash" && <>
-                  {dashboard.active_ride.payment_status === "pending_review" && dashboard.active_ride.payment_proof_url && <a href={dashboard.active_ride.payment_proof_url} target="_blank" rel="noreferrer" className="driver-secondary" style={{ display: "inline-flex", alignItems: "center", minHeight: 42, padding: "0 16px", borderRadius: 9, color: "#fff", textDecoration: "none", fontSize: 11, fontWeight: 850 }}>VER COMPROBANTE</a>}
+                  {dashboard.active_ride.payment_status === "pending_review" && dashboard.active_ride.payment_proof_path && <section className="driver-notice" aria-label="Comprobante de pago del pasajero" style={{ margin: "12px 0", padding: 14 }}>
+                    <b style={{ display: "block", marginBottom: 10 }}>COMPROBANTE ENVIADO POR EL PASAJERO</b>
+                    {dashboard.active_ride.payment_proof_url ? <>
+                      {dashboard.active_ride.payment_proof_path.toLowerCase().endsWith(".pdf")
+                        ? <iframe title="Comprobante de pago del pasajero" src={dashboard.active_ride.payment_proof_url} style={{ width: "100%", minHeight: 420, border: 0, borderRadius: 10, background: "#fff" }} />
+                        : <a href={dashboard.active_ride.payment_proof_url} target="_blank" rel="noreferrer" style={{ display: "block" }}>
+                            <img src={dashboard.active_ride.payment_proof_url} alt="Comprobante de pago enviado por el pasajero" loading="eager" style={{ display: "block", width: "100%", maxHeight: 420, objectFit: "contain", borderRadius: 10, background: "#fff" }} />
+                          </a>}
+                      <a href={dashboard.active_ride.payment_proof_url} target="_blank" rel="noreferrer" className="driver-secondary" style={{ display: "inline-flex", alignItems: "center", minHeight: 42, marginTop: 10, padding: "0 16px", borderRadius: 9, color: "#fff", textDecoration: "none", fontSize: 11, fontWeight: 850 }}>ABRIR COMPROBANTE COMPLETO</a>
+                    </> : <p role="alert" style={{ margin: 0 }}>El comprobante fue recibido, pero no se pudo generar su enlace de visualización. {dashboard.active_ride.payment_proof_error || "Actualiza el panel o contacta soporte."}</p>}
+                  </section>}
                   {dashboard.active_ride.payment_status === "pending_review" && <><button onClick={() => void reviewPayment(dashboard.active_ride!, true)} disabled={rideBusy}>APROBAR PAGO Y FINALIZAR</button><button className="driver-secondary" onClick={() => void reviewPayment(dashboard.active_ride!, false)} disabled={rideBusy}>RECHAZAR COMPROBANTE</button></>}
                   {dashboard.active_ride.payment_status === "rejected" && <p role="status">Comprobante rechazado. Esperando que el pasajero envíe uno nuevo.</p>}
                   {(!dashboard.active_ride.payment_status || dashboard.active_ride.payment_status === "unpaid") && <p role="status">Esperando el comprobante del pago bancario o financiero del pasajero. El viaje no se cerrará hasta que lo valides.</p>}
