@@ -37,14 +37,14 @@ export const Route = createFileRoute("/")({
   }),
   head: () => ({
     meta: [
-      { title: "OBER — Tu mundo en movimiento" },
+      { title: "Ober tu mundo en movimiento" },
       { name: "description", content: "Viajes, entregas y envíos en una sola experiencia de movilidad." },
-      { property: "og:title", content: "OBER — Tu mundo en movimiento" },
+      { property: "og:title", content: "Ober tu mundo en movimiento" },
       { property: "og:description", content: "Una plataforma para viajar, entregar y enviar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { property: "og:image", content: "https://ober-app.lovable.app/over-logo-dark.svg" },
-      { name: "twitter:image", content: "https://ober-app.lovable.app/over-logo-dark.svg" },
+      { property: "og:image", content: "https://oberr.app/ober-social-preview.svg" },
+      { name: "twitter:image", content: "https://oberr.app/ober-social-preview.svg" },
     ],
   }),
   component: OberHome,
