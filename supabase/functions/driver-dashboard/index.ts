@@ -192,9 +192,14 @@ Deno.serve(async (req: Request) => {
     activeRidePayload = { ...activeRidePayload, payment_method_details: selectedPaymentMethod ?? null };
   }
   if (activeRidePayload?.payment_proof_path) {
-    const { data: signedProof } = await admin.storage.from("ober-ride-payment-proofs")
-      .createSignedUrl(activeRidePayload.payment_proof_path, 600);
-    activeRidePayload = { ...activeRidePayload, payment_proof_url: signedProof?.signedUrl ?? null };
+    const { data: signedProof, error: signedProofError } = await admin.storage
+      .from("ober-ride-payment-proofs")
+      .createSignedUrl(activeRidePayload.payment_proof_path, 3600);
+    activeRidePayload = {
+      ...activeRidePayload,
+      payment_proof_url: signedProof?.signedUrl ?? null,
+      payment_proof_error: signedProofError?.message ?? null,
+    };
   }
 
   return json({
