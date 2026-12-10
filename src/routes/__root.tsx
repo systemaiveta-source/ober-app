@@ -21,7 +21,7 @@ export const Route = createRootRoute({
       { name: "twitter:title", content: "Ober — Tu mundo en movimiento" },
       { name: "twitter:description", content: "Viajes, entregas y envíos en una sola plataforma." },
       { name: "twitter:image", content: "https://oberr.app/favicon.png" },
-      { name: "description", content: "OBER: viajes, entregas y envíos en una sola plataforma." },
+      { name: "description", content: "Ober: viajes, entregas y envíos en una sola plataforma." },
     ],
     links: [{ rel: "icon", href: "/favicon.png", type: "image/png", sizes: "64x64" }, { rel: "manifest", href: "/manifest.webmanifest" }, { rel: "stylesheet", href: appCss }],
   }),
