@@ -373,7 +373,7 @@ function DriverAppPage() {
     } finally { setRideBusy(false); }
   }
 
-  async function externalDeliveryAction(order: ExternalDelivery, action: "accept" | "arrive" | "picked_up" | "start_delivery" | "delivered") {
+  async function externalDeliveryAction(order: ExternalDelivery, action: "accept" | "decline" | "arrive" | "picked_up" | "start_delivery" | "delivered") {
     if (!session) return;
     setRideBusy(true);
     setNotice("");
@@ -382,6 +382,7 @@ function DriverAppPage() {
       await refreshDashboard();
       const messages: Record<string, string> = {
         accept: "Entrega aceptada. Dirígete al comercio.",
+        decline: "Solicitud rechazada. OBER buscará al siguiente conductor disponible.",
         arrive: "Llegada al comercio registrada.",
         picked_up: "Pedido recogido. Continúa con la entrega.",
         start_delivery: "Entrega en camino al cliente.",
@@ -567,6 +568,7 @@ function DriverAppPage() {
                 <p><b>Tarifa total al cliente:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: order.currency_code || "NIO" }).format(order.delivery_fee_minor / Math.pow(10, order.currency_exponent ?? 2))}</p>{order.driver_payout_minor != null && <p><b>Tu parte calculada:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: order.currency_code || "NIO" }).format(order.driver_payout_minor / Math.pow(10, order.currency_exponent ?? 2))} · OBER: {new Intl.NumberFormat("es-NI", { style: "currency", currency: order.currency_code || "NIO" }).format(Number(order.platform_fee_minor || 0) / Math.pow(10, order.currency_exponent ?? 2))}</p>}
                 <p><b>El cliente te paga:</b> {order.driver_payment_method === "cash" ? "En efectivo" : "Por transferencia bancaria"}. No cobres los productos: el cliente los paga directamente al comercio.</p>
                 <button disabled={rideBusy || Boolean(dashboard.active_ride) || Boolean(dashboard.active_delivery)} onClick={() => void externalDeliveryAction(order, "accept")}>Aceptar entrega</button>
+                <button className="driver-secondary" disabled={rideBusy} onClick={() => void externalDeliveryAction(order, "decline")}>Rechazar solicitud</button>
               </article>)}
             </section>}
           </>}
