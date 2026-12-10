@@ -275,22 +275,36 @@ function DriverAppPage() {
     let active = true;
     let latestPosition: GeolocationPosition | null = null;
     let sending = false;
-    const watchId = navigator.geolocation.watchPosition((position) => { latestPosition = position; }, () => {
-      if (active) setNotice("Permite el acceso a tu ubicación para recibir solicitudes.");
-    }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
-    const timer = window.setInterval(async () => {
-      if (!active || !latestPosition || sending) return;
+    const publish = async (position: GeolocationPosition) => {
+      if (!active || sending) return;
+      latestPosition = position;
       sending = true;
       try {
-        const position = latestPosition;
         await updateDriverLocation(session, {
           latitude: position.coords.latitude, longitude: position.coords.longitude,
           headingDegrees: position.coords.heading, speedMps: position.coords.speed,
         }, dashboard.active_ride?.id ?? null);
       } catch (error) {
-        if (active) setNotice(toSpanishMessage(error, "No se pudo actualizar tu ubicación GPS."));
+        if (active) setNotice(toSpanishMessage(error, "No se pudo actualizar tu ubicación GPS. Mantén OBER abierto y permite el GPS."));
       } finally { sending = false; }
-    }, 4000);
+    };
+    const onPosition = (position: GeolocationPosition) => { latestPosition = position; void publish(position); };
+    const onPositionError = () => {
+      if (active) setNotice("No se pudo obtener tu GPS en tiempo real. Activa la ubicación precisa y permite el acceso a OBER.");
+    };
+    const watchId = navigator.geolocation.watchPosition(onPosition, onPositionError, {
+      enableHighAccuracy: true, maximumAge: 0, timeout: 15000,
+    });
+    // Force an initial GPS fix and a fresh heartbeat even when watchPosition
+    // does not emit another event while the driver is stationary.
+    const requestFreshPosition = () => navigator.geolocation.getCurrentPosition(
+      onPosition, onPositionError, { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 },
+    );
+    requestFreshPosition();
+    const timer = window.setInterval(() => {
+      if (!active || sending) return;
+      requestFreshPosition();
+    }, 12000);
     return () => { active = false; window.clearInterval(timer); navigator.geolocation.clearWatch(watchId); };
   }, [session?.user.id, dashboard?.approved, online, dashboard?.active_ride?.id, adminStatus]);
 
