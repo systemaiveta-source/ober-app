@@ -624,8 +624,8 @@ function DriverAppPage() {
                 {ride.offer_expires_at && <p><b>Responder antes de:</b> {new Date(ride.offer_expires_at).toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>}
                 <p><b>Recogida:</b> {ride.pickup_label}</p><p><b>Destino:</b> {ride.destination_label}</p>
                 <div className="driver-actions">
-                  <button disabled={rideBusy || !approvedVehicles.some((vehicle) => vehicle.service_code === ride.service_code)} onClick={() => void rideAction(ride, "accept")}>Aceptar viaje</button>
-                  <button className="driver-secondary" disabled={rideBusy} onClick={() => void rideAction(ride, "decline")}>Rechazar</button>
+                  <button className="driver-action-primary" disabled={rideBusy || !approvedVehicles.some((vehicle) => vehicle.service_code === ride.service_code)} onClick={() => void rideAction(ride, "accept")}>ACEPTAR VIAJE</button>
+                  <button className="driver-action-danger" disabled={rideBusy} onClick={() => void rideAction(ride, "decline")}>RECHAZAR</button>
                 </div>
               </article>)}
             </section>}
@@ -760,5 +760,9 @@ html[data-theme="light"] .ober-driver-app .driver-form input::placeholder{color:
 html[data-theme="light"] .ober-driver-app .driver-notice{background:#f1f8e7;color:#34451e!important;border-color:#a8c978}
 .ober-permission-error{padding:10px 12px;border:1px solid #d47b71;border-radius:9px;background:#8b2f281f;color:#ffd7d1!important;font-size:12px;line-height:1.5}
 html[data-theme="light"] .ober-permission-error{background:#fff0ed;color:#8a2922!important;border-color:#d88d84}
+html[data-theme="dark"] .ober-driver-app .driver-actions button.driver-action-danger,
+html[data-theme="light"] .ober-driver-app .driver-actions button.driver-action-danger{background:#c93636!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#f07878!important}
+html[data-theme="dark"] .ober-driver-app .driver-actions button.driver-action-primary,
+html[data-theme="light"] .ober-driver-app .driver-actions button.driver-action-primary{background:#d9ff54!important;color:#15180f!important;-webkit-text-fill-color:#15180f!important;border-color:#b8e64a!important}
 
 `;
