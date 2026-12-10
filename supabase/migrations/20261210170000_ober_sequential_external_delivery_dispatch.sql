@@ -202,4 +202,11 @@ grant execute on function public.ober_dispatch_expired_delivery_offers() to serv
 grant execute on function public.ober_respond_external_delivery_offer(uuid,uuid,text) to service_role;
 grant execute on function public.ober_restart_external_delivery_dispatch(uuid) to service_role;
 
-select cron.schedule('ober-external-delivery-dispatch','10 seconds',$$select public.ober_dispatch_expired_delivery_offers();$$);
+do $schedule$
+declare v_job_id bigint;
+begin
+  select jobid into v_job_id from cron.job where jobname='ober-external-delivery-dispatch' limit 1;
+  if v_job_id is not null then perform cron.unschedule(v_job_id); end if;
+  perform cron.schedule('ober-external-delivery-dispatch','10 seconds',$select public.ober_dispatch_expired_delivery_offers();$);
+end;
+$schedule$;
