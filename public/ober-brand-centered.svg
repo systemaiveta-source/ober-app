@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" aria-labelledby="title">
+<title id="title">Ober tu mundo en movimiento</title>
+<defs><linearGradient id="g" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#d5ff57"/><stop offset=".55" stop-color="#94ed00"/><stop offset="1" stop-color="#58b800"/></linearGradient></defs>
+<circle cx="400" cy="205" r="125" fill="none" stroke="url(#g)" stroke-width="34"/>
+<text x="400" y="430" text-anchor="middle" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="132" font-weight="800" letter-spacing="-6">Ober</text>
+<text x="400" y="490" text-anchor="middle" fill="#c2d2b4" font-family="Arial,Helvetica,sans-serif" font-size="27" letter-spacing="2">tu mundo en movimiento</text>
+</svg>
