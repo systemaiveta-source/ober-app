@@ -152,6 +152,38 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  const hasDeliveryVehicle = approvedVehicles.some((vehicle) => vehicle.service_code === "delivery");
+  let activeDelivery: Record<string, unknown> | null = null;
+  let availableDeliveries: Record<string, unknown>[] = [];
+  if (hasDeliveryVehicle && enabledServices.has('delivery')) {
+    const { data: assignedDelivery, error: assignedDeliveryError } = await admin.from("external_delivery_orders")
+      .select("id,external_order_id,store_name,customer_name,customer_phone,pickup_address,pickup_latitude,pickup_longitude,delivery_address,delivery_latitude,delivery_longitude,items,currency_code,delivery_fee_minor,driver_payout_minor,platform_fee_minor,quoted_distance_meters,currency_exponent,driver_payment_method,driver_payment_status,status,created_at,assigned_vehicle_id")
+      .eq("assigned_driver_user_id", user.id)
+      .in("status", ["accepted", "at_pickup", "picked_up", "in_transit"])
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (assignedDeliveryError) return json({ error: "Unable to load your active delivery." }, 500);
+    activeDelivery = assignedDelivery ?? null;
+    if (!activeDelivery && canReceiveRides && !activeRide && hasFreshLocation) {
+      const { data: searching, error: searchingError } = await admin.from("external_delivery_orders")
+        .select("id,external_order_id,store_name,customer_name,pickup_address,pickup_latitude,pickup_longitude,delivery_address,delivery_latitude,delivery_longitude,items,currency_code,delivery_fee_minor,driver_payout_minor,platform_fee_minor,quoted_distance_meters,currency_exponent,driver_payment_method,created_at")
+        .eq("status", "searching").is("assigned_driver_user_id", null)
+        .order("created_at", { ascending: true }).limit(30);
+      if (searchingError) return json({ error: "Unable to load available deliveries." }, 500);
+      const radians = (v: number) => v * Math.PI / 180;
+      const distanceKm = (lat: number, lon: number) => {
+        const dLat = radians(lat - Number(liveLocation!.latitude));
+        const dLon = radians(lon - Number(liveLocation!.longitude));
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(Number(liveLocation!.latitude))) *
+          Math.cos(radians(lat)) * Math.sin(dLon / 2) ** 2;
+        return 6371.0088 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
+      };
+      availableDeliveries = (searching ?? []).map((order) => ({
+        ...order,
+        pickup_distance_km: distanceKm(Number(order.pickup_latitude), Number(order.pickup_longitude)),
+      })).filter((order) => Number(order.pickup_distance_km) <= radius);
+    }
+  }
+
   let activeRidePayload = activeRide ?? null;
   if (activeRidePayload?.payment_method_id) {
     const { data: selectedPaymentMethod } = await admin.from("driver_payment_methods")
@@ -171,6 +203,8 @@ Deno.serve(async (req: Request) => {
     vehicles: vehicles ?? [],
     active_ride: activeRidePayload,
     available_rides: availableRides,
+    active_delivery: activeDelivery,
+    available_deliveries: availableDeliveries,
     wallet_balance_minor: balance,
     wallet_currency_code: walletCurrency,
     wallet_currency_exponent: walletCurrencyExponent,

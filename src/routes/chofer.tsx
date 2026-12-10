@@ -6,7 +6,7 @@ import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, sup
 import { DriverOperations } from "../components/DriverOperations";
 import { PassengerPermissionOnboarding } from "../components/PassengerPermissionOnboarding";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
-import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode } from "../lib/ride";
+import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode, actOnExternalDelivery, type ExternalDelivery } from "../lib/ride";
 
 type DriverCountry = { code: string; name: string; default_currency_code: string | null };
 type DriverCity = { id: string; country_code: string; name: string };
@@ -61,7 +61,7 @@ function DriverAppPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [dashboard, setDashboard] = useState<DriverDashboard | null>(null);
-  const offerAlarmKey = dashboard?.available_rides.map((ride) => ride.id).sort().join("|") ?? "";
+  const offerAlarmKey = [...(dashboard?.available_rides.map((ride) => "ride:" + ride.id) ?? []), ...(dashboard?.available_deliveries.map((order) => "delivery:" + order.id) ?? [])].sort().join("|");
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardLoadFailed, setDashboardLoadFailed] = useState(false);
   const [applicationSent, setApplicationSent] = useState(false);
@@ -214,21 +214,20 @@ function DriverAppPage() {
 
   useEffect(() => {
     if (!dashboard?.approved) return;
-    const incoming = dashboard.available_rides.filter((ride) => !seenOfferIds.current.has(ride.id));
-    dashboard.available_rides.forEach((ride) => seenOfferIds.current.add(ride.id));
-    if (!incoming.length) return;
+    const incomingRides = dashboard.available_rides.filter((ride) => !seenOfferIds.current.has("ride:" + ride.id));
+    const incomingDeliveries = dashboard.available_deliveries.filter((order) => !seenOfferIds.current.has("delivery:" + order.id));
+    dashboard.available_rides.forEach((ride) => seenOfferIds.current.add("ride:" + ride.id));
+    dashboard.available_deliveries.forEach((order) => seenOfferIds.current.add("delivery:" + order.id));
+    if (!incomingRides.length && !incomingDeliveries.length) return;
     try { if ("vibrate" in navigator) navigator.vibrate([180, 90, 180, 90, 180]); } catch { /* optional */ }
     if (document.visibilityState !== "visible" && typeof Notification !== "undefined" && Notification.permission === "granted") {
       try {
-        const offer = incoming[0];
-        if (offer) {
-          const notification = new Notification("Nueva solicitud de OBER", {
-            body: offer.pickup_label + " → " + offer.destination_label,
-            tag: "ober-driver-offer-" + offer.id,
-            requireInteraction: true,
-          });
-          notification.onclick = () => { window.focus(); notification.close(); };
-        }
+        const ride = incomingRides[0];
+        const delivery = incomingDeliveries[0];
+        const notification = delivery
+          ? new Notification("Nueva entrega OBER", { body: delivery.store_name + " · " + delivery.pickup_address, tag: "ober-delivery-offer-" + delivery.id, requireInteraction: true })
+          : ride ? new Notification("Nueva solicitud de OBER", { body: ride.pickup_label + " → " + ride.destination_label, tag: "ober-driver-offer-" + ride.id, requireInteraction: true }) : null;
+        if (notification) notification.onclick = () => { window.focus(); notification.close(); };
       } catch { /* browser notifications are optional */ }
     }
   }, [dashboard?.approved, offerAlarmKey]);
@@ -236,7 +235,7 @@ function DriverAppPage() {
   // Keep ringing while at least one offer is assigned to this driver.
   // The backend removes/reassigns an offer after its 30-second response window.
   useEffect(() => {
-    if (!dashboard?.approved || dashboard.active_ride || !offerAlarmKey) return;
+    if (!dashboard?.approved || dashboard.active_ride || dashboard.active_delivery || !offerAlarmKey) return;
     const AudioContextConstructor = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextConstructor) return;
     let audio: AudioContext;
@@ -267,7 +266,7 @@ function DriverAppPage() {
       try { if (audio.state !== "closed") void audio.close(); } catch { /* optional */ }
       try { if ("vibrate" in navigator) navigator.vibrate(0); } catch { /* optional */ }
     };
-  }, [dashboard?.approved, dashboard?.active_ride?.id, offerAlarmKey]);
+  }, [dashboard?.approved, dashboard?.active_ride?.id, dashboard?.active_delivery?.id, offerAlarmKey]);
 
   useEffect(() => {
     if (!session || adminStatus !== "none" || !dashboard?.approved || !online) return;
@@ -371,6 +370,26 @@ function DriverAppPage() {
     } catch (error) {
       if (navigationWindow && !navigationWindow.closed) navigationWindow.close();
       setNotice(toSpanishMessage(error, "No se pudo actualizar el viaje."));
+    } finally { setRideBusy(false); }
+  }
+
+  async function externalDeliveryAction(order: ExternalDelivery, action: "accept" | "arrive" | "picked_up" | "start_delivery" | "delivered") {
+    if (!session) return;
+    setRideBusy(true);
+    setNotice("");
+    try {
+      await actOnExternalDelivery({ session, orderId: order.id, action });
+      await refreshDashboard();
+      const messages: Record<string, string> = {
+        accept: "Entrega aceptada. Dirígete al comercio.",
+        arrive: "Llegada al comercio registrada.",
+        picked_up: "Pedido recogido. Continúa con la entrega.",
+        start_delivery: "Entrega en camino al cliente.",
+        delivered: "Entrega finalizada. La tarifa corresponde al pago directo del cliente al conductor.",
+      };
+      setNotice(messages[action]);
+    } catch (error) {
+      setNotice(toSpanishMessage(error, "No se pudo actualizar la entrega."));
     } finally { setRideBusy(false); }
   }
 
@@ -509,6 +528,35 @@ function DriverAppPage() {
                   <button disabled={rideBusy || !approvedVehicles.some((vehicle) => vehicle.service_code === ride.service_code)} onClick={() => void rideAction(ride, "accept")}>Aceptar viaje</button>
                   <button className="driver-secondary" disabled={rideBusy} onClick={() => void rideAction(ride, "decline")}>Rechazar</button>
                 </div>
+              </article>)}
+            </section>}
+            {dashboard.active_delivery && <article className="driver-ride-card active-trip">
+              <span className="driver-kicker">ENTREGA ACTIVA · {dashboard.active_delivery.status?.toUpperCase().replace("_", " ")}</span>
+              <h2>{dashboard.active_delivery.store_name}</h2>
+              <p><b>Cliente:</b> {dashboard.active_delivery.customer_name}</p>
+              <p><b>Recoger en:</b> {dashboard.active_delivery.pickup_address}</p>
+              <p><b>Entregar en:</b> {dashboard.active_delivery.delivery_address}</p>
+              <p><b>Tarifa total que paga el cliente:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: dashboard.active_delivery.currency_code || "NIO" }).format(dashboard.active_delivery.delivery_fee_minor / Math.pow(10, dashboard.active_delivery.currency_exponent ?? 2))}</p>{dashboard.active_delivery.driver_payout_minor != null && <p><b>Tu parte calculada:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: dashboard.active_delivery.currency_code || "NIO" }).format(dashboard.active_delivery.driver_payout_minor / Math.pow(10, dashboard.active_delivery.currency_exponent ?? 2))} · OBER: {new Intl.NumberFormat("es-NI", { style: "currency", currency: dashboard.active_delivery.currency_code || "NIO" }).format(Number(dashboard.active_delivery.platform_fee_minor || 0) / Math.pow(10, dashboard.active_delivery.currency_exponent ?? 2))}</p>}
+              <p><b>El cliente te paga:</b> {dashboard.active_delivery.driver_payment_method === "cash" ? "En efectivo" : "Por transferencia bancaria"}. Este importe es únicamente la tarifa de entrega; los productos se pagan al comercio.</p>
+              <div className="driver-actions">
+                <button className="driver-secondary" onClick={() => window.open("https://www.google.com/maps/dir/?api=1&destination=" + (dashboard.active_delivery!.status === "in_transit" ? dashboard.active_delivery!.delivery_latitude + "," + dashboard.active_delivery!.delivery_longitude : dashboard.active_delivery!.pickup_latitude + "," + dashboard.active_delivery!.pickup_longitude) + "&travelmode=driving", "_blank", "noopener,noreferrer")}>Navegar</button>
+                {dashboard.active_delivery.status === "accepted" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "arrive")}>Llegué al comercio</button>}
+                {dashboard.active_delivery.status === "at_pickup" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "picked_up")}>Pedido recogido</button>}
+                {dashboard.active_delivery.status === "picked_up" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "start_delivery")}>Iniciar entrega</button>}
+                {dashboard.active_delivery.status === "in_transit" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "delivered")}>Confirmar entregado</button>}
+              </div>
+            </article>}
+            {!!dashboard.available_deliveries.length && <section className="driver-rides">
+              <div className="driver-rides-heading"><h2>Entregas de comercios</h2><span>{dashboard.available_deliveries.length} disponibles</span></div>
+              {dashboard.available_deliveries.map((order) => <article className="driver-ride-card" key={order.id}>
+                <span className="driver-kicker">NUEVA ENTREGA · WHATSShop / SOCIO</span>
+                <h3>{order.store_name}</h3>
+                <p><b>Recoger en:</b> {order.pickup_address}</p>
+                <p><b>Entregar en:</b> {order.delivery_address}</p>
+                <p><b>Distancia a recogida:</b> {Number(order.pickup_distance_km ?? 0).toFixed(1)} km</p>
+                <p><b>Tarifa total al cliente:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: order.currency_code || "NIO" }).format(order.delivery_fee_minor / Math.pow(10, order.currency_exponent ?? 2))}</p>{order.driver_payout_minor != null && <p><b>Tu parte calculada:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: order.currency_code || "NIO" }).format(order.driver_payout_minor / Math.pow(10, order.currency_exponent ?? 2))} · OBER: {new Intl.NumberFormat("es-NI", { style: "currency", currency: order.currency_code || "NIO" }).format(Number(order.platform_fee_minor || 0) / Math.pow(10, order.currency_exponent ?? 2))}</p>}
+                <p><b>El cliente te paga:</b> {order.driver_payment_method === "cash" ? "En efectivo" : "Por transferencia bancaria"}. No cobres los productos: el cliente los paga directamente al comercio.</p>
+                <button disabled={rideBusy || Boolean(dashboard.active_ride) || Boolean(dashboard.active_delivery)} onClick={() => void externalDeliveryAction(order, "accept")}>Aceptar entrega</button>
               </article>)}
             </section>}
           </>}

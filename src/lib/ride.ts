@@ -291,12 +291,41 @@ export type DriverProfile = {
   accepted_currency_codes?: string[];
 };
 
+export type ExternalDelivery = {
+  id: string;
+  external_order_id: string;
+  store_name: string;
+  customer_name: string;
+  customer_phone?: string;
+  pickup_address: string;
+  pickup_latitude: number;
+  pickup_longitude: number;
+  delivery_address: string;
+  delivery_latitude: number;
+  delivery_longitude: number;
+  items: { name?: string; quantity?: number }[];
+  currency_code: string;
+  delivery_fee_minor: number;
+  driver_payout_minor?: number;
+  platform_fee_minor?: number;
+  quoted_distance_meters?: number;
+  currency_exponent: number;
+  driver_payment_method: "cash" | "bank_transfer";
+  driver_payment_status?: string;
+  status?: "accepted" | "at_pickup" | "picked_up" | "in_transit";
+  pickup_distance_km?: number;
+  assigned_vehicle_id?: string | null;
+  created_at: string;
+};
+
 export type DriverDashboard = {
   approved: boolean;
   profile: DriverProfile | null;
   vehicles: DriverVehicle[];
   active_ride: DriverRide | null;
   available_rides: DriverRide[];
+  active_delivery: ExternalDelivery | null;
+  available_deliveries: ExternalDelivery[];
   wallet_balance_minor?: number;
   wallet_currency_code?: string;
   wallet_currency_exponent?: number;
@@ -322,6 +351,8 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
     vehicles: Array.isArray(data.vehicles) ? data.vehicles : [],
     active_ride: data.active_ride ?? null,
     available_rides: Array.isArray(data.available_rides) ? data.available_rides : [],
+    active_delivery: data.active_delivery ?? null,
+    available_deliveries: Array.isArray(data.available_deliveries) ? data.available_deliveries : [],
     wallet_balance_minor: Number(data.wallet_balance_minor ?? 0),
     can_receive_rides: Boolean(data.can_receive_rides),
     driver_dispatch_radius_km: Number(data.driver_dispatch_radius_km ?? 25),
@@ -331,6 +362,19 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
   if (data.wallet_currency_exponent !== undefined) dashboard.wallet_currency_exponent = Number(data.wallet_currency_exponent);
   if (data.wallet_message !== undefined) dashboard.wallet_message = data.wallet_message;
   return dashboard;
+}
+
+
+export type ExternalDeliveryAction = "accept" | "arrive" | "picked_up" | "start_delivery" | "delivered";
+export async function actOnExternalDelivery(input: {
+  session: OberSession;
+  orderId: string;
+  action: ExternalDeliveryAction;
+}): Promise<void> {
+  await invoke("driver-external-delivery-action", input.session, {
+    order_id: input.orderId,
+    action: input.action,
+  });
 }
 
 export async function setDriverAvailability(
