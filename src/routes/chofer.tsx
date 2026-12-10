@@ -451,6 +451,12 @@ function DriverAppPage() {
     setNotice("");
     try {
       await actOnExternalDelivery({ session, orderId: order.id, action });
+      // Picking up the package is also the driver's confirmation to start the
+      // customer leg. Persist both ordered transitions so WhatsShop receives
+      // picked_up followed by in_transit without requiring a second tap.
+      if (action === "picked_up") {
+        await actOnExternalDelivery({ session, orderId: order.id, action: "start_delivery" });
+      }
       await refreshDashboard();
       if (action === "accept" || action === "picked_up" || action === "start_delivery") {
         const goingToStore = action === "accept";
@@ -641,7 +647,7 @@ function DriverAppPage() {
                 <button className="driver-secondary" onClick={() => window.open("https://www.google.com/maps/dir/?api=1&destination=" + (["picked_up", "in_transit"].includes(dashboard.active_delivery!.status || "") ? dashboard.active_delivery!.delivery_latitude + "," + dashboard.active_delivery!.delivery_longitude : dashboard.active_delivery!.pickup_latitude + "," + dashboard.active_delivery!.pickup_longitude) + "&travelmode=driving", "_blank", "noopener,noreferrer")}>{["picked_up", "in_transit"].includes(dashboard.active_delivery.status || "") ? "Navegar al cliente" : "Navegar al comercio"}</button>
                 {dashboard.active_delivery.status === "accepted" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "arrive")}>YA LLEGUÉ AL COMERCIO</button>}
                 {dashboard.active_delivery.status === "at_pickup" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "picked_up")}>PEDIDO RECOGIDO · IR AL CLIENTE</button>}
-                {dashboard.active_delivery.status === "picked_up" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "start_delivery")}>INICIAR RUTA AL CLIENTE</button>}
+                {dashboard.active_delivery.status === "picked_up" && <p className="driver-notice" role="status">Ruta al cliente iniciada automáticamente. Google Maps está abriendo el destino.</p>}
                 {dashboard.active_delivery.status === "in_transit" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "delivered")}>CONFIRMAR PEDIDO ENTREGADO</button>}
               </div>
             </article>}
@@ -656,8 +662,8 @@ function DriverAppPage() {
                 <p><b>Tarifa total al cliente:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: order.currency_code || "NIO" }).format(order.delivery_fee_minor / Math.pow(10, order.currency_exponent ?? 2))}</p>{order.driver_payout_minor != null && <p><b>Tu parte calculada:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: order.currency_code || "NIO" }).format(order.driver_payout_minor / Math.pow(10, order.currency_exponent ?? 2))} · OBER: {new Intl.NumberFormat("es-NI", { style: "currency", currency: order.currency_code || "NIO" }).format(Number(order.platform_fee_minor || 0) / Math.pow(10, order.currency_exponent ?? 2))}</p>}
                 <p><b>El cliente te paga:</b> {order.driver_payment_method === "cash" ? "En efectivo" : "Por transferencia bancaria"}. No cobres los productos: el cliente los paga directamente al comercio.</p>
                 <div className="driver-actions">
-                  <button className="driver-action-primary" disabled={rideBusy || Boolean(dashboard.active_ride) || Boolean(dashboard.active_delivery)} onClick={() => void externalDeliveryAction(order, "accept")}>ACEPTAR SOLICITUD</button>
-                  <button className="driver-action-danger" disabled={rideBusy} onClick={() => void externalDeliveryAction(order, "decline")}>RECHAZAR SOLICITUD</button>
+                  <button type="button" className="driver-action-primary" disabled={rideBusy || Boolean(dashboard.active_ride) || Boolean(dashboard.active_delivery)} onClick={() => void externalDeliveryAction(order, "accept")} style={{ flex: "1 1 180px", minHeight: 54, padding: "14px 18px", borderRadius: 12, border: "2px solid #a3e635", background: "linear-gradient(135deg,#a3e635,#d9ff54)", color: "#14210b", fontSize: 14, fontWeight: 950, letterSpacing: ".5px", boxShadow: "0 7px 20px #84cc1633", cursor: "pointer" }}>✓ ACEPTAR DELIVERY</button>
+                  <button type="button" className="driver-action-danger" disabled={rideBusy} onClick={() => void externalDeliveryAction(order, "decline")} style={{ flex: "1 1 150px", minHeight: 54, padding: "14px 18px", borderRadius: 12, border: "2px solid #f87171", background: "linear-gradient(135deg,#dc2626,#ef4444)", color: "#fff", fontSize: 14, fontWeight: 950, letterSpacing: ".5px", boxShadow: "0 7px 20px #ef444433", cursor: "pointer" }}>✕ RECHAZAR</button>
                 </div>
               </article>)}
             </section>}
