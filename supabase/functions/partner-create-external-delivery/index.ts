@@ -85,6 +85,15 @@ Deno.serve(async (req: Request) => {
   if (priorError) return json({ error: "Unable to check delivery idempotency." }, 500);
   if (prior) {
     if (prior.idempotency_key !== idempotencyKey) return json({ error: "The external order already exists with a different idempotency key." }, 409);
+    if (prior.status === "no_driver") {
+      const { error: restartError } = await admin.rpc("ober_restart_external_delivery_dispatch", { p_delivery_id: prior.id });
+      if (restartError) return json({ error: restartError.message || "Unable to restart driver search." }, 500);
+      const { data: restarted, error: restartedError } = await admin.from("external_delivery_orders")
+        .select("id,external_order_id,status,delivery_fee_minor,currency_code,driver_payout_minor,platform_fee_minor,quoted_distance_meters,pricing_rule_id,pricing_snapshot,quote_expires_at,idempotency_key")
+        .eq("id", prior.id).maybeSingle();
+      if (restartedError || !restarted) return json({ error: "Unable to reload restarted delivery." }, 500);
+      return json({ delivery: restarted, quote: { fee_minor: restarted.delivery_fee_minor, driver_payout_minor: restarted.driver_payout_minor, platform_fee_minor: restarted.platform_fee_minor, currency_code: restarted.currency_code, distance_meters: restarted.quoted_distance_meters, pricing_rule_id: restarted.pricing_rule_id, snapshot: restarted.pricing_snapshot, expires_at: restarted.quote_expires_at }, idempotent_replay: true });
+    }
     return json({ delivery: prior, quote: { fee_minor: prior.delivery_fee_minor, driver_payout_minor: prior.driver_payout_minor, platform_fee_minor: prior.platform_fee_minor, currency_code: prior.currency_code, distance_meters: prior.quoted_distance_meters, pricing_rule_id: prior.pricing_rule_id, snapshot: prior.pricing_snapshot, expires_at: prior.quote_expires_at }, idempotent_replay: true });
   }
 
