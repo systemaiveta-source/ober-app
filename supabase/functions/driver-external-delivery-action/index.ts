@@ -41,10 +41,11 @@ Deno.serve(async (req: Request) => {
       delivered: "delivered",
     };
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-    if (action === "accept") {
-      const { data, error } = await admin.rpc("ober_accept_external_delivery", {
-        p_order_id: orderId,
+    if (action === "accept" || action === "decline") {
+      const { data, error } = await admin.rpc("ober_respond_external_delivery_offer", {
+        p_delivery_id: orderId,
         p_driver_user_id: user.id,
+        p_action: action,
       });
       if (error) {
         console.error("External delivery acceptance rejected", error.code, error.message);
