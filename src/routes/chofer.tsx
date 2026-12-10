@@ -376,21 +376,35 @@ function DriverAppPage() {
 
   async function externalDeliveryAction(order: ExternalDelivery, action: "accept" | "decline" | "arrive" | "picked_up" | "start_delivery" | "delivered") {
     if (!session) return;
+    // Open the map tab synchronously from the driver's tap so mobile browsers
+    // do not block navigation after the authenticated status update resolves.
+    const navigationWindow = action === "accept" || action === "picked_up"
+      ? window.open("about:blank", "_blank")
+      : null;
     setRideBusy(true);
     setNotice("");
     try {
       await actOnExternalDelivery({ session, orderId: order.id, action });
       await refreshDashboard();
+      if (action === "accept" || action === "picked_up") {
+        const destination = action === "accept"
+          ? `${order.pickup_latitude},${order.pickup_longitude}`
+          : `${order.delivery_latitude},${order.delivery_longitude}`;
+        const navigationUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving`;
+        if (navigationWindow && !navigationWindow.closed) navigationWindow.location.replace(navigationUrl);
+        else window.location.assign(navigationUrl);
+      }
       const messages: Record<string, string> = {
-        accept: "Entrega aceptada. Dirígete al comercio.",
+        accept: "Entrega aceptada. Navega al comercio para recoger el pedido.",
         decline: "Solicitud rechazada. OBER buscará al siguiente conductor disponible.",
         arrive: "Llegada al comercio registrada.",
-        picked_up: "Pedido recogido. Continúa con la entrega.",
+        picked_up: "Pedido recogido. Abriendo la ruta hacia el cliente.",
         start_delivery: "Entrega en camino al cliente.",
         delivered: "Entrega finalizada. La tarifa corresponde al pago directo del cliente al conductor.",
       };
       setNotice(messages[action]);
     } catch (error) {
+      if (navigationWindow && !navigationWindow.closed) navigationWindow.close();
       setNotice(toSpanishMessage(error, "No se pudo actualizar la entrega."));
     } finally { setRideBusy(false); }
   }
@@ -552,7 +566,7 @@ function DriverAppPage() {
               <p><b>Tarifa total que paga el cliente:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: dashboard.active_delivery.currency_code || "NIO" }).format(dashboard.active_delivery.delivery_fee_minor / Math.pow(10, dashboard.active_delivery.currency_exponent ?? 2))}</p>{dashboard.active_delivery.driver_payout_minor != null && <p><b>Tu parte calculada:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: dashboard.active_delivery.currency_code || "NIO" }).format(dashboard.active_delivery.driver_payout_minor / Math.pow(10, dashboard.active_delivery.currency_exponent ?? 2))} · OBER: {new Intl.NumberFormat("es-NI", { style: "currency", currency: dashboard.active_delivery.currency_code || "NIO" }).format(Number(dashboard.active_delivery.platform_fee_minor || 0) / Math.pow(10, dashboard.active_delivery.currency_exponent ?? 2))}</p>}
               <p><b>El cliente te paga:</b> {dashboard.active_delivery.driver_payment_method === "cash" ? "En efectivo" : "Por transferencia bancaria"}. Este importe es únicamente la tarifa de entrega; los productos se pagan al comercio.</p>
               <div className="driver-actions">
-                <button className="driver-secondary" onClick={() => window.open("https://www.google.com/maps/dir/?api=1&destination=" + (dashboard.active_delivery!.status === "in_transit" ? dashboard.active_delivery!.delivery_latitude + "," + dashboard.active_delivery!.delivery_longitude : dashboard.active_delivery!.pickup_latitude + "," + dashboard.active_delivery!.pickup_longitude) + "&travelmode=driving", "_blank", "noopener,noreferrer")}>Navegar</button>
+                <button className="driver-secondary" onClick={() => window.open("https://www.google.com/maps/dir/?api=1&destination=" + (["picked_up", "in_transit"].includes(dashboard.active_delivery!.status || "") ? dashboard.active_delivery!.delivery_latitude + "," + dashboard.active_delivery!.delivery_longitude : dashboard.active_delivery!.pickup_latitude + "," + dashboard.active_delivery!.pickup_longitude) + "&travelmode=driving", "_blank", "noopener,noreferrer")}>{["picked_up", "in_transit"].includes(dashboard.active_delivery.status || "") ? "Navegar al cliente" : "Navegar al comercio"}</button>
                 {dashboard.active_delivery.status === "accepted" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "arrive")}>Llegué al comercio</button>}
                 {dashboard.active_delivery.status === "at_pickup" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "picked_up")}>Pedido recogido</button>}
                 {dashboard.active_delivery.status === "picked_up" && <button disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "start_delivery")}>Iniciar entrega</button>}
