@@ -13,10 +13,10 @@ type DriverCity = { id: string; country_code: string; name: string };
 
 export const Route = createFileRoute("/chofer")({
   head: () => ({ meta: [
-    { title: "OBER Conductores" },
-    { name: "description", content: "Activa tu disponibilidad y recibe solicitudes de OBER." },
-    { property: "og:title", content: "OBER Conductores" },
-    { property: "og:description", content: "Aplicación de conductores OBER." },
+    { title: "Ober Conductores" },
+    { name: "description", content: "Activa tu disponibilidad y recibe solicitudes de Ober." },
+    { property: "og:title", content: "Ober Conductores" },
+    { property: "og:description", content: "Aplicación de conductores Ober." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
@@ -420,11 +420,11 @@ function DriverAppPage() {
       <style>{driverStyles}</style>
       {sessionLoading || (Boolean(session) && adminStatus === "loading") || (Boolean(session) && adminStatus === "none" && dashboardLoading && !dashboardLoadFailed) ? (
         <section className="driver-refresh-splash" aria-busy="true" aria-label="Cargando aplicación del conductor">
-          <div className="driver-refresh-emblem"><span className="driver-refresh-glow"></span><img src="/over-logo-dark.svg" alt="OBER" /></div>
+          <div className="driver-refresh-emblem"><span className="driver-refresh-glow"></span><img src="/ober-brand-centered.svg" alt="Ober" /></div>
         </section>
       ) : <>
       <header className="driver-header">
-        <a href="/" className="driver-brand" aria-label="OBER, inicio"><img className="OBER-brand-logo" src="/over-logo-dark.svg" alt="OBER" /><small>CHOFER</small></a>
+        <a href="/" className="driver-brand" aria-label="Ober, inicio"><img className="OBER-brand-logo" src="/ober-brand-centered.svg" alt="Ober" /><small>CHOFER</small></a>
         {session && <div className="driver-header-actions">
           {inspection ? <Link to="/" search={{ view: "rider" }} className="driver-user-app-link">APP DE USUARIO</Link> : <button type="button" className="driver-user-app-link" onClick={() => void switchToUserApp()} disabled={adminStatus !== "none" || availabilityBusy || rideBusy}>APP DE USUARIO</button>}
           <button className="driver-menu-trigger" type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>☰ Menú</button>
@@ -590,7 +590,7 @@ const driverStyles = `
 .ober-driver-app{min-height:100vh;background:#0d1110;color:#f4f7f3;padding:0 clamp(14px,4vw,56px);font-family:Inter,"DM Sans",Arial,sans-serif}
 .driver-user-app-link{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 13px;border:1px solid #d9ff54;border-radius:9px;background:#d9ff54;color:#15180f;text-decoration:none;font-size:10px;font-weight:900;letter-spacing:.35px;white-space:nowrap}
 .driver-header{height:70px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff18;gap:12px}
-.driver-brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:900;letter-spacing:-.5px}.driver-brand picture{display:block;width:112px}.driver-brand img{display:block;width:100%;height:auto;object-fit:contain}.driver-brand small{font-size:9px;letter-spacing:1.5px;color:#d9ff54;margin-left:3px}
+.driver-brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:900;letter-spacing:-.5px;min-width:0}.driver-brand picture{display:block;width:112px;flex:0 1 112px}.driver-brand img{display:block;width:100%;height:auto;max-height:42px;object-fit:contain;object-position:center center;margin:0 auto}.driver-brand small{font-size:9px;letter-spacing:1.5px;color:#d9ff54;margin-left:3px;white-space:nowrap}
 .driver-header-actions{display:flex;align-items:center;gap:8px}.driver-menu-trigger,.driver-signout{border:1px solid #ffffff24;background:#171e19;color:#edf2e9;border-radius:9px;padding:10px 13px;font-size:11px;font-weight:700}
 .driver-workspace{width:min(100%,760px);margin:0 auto;padding:30px 0 50px}.driver-welcome{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.driver-welcome h1{font-size:clamp(21px,4vw,29px);margin:7px 0 0;letter-spacing:-.8px}.driver-kicker{font-size:9px;letter-spacing:1.7px;color:#d9ff54;font-weight:850}.driver-sync{font-size:10px;color:#a6b09f}
 .driver-presence{position:relative;border-radius:20px;padding:clamp(20px,5vw,34px);margin:12px 0 24px;border:1px solid;display:grid;justify-items:center;text-align:center;gap:18px;transition:background .2s,border-color .2s}.driver-presence.is-online{background:linear-gradient(145deg,#12291c,#142019);border-color:#36c87980}.driver-presence.is-offline{background:linear-gradient(145deg,#2a1919,#1b1717);border-color:#e45b5b70}.driver-presence-copy h2{font-size:clamp(22px,5vw,32px);margin:9px 0 6px;letter-spacing:-1px}.is-online .driver-presence-copy h2{color:#69e69b}.is-offline .driver-presence-copy h2{color:#ff8585}.driver-presence-copy p{font-size:12px;color:#c0c9bd;margin:0;line-height:1.6}
@@ -601,8 +601,8 @@ const driverStyles = `
 .driver-auth{width:min(100%,560px);margin:48px auto;padding:clamp(18px,4vw,30px);border:1px solid #ffffff1c;background:#171e19;border-radius:18px}.driver-auth-heading h1{font-size:26px;margin:9px 0}.driver-auth-heading p{font-size:12px;color:#aeb9aa;line-height:1.6}.driver-form{display:grid;gap:13px;margin-top:18px}.driver-form label{display:grid;gap:7px;color:#dce4d7;font-size:11px}.driver-form input,.driver-form select{width:100%;box-sizing:border-box;min-height:44px;border:1px solid #46513b;border-radius:9px;background:#0c100b;color:#fff;padding:11px 12px;font:inherit;font-size:12px}.driver-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.driver-primary{min-height:46px;padding:0 17px;border:0;border-radius:10px;background:#d9ff54;color:#15180f;font-size:12px;font-weight:900}.driver-primary:disabled{opacity:.5}.driver-switch{font-size:11px;color:#aab0a3;margin:18px 0 0}.driver-switch button{border:0;background:none;color:#d9ff54;font-weight:800}.driver-loading{text-align:center;padding:100px 15px;color:#b9c4b4}.driver-quiet-loading{min-height:55vh;background:transparent;display:flex;align-items:center;justify-content:center}
 .driver-refresh-splash{position:relative;isolation:isolate;display:grid;place-items:center;min-height:100svh;width:100%;margin:0 auto;background:radial-gradient(ellipse at 50% 48%,#1d281b 0%,#111711 42%,#0b100d 78%);overflow:hidden}
 .driver-refresh-splash::before{content:"";position:absolute;width:min(72vw,360px);aspect-ratio:1;border:1px solid #d9ff5428;border-radius:50%;box-shadow:0 0 0 18px #d9ff5408,0 0 0 38px #d9ff5405,0 0 75px #d9ff5410}
-.driver-refresh-emblem{position:relative;display:grid;place-items:center;width:min(68vw,300px);min-height:130px;padding:30px;border-radius:28px;background:linear-gradient(145deg,#1b241bde,#111811e8);border:1px solid #d9ff5433;box-shadow:0 24px 80px #0008,0 0 42px #d9ff5410;backdrop-filter:blur(12px)}
-.driver-refresh-emblem img{position:relative;z-index:1;display:block;width:min(100%,230px);height:auto;max-height:100px;object-fit:contain;filter:drop-shadow(0 8px 22px #0008)}
+.driver-refresh-emblem{position:relative;display:grid;place-items:center;width:min(88vw,380px);min-height:260px;padding:24px;border-radius:28px;background:linear-gradient(145deg,#1b241bde,#111811e8);border:1px solid #d9ff5433;box-shadow:0 24px 80px #0008,0 0 42px #d9ff5410;backdrop-filter:blur(12px);margin-inline:auto;overflow:visible}
+.driver-refresh-emblem img{position:relative;z-index:1;display:block;width:min(100%,300px);height:auto;max-height:220px;object-fit:contain;object-position:center center;margin:0 auto;filter:drop-shadow(0 8px 22px #0008)}
 .driver-refresh-glow{position:absolute;width:110px;height:110px;border-radius:50%;background:#d9ff5420;filter:blur(34px)}
 html[data-theme="light"] .driver-refresh-splash{background:radial-gradient(ellipse at 50% 48%,#eef5e8 0%,#e4eddd 45%,#f7f9f5 82%)}
 html[data-theme="light"] .driver-refresh-splash::before{border-color:#79a83b35;box-shadow:0 0 0 18px #79a83b0c,0 0 0 38px #79a83b08,0 0 75px #79a83b14}
