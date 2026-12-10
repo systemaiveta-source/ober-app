@@ -170,39 +170,38 @@ Deno.serve(async (req: Request) => {
   if (assignedDeliveryError) return json({ error: "Unable to load your active delivery." }, 500);
   activeDelivery = assignedDelivery ?? null;
 
-  // Delivery vehicles remain first priority. Taxi and Moto Taxi become a
-  // fallback pool only when no eligible Delivery driver is close to pickup.
-  if (!activeDelivery && (hasDeliveryVehicle || hasFallbackVehicle) && enabledServices.has("delivery") &&
-      canReceiveRides && !activeRide && hasFreshLocation) {
-    const { data: searching, error: searchingError } = await admin.from("external_delivery_orders")
-      .select("id,external_order_id,store_name,customer_name,pickup_address,pickup_latitude,pickup_longitude,delivery_address,delivery_latitude,delivery_longitude,items,currency_code,delivery_fee_minor,driver_payout_minor,platform_fee_minor,quoted_distance_meters,currency_exponent,driver_payment_method,created_at")
-      .eq("status", "searching").is("assigned_driver_user_id", null)
-      .order("created_at", { ascending: true }).limit(30);
-    if (searchingError) return json({ error: "Unable to load available deliveries." }, 500);
-    const radians = (v: number) => v * Math.PI / 180;
-    const distanceKm = (lat: number, lon: number) => {
-      const dLat = radians(lat - Number(liveLocation!.latitude));
-      const dLon = radians(lon - Number(liveLocation!.longitude));
-      const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(Number(liveLocation!.latitude))) *
-        Math.cos(radians(lat)) * Math.sin(dLon / 2) ** 2;
-      return 6371.0088 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
-    };
-    for (const order of searching ?? []) {
-      const pickupDistanceKm = distanceKm(Number(order.pickup_latitude), Number(order.pickup_longitude));
-      if (pickupDistanceKm > radius) continue;
-      if (!hasDeliveryVehicle) {
-        const { data: dedicatedDriverAvailable, error: fallbackCheckError } = await admin.rpc(
-          "ober_has_available_delivery_driver_near",
-          {
-            p_country_code: profile.country_code,
-            p_pickup_latitude: Number(order.pickup_latitude),
-            p_pickup_longitude: Number(order.pickup_longitude),
-          },
-        );
-        if (fallbackCheckError) return json({ error: "Unable to verify Delivery driver availability." }, 500);
-        if (dedicatedDriverAvailable === true) continue;
-      }
-      availableDeliveries.push({ ...order, pickup_distance_km: pickupDistanceKm });
+  // Only show the sequential offer assigned to this driver. The closest
+  // eligible driver receives the first offer; the next driver is contacted
+  // after rejection or expiry, rather than broadcasting every order.
+  if (!activeDelivery && canReceiveRides && !activeRide && hasFreshLocation && enabledServices.has("delivery")) {
+    const { data: offers, error: offersError } = await admin.from("external_delivery_dispatch_offers")
+      .select("delivery_order_id,expires_at,offered_at,distance_km,service_code,offer_number")
+      .eq("driver_user_id", user.id)
+      .eq("status", "pending")
+      .gt("expires_at", new Date().toISOString())
+      .order("offered_at", { ascending: true })
+      .limit(10);
+    if (offersError) return json({ error: "Unable to load your assigned delivery offers." }, 500);
+    const offerRows = offers ?? [];
+    const deliveryIds = offerRows.map((offer) => offer.delivery_order_id);
+    if (deliveryIds.length) {
+      const { data: deliveries, error: deliveryError } = await admin.from("external_delivery_orders")
+        .select("id,external_order_id,store_name,customer_name,pickup_address,pickup_latitude,pickup_longitude,delivery_address,delivery_latitude,delivery_longitude,items,currency_code,delivery_fee_minor,driver_payout_minor,platform_fee_minor,quoted_distance_meters,currency_exponent,driver_payment_method,created_at,status")
+        .in("id", deliveryIds)
+        .eq("status", "searching")
+        .is("assigned_driver_user_id", null);
+      if (deliveryError) return json({ error: "Unable to load your assigned delivery details." }, 500);
+      const offerByDelivery = new Map(offerRows.map((offer) => [offer.delivery_order_id, offer]));
+      availableDeliveries = (deliveries ?? []).map((order) => {
+        const offer = offerByDelivery.get(order.id);
+        return {
+          ...order,
+          offer_expires_at: offer?.expires_at ?? null,
+          offer_distance_km: offer?.distance_km ?? null,
+          offer_number: offer?.offer_number ?? null,
+          offered_service_code: offer?.service_code ?? null,
+        };
+      });
     }
   }
 
