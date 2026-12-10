@@ -44,7 +44,7 @@ Deno.serve(async (req: Request) => {
   const pickupLon = body.pickup[\\%_]longitude;
   const deliveryLat = body.delivery[\\%_]latitude;
   const deliveryLon = body.delivery[\\%_]longitude;
-  if (!/^[\\%_][\\%_]+[1-9][0-9]{0,3}$/.test(callingCode) || !cityName || !/^[A-Z]{3}$/.test(currencyCode) ||
+  if (!/^\\+[1-9][0-9]{0,3}$/.test(callingCode) || !cityName || !/^[A-Z]{3}$/.test(currencyCode) ||
       !Number.isInteger(exponent) || Number(exponent) < 0 || Number(exponent) > 4 ||
       !finite(pickupLat) || pickupLat < -90 || pickupLat > 90 ||
       !finite(pickupLon) || pickupLon < -180 || pickupLon > 180 ||
@@ -58,7 +58,7 @@ Deno.serve(async (req: Request) => {
   if (countryError || !countryRows?.length) return json({ error: "The OBER delivery market is not enabled." }, 422);
   const { data: cityRows, error: cityError } = await admin.from("cities")
     .select("id,country[\\%_]code").in("country[\\%_]code", countryRows.map((row) => row.code))
-    .ilike("name", cityName.replace(/[[\\%_][\\%_][\\%_][\\%_][\\%_][\\%_]]/g, "[\\%_][\\%_][\\%_][\\%_]$&")).eq("is[\\%_]enabled", true);
+    .ilike("name", cityName.replace(/[\\%_]/g, "\\$&")).eq("is_enabled", true);
   if (cityError) return json({ error: "Unable to resolve the delivery city." }, 500);
   if (!cityRows || cityRows.length !== 1) return json({ error: "The delivery city is ambiguous or not enabled in OBER." }, 422);
   const { data: currency, error: currencyError } = await admin.from("currencies")
