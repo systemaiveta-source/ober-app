@@ -207,6 +207,6 @@ declare v_job_id bigint;
 begin
   select jobid into v_job_id from cron.job where jobname='ober-external-delivery-dispatch' limit 1;
   if v_job_id is not null then perform cron.unschedule(v_job_id); end if;
-  perform cron.schedule('ober-external-delivery-dispatch','10 seconds',$select public.ober_dispatch_expired_delivery_offers();$);
+  perform cron.schedule('ober-external-delivery-dispatch','10 seconds','select public.ober_dispatch_expired_delivery_offers();');
 end;
 $schedule$;
