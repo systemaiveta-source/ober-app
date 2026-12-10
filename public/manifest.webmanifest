@@ -1,7 +1,7 @@
 {
   "name": "Ober",
   "short_name": "Ober",
-  "description": "OBER: viajes, entregas y envíos en una sola aplicación.",
+  "description": "Ober: viajes, entregas y envíos en una sola aplicación.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
