@@ -276,17 +276,27 @@ function DriverAppPage() {
     let active = true;
     let latestPosition: GeolocationPosition | null = null;
     let sending = false;
+    let lastPublishedAt = 0;
     const publish = async (position: GeolocationPosition) => {
       if (!active || sending) return;
+      // The location endpoint applies a 1.5s server-side rate limit. GPS
+      // watchPosition can emit several fixes in quick succession on Android.
+      if (Date.now() - lastPublishedAt < 2500) return;
       latestPosition = position;
       sending = true;
+      lastPublishedAt = Date.now();
       try {
         await updateDriverLocation(session, {
           latitude: position.coords.latitude, longitude: position.coords.longitude,
           headingDegrees: position.coords.heading, speedMps: position.coords.speed,
         }, dashboard.active_ride?.id ?? null);
       } catch (error) {
-        if (active) setNotice(toSpanishMessage(error, "No se pudo actualizar tu ubicación GPS. Mantén OBER abierto y permite el GPS."));
+        // GPS heartbeat errors must never overwrite the result of accepting
+        // or progressing a delivery. A rate-limit response is self-recovering.
+        const message = error instanceof Error ? error.message : String(error ?? "");
+        if (active && !rideBusy && !/too frequently|429/i.test(message)) {
+          setNotice(toSpanishMessage(error, "No se pudo actualizar tu ubicación GPS. Mantén OBER abierto y permite el GPS."));
+        }
       } finally { sending = false; }
     };
     const onPosition = (position: GeolocationPosition) => { latestPosition = position; void publish(position); };
