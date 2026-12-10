@@ -154,8 +154,9 @@ Deno.serve(async (req: Request) => {
 
   const hasDeliveryVehicle = approvedVehicles.some((vehicle) => vehicle.service_code === "delivery");
   const hasFallbackVehicle = approvedVehicles.some((vehicle) =>
-    vehicle.service_code === "taxi" || vehicle.service_code === "moto_taxi"
-  ) && (enabledServices.has("taxi") || enabledServices.has("moto_taxi"));
+    (vehicle.service_code === "taxi" && enabledServices.has("taxi")) ||
+    (vehicle.service_code === "moto_taxi" && enabledServices.has("moto_taxi"))
+  );
   let activeDelivery: Record<string, unknown> | null = null;
   let availableDeliveries: Record<string, unknown>[] = [];
 
