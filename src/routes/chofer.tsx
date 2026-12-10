@@ -507,7 +507,7 @@ function DriverAppPage() {
                 {dashboard.active_ride.status === "accepted" && <button onClick={() => void rideAction(dashboard.active_ride!, "arrive")} disabled={rideBusy}>Llegué al punto</button>}
                 {dashboard.active_ride.status === "driver_arriving" && <button onClick={() => void rideAction(dashboard.active_ride!, "start")} disabled={rideBusy}>Iniciar viaje</button>}
                 {dashboard.active_ride.status === "in_progress" && dashboard.active_ride.payment_method === "cash" && <button onClick={() => void rideAction(dashboard.active_ride!, "complete")} disabled={rideBusy}>FINALIZAR VIAJE · EFECTIVO RECIBIDO</button>}
-                {dashboard.active_ride.status === "in_progress" && dashboard.active_ride.payment_method !== "cash" && <>
+                {dashboard.active_ride.payment_method !== "cash" && <>
                   {dashboard.active_ride.payment_status === "pending_review" && dashboard.active_ride.payment_proof_path && <section className="driver-notice" aria-label="Comprobante de pago del pasajero" style={{ margin: "12px 0", padding: 14 }}>
                     <b style={{ display: "block", marginBottom: 10 }}>COMPROBANTE ENVIADO POR EL PASAJERO</b>
                     {dashboard.active_ride.payment_proof_url ? <>
