@@ -5,7 +5,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { DriverOperations } from "../components/DriverOperations";
 import { PassengerPermissionOnboarding } from "../components/PassengerPermissionOnboarding";
-import { EnablePushNotifications } from "../components/EnablePushNotifications";
+import { enableOberPush } from "../lib/push";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode, actOnExternalDelivery, type ExternalDelivery } from "../lib/ride";
 
@@ -68,7 +68,6 @@ function DriverAppPage() {
   const [applicationSent, setApplicationSent] = useState(false);
   const [rideBusy, setRideBusy] = useState(false);
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
-  const [gpsBusy, setGpsBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -118,6 +117,18 @@ function DriverAppPage() {
   const online = dashboard?.profile?.availability_status === "available";
   const canGoOnline = Boolean(dashboard?.approved && approvedVehicles.length && (dashboard.wallet_balance_minor || 0) > 0);
   const status = dashboard?.profile?.onboarding_status;
+
+  // Re-register push silently when this device already has notification
+  // permission. Browsers do not allow an app to grant permission by itself.
+  useEffect(() => {
+    if (!session || !dashboard?.approved || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    let active = true;
+    void enableOberPush(session).catch((error) => {
+      if (active) console.warn("OBER push auto-registration failed", error);
+    });
+    return () => { active = false; };
+  }, [session?.user.id, session?.access_token, dashboard?.approved]);
+
 
   async function submitApplication(activeSession: OberSession) {
     if (legalName.trim().length < 2) throw new Error("Escribe tu nombre legal completo.");
@@ -356,32 +367,6 @@ function DriverAppPage() {
     }
   }
 
-  async function refreshDriverGpsNow() {
-    if (!session || !online) return;
-    setGpsBusy(true);
-    setNotice("");
-    try {
-      if (!navigator.geolocation) throw new Error("Este dispositivo no permite acceder al GPS.");
-      const position = await new Promise<GeolocationPosition>((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true, maximumAge: 0, timeout: 15000,
-        }),
-      );
-      await updateDriverLocation(session, {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-        headingDegrees: position.coords.heading,
-        speedMps: position.coords.speed,
-      }, dashboard?.active_ride?.id ?? null);
-      await refreshDashboard();
-      setNotice("GPS actualizado correctamente. OBER ya puede asignarte solicitudes cercanas.");
-    } catch (error) {
-      setNotice(toSpanishMessage(error, "No se pudo actualizar el GPS. Activa la ubicación precisa y permite el acceso a OBER."));
-    } finally {
-      setGpsBusy(false);
-    }
-  }
-
   async function toggleAvailability() {
     if (!session || !dashboard?.approved) return;
     setAvailabilityBusy(true);
@@ -582,10 +567,7 @@ function DriverAppPage() {
                 {availabilityBusy ? "ACTUALIZANDO…" : online ? "DESACTIVAR" : "ACTIVAR"}
               </button>
               {((online && !dashboard.can_receive_rides) || (!online && !canGoOnline)) && <small className="driver-block-reason">{toSpanishMessage(dashboard.wallet_message, approvedVehicles.length ? "Necesitas saldo disponible y GPS actualizado para recibir solicitudes." : "Necesitas un vehículo aprobado para conectarte.")}</small>}
-              {online && <button type="button" className="driver-notification" onClick={() => void refreshDriverGpsNow()} disabled={gpsBusy}>
-                {gpsBusy ? "ACTUALIZANDO GPS…" : "ACTUALIZAR MI GPS AHORA"}
-              </button>}
-              {session && <EnablePushNotifications session={session} />}
+
             </section>
 
             {dashboard.active_ride ? <article className="driver-ride-card active-trip">
