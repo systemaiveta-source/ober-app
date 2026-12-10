@@ -365,7 +365,7 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
 }
 
 
-export type ExternalDeliveryAction = "accept" | "arrive" | "picked_up" | "start_delivery" | "delivered";
+export type ExternalDeliveryAction = "accept" | "decline" | "arrive" | "picked_up" | "start_delivery" | "delivered";
 export async function actOnExternalDelivery(input: {
   session: OberSession;
   orderId: string;
