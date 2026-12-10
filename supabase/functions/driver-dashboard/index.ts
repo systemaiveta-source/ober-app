@@ -198,6 +198,7 @@ Deno.serve(async (req: Request) => {
           ...order,
           offer_expires_at: offer?.expires_at ?? null,
           offer_distance_km: offer?.distance_km ?? null,
+          pickup_distance_km: offer?.distance_km ?? null,
           offer_number: offer?.offer_number ?? null,
           offered_service_code: offer?.service_code ?? null,
         };
