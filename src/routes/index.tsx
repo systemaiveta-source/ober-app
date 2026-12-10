@@ -24,10 +24,10 @@ const fareFieldLabels: { key: "base_fare_minor" | "booking_fee_minor" | "per_kil
 ];
 
 const serviceItems: { id: Service; name: string; subtitle: string; icon: string; badge: string }[] = [
-  { id: "taxi", name: "OBER Taxi", subtitle: "Viajes en automóvil", icon: "car", badge: "Todos los días" },
-  { id: "moto", name: "OBER Moto", subtitle: "Viajes en motocicleta", icon: "bike", badge: "Trayectos rápidos" },
-  { id: "delivery", name: "OBER Entregas", subtitle: "Comida y compras", icon: "bag", badge: "Hasta tu puerta" },
-  { id: "parcel", name: "OBER Envíos", subtitle: "Paquetes y documentos", icon: "box", badge: "Envía lo que necesites" },
+  { id: "taxi", name: "Ober Taxi", subtitle: "Viajes en automóvil", icon: "car", badge: "Todos los días" },
+  { id: "moto", name: "Ober Moto", subtitle: "Viajes en motocicleta", icon: "bike", badge: "Trayectos rápidos" },
+  { id: "delivery", name: "Ober Entregas", subtitle: "Comida y compras", icon: "bag", badge: "Hasta tu puerta" },
+  { id: "parcel", name: "Ober Envíos", subtitle: "Paquetes y documentos", icon: "box", badge: "Envía lo que necesites" },
 ];
 
 export const Route = createFileRoute("/")({
@@ -1109,7 +1109,7 @@ function OberHome() {
               <div className="market-detected" role="status"><Icon name="globe" size={14}></Icon> Mercado detectado: {marketCatalog.cities.find((city) => city.id === cityId)?.name ? `${marketCatalog.cities.find((city) => city.id === cityId)?.name}, ` : ""}{marketContext?.country?.name || countryCode} · {currencyCode}</div>
               <label style={{ display: "grid", gap: 5, color: "#b9c4d0", fontSize: 12 }}>Servicio
                 <select value={driverService} onChange={(event) => setDriverService(event.target.value as OberServiceCode)} style={{ padding: 12, borderRadius: 9, border: "1px solid #425264", background: "#0b1420", color: "white" }}>
-                  <option value="taxi">OBER Taxi</option><option value="moto_taxi">OBER Moto</option><option value="delivery">OBER Entregas</option><option value="package">OBER Envíos</option>
+                  <option value="taxi">Ober Taxi</option><option value="moto_taxi">Ober Moto</option><option value="delivery">Ober Entregas</option><option value="package">Ober Envíos</option>
                 </select>
               </label>
             </div>
