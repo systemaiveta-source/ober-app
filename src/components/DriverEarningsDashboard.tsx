@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { supabaseConfig, type OberSession } from "../lib/auth";
 type Row = Record<string, any>;
 export function DriverEarningsDashboard({ session }: { session: OberSession | null }) {
@@ -13,7 +13,7 @@ export function DriverEarningsDashboard({ session }: { session: OberSession | nu
  const fees=ll.filter(x=>x.type==="commission"&&x.status==="posted").reduce((s,x)=>s+Number(x.amount_minor||0),0)+delivered.reduce((s,x)=>s+Number(x.platform_fee_minor||0),0);
  const feeMap=new Map<string,number>();ledger.filter(x=>x.type==="commission"&&x.status==="posted").forEach(x=>feeMap.set(String(x.ride_id),Number(x.amount_minor||0)));
  const label=(s:string)=>({taxi:"Taxi",moto_taxi:"Moto taxi",delivery:"Entrega",package:"Envío"}[s]||String(s||"Servicio").replaceAll("_"," "));
- const card:React.CSSProperties={padding:14,borderRadius:12,background:"#102235",border:"1px solid #29445c"};
+ const card:CSSProperties={padding:14,borderRadius:12,background:"#102235",border:"1px solid #29445c"};
  return <section style={{display:"grid",gap:12,color:"#e5edf6"}}><header><h2>Ganancias e historial financiero</h2><p style={{color:"#9fb2c5"}}>Consulta ingresos, comisiones debitadas y ganancia neta. Los datos se actualizan automáticamente.</p></header>
  {error&&<p role="alert" style={{color:"#fca5a5"}}>{error}</p>}{loading&&<p>Cargando movimientos…</p>}
  <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{[["day","Hoy"],["week","Últimos 7 días"],["all","Todo el historial"],["custom","Elegir fechas"]].map(([k,v])=><button key={k} onClick={()=>setRange(k)} style={{padding:"9px 12px",borderRadius:9,border:"1px solid "+(range===k?"#60a5fa":"#334155"),background:range===k?"#1d4ed8":"#0b1420",color:"#fff"}}>{v}</button>)}</div>
