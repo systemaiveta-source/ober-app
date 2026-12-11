@@ -289,6 +289,22 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     finally { setBusy(false); }
   }
 
+  async function togglePayoutMethod(method: Row) {
+    if (readOnly || !session || busy) return;
+    setBusy(true);
+    try {
+      const nextActive = method["is_active"] === false;
+      await api(session, `/rest/v1/driver_payment_methods?id=eq.${encodeURIComponent(method["id"])}&driver_user_id=eq.${encodeURIComponent(session.user.id)}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ is_active: nextActive, updated_at: new Date().toISOString() }),
+      });
+      setNotice(nextActive ? "Método de cobro activado; podrá aparecer a los pasajeros." : "Método de cobro desactivado.");
+      await refresh();
+    } catch (e) { setNotice(toSpanishMessage(e, "No se pudo actualizar el método de cobro.")); }
+    finally { setBusy(false); }
+  }
+
   async function adminRpc(fn: string, body: Row) {
     if (readOnly) return;
     if (!session) return;
@@ -586,6 +602,26 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <button type="button" className="main-cta" disabled={readOnly || busy||!paymentMethod||!proofPath} onClick={()=>void submitTopup()}>{busy?"Enviando…":"Enviar comprobante y solicitar recarga"}</button>
           {!methods.length&&<p className="inline-notice">No hay métodos de pago habilitados. Contacta con administración.</p>}
           <h3>Historial de recargas</h3>{topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {statusLabel(t["status"])}</p>)}
+          <section aria-label="Métodos de pago que aceptas" style={{marginTop:22,padding:15,border:"1px solid #334155",borderRadius:12,background:"#101b27"}}>
+            <h3 style={{marginTop:0}}>Métodos de pago que aceptas de los pasajeros</h3>
+            <p style={{fontSize:13,lineHeight:1.5,color:"#cbd5e1"}}>Agrega las cuentas o billeteras donde puedes recibir transferencias. Si solo aceptas efectivo, deja únicamente efectivo activo. Los pasajeros podrán ver tus métodos activos y, si el viaje comenzó en efectivo, podrán solicitar cambiar a una opción digital durante el viaje.</p>
+            <label>Tipo de cobro<select value={payoutType} onChange={e=>setPayoutType(e.target.value)} style={fieldStyle}>
+              <option value="cash">Efectivo</option><option value="bank">Transferencia bancaria</option><option value="mobile_wallet">Billetera móvil</option><option value="crypto">Cripto</option><option value="other">Otro</option>
+            </select></label>
+            <label>Nombre del método<input value={payoutName} onChange={e=>setPayoutName(e.target.value)} placeholder="Ej. BAC, Lafise, Tigo Money o Efectivo" style={fieldStyle}/></label>
+            <label>Cuenta / teléfono (opcional para efectivo)<input value={payoutAccount} onChange={e=>setPayoutAccount(e.target.value)} placeholder="Número de cuenta o teléfono" style={fieldStyle}/></label>
+            <button type="button" className="main-cta" disabled={readOnly || busy || !payoutName.trim()} onClick={()=>void addPayoutMethod()}>{busy?"Guardando…":"Agregar método de pago"}</button>
+            <h4 style={{marginBottom:8}}>Tus métodos registrados · {ownPayouts.length}</h4>
+            {ownPayouts.length===0&&<p className="inline-notice">Todavía no has agregado métodos de pago para pasajeros.</p>}
+            {ownPayouts.map(method=><article key={method["id"]} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",padding:11,border:"1px solid #334155",borderRadius:9,marginTop:8}}>
+              <div style={{minWidth:0,flex:"1 1 180px"}}>
+                <b>{method["name"]}</b>
+                <small style={{display:"block",marginTop:3}}>{method["payment_type"]==="cash"?"Efectivo":method["payment_type"]==="bank"?"Transferencia bancaria":method["payment_type"]==="mobile_wallet"?"Billetera móvil":method["payment_type"]==="crypto"?"Cripto":"Otro"}{method["account_number"]?" · "+method["account_number"]:""}</small>
+                <small style={{display:"block",color:method["is_active"]===false?"#fca5a5":"#86efac"}}>{method["is_active"]===false?"Inactivo":"Activo para pasajeros"}</small>
+              </div>
+              <button type="button" className="sign-in" disabled={readOnly || busy} onClick={()=>void togglePayoutMethod(method)}>{method["is_active"]===false?"Activar":"Desactivar"}</button>
+            </article>)}
+          </section>
         </>}
       </>}
       {notice&&<p className="inline-notice" role="status">{notice}</p>}
