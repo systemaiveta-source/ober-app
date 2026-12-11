@@ -259,13 +259,14 @@ function OberHome() {
     }
   }
 
-  // Automatically set the passenger pickup point on entry, once per account
-  // and app session. Never overwrite a location the passenger selected manually.
+  // Detect the passenger's pickup point automatically on app entry, including
+  // guests. Never overwrite a pickup or ride location the passenger already chose.
   useEffect(() => {
-    if (!session || activeView !== "rider" || customerRide ||
+    const locationRequestKey = session?.user.id ?? "guest";
+    if (activeView !== "rider" || customerRide ||
         pickupCoordinates || pickup.trim() || locatingPickup ||
-        autoLocationRequestedForUser.current === session.user.id) return;
-    autoLocationRequestedForUser.current = session.user.id;
+        autoLocationRequestedForUser.current === locationRequestKey) return;
+    autoLocationRequestedForUser.current = locationRequestKey;
     void locateCurrentPickup();
   }, [session?.user.id, activeView, customerRide?.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, pickup, locatingPickup]);
 
