@@ -27,13 +27,20 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: cors });
   const url = Deno.env.get("SUPABASE_URL");
   const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const publicKey = Deno.env.get("VAPID_PUBLIC_KEY");
-  const privateKey = Deno.env.get("VAPID_PRIVATE_KEY");
-  const subject = Deno.env.get("VAPID_SUBJECT");
-  if (!url || !serviceRole || !publicKey || !privateKey || !subject) {
-    return new Response(JSON.stringify({ error: "Push server secrets are not configured." }), { status: 503, headers: { ...cors, "Content-Type": "application/json" } });
+  if (!url || !serviceRole) {
+    return new Response(JSON.stringify({ error: "Push server configuration is incomplete." }), { status: 503, headers: { ...cors, "Content-Type": "application/json" } });
   }
   const admin = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
+  const [{ data: vaultPublicKey, error: publicKeyError }, { data: vaultPrivateKey, error: privateKeyError }] = await Promise.all([
+    admin.rpc("get_ober_integration_secret", { p_name: "VAPID_PUBLIC_KEY" }),
+    admin.rpc("get_ober_integration_secret", { p_name: "VAPID_PRIVATE_KEY" }),
+  ]);
+  const publicKey = Deno.env.get("VAPID_PUBLIC_KEY") || String(vaultPublicKey || "");
+  const privateKey = Deno.env.get("VAPID_PRIVATE_KEY") || String(vaultPrivateKey || "");
+  const subject = Deno.env.get("VAPID_SUBJECT") || "mailto:systemaiveta@gmail.com";
+  if (publicKeyError || privateKeyError || !publicKey || !privateKey) {
+    return new Response(JSON.stringify({ error: "Las claves VAPID de OBER no están configuradas en Supabase Vault." }), { status: 503, headers: { ...cors, "Content-Type": "application/json" } });
+  }
   const expected = await admin.rpc("ober_push_webhook_secret");
   const supplied = req.headers.get("x-ober-hook-token") ?? "";
   if (expected.error || !expected.data || supplied.length < 32 || supplied !== expected.data) {
