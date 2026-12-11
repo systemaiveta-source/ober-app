@@ -76,7 +76,9 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [vehicleType, setVehicleType] = useState("car");
   const [vehicleService, setVehicleService] = useState("taxi");
   const [documents, setDocuments] = useState<Row[]>([]);
-  const [commissions, setCommissions] = useState<Row[]>([]);\n  const [marketCountries, setMarketCountries] = useState<Row[]>([]);\n  const [commissionMarketCountry, setCommissionMarketCountry] = useState("NI");
+  const [commissions, setCommissions] = useState<Row[]>([]);
+  const [marketCountries, setMarketCountries] = useState<Row[]>([]);
+  const [commissionMarketCountry, setCommissionMarketCountry] = useState("NI");
   const [promotion, setPromotion] = useState<Row>({ country_code: "NI", enabled: true, amount_minor: 30000, currency_code: "NIO", banner_title: "¡Recibe C$300 de saldo promocional!", banner_body: "Al aprobar tu registro, Ober acreditará este bono una sola vez en tu billetera. Úsalo para pagar comisiones; al agotarlo, realiza una recarga para continuar operando." });
   const [promotionAmount, setPromotionAmount] = useState("300");
   const [adminMethods, setAdminMethods] = useState<Row[]>([]);
@@ -134,7 +136,8 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         api(session, "/rest/v1/platform_commissions?select=*&order=country_code.asc"),
         api(session, "/rest/v1/platform_payment_methods?select=*&order=sort_order.asc"),
         api(session, "/rest/v1/driver_vehicles?select=*&order=created_at.desc"),
-        api(session, "/rest/v1/driver_signup_promotions?select=*&country_code=eq.NI").catch(() => []),\n        api(session, "/rest/v1/countries?select=code,name,default_currency_code,is_enabled&order=name.asc"),
+        api(session, "/rest/v1/driver_signup_promotions?select=*&country_code=eq.NI").catch(() => []),
+        api(session, "/rest/v1/countries?select=code,name,default_currency_code,is_enabled&order=name.asc"),
       ]);
       setDrivers(d ?? []); setDocuments(docs ?? []); setTopups(t ?? []); setCommissions(c ?? []); setAdminMethods(m ?? []); setVehicles(v ?? []); setMarketCountries((countries ?? []).filter((x: Row) => x.is_enabled !== false));
       if (p?.[0]) { setPromotion(p[0]); setPromotionAmount(String(Number(p[0].amount_minor || 0) / 100)); }
