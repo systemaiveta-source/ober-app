@@ -30,7 +30,8 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, accoun
   const commissionForRide = new Map<string, number>();
   for (const item of commissionRows) if (item.ride_id) commissionForRide.set(item.ride_id, (commissionForRide.get(item.ride_id) || 0) + Number(item.amount_minor || 0));
   const completed = countryRides.filter(r => r.status === "completed");
-  const currencies = [...new Set([...countryWallets.map(w => w.currency_code), ...completed.map(r => r.currency_code), ...countryLedger.map(x => x.currency_code)].filter(Boolean))];
+  const countryCurrency = countries.find(x => x.code === selectedCountry)?.default_currency_code;
+  const currencies = [...new Set([countryCurrency, ...countryWallets.map(w => w.currency_code), ...completed.map(r => r.currency_code), ...countryLedger.map(x => x.currency_code)].filter(Boolean))];
   const currencySummary = (code: string) => ({ balance: countryWallets.filter(w => w.currency_code === code).reduce((s,w)=>s+Number(w.balance_minor||0),0), commission: commissionRows.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0), fare: completed.filter(r=>r.currency_code===code).reduce((s,r)=>s+Number(r.final_fare_minor??r.estimated_fare_minor??0),0), exponent: Number(completed.find(r=>r.currency_code===code)?.currency_exponent ?? 0) });
   const commissionTotalLabel = currencies.map(code => code + " " + walletMoney(currencySummary(code).commission, code)).join(" · ") || "—";
   const walletTotalLabel = currencies.map(code => code + " " + walletMoney(currencySummary(code).balance, code)).join(" · ") || "—";
@@ -75,7 +76,7 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, accoun
       <h3 style={{ marginTop: 0 }}>Libro de comisiones y movimientos</h3>
       <div style={{ overflowX: "auto" }}><table style={table}><thead><tr>{["Fecha","Chofer","Tipo","Viaje asociado","Importe contable","Estado","Detalle"].map(x=><th style={cell} key={x}>{x}</th>)}</tr></thead><tbody>
         {countryLedger.map(x=><tr key={x.id}><td style={cell}>{date(x.created_at)}</td><td style={cell}>{name(x.driver_user_id)}</td><td style={cell}>{x.type}</td><td style={cell}>{x.ride_id ? String(x.ride_id).slice(0,8) : "—"}</td><td style={cell}><b>{walletMoney(Number(x.amount_minor || 0),x.currency_code)}</b></td><td style={cell}>{x.status}</td><td style={cell}>{x.description || x.reference || "—"}</td></tr>)}
-        {!ledger.length && <tr><td style={cell} colSpan={7}>No hay movimientos registrados.</td></tr>}
+        {!countryLedger.length && <tr><td style={cell} colSpan={7}>No hay movimientos registrados para este país.</td></tr>}
       </tbody></table></div>
     </article>
     <p style={muted}>Resumen de {countryName} por moneda: {currencies.map(code=>{const bal=countryWallets.filter(w=>w.currency_code===code).reduce((s,w)=>s+Number(w.balance_minor||0),0);const fee=commissionRows.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0);return code+": "+walletMoney(bal,code)+" disponibles · "+walletMoney(fee,code)+" comisiones";}).join(" | ")}</p>
