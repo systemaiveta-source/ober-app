@@ -249,7 +249,7 @@ end;
 $function$
 
 revoke all on function public.ober_retry_no_driver_ride(uuid, uuid) from public, anon;
-grant execute on function public.ober_retry_no_driver_ride(uuid, uuid) to authenticated, service_role;
+grant execute on function public.ober_retry_no_driver_ride(uuid, uuid) to service_role;
 CREATE OR REPLACE FUNCTION public.ober_debit_trip_commission()
  RETURNS trigger
  LANGUAGE plpgsql
