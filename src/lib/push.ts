@@ -15,7 +15,7 @@ export async function enableOberPush(session: OberSession): Promise<void> {
   const permission = Notification.permission === "granted"
     ? "granted"
     : await Notification.requestPermission();
-  if (permission !== "granted") throw new Error("Debes permitir las notificaciones para recibir avisos de OBER.");
+  if (permission !== "granted") throw new Error("Debes permitir las notificaciones para recibir avisos de Ober.");
 
   const { url, key } = supabaseConfig();
   const configResponse = await fetch(url + "/functions/v1/push-config", {
