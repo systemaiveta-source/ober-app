@@ -11,7 +11,7 @@ import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
 import { normalizePlaceName, resolveCityId } from "../lib/fare-scope";
 import { fareChangeAffectsQuote, subscribeFareRateChanges } from "../lib/fare-rate-events";
-import { createRideFromQuote, changeRidePaymentMethod, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadPendingDriverRating, submitDriverRating, type PendingDriverRating, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, loadOnlineDrivers, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, changeRidePaymentMethod, retryRideWithCash, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadPendingDriverRating, submitDriverRating, type PendingDriverRating, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, loadOnlineDrivers, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -1051,7 +1051,41 @@ function OberHome() {
               <p style={{ fontSize: 13, margin: "4px 0 8px" }}>Destino: {customerRide.destination_label}</p>
               {customerRide.estimated_fare_minor != null && <p style={{ fontSize: 14, fontWeight: 750, margin: "4px 0 12px" }}>Precio aceptado: {new Intl.NumberFormat(locale, { style: "currency", currency: customerRide.currency_code || currencyCode, maximumFractionDigits: customerRide.currency_exponent ?? 2 }).format(customerRide.estimated_fare_minor / (10 ** (customerRide.currency_exponent ?? 2)))}</p>}
               {["requested", "searching"].includes(customerRide.status) && <p role="status" style={{ margin: "10px 0", color: "#b9c4d0", fontSize: 13 }}>Buscando al conductor disponible más cercano. La solicitud se ofrece a un conductor a la vez; si no responde, Ober pasa al siguiente.</p>}
-              {customerRide.status === "no_driver" && <p role="alert" style={{ margin: "10px 0", color: "#f5c66b", fontSize: 13 }}>{customerRide.payment_method === "bank_transfer" ? "No hay choferes disponibles en tu zona que acepten transferencia en este momento. Cancela esta solicitud, cambia el método de pago a efectivo y vuelve a solicitar el viaje." : "No encontramos un conductor disponible en este momento. Puedes cancelar esta solicitud e intentarlo nuevamente más tarde."}</p>}
+              {customerRide.status === "no_driver" && <section style={{ margin: "12px 0", padding: 14, borderRadius: 12, border: "1px solid rgba(245,198,107,.45)", background: "rgba(120,83,20,.16)" }}>
+                <p role="alert" style={{ margin: "0 0 12px", color: "#f5c66b", fontSize: 13, lineHeight: 1.55 }}>{customerRide.payment_method === "bank_transfer" ? "No hay choferes disponibles que acepten pagos por transferencia en este momento. Puedes cambiar el método de pago a efectivo y conservar este mismo viaje, con su destino y tarifa, o intentarlo más tarde." : "No encontramos un chofer disponible en este momento. Puedes intentarlo más tarde."}</p>
+                {customerRide.payment_method === "bank_transfer" && <button type="button" className="main-cta" disabled={paymentMethodSwitchBusy || driverActionBusy} onClick={async () => {
+                  if (!session) return;
+                  setPaymentMethodSwitchBusy(true);
+                  setNotice("");
+                  try {
+                    await retryRideWithCash({ session, rideId: customerRide.id });
+                    setPaymentMethod("cash");
+                    const updatedRide = await loadCustomerActiveRide(session);
+                    setCustomerRide(updatedRide);
+                    setNotice(updatedRide?.status === "no_driver"
+                      ? "Cambiamos el método a efectivo y conservamos tu destino y tarifa, pero todavía no hay chofer disponible. Puedes intentarlo más tarde."
+                      : "Método cambiado a efectivo. Conservamos tu viaje, destino y tarifa; estamos buscando un chofer.");
+                  } catch (error) {
+                    setNotice(toSpanishMessage(error, "No se pudo cambiar el método de pago. Inténtalo nuevamente."));
+                  } finally { setPaymentMethodSwitchBusy(false); }
+                }}>{paymentMethodSwitchBusy ? "Cambiando método…" : "Cambiar a efectivo y conservar mi viaje"}</button>}
+                <button type="button" className="sign-in cancel-trip-button" disabled={driverActionBusy || paymentMethodSwitchBusy} onClick={async () => {
+                  if (!session) return;
+                  setDriverActionBusy(true);
+                  setNotice("");
+                  try {
+                    await transitionRide({ session, rideId: customerRide.id, action: "cancel" });
+                    setCustomerRide(null);
+                    setFareQuote(null);
+                    setDestination("");
+                    setDestinationCoordinates(null);
+                    setDestinationSearchBias(null);
+                    setNotice("Solicitud cerrada. Eliminamos el destino; cuando quieras volver a intentarlo, selecciona uno nuevo.");
+                  } catch (error) {
+                    setNotice(toSpanishMessage(error, "No se pudo cerrar la solicitud. Inténtalo nuevamente."));
+                  } finally { setDriverActionBusy(false); }
+                }}>{driverActionBusy ? "Cerrando solicitud…" : "Intentar más tarde"}</button>
+              </section>}
               {customerRide.status === "driver_arriving" && <div role="alert" aria-live="assertive" style={{ margin: "12px 0", padding: 15, borderRadius: 12, border: "1px solid rgba(134,239,172,.55)", background: "rgba(20,83,45,.28)", color: "#dcfce7" }}>
                 <strong style={{ display: "block", fontSize: 16 }}>¡Tu conductor ya llegó!</strong>
                 <p style={{ margin: "6px 0 0", fontSize: 14, lineHeight: 1.5 }}>Está afuera, en el punto de recogida, esperándote. Revisa los datos y el vehículo del conductor para identificarlo.</p>
@@ -1138,7 +1172,7 @@ function OberHome() {
                 {customerRide.status !== "in_progress" && customerRide.payment_status !== "paid" && <small style={{ color: "#cbd5e1" }}>Podrás adjuntar el comprobante cuando el viaje esté en curso.</small>}
               </section>}
               <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, Ober vuelve a consultar automáticamente.</small>
-              {["requested", "searching", "no_driver", "accepted", "driver_arriving"].includes(customerRide.status) && <div style={{ marginTop: 14, padding: 12, borderRadius: 10, border: "1px solid rgba(248,113,113,.35)", background: "rgba(127,29,29,.12)" }}>
+              {["requested", "searching", "accepted", "driver_arriving"].includes(customerRide.status) && <div style={{ marginTop: 14, padding: 12, borderRadius: 10, border: "1px solid rgba(248,113,113,.35)", background: "rgba(127,29,29,.12)" }}>
                 <button type="button" className="sign-in cancel-trip-button" disabled={driverActionBusy} aria-label="Cancelar viaje" onClick={async () => {
                   if (!session || !window.confirm("¿Deseas cancelar este viaje? Se notificará al conductor y el viaje dejará de estar activo.")) return;
                   setDriverActionBusy(true);
