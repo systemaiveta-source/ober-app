@@ -134,7 +134,7 @@ async function searchLocations(
 
   // Open-Meteo is a settlement-only fallback. Never downgrade a detailed
   // street/house-number query to a city center and present it as an exact address.
-  const detailedAddress = /\\d|\\b(calle|callejón|avenida|av\\.?|carretera|km\\.?|manzana|reparto|residencial|barrio)\\b/i.test(query);
+  const detailedAddress = /\d|\b(calle|callejón|avenida|av\.?|carretera|km\.?|manzana|reparto|residencial|barrio)\b/i.test(query);
   if (detailedAddress) return [];
 
   // Final fallback for settlements and municipalities.
@@ -187,7 +187,7 @@ export function AddressSearch({
     const label = addressLabel
       ? addressLabel + " · punto ajustado en el mapa"
       : "Punto exacto en el mapa (" + point.latitude.toFixed(6) + ", " + point.longitude.toFixed(6) + ")";
-    selectedValue.current = label.trim().replace(/\\s+/g, " ");
+    selectedValue.current = label.trim().replace(/\s+/g, " ");
     onChange(label);
     onSelect({ label, latitude: point.latitude, longitude: point.longitude });
     setMapOpen(false);
