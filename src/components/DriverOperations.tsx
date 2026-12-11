@@ -131,7 +131,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       const walletCurrency = String(w?.[0]?.currency_code || "").toUpperCase();
       const walletConfig = await api(session, "/rest/v1/rpc/ober_get_country_wallet_settings", { method: "POST", body: JSON.stringify({ p_country_code: driverCountry }) }).catch(() => ({ enabled: false }));
       setWalletSettings(walletConfig ?? { enabled: false });
-      const availableMethods = (m ?? []).filter((method: Row) => String(method.country_code || "").toUpperCase() === driverCountry && ((walletConfig?.enabled && method.payment_type === "crypto" && String(method.currency_code).toUpperCase() === "USDT") || String(method.currency_code || "").toUpperCase() === walletCurrency));
+      const availableMethods = (m ?? []).filter((method: Row) => String(method.country_code || "").toUpperCase() === driverCountry && (walletConfig?.enabled ? (method.payment_type === "crypto" && String(method.currency_code).toUpperCase() === "USDT") : String(method.currency_code || "").toUpperCase() === walletCurrency));
       setWallet(w?.[0] ?? null);
       setDriverProfile(dp?.[0] ?? null);
       setApplicationNote(dp?.[0]?.moderation_reason || "");
