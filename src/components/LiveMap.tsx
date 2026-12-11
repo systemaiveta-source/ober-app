@@ -8,6 +8,7 @@ export type MapLocation = {
   latitude: number;
   longitude: number;
   id?: string;
+  vehicleType?: string;
 };
 
 type Props = {
@@ -28,6 +29,23 @@ function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number)
   const dLon = radians(lon2 - lon1);
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(dLon / 2) ** 2;
   return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function createOberVehicleMarker(vehicleType?: string): HTMLDivElement {
+  const type = (vehicleType ?? "taxi").toLowerCase();
+  const label = type === "moto_taxi" || type === "moto" ? "MOTO" : type === "delivery" ? "DELIVERY" : type === "package" ? "ENVÍOS" : "TAXI";
+  const element = document.createElement("div");
+  element.className = `ober-vehicle-marker ober-vehicle-marker-${label.toLowerCase()}`;
+  const logo = document.createElement("img");
+  logo.src = "/favicon.svg";
+  logo.alt = "Símbolo oficial OBER";
+  logo.width = 30;
+  logo.height = 30;
+  logo.draggable = false;
+  const badge = document.createElement("span");
+  badge.textContent = label;
+  element.append(logo, badge);
+  return element;
 }
 
 function bearingBetween(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -73,7 +91,12 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
           bearing: 0,
           maxPitch: 60,
           cooperativeGestures: true,
+          attributionControl: false,
         });
+        map.addControl(new maplibre.AttributionControl({
+          compact: false,
+          customAttribution: "MapLibre | OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
+        }), "bottom-right");
         mapRef.current = map;
         map.addControl(new maplibre.NavigationControl({ showCompass: true }), "top-right");
         map.addControl(new maplibre.GeolocateControl({
@@ -281,24 +304,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
     void import("maplibre-gl").then((maplibre) => {
       if (!mapRef.current || mapRef.current !== map) return;
       if (!driverMarkerRef.current) {
-        const element = document.createElement("div");
-        element.style.width = "66px";
-        element.style.height = "36px";
-        element.style.display = "grid";
-        element.style.placeItems = "center";
-        element.style.borderRadius = "18px";
-        element.style.background = "#111a12";
-        element.style.border = "3px solid #d9ff54";
-        element.style.boxShadow = "0 3px 12px #0009";
-        const logo = document.createElement("img");
-        logo.src = "/over-logo-dark.svg";
-        logo.alt = "OBER";
-        logo.width = 58;
-        logo.height = 22;
-        logo.style.width = "58px";
-        logo.style.height = "22px";
-        logo.style.objectFit = "contain";
-        element.appendChild(logo);
+        const element = createOberVehicleMarker(driver.vehicleType);
         driverMarkerRef.current = new maplibre.Marker({ element, anchor: "center" })
           .setLngLat([driver.longitude, driver.latitude])
           .setPopup(new maplibre.Popup({ offset: 24 }).setText(driver.label))
@@ -356,26 +362,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
           existing.setLngLat([item.longitude, item.latitude]);
           continue;
         }
-        const element = document.createElement("div");
-        element.className = "ober-online-driver-marker";
-        element.style.width = "66px";
-        element.style.height = "36px";
-        element.style.display = "grid";
-        element.style.placeItems = "center";
-        element.style.borderRadius = "18px";
-        element.style.background = "#111a12";
-        element.style.border = "3px solid #d9ff54";
-        element.style.boxShadow = "0 3px 12px #0009";
-        element.style.overflow = "hidden";
-        const logo = document.createElement("img");
-        logo.src = "/over-logo-dark.svg";
-        logo.alt = "OBER";
-        logo.width = 58;
-        logo.height = 22;
-        logo.style.width = "58px";
-        logo.style.height = "22px";
-        logo.style.objectFit = "contain";
-        element.appendChild(logo);
+        const element = createOberVehicleMarker(item.vehicleType);
         const marker = new maplibre.Marker({ element, anchor: "center" })
           .setLngLat([item.longitude, item.latitude])
           .setPopup(new maplibre.Popup({ offset: 24 }).setText(item.label || "Vehículo conectado de OBER"))
@@ -393,7 +380,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
       </div>
       <div className="live-map-canvas" ref={containerRef}>
         {!mapReady && <div className="live-map-loading">{mapError || "Cargando mapa de calles…"}</div>}
-        <div className="live-map-brand">OVER<span>.</span></div>
+        <div className="live-map-brand"><img src="/favicon.svg" alt="" /> OBER</div>
         {routeStatus && <div className="live-map-route-status" role="status">{routeStatus}</div>}
       </div>
     </section>
