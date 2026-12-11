@@ -32,6 +32,9 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState("");
   const [routeStatus, setRouteStatus] = useState("");
+  const routeProgressRef = useRef(0);
+  const routeMetricsRef = useRef<{ coordinates: [number, number][]; cumulativeMeters: number[]; totalMeters: number; totalSeconds: number } | null>(null);
+  const lastCameraFixRef = useRef<{ longitude: number; latitude: number; at: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,7 +51,10 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
           container: containerRef.current,
           style: OPENFREEMAP_STYLE,
           center: DEFAULT_CENTER,
-          zoom: 13,
+          zoom: 15,
+          pitch: 42,
+          bearing: 0,
+          maxPitch: 60,
           cooperativeGestures: true,
         });
         mapRef.current = map;
@@ -87,7 +93,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
   }, []);
 
   useEffect(() => {
-    if (!autoTrack || !mapReady || !mapRef.current || !("geolocation" in navigator)) return;
+    if (!autoTrack || driver || !mapReady || !mapRef.current || !("geolocation" in navigator)) return;
     const map = mapRef.current;
     let cancelled = false;
     let marker: Marker | null = null;
@@ -99,7 +105,17 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
     }).catch(() => undefined);
     watchId = navigator.geolocation.watchPosition(async (position) => {
       if (cancelled || !mapRef.current || mapRef.current !== map) return;
-      const { latitude, longitude, heading } = position.coords;
+      const { latitude, longitude, heading, accuracy, speed } = position.coords;
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || (Number.isFinite(accuracy) && accuracy > 65)) return;
+      const now = Date.now();
+      const previous = lastCameraFixRef.current;
+      if (previous) {
+        const moved = haversineMeters(previous.latitude, previous.longitude, latitude, longitude);
+        const elapsedSeconds = Math.max(1, (now - previous.at) / 1000);
+        const reportedSpeed = Number.isFinite(speed) && speed !== null ? speed : moved / elapsedSeconds;
+        if (moved < 4 || (elapsedSeconds < 2 && moved / elapsedSeconds > 45) || reportedSpeed > 55) return;
+      }
+      lastCameraFixRef.current = { latitude, longitude, at: now };
       const module = maplibreModule ?? await import("maplibre-gl");
       if (cancelled) return;
       if (!marker) {
@@ -113,9 +129,10 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
       }
       map.easeTo({
         center: [longitude, latitude],
-        zoom: Math.max(map.getZoom(), 15),
-        bearing: typeof heading === "number" && Number.isFinite(heading) ? heading : map.getBearing(),
-        duration: firstFix ? 700 : 450,
+        zoom: Math.max(map.getZoom(), 16),
+        pitch: 48,
+        bearing: typeof heading === "number" && Number.isFinite(heading) && heading >= 0 ? heading : map.getBearing(),
+        duration: firstFix ? 900 : 1000,
         essential: true,
       });
       firstFix = false;
@@ -130,7 +147,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
       marker?.remove();
       if (userMarkerRef.current === marker) userMarkerRef.current = null;
     };
-  }, [autoTrack, mapReady]);
+  }, [autoTrack, driver?.id, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -141,6 +158,8 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
       markersRef.current = [];
       if (map.getLayer(ROUTE_SOURCE)) map.removeLayer(ROUTE_SOURCE);
       if (map.getSource(ROUTE_SOURCE)) map.removeSource(ROUTE_SOURCE);
+      routeMetricsRef.current = null;
+      routeProgressRef.current = 0;
     };
 
     clearRoute();
@@ -183,6 +202,14 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
         if (cancelled) return;
 
         const maplibre = await import("maplibre-gl");
+        const coordinates = route.geometry.coordinates as [number, number][];
+        const cumulativeMeters = [0];
+        for (let index = 1; index < coordinates.length; index += 1) {
+          cumulativeMeters.push(cumulativeMeters[index - 1] + haversineMeters(coordinates[index - 1][1], coordinates[index - 1][0], coordinates[index][1], coordinates[index][0]));
+        }
+        const totalMeters = cumulativeMeters[cumulativeMeters.length - 1] || Number(route.distance) || 0;
+        routeMetricsRef.current = { coordinates, cumulativeMeters, totalMeters, totalSeconds: Number(route.duration) || 0 };
+        routeProgressRef.current = 0;
         const geojson = {
           type: "Feature" as const,
           properties: {},
@@ -206,8 +233,8 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
         );
         for (const coordinate of route.geometry.coordinates) bounds.extend(coordinate as [number, number]);
         map.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 800 });
-        const distanceKm = (Number(route.distance) / 1000).toFixed(1);
-        const minutes = Math.max(1, Math.round(Number(route.duration) / 60));
+        const distanceKm = (totalMeters / 1000).toFixed(1);
+        const minutes = Math.max(1, Math.round((Number(route.duration) || 0) / 60));
         setRouteStatus(`${distanceKm} km · ${minutes} min estimados`);
       } catch (error) {
         if (!cancelled) {
@@ -257,8 +284,31 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
       } else {
         driverMarkerRef.current.setLngLat([driver.longitude, driver.latitude]);
       }
+      if (destination) {
+        const metrics = routeMetricsRef.current;
+        if (metrics && metrics.coordinates.length > 1) {
+          let nearestIndex = 0;
+          let nearestMeters = Number.POSITIVE_INFINITY;
+          for (let index = 0; index < metrics.coordinates.length; index += 1) {
+            const point = metrics.coordinates[index];
+            const distance = haversineMeters(driver.latitude, driver.longitude, point[1], point[0]);
+            if (distance < nearestMeters) { nearestMeters = distance; nearestIndex = index; }
+          }
+          const projectedProgress = metrics.cumulativeMeters[nearestIndex] ?? 0;
+          routeProgressRef.current = Math.max(routeProgressRef.current, projectedProgress);
+          const remainingMeters = Math.max(0, metrics.totalMeters - routeProgressRef.current);
+          const remainingSeconds = metrics.totalMeters > 0 ? metrics.totalSeconds * remainingMeters / metrics.totalMeters : 0;
+          setRouteStatus(`${(remainingMeters / 1000).toFixed(1)} km restantes · ${Math.max(1, Math.round(remainingSeconds / 60))} min`);
+        }
+        const previous = lastCameraFixRef.current;
+        const moved = previous ? haversineMeters(previous.latitude, previous.longitude, driver.latitude, driver.longitude) : Number.POSITIVE_INFINITY;
+        if (moved >= 5 || !previous) {
+          lastCameraFixRef.current = { latitude: driver.latitude, longitude: driver.longitude, at: Date.now() };
+          map.easeTo({ center: [driver.longitude, driver.latitude], zoom: Math.max(map.getZoom(), 16), pitch: 48, duration: 1100, essential: true });
+        }
+      }
     }).catch(() => undefined);
-  }, [driver?.latitude, driver?.longitude, driver?.label, mapReady]);
+  }, [driver?.latitude, driver?.longitude, driver?.label, destination?.latitude, destination?.longitude, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -314,8 +364,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
   return (
     <section className="live-map-shell" aria-label="Mapa interactivo de OBER">
       <div className="live-map-heading">
-        <span className="live-map-kicker"><i></i> MAPA EN VIVO · {onlineDrivers.length} CONECTADOS</span>
-        <span className="live-map-provider">OpenStreetMap · OpenFreeMap</span>
+        <span className="live-map-kicker"><i></i> MAPA DE NAVEGACIÓN · {onlineDrivers.length} CONECTADOS</span>
       </div>
       <div className="live-map-canvas" ref={containerRef}>
         {!mapReady && <div className="live-map-loading">{mapError || "Cargando mapa de calles…"}</div>}
