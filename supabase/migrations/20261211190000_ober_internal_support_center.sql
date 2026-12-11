@@ -87,9 +87,10 @@ with check (
       )
   )
 );
-create or replace function public.ober_support_touch_conversation()
-returns trigger language plpgsql security invoker set search_path = ''
-as $$
+create schema if not exists private;
+create or replace function private.ober_support_touch_conversation()
+returns trigger language plpgsql security definer set search_path = ''
+as $
 begin
   update public.ober_support_conversations
   set last_message_at = new.created_at, updated_at = now(),
@@ -97,12 +98,12 @@ begin
   where id = new.conversation_id;
   return new;
 end;
-$$;
+$;
+revoke all on function private.ober_support_touch_conversation() from public, anon, authenticated;
 drop trigger if exists ober_support_message_touch on public.ober_support_messages;
 create trigger ober_support_message_touch
 after insert on public.ober_support_messages
-for each row execute function public.ober_support_touch_conversation();
-grant execute on function public.ober_support_touch_conversation() to authenticated;
+for each row execute function private.ober_support_touch_conversation();
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
