@@ -1,0 +1,2 @@
+ALTER TABLE public.currencies DROP CONSTRAINT IF EXISTS currencies_minor_unit_check;
+ALTER TABLE public.currencies ADD CONSTRAINT currencies_minor_unit_check CHECK (minor_unit >= 0 AND minor_unit <= 6);
