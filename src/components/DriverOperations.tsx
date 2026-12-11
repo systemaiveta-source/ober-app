@@ -139,7 +139,8 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   }
   useEffect(() => {
     const selected = commissions.find(x => x["country_code"] === commissionCountry && x["service_code"] === commissionService);
-    if (selected) setCommissionPct(String(Number(selected["commission_bps"] || 0) / 100));
+    // No row means "not configured" (the database blocks acceptance), never 0% or another service's rate.
+    setCommissionPct(selected ? String(Number(selected["commission_bps"] || 0) / 100) : "");
   }, [commissions, commissionCountry, commissionService]);
 
   useEffect(() => {
@@ -353,7 +354,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       <label>Comisión (%)<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
     </div>
     <button className="main-cta" disabled={readOnly || busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
-    <p className="inline-notice">Comisiones: {commissions.map(x=>`${x["country_code"]}/${x["service_code"]}: ${Number(x["commission_bps"])/100}%`).join(" · ") || "Aún no hay tarifas"}</p>
+    <p className="inline-notice">Comisiones: {commissions.map(x=>`${x["country_code"]}/${x["service_code"]}: ${Number(x["commission_bps"])/100}%`).join(" · ") || "Aún no hay tarifas"}{!commissions.some(c=>c["country_code"]===commissionCountry && c["service_code"]===commissionService && c["is_active"]!==false) ? ` — ${commissionCountry}/${commissionService}: sin comisión configurada; los choferes no podrán aceptar ni recibir viajes de este servicio hasta definirla.` : ""}</p>
     <h3>Promoción de bienvenida para nuevos conductores</h3>
     <p>Se acredita una sola vez cuando administración aprueba la primera solicitud del conductor en Nicaragua. El bono se consume pagando comisiones; después deberá recargar normalmente.</p>
     <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={Boolean(promotion["enabled"])} onChange={e=>setPromotion(x=>({...x,enabled:e.target.checked}))} /> Promoción activa</label>
@@ -508,7 +509,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       <label>Comisión (%)<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
     </div>
     <button className="main-cta" disabled={readOnly || busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
-    <p className="inline-notice">Comisiones configuradas: {commissions.map(c=>`${c["country_code"]}/${c["service_code"]}: ${Number(c["commission_bps"])/100}%`).join(" · ") || "Aún no hay tarifas"}</p>
+    <p className="inline-notice">Comisiones configuradas: {commissions.map(c=>`${c["country_code"]}/${c["service_code"]}: ${Number(c["commission_bps"])/100}%`).join(" · ") || "Aún no hay tarifas"}{!commissions.some(c=>c["country_code"]===commissionCountry && c["service_code"]===commissionService && c["is_active"]!==false) ? ` — ${commissionCountry}/${commissionService}: sin comisión configurada; los choferes no podrán aceptar ni recibir viajes de este servicio hasta definirla.` : ""}</p>
     <h3>Métodos para recargar saldo</h3>
     <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
     <label>Moneda ISO<input value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase())} maxLength={3} style={fieldStyle}></input></label>

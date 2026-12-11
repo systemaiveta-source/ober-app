@@ -10,6 +10,7 @@ import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
 import { normalizePlaceName, resolveCityId } from "../lib/fare-scope";
+import { fareChangeAffectsQuote, subscribeFareRateChanges } from "../lib/fare-rate-events";
 import { createRideFromQuote, changeRidePaymentMethod, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, loadOnlineDrivers, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
@@ -126,6 +127,9 @@ function OberHome() {
   const [newRateMinimum, setNewRateMinimum] = useState("100");
   const [fareQuote, setFareQuote] = useState<FareQuote | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
+  const [rateVersion, setRateVersion] = useState(0);
+  const quoteScopeRef = useRef<{ countryCode: string; cityId: string | null; serviceCode: string; currencyCode: string; open: boolean }>({ countryCode: "", cityId: null, serviceCode: "", currencyCode: "", open: false });
+  const lastRateRefreshRef = useRef(0);
   const [bookingBusy, setBookingBusy] = useState(false);
   const [driverLegalName, setDriverLegalName] = useState("");
   const [driverService, setDriverService] = useState<OberServiceCode>("taxi");
@@ -517,7 +521,29 @@ function OberHome() {
       }
     }, 350);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, cityResolving, quoteServiceCode, marketLoading, adminStatus]);
+  }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, cityResolving, quoteServiceCode, marketLoading, adminStatus, rateVersion]);
+
+  // Keep the open-quote scope in a ref so the fare-rate subscription is opened once, not per render.
+  quoteScopeRef.current = { countryCode, cityId: cityId || null, serviceCode: quoteServiceCode, currencyCode, open: Boolean(fareQuote) && !customerRide && !bookingBusy };
+
+  useEffect(() => {
+    if (adminStatus !== "none" || !session) return;
+    let pending: number | undefined;
+    const stop = subscribeFareRateChanges((change) => {
+      const scope = quoteScopeRef.current;
+      // Only an open, unconsumed quote is refreshed; created rides keep their stored fare.
+      if (!scope.open || !fareChangeAffectsQuote(change, scope)) return;
+      const wait = Math.max(0, lastRateRefreshRef.current + 5000 - Date.now());
+      if (pending !== undefined) return;
+      pending = window.setTimeout(() => {
+        pending = undefined;
+        if (!quoteScopeRef.current.open) return;
+        lastRateRefreshRef.current = Date.now();
+        setRateVersion((v) => v + 1);
+      }, wait);
+    });
+    return () => { if (pending !== undefined) window.clearTimeout(pending); stop(); };
+  }, [session?.user.id, adminStatus]);
 
   useEffect(() => {
     if (activeView !== "driver" || !session) {

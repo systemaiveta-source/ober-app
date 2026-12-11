@@ -12,3 +12,4 @@
 
 - Fare card choice uses one rule everywhere (src/lib/fare-scope.ts, mirrored in create-fare-quote): active, effective city card first, else country card (city_id null), newest effective_from then id; never row order. The admin editor edits the row for an explicit country/city scope.
 - Do not send a Photon `lang` param other than default/de/en/fr; "es" returns HTTP 400 and city detection silently fails.
+- Fare rate changes propagate via the public Realtime broadcast topic `ober-fare-rates` (scope only, no prices; src/lib/fare-rate-events.ts): the admin panel announces after save and a DB trigger migration does it for any write; listeners refetch debounced, and passengers refresh only an open unconsumed quote in their scope (throttled 5 s). fare_rate_cards is not readable by clients, so postgres_changes cannot be used.

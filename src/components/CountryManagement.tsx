@@ -3,6 +3,7 @@ import { toSpanishMessage } from "../lib/locale";
 import type { OberSession } from "../lib/auth";
 import { supabaseConfig } from "../lib/auth";
 import { rateForScope } from "../lib/fare-scope";
+import { announceFareRateChange, subscribeFareRateChanges } from "../lib/fare-rate-events";
 import { loadMarketCatalog, type MarketCity } from "../lib/ride";
 
 type Row = Record<string, any>;
@@ -100,6 +101,16 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
   }, [session?.access_token, session?.user.id]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  // Other admins or devices announce saved rate cards; refetch (debounced) so rates/currentRate stay current.
+  useEffect(() => {
+    if (!session) return;
+    let pending: number | undefined;
+    const stop = subscribeFareRateChanges(() => {
+      if (pending !== undefined) window.clearTimeout(pending);
+      pending = window.setTimeout(() => { pending = undefined; void refresh(); }, 800);
+    });
+    return () => { if (pending !== undefined) window.clearTimeout(pending); stop(); };
+  }, [refresh]);
 
   const selectedCountry = countries.find(c => c.code === selectedCode) || null;
   const selectedMarket = markets.find(m => m.country_code === selectedCode) || null;
@@ -181,6 +192,8 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
       const result = await ratesRequest(session, "POST", body);
       setRates((all: Rate[]) => currentRate ? all.map(r => r.id === currentRate.id ? result.rate : r) : [...all, result.rate]);
       setNotice(serviceItems.find(s => s.code === selectedService)?.title + " guardado para " + scopeName + " (" + selectedCountry.name + "). Las cotizaciones nuevas ya usan este valor.");
+      const saved = result.rate as Rate | undefined;
+      void announceFareRateChange(session.access_token, { country_code: saved?.country_code ?? selectedCode, city_id: saved ? saved.city_id : scopeCityIdOrNull, service_code: saved?.service_code ?? selectedService, currency_code: saved?.currency_code ?? currency });
       await refresh();
     } catch (e) { setError(toSpanishMessage(e, "No se pudo guardar la tarifa.")); }
     finally { setBusy(""); }
