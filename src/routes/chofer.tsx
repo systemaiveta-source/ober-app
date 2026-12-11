@@ -68,6 +68,7 @@ function DriverAppPage() {
   const [applicationSent, setApplicationSent] = useState(false);
   const [rideBusy, setRideBusy] = useState(false);
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -207,6 +208,19 @@ function DriverAppPage() {
     if (!session || adminStatus !== "none") return;
     const result = await loadDriverDashboard(session);
     setDashboard(result);
+  }
+
+  async function activatePushNotifications() {
+    if (!session || pushBusy) return;
+    setPushBusy(true);
+    try {
+      await enableOberPush(session);
+      setNotice("✓ Notificaciones activadas. Este dispositivo recibirá las nuevas solicitudes de OBER.");
+    } catch (error) {
+      setNotice(toSpanishMessage(error, "No se pudieron activar las notificaciones de OBER."));
+    } finally {
+      setPushBusy(false);
+    }
   }
 
   useEffect(() => {
@@ -610,7 +624,7 @@ function DriverAppPage() {
                 {availabilityBusy ? "ACTUALIZANDO…" : online ? "DESACTIVAR" : "ACTIVAR"}
               </button>
               {((online && !dashboard.can_receive_rides) || (!online && !canGoOnline)) && <small className="driver-block-reason">{toSpanishMessage(dashboard.wallet_message, approvedVehicles.length ? "Necesitas saldo disponible y GPS actualizado para recibir solicitudes." : "Necesitas un vehículo aprobado para conectarte.")}</small>}
-
+              {typeof Notification !== "undefined" && <button type="button" className="driver-secondary" style={{ marginTop: 10, width: "100%" }} disabled={pushBusy} onClick={() => void activatePushNotifications()}>{pushBusy ? "ACTIVANDO NOTIFICACIONES…" : "ACTIVAR AVISOS DE NUEVAS SOLICITUDES"}</button>}
             </section>
 
             {dashboard.active_ride ? <article className="driver-ride-card active-trip">
