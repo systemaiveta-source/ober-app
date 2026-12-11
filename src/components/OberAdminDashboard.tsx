@@ -305,7 +305,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
                 <div><b>{driver?.["onboarding_status"] || "—"}</b><small>Estado del conductor</small></div>
                 <div><b>{driver?.["availability_status"] || "—"}</b><small>Disponibilidad</small></div>
               </div>
-              <p className="ober-admin-muted">Referencia de pago: <b>{t["reference"] || "No indicada"}</b> · Cuenta destino: <b>{method?.["account_name"] || "—"} {method?.["account_number"] || ""}</b></p><h4>Vehículo(s) asociado(s) al chofer</h4>
+              <p className="ober-admin-muted">Hash TX / referencia: <b>{t["reference"] || "No indicada"}</b> · Cuenta destino: <b>{method?.["account_name"] || "—"} {method?.["account_number"] || ""}</b></p><h4>Vehículo(s) asociado(s) al chofer</h4>
               {driverVehicles.length ? driverVehicles.map(v=><p className="ober-admin-muted" key={v["id"]}><b>{v["make"] || "Marca no indicada"} {v["model"] || ""}</b> · Tipo {v["vehicle_type"] || "—"} · Año {v["model_year"] || "—"} · Color {v["color"] || "—"} · País/placa {v["registration_country"] || "—"} / {v["registration_number"] || "—"} · Servicio {serviceLabel[v["service_code"]] || v["service_code"] || "—"} · Verificación {v["verification_status"] || "—"} · {v["is_active"] ? "Activo" : "Inactivo"}</p>) : <p className="ober-admin-muted">Este chofer todavía no tiene un vehículo registrado.</p>}
               <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
                 {t["proof_path"] ? <button onClick={()=>void openTopupProof(t["proof_path"])}>Abrir comprobante de pago</button> : <span className="ober-admin-muted">No hay comprobante adjunto.</span>}
