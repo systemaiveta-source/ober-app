@@ -73,6 +73,24 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       commissionRates: "platform_commissions?select=country_code,service_code,commission_bps,minimum_commission_minor,is_active",
     };
     const entries = await Promise.all(Object.entries(tables).map(async ([name, path]) => {
+      const paged = ["rides", "wallets", "ledger", "topups"].includes(name);
+      if (paged) {
+        const all: Row[] = [];
+        for (let offset = 0; offset < 100000; offset += 1000) {
+          const response = await fetch(`${url}/rest/v1/${path}`, {
+            headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, Accept: "application/json", Range: `${offset}-${offset + 999}` },
+            cache: "no-store",
+          });
+          if (!response.ok) {
+            const body = await response.json().catch(() => ({}));
+            throw new Error(toSpanishMessage(body?.message || body?.hint, `No se pudo cargar ${name} (${response.status}).`));
+          }
+          const page: Row[] = await response.json();
+          all.push(...page);
+          if (page.length < 1000) break;
+        }
+        return [name, all] as const;
+      }
       const response = await fetch(`${url}/rest/v1/${path}`, {
         headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, Accept: "application/json" },
         cache: "no-store",
