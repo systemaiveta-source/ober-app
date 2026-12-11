@@ -107,7 +107,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
           if (event.error && !cancelled) setMapError("No se pudo cargar una parte del mapa. Comprueba tu conexión.");
         });
       } catch (error) {
-        console.error("OBER: error al iniciar el mapa", error);
+        console.error("Ober: error al iniciar el mapa", error);
         if (!cancelled) setMapError("El mapa no está disponible en este momento.");
       }
     }
@@ -279,7 +279,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
         setRouteStatus(`${distanceKm} km · ${minutes} min estimados`);
       } catch (error) {
         if (!cancelled) {
-          console.error("OBER: error al mostrar la ruta", error);
+          console.error("Ober: error al mostrar la ruta", error);
           setRouteStatus("No se pudo calcular la ruta en este momento. Las ubicaciones sí están seleccionadas; inténtalo nuevamente.");
         }
       }
