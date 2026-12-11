@@ -23,7 +23,7 @@ export const Route = createRootRoute({
       { name: "twitter:image", content: "https://oberr.app/ober-social-preview.svg" },
 
     ],
-    links: [{ rel: "icon", href: "/favicon.png", type: "image/png", sizes: "64x64" }, { rel: "manifest", href: "/manifest.webmanifest" }, { rel: "stylesheet", href: appCss }],
+    links: [{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" }, { rel: "apple-touch-icon", href: "/ober-icon-512.svg" }, { rel: "manifest", href: "/manifest.webmanifest" }, { rel: "stylesheet", href: appCss }],
   }),
   shellComponent: RootShell,
   component: RootRouteContent,
@@ -124,7 +124,7 @@ function RootRouteContent() {
   const [isInstalled, setIsInstalled] = useState(false);
   const [isAppleMobile, setIsAppleMobile] = useState(false);
   useEffect(() => {
-    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: minimal-ui)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
     const dismissed = window.localStorage.getItem("ober.install.dismissed") === "1";
     setIsInstalled(standalone);
     setIsAppleMobile(/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
@@ -137,7 +137,7 @@ function RootRouteContent() {
     const onInstalled = () => { setIsInstalled(true); setInstallVisible(false); setInstallHelpOpen(false); setInstallPrompt(null); };
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onInstalled);
-    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).then((registration) => registration.update()).catch(() => undefined);
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
@@ -186,7 +186,7 @@ function RootRouteContent() {
           <strong>{isAppleMobile ? "Instalar en iPhone o iPad" : "Añadir Ober a tu dispositivo"}</strong>
           {isAppleMobile
             ? <p>En Safari, toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. Confirma con <b>Añadir</b>. No necesitas buscar Ober en una tienda.</p>
-            : <p>Abre el menú de tu navegador y selecciona <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>. Si estás dentro de otra aplicación, abre esta página en Chrome, Safari o el navegador principal del dispositivo.</p>}
+            : <p>En Android, abre esta página directamente en Chrome y toca ⋮ → <b>Instalar aplicación</b>. Si solo aparece “Añadir a pantalla de inicio”, no lo selecciones: esa opción puede crear un acceso directo del navegador. Primero actualiza Chrome y vuelve a cargar Ober. Si abriste Ober desde otra aplicación, usa “Abrir en Chrome”.</p>}
           <button type="button" onClick={() => setInstallHelpOpen(false)}>Entendido</button>
         </div>}
       </section>
