@@ -4,6 +4,17 @@ import { supabaseConfig } from "./auth";
 export const FARE_RATE_TOPIC = "ober-fare-rates";
 export const FARE_RATE_EVENT = "fare_rate_changed";
 
+/** Phoenix channel join frame. Both ref and join_ref are mandatory for phx_join. */
+export function fareRateJoinMessage(joinRef: string) {
+  return {
+    topic: "realtime:" + FARE_RATE_TOPIC,
+    event: "phx_join",
+    payload: { config: { broadcast: { ack: false, self: false }, private: false } },
+    ref: joinRef,
+    join_ref: joinRef,
+  };
+}
+
 export type FareRateChange = {
   country_code: string;
   city_id: string | null;
@@ -70,7 +81,7 @@ export function subscribeFareRateChanges(onChange: (change: FareRateChange) => v
     socket.onopen = () => {
       joinRef = String(ref++);
       // Phoenix Channels requires join_ref on phx_join; without it the server rejects the subscription.
-      socket?.send(JSON.stringify({ topic: "realtime:" + FARE_RATE_TOPIC, event: "phx_join", payload: { config: { broadcast: { ack: false, self: false }, private: false } }, ref: joinRef, join_ref: joinRef }));
+      socket?.send(JSON.stringify(fareRateJoinMessage(joinRef)));
       heartbeat = window.setInterval(() => {
         if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(ref++) }));
       }, 25000);
