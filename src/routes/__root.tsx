@@ -37,7 +37,7 @@ function RootShell({ children }: { children: ReactNode }) {
     {children}
     <style>{`.wordmark .OBER-brand-logo{display:block;width:136px;max-width:34vw;height:auto}.driver-brand .OBER-brand-logo{display:block;width:112px;height:auto}
 html[data-theme="light"] .OBER-brand-logo{content:url("/over-logo-light.svg")}
-.OBER-theme-toggle{position:fixed;right:16px;bottom:16px;z-index:100001;display:flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:1px solid #8ee90066;border-radius:999px;background:#171e19;color:#f8fff1;box-shadow:0 8px 28px #0005;font:700 12px/1 "DM Sans",Arial,sans-serif}
+.OBER-theme-toggle{position:static;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 11px;border:1px solid #8ee90055;border-radius:999px;background:#171e19;color:#f8fff1;box-shadow:0 3px 12px #0002;font:700 11px/1 "DM Sans",Arial,sans-serif;white-space:nowrap}
 .OBER-theme-toggle span:first-child{font-size:17px;color:#b7f52c}
 html[data-theme="light"] body{background:#f7f9f5;color:#182016}
 html[data-theme="light"] .ober-app{color:#182016}
@@ -96,12 +96,13 @@ html[data-theme="light"] .driver-notice{background:#f1f8e7;color:#34451e}
 html[data-theme="light"] .driver-footer{border-color:#d8e0d2;color:#687362}
 html[data-theme="light"] .OBER-theme-toggle{background:#fff;color:#263124;border-color:#9cc45e;box-shadow:0 8px 25px #18201618}
 html[data-theme="light"] .OBER-theme-toggle span:first-child{color:#658d16}
-@media(max-width:480px){.OBER-theme-toggle{right:12px;bottom:12px;min-height:40px;padding:0 12px}}
-.ober-global-footer{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 22px;padding:22px 16px 92px;border-top:1px solid #ffffff18;color:#9aa493;font:12px/1.5 "DM Sans",Arial,sans-serif}
+@media(max-width:480px){.ober-global-footer{gap:9px 14px;padding-left:12px;padding-right:12px}.OBER-theme-toggle{min-height:34px;padding:0 10px}}
+.ober-global-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 18px;padding:20px 16px calc(20px + env(safe-area-inset-bottom));border-top:1px solid #ffffff18;color:#9aa493;font:12px/1.5 "DM Sans",Arial,sans-serif}
 .ober-global-footer button{border:0;background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit}
 .ober-global-footer button:hover{color:#b7f52c}
-.ober-chat-launch{position:fixed;left:16px;bottom:18px;z-index:100000;width:52px;height:52px;border:1px solid #b7f52c;border-radius:50%;background:#182216;color:#b7f52c;box-shadow:0 8px 28px #0007;display:grid;place-items:center;font-weight:950;font-size:15px}
-.ober-chat-launch img{width:34px;height:34px;object-fit:contain}
+.ober-chat-launch{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));z-index:100000;min-width:104px;height:48px;padding:0 15px;border:1px solid #b7f52c88;border-radius:999px;background:rgba(24,34,22,.94);color:#d9ff8c;box-shadow:0 8px 26px #0005;backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;gap:8px;font:750 13px/1 "DM Sans",Arial,sans-serif}
+.ober-chat-launch img{width:25px;height:25px;object-fit:contain;flex:none}
+.ober-chat-launch:focus-visible,.OBER-theme-toggle:focus-visible{outline:3px solid #b7f52c;outline-offset:3px}
 .ober-chat-panel{position:fixed;left:16px;bottom:80px;z-index:100003;width:min(360px,calc(100vw - 32px));height:min(520px,calc(100dvh - 112px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #8ee90066;border-radius:20px;background:#111811;color:#f4f8ef;box-shadow:0 20px 70px #0009;font-family:"DM Sans",Arial,sans-serif}
 .ober-chat-head{display:flex;align-items:center;gap:10px;padding:13px 15px;background:#1c2918;border-bottom:1px solid #ffffff18}
 .ober-chat-head img{width:34px;height:34px;object-fit:contain}
@@ -120,7 +121,7 @@ html[data-theme="light"] .OBER-theme-toggle span:first-child{color:#658d16}
 .ober-legal-card{position:relative;width:min(760px,100%);max-height:min(86dvh,900px);overflow:auto;padding:25px;border:1px solid #8ee90055;border-radius:18px;background:#121912;color:#eaf0e5}
 .ober-legal-card h2{color:#b7f52c}.ober-legal-card h3{margin:20px 0 7px;color:#f5f8f1;font-size:15px}.ober-legal-card p,.ober-legal-card li{font-size:13px;line-height:1.65;color:#c5cec0}
 .ober-legal-card>button{position:sticky;top:0;float:right;border:0;border-radius:8px;padding:8px 12px;background:#b7f52c;color:#17210f;font-weight:800}
-@media(max-width:480px){.ober-chat-launch{left:12px;bottom:14px;width:48px;height:48px}.ober-chat-panel{left:10px;bottom:70px;width:calc(100vw - 20px);height:min(540px,calc(100dvh - 90px))}.ober-global-footer{padding-bottom:82px}.ober-legal-card{padding:18px}}
+@media(max-width:480px){.ober-chat-launch{left:max(12px,env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));height:46px;min-width:98px}.ober-chat-panel{left:10px;bottom:calc(68px + env(safe-area-inset-bottom));width:calc(100vw - 20px);height:min(540px,calc(100dvh - 92px - env(safe-area-inset-bottom)))}.ober-legal-card{padding:18px}}
 .ober-install-backdrop{position:fixed;inset:0;z-index:100002;display:grid;place-items:center;padding:18px;background:#050805c9;backdrop-filter:blur(9px)}
 .ober-install-card{position:relative;width:min(100%,420px);padding:28px 24px 22px;border:1px solid #9be72e55;border-radius:24px;background:linear-gradient(155deg,#202a1c,#101510 72%);color:#f5f9ef;text-align:center;box-shadow:0 28px 90px #0009}
 .ober-install-card>img{width:66px;height:66px;object-fit:contain;margin:2px auto 10px;display:block}
@@ -228,14 +229,19 @@ function RootRouteContent() {
       <span>© {new Date().getFullYear()} Ober</span>
       <button type="button" onClick={() => setLegalView("terms")}>Términos y Condiciones</button>
       <button type="button" onClick={() => setLegalView("privacy")}>Política de Privacidad</button>
+    <button className="OBER-theme-toggle" type="button" aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} aria-pressed={theme === "light"} onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}>
+      <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
+      <span>{theme === "dark" ? "Modo claro" : "Modo oscuro"}</span>
+    </button>
     </footer>
     <button className="ober-chat-launch" type="button" aria-label="Abrir asistente OBER" title="Pregúntale a OBER" onClick={() => setChatOpen(v => !v)}>
-      <img src="/favicon.svg" alt="OBER" />
+      <img src="/favicon.svg" alt="" />
+      <span>Ayuda</span>
     </button>
     {chatOpen && <section className="ober-chat-panel" role="dialog" aria-label="Asistente OBER">
       <header className="ober-chat-head"><img src="/favicon.svg" alt="Logo Ober"/><div><strong>OBER</strong><small>Asistente de Ober</small></div><button className="ober-chat-close" type="button" aria-label="Cerrar chat" onClick={() => setChatOpen(false)}>×</button></header>
       <div className="ober-chat-role"><button type="button" className={chatRole === "pasajero" ? "active" : ""} onClick={() => setChatRole("pasajero")}>Pasajero</button><button type="button" className={chatRole === "conductor" ? "active" : ""} onClick={() => setChatRole("conductor")}>Conductor</button></div>
-      <button className="ober-chat-support-link" type="button" onClick={() => window.dispatchEvent(new Event("ober-open-support"))}>¿Necesitas atención del equipo? Contactar soporte</button>
+      <button className="ober-chat-support-link" type="button" onClick={() => { setChatOpen(false); window.dispatchEvent(new Event("ober-open-support")); }}>Contactar al equipo de soporte</button>
       <div className="ober-chat-log" aria-live="polite">{chatMessages.map((m,i) => <div key={i} className={"ober-chat-bubble " + (m.role === "user" ? "user" : "")}>{m.text}</div>)}</div>
       <form className="ober-chat-compose" onSubmit={e => {e.preventDefault(); askOber();}}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Escribe tu pregunta…" aria-label="Escribe tu pregunta"/><button type="submit">Enviar</button></form>
     </section>}
@@ -292,10 +298,7 @@ function RootRouteContent() {
         </div>}
       </section>
     </div>}
-    <button className="OBER-theme-toggle" type="button" aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} aria-pressed={theme === "light"} onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}>
-      <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
-      <span>{theme === "dark" ? "Modo claro" : "Modo oscuro"}</span>
-    </button>
+
   </>;
 }
 function ErrorPage({ reset }: ErrorComponentProps) {
