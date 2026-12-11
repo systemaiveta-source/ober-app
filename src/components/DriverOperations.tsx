@@ -124,7 +124,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       });
       setOwnDocs(d ?? []); setOwnPayouts(p ?? []); setTopups(t ?? []); setVehicles(v ?? []);
     } else {
-      const [d, docs, t, c, m, v] = await Promise.all([
+      const [d, docs, t, c, m, v, p] = await Promise.all([
         api(session, "/rest/v1/driver_profiles?select=*&order=created_at.desc"),
         api(session, "/rest/v1/driver_documents?select=*&order=created_at.desc"),
         api(session, "/rest/v1/wallet_topup_requests?select=*&order=created_at.desc"),
