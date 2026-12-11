@@ -358,3 +358,97 @@ html[data-theme="light"] .auth-logout{background:#a8322d;border-color:#a8322d;co
   .account-label{max-width:74px;padding:7px 6px}
   .header-actions{gap:4px}
 }
+
+
+/* Responsive auth/header controls: preserve readable labels and touch targets across
+   narrow phones, tablets, desktop widths, and mobile browser safe areas. */
+.site-header,
+.site-header * { min-width: 0; }
+@media (min-width:761px) and (max-width:1100px) {
+  .site-header { gap:14px; }
+  .desktop-nav { gap:clamp(10px,1.5vw,20px); }
+  .desktop-nav a { font-size:11px; }
+  .header-actions { gap:7px; }
+  .header-actions .market-button,
+  .header-actions .auth-action,
+  .header-actions .sign-in { padding-left:10px; padding-right:10px; }
+}
+@media (max-width:760px) {
+  .site-header {
+    height:auto;
+    min-height:70px;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px 12px;
+    padding:12px 0;
+  }
+  .site-header > .wordmark { flex:0 1 auto; }
+  .site-header > .header-actions {
+    flex:1 1 100%;
+    width:100%;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:stretch;
+    justify-content:flex-start;
+    gap:8px;
+  }
+  .header-actions > .market-button,
+  .header-actions > .account-label,
+  .header-actions > .auth-action,
+  .header-actions > .sign-in {
+    flex:1 1 auto;
+    min-width:0;
+    max-width:none;
+    min-height:44px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    padding:10px 12px;
+    font-size:clamp(10px,2.8vw,12px);
+    line-height:1.2;
+    white-space:normal;
+    text-align:center;
+    overflow-wrap:anywhere;
+  }
+  .header-actions > .market-button { font-size:11px; }
+  .header-actions > .account-label > span {
+    max-width:100%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .header-actions > .auth-action svg,
+  .header-actions > .sign-in svg { flex:0 0 auto; width:16px; height:16px; }
+}
+@media (max-width:420px) {
+  .site-header { gap:9px; }
+  .site-header > .header-actions {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+  }
+  .header-actions > .market-button,
+  .header-actions > .account-label,
+  .header-actions > .auth-action,
+  .header-actions > .sign-in {
+    width:100%;
+    min-width:0;
+    min-height:46px;
+    margin:0;
+    padding:9px 7px;
+    gap:5px;
+    font-size:10px;
+  }
+  .header-actions > .market-button { grid-column:1 / -1; }
+  .header-actions > .account-label { justify-content:center; }
+}
+@media (max-width:340px) {
+  .ober-app { padding-left:12px; padding-right:12px; }
+  .header-actions > .auth-action,
+  .header-actions > .sign-in { font-size:9px; padding-left:5px; padding-right:5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-action { transition:none; }
+  .auth-action:hover { transform:none; }
+}
