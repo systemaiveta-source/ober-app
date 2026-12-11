@@ -11,7 +11,7 @@ import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
 import { normalizePlaceName, resolveCityId } from "../lib/fare-scope";
 import { fareChangeAffectsQuote, subscribeFareRateChanges } from "../lib/fare-rate-events";
-import { createRideFromQuote, changeRidePaymentMethod, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, loadOnlineDrivers, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, changeRidePaymentMethod, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadPendingDriverRating, submitDriverRating, type PendingDriverRating, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, loadOnlineDrivers, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -141,6 +141,10 @@ function OberHome() {
   const [driverAvailabilityBusy, setDriverAvailabilityBusy] = useState(false);
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [customerRide, setCustomerRide] = useState<import("../lib/ride").DriverRide | null>(null);
+  const [pendingDriverRating, setPendingDriverRating] = useState<PendingDriverRating | null>(null);
+  const [ratingStars, setRatingStars] = useState(0);
+  const [ratingComment, setRatingComment] = useState("");
+  const [ratingBusy, setRatingBusy] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank_transfer">("cash");
   const [paymentProofBusy, setPaymentProofBusy] = useState(false);
   const [paymentMethodSwitchBusy, setPaymentMethodSwitchBusy] = useState(false);
@@ -649,6 +653,7 @@ function OberHome() {
   useEffect(() => {
     if (activeView !== "rider" || !session) {
       setCustomerRide(null);
+      setPendingDriverRating(null);
       setCustomerDriverLocation(null);
       return;
     }
@@ -662,6 +667,7 @@ function OberHome() {
     const refresh = async () => {
       try {
         const ride = await loadCustomerActiveRide(session);
+        const pendingRating = ride ? null : await loadPendingDriverRating(session);
         if (active) {
           if (!ride && customerRide?.status === "in_progress") {
             setPickup("");
@@ -675,9 +681,13 @@ function OberHome() {
             setPaymentProofSent(false);
             setCustomerDriverLocation(null);
             setCustomerRide(null);
-            setNotice("Viaje completado. La ruta anterior se eliminó; ya puedes agregar un nuevo destino.");
+            setPendingDriverRating(pendingRating);
+            setRatingStars(0);
+            setRatingComment("");
+            setNotice("Viaje completado. Califica al conductor para ayudarnos a mejorar el servicio.");
           } else {
             setCustomerRide(ride);
+            setPendingDriverRating(pendingRating);
           }
         }
       } catch (error) {
@@ -1147,6 +1157,34 @@ function OberHome() {
                 </small>
               </div>}
             </article>}
+
+            {session && pendingDriverRating && !customerRide && <section aria-label="Calificar conductor" style={{ marginTop: 16, padding: 18, borderRadius: 14, background: "linear-gradient(145deg,#14251a,#0b1420)", border: "1px solid rgba(217,255,84,.45)", color: "#f4f7f1" }}>
+              <span className="panel-eyebrow">SERVICIO COMPLETADO</span>
+              <h3 style={{ margin: "7px 0 5px", fontSize: 20 }}>¿Cómo estuvo tu servicio?</h3>
+              <p style={{ margin: "0 0 14px", fontSize: 13, color: "#cbd5c1" }}>Califica a {pendingDriverRating.driver_name}. Tu opinión ayuda a otros usuarios a elegir con confianza.</p>
+              <div role="group" aria-label="Calificación de 1 a 5 estrellas" style={{ display: "flex", justifyContent: "center", gap: 8, margin: "12px 0 16px" }}>
+                {[1,2,3,4,5].map((star) => <button key={star} type="button" aria-label={star + " estrellas"} aria-pressed={ratingStars === star} onClick={() => setRatingStars(star)} style={{ border: 0, background: "transparent", color: star <= ratingStars ? "#facc15" : "#64748b", fontSize: 38, lineHeight: 1, padding: 3, cursor: "pointer" }}>★</button>)}
+              </div>
+              <label style={{ display: "grid", gap: 7, fontSize: 12, fontWeight: 700 }}>
+                Comentario (opcional)
+                <textarea value={ratingComment} onChange={(event) => setRatingComment(event.target.value.slice(0,500))} maxLength={500} rows={3} placeholder="Cuéntanos brevemente cómo fue la atención…" style={{ width: "100%", boxSizing: "border-box", resize: "vertical", padding: 11, borderRadius: 9, border: "1px solid #52634b", background: "#0b1420", color: "#fff", font: "inherit" }} />
+              </label>
+              <small style={{ display: "block", textAlign: "right", color: "#aeb9aa", marginTop: 4 }}>{ratingComment.length}/500</small>
+              <button type="button" disabled={ratingBusy || ratingStars === 0} onClick={async () => {
+                if (!session || !pendingDriverRating || ratingStars < 1) return;
+                setRatingBusy(true);
+                setNotice("");
+                try {
+                  await submitDriverRating({ session, rideId: pendingDriverRating.ride_id, rating: ratingStars, comment: ratingComment });
+                  setPendingDriverRating(null);
+                  setRatingStars(0);
+                  setRatingComment("");
+                  setNotice("¡Gracias! Tu calificación fue guardada y ya forma parte de la reputación del conductor.");
+                } catch (error) {
+                  setNotice(toSpanishMessage(error, "No se pudo guardar tu calificación. Inténtalo nuevamente."));
+                } finally { setRatingBusy(false); }
+              }} style={{ width: "100%", minHeight: 48, marginTop: 12, border: 0, borderRadius: 10, background: ratingStars > 0 ? "#d9ff54" : "#536047", color: "#17200d", fontWeight: 900, cursor: ratingStars > 0 ? "pointer" : "not-allowed" }}>{ratingBusy ? "GUARDANDO CALIFICACIÓN…" : "ENVIAR CALIFICACIÓN"}</button>
+            </section>}
             </fieldset>
             {!session && <p className="inline-notice">Iniciar sesión is required to request a quote and book.</p>}
             {marketCatalog.countries.length === 0 && !marketLoading && <p className="inline-notice">Todavía no hay mercados habilitados. Ober no calculará ni cobrará tarifas hasta que se configure un país, una ciudad y sus tarifas.</p>}
