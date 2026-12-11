@@ -4,8 +4,10 @@ type Row = Record<string, any>;
 type Props = { wallets: Row[]; ledger: Row[]; rides: Row[]; profiles: Row[]; accounts: Row[]; drivers: Row[]; commissionRates: Row[]; countries: Row[] };
 
 const walletMoney = (value: number, currency = "NIO") => {
-  try { return new Intl.NumberFormat("es-NI", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format((Number(value) || 0) / 100); }
-  catch { return `${((Number(value) || 0) / 100).toFixed(2)} ${currency}`; }
+  const exponent = currency === "USDT" ? 6 : 2;
+  const divisor = 10 ** exponent;
+  try { return new Intl.NumberFormat("es-NI", { style: "currency", currency, minimumFractionDigits: exponent, maximumFractionDigits: exponent }).format((Number(value) || 0) / divisor); }
+  catch { return `${((Number(value) || 0) / divisor).toFixed(exponent)} ${currency}`; }
 };
 const fareMoney = (value: number, currency = "NIO", exponent = 0) => {
   const places = Math.max(0, Math.min(4, Number(exponent) || 0));
@@ -33,7 +35,7 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, accoun
   const completed = countryRides.filter(r => r.status === "completed");
   const countryCurrency = countries.find(x => x.code === selectedCountry)?.default_currency_code;
   const currencies = [...new Set([countryCurrency, ...countryWallets.map(w => w.currency_code), ...completed.map(r => r.currency_code), ...countryLedger.map(x => x.currency_code)].filter(Boolean))];
-  const currencySummary = (code: string) => ({ balance: countryWallets.filter(w => w.currency_code === code).reduce((s,w)=>s+Number(w.balance_minor||0),0), commission: commissionRows.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0), fare: completed.filter(r=>r.currency_code===code).reduce((s,r)=>s+Number(r.final_fare_minor??r.estimated_fare_minor??0),0), exponent: Number(completed.find(r=>r.currency_code===code)?.currency_exponent ?? 0) });
+  const currencySummary = (code: string) => ({ balance: countryWallets.filter(w => w.currency_code === code).reduce((s,w)=>s+Number(code==="USDT"?(w.balance_usdt_micro??0):(w.balance_minor??0)),0), commission: commissionRows.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0), fare: completed.filter(r=>r.currency_code===code).reduce((s,r)=>s+Number(r.final_fare_minor??r.estimated_fare_minor??0),0), exponent: Number(completed.find(r=>r.currency_code===code)?.currency_exponent ?? 0) });
   const commissionTotalLabel = currencies.map(code => code + " " + walletMoney(currencySummary(code).commission, code)).join(" · ") || "—";
   const walletTotalLabel = currencies.map(code => code + " " + walletMoney(currencySummary(code).balance, code)).join(" · ") || "—";
   const tripGrossLabel = currencies.map(code => code + " " + fareMoney(currencySummary(code).fare, code, currencySummary(code).exponent)).join(" · ") || "—";
