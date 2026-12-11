@@ -343,7 +343,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   if (!session) return <p className="inline-notice">Inicia sesión para administrar documentación y saldo del conductor.</p>;
 
   if (mode === "admin" && adminView === "finance-config") return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
-    <span className="panel-eyebrow">OBER · CONFIGURACIÓN FINANCIERA</span>
+    <span className="panel-eyebrow">Ober · Configuración financiera</span>
     <h2>Métodos de pago y comisiones</h2>
     <p>Esta área administra únicamente los métodos habilitados para recargas y las comisiones por servicio. Los comprobantes se revisan en su bandeja independiente.</p>
     <h3>Comisión por viaje</h3>
@@ -406,9 +406,9 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       ["dashboard","Dashboard"],["profile","Mi información"],["documents","Documentos"],["category","Categoría"],["wallet","Saldo y recargas"]
     ] as const;
     return <section className="action-panel" style={{marginTop:18,padding:18}}>
-      <span className="panel-eyebrow">OBER CONDUCTOR · {approved ? "PANEL DEL CONDUCTOR" : "SOLICITUD DE REGISTRO"}</span>
+      <span className="panel-eyebrow">Ober · {approved ? "PANEL DEL CONDUCTOR" : "SOLICITUD DE REGISTRO"}</span>
       {notice && <p className="driver-upload-feedback" role="status" aria-live="polite">{notice}</p>}
-      {applicationNote && <div role="alert" style={{padding:13,borderRadius:10,border:"1px solid #f59e0b",background:"#78350f30",color:"#fde68a",margin:"12px 0"}}><b>OBER solicita correcciones</b><p style={{margin:"6px 0 0",lineHeight:1.6}}>{applicationNote}</p></div>}
+      {applicationNote && <div role="alert" style={{padding:13,borderRadius:10,border:"1px solid #f59e0b",background:"#78350f30",color:"#fde68a",margin:"12px 0"}}><b>Ober solicita correcciones</b><p style={{margin:"6px 0 0",lineHeight:1.6}}>{applicationNote}</p></div>}
       {!approved ? <>
         <h2>Completa tu registro por secciones</h2>
         <p>Avanza paso a paso. Puedes guardar cada parte y continuar con la siguiente; no necesitas recorrer una lista larga.</p>
@@ -422,7 +422,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <p>Registra el vehículo que utilizarás para prestar el servicio.</p>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:8}}>
             <label>Tipo<select value={vehicleType} onChange={e=>setVehicleType(e.target.value)} style={fieldStyle}><option value="car">Automóvil</option><option value="motorcycle">Motocicleta</option><option value="van">Van</option></select></label>
-            <label>Categoría<select value={vehicleService} onChange={e=>setVehicleService(e.target.value)} style={fieldStyle}><option value="taxi">OBER Taxi</option><option value="moto_taxi">OBER Moto</option><option value="delivery">OBER Entregas</option><option value="package">OBER Envíos</option></select></label>
+            <label>Categoría<select value={vehicleService} onChange={e=>setVehicleService(e.target.value)} style={fieldStyle}><option value="taxi">Ober Taxi</option><option value="moto_taxi">Ober Moto</option><option value="delivery">Ober Entregas</option><option value="package">Ober Envíos</option></select></label>
             <label>Marca<input value={vehicleMake} onChange={e=>setVehicleMake(e.target.value)} style={fieldStyle}/></label>
             <label>Modelo<input value={vehicleModel} onChange={e=>setVehicleModel(e.target.value)} style={fieldStyle}/></label>
             <label>Año<input type="number" value={vehicleYear} onChange={e=>setVehicleYear(e.target.value)} style={fieldStyle}/></label>
@@ -476,7 +476,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         {driverTab==="category" && <>
           <h2>Cambiar categoría de servicio</h2><p>El cambio de categoría del vehículo requiere una nueva revisión antes de operar en esa modalidad.</p>
           <label>Vehículo<select value={categoryVehicle} onChange={e=>setCategoryVehicle(e.target.value)} style={fieldStyle}><option value="">Selecciona un vehículo</option>{vehicles.map(v=><option key={v["id"]} value={v["id"]}>{v["make"]} {v["model"]} · {v["registration_number"]}</option>)}</select></label>
-          <label>Nueva categoría<select value={categoryService} onChange={e=>setCategoryService(e.target.value)} style={fieldStyle}><option value="taxi">OBER Taxi</option><option value="moto_taxi">OBER Moto</option><option value="delivery">OBER Entregas</option><option value="package">OBER Envíos</option></select></label>
+          <label>Nueva categoría<select value={categoryService} onChange={e=>setCategoryService(e.target.value)} style={fieldStyle}><option value="taxi">Ober Taxi</option><option value="moto_taxi">Ober Moto</option><option value="delivery">Ober Entregas</option><option value="package">Ober Envíos</option></select></label>
           <button className="main-cta" disabled={readOnly || busy||!categoryVehicle} onClick={async()=>{if(readOnly)return;setBusy(true);try{await api(session,"/rest/v1/driver_vehicles?id=eq."+categoryVehicle+"&driver_user_id=eq."+session.user.id,{method:"PATCH",body:JSON.stringify({service_code:categoryService,verification_status:"pending",is_active:false})});setNotice("Solicitud de cambio de categoría enviada. El vehículo quedará fuera de servicio hasta que OBER apruebe el cambio.");await refresh();}catch(e){setNotice(toSpanishMessage(e,"No se pudo solicitar el cambio de categoría."));}finally{setBusy(false);}}}>Solicitar cambio de categoría</button>
         </>}
         {driverTab==="wallet" && <>
@@ -499,7 +499,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   }
 
   return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
-    <span className="panel-eyebrow">OBER · CENTRO DE CONTROL, SEGURIDAD Y FINANZAS</span>
+    <span className="panel-eyebrow">Ober · Centro de control, SEGURIDAD Y FINANZAS</span>
     <h2>Choferes, verificaciones y comisiones</h2>
     <h3>Comisión por viaje</h3>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
