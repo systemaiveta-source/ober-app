@@ -35,8 +35,9 @@ const statusLabel: Record<string, string> = {
 };
 const serviceLabel: Record<string, string> = { taxi: "Taxi", moto_taxi: "Mototaxi", delivery: "Entregas", package: "Envíos" };
 const money = (minor: number, currency = "NIO", exponent = 2) => {
-  const divisor = 10 ** Math.max(0, Math.min(4, exponent));
-  try { return new Intl.NumberFormat("es-NI", { style: "currency", currency, minimumFractionDigits: exponent, maximumFractionDigits: exponent }).format((Number(minor) || 0) / divisor); }
+  const places = Math.max(0, Math.min(6, exponent));
+  const divisor = 10 ** places;
+  try { return new Intl.NumberFormat("es-NI", { style: "currency", currency, minimumFractionDigits: places, maximumFractionDigits: places }).format((Number(minor) || 0) / divisor); }
   catch { return `${(Number(minor) || 0) / divisor} ${currency}`; }
 };
 const date = (value?: string) => value ? new Date(value).toLocaleString("es-NI", { dateStyle: "medium", timeStyle: "short" }) : "—";
@@ -289,7 +290,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
             const method = topupMethod(t["payment_method_id"]);
             return <article className="ober-admin-card" key={t["id"]} style={{borderLeft:"4px solid #16a34a"}}>
               <div className="ober-admin-card-head">
-                <div><span className="ober-admin-kicker">SOLICITUD · {String(t["id"]).slice(0,8).toUpperCase()}</span><h3>{money(Number(t["amount_minor"]),t["currency_code"],2)}</h3></div>
+                <div><span className="ober-admin-kicker">SOLICITUD · {String(t["id"]).slice(0,8).toUpperCase()}</span><h3>{money(Number(t["amount_minor"]),t["currency_code"],t["currency_code"]==="USDT"?6:2)}</h3></div>
                 {status(t["status"])}
               </div>
               <div className="ober-admin-status-grid">
