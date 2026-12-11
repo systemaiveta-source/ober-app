@@ -1,6 +1,7 @@
 import { createRootRoute, HeadContent, Link, Outlet, Scripts, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import appCss from "../styles.css?url";
+import { OberSupportCenter } from "../components/OberSupportCenter";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -222,6 +223,7 @@ function RootRouteContent() {
   }, [theme]);
   return <>
     <Outlet></Outlet>
+    <OberSupportCenter />
     <footer className="ober-global-footer" aria-label="Información legal de Ober">
       <span>© {new Date().getFullYear()} Ober</span>
       <button type="button" onClick={() => setLegalView("terms")}>Términos y Condiciones</button>
