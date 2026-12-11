@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const [{ data: wallet, error: walletError }, { data: vehicles, error: vehicleError }, { data: activeRide, error: activeError }, { data: liveLocation, error: locationError }, { data: marketSettings }] = await Promise.all([
-    admin.from("driver_wallets").select("balance_minor,currency_code").eq("driver_user_id", user.id).maybeSingle(),
+    admin.from("driver_wallets").select("balance_minor,balance_usdt_micro,currency_code").eq("driver_user_id", user.id).maybeSingle(),
     admin.from("driver_vehicles").select("id,service_code,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active").eq("driver_user_id", user.id).order("created_at", { ascending: false }),
     admin.from("ride_requests").select("id,status,service_code,payment_method,payment_method_id,payment_status,payment_proof_path,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at").eq("driver_user_id", user.id).in("status", ["accepted", "driver_arriving", "in_progress"]).order("requested_at", { ascending: false }).limit(1).maybeSingle(),
     admin.from("driver_live_locations").select("latitude,longitude,recorded_at").eq("driver_user_id", user.id).maybeSingle(),
@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
   if (walletError || vehicleError || activeError || locationError) return json({ error: "Unable to load the driver workspace." }, 500);
 
   const approvedVehicles = (vehicles ?? []).filter((v) => v.verification_status === "approved" && v.is_active);
-  const balance = Number(wallet?.balance_minor ?? 0);
+  const balance = wallet?.currency_code === "USDT" ? Number(wallet?.balance_usdt_micro ?? 0) : Number(wallet?.balance_minor ?? 0);
   const locationAgeMs = liveLocation?.recorded_at ? Date.now() - new Date(liveLocation.recorded_at).getTime() : Number.POSITIVE_INFINITY;
   const hasFreshLocation = Number.isFinite(locationAgeMs) && locationAgeMs >= -30000 && locationAgeMs <= 90000;
   const radius = Math.min(100, Math.max(1, Number(marketSettings?.driver_dispatch_radius_km ?? 25)));
@@ -233,6 +233,7 @@ Deno.serve(async (req: Request) => {
     active_delivery: activeDelivery,
     available_deliveries: availableDeliveries,
     wallet_balance_minor: balance,
+    wallet_balance_usdt_micro: Number(wallet?.balance_usdt_micro ?? 0),
     wallet_currency_code: walletCurrency,
     wallet_currency_exponent: walletCurrencyExponent,
     can_receive_rides: canReceiveRides,
