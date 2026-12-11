@@ -182,7 +182,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
 
   return <section className="ober-admin-shell">
     <aside className="ober-admin-sidebar">
-      <div className="ober-admin-brand"><img className="ober-admin-mark" src="/over-logo-dark.svg" alt="OBER" /><div><b>OBER</b><small>ADMIN CONTROL CENTER</small></div></div>
+      <div className="ober-admin-brand"><img className="ober-admin-mark" src="/over-logo-dark.svg" alt="Ober" /><div><b>Ober</b><small>ADMIN CONTROL CENTER</small></div></div>
       <div className="ober-admin-nav-label">OPERACIONES</div>
       {navigation.map(item => <button key={item.id} className={section === item.id ? "ober-admin-nav active" : "ober-admin-nav"} onClick={() => setSection(item.id)}><span>{item.icon}</span>{item.label}{item.id === "drivers" && (data["applications"] ?? []).filter(a => a["status"] === "pending").length > 0 && <i>{(data["applications"] ?? []).filter(a => a["status"] === "pending").length}</i>}{item.id === "topups" && pendingTopups.length > 0 && <i>{pendingTopups.length}</i>}</button>)}
       <div className="ober-admin-sidebar-foot"><span className="ober-live-dot"></span> Sistema conectado <small>Actualización automática · 20 s</small></div>
@@ -190,14 +190,14 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
     <div className="ober-admin-main">
       <header className="ober-admin-topbar">
         <div><span className="ober-admin-kicker">PANEL DE ADMINISTRACIÓN</span><h1>{navigation.find(n => n.id === section)?.label || "Resumen"}</h1></div>
-        <div className="ober-admin-top-actions"><span className="ober-admin-online"><i></i> OBER operativo</span><button onClick={() => void load()} disabled={loading}>↻ Actualizar</button></div>
+        <div className="ober-admin-top-actions"><span className="ober-admin-online"><i></i> Ober operativo</span><button onClick={() => void load()} disabled={loading}>↻ Actualizar</button></div>
       </header>
       <div className="ober-admin-toolbar"><label>⌕ <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar usuarios, choferes, viajes o identificadores…"></input></label><span>Última actualización: {lastUpdated ? lastUpdated.toLocaleTimeString("es-NI") : "—"}</span></div>
       {error && <div className="ober-admin-alert" role="alert">{error}<button onClick={() => void load()}>Reintentar</button></div>}
       {loading && !Object.keys(data).length && <div className="ober-admin-empty">Cargando datos operativos…</div>}
       {section === "overview" && <>
         <AdminApplicationAccess />
-        <div className="ober-admin-welcome"><div><span>VISIÓN GENERAL · {new Date().toLocaleDateString("es-NI", { weekday: "long", day: "numeric", month: "long" })}</span><h2>Centro de operaciones OBER</h2><p>Supervisa movilidad, flota, conductores, usuarios y movimientos financieros desde un solo lugar.</p></div><div className="ober-admin-welcome-icon">✦</div></div>
+        <div className="ober-admin-welcome"><div><span>VISIÓN GENERAL · {new Date().toLocaleDateString("es-NI", { weekday: "long", day: "numeric", month: "long" })}</span><h2>Centro de operaciones Ober</h2><p>Supervisa movilidad, flota, conductores, usuarios y movimientos financieros desde un solo lugar.</p></div><div className="ober-admin-welcome-icon">✦</div></div>
         <div className="ober-admin-metrics">
           <Metric label="Usuarios registrados" value={directory.length} detail="Cuentas con correo de registro" icon="◎"></Metric>
           <Metric label="Choferes aprobados" value={approvedDrivers} detail={`${drivers.length} perfiles de conductor`} icon="♙"></Metric>
