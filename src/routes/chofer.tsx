@@ -77,6 +77,16 @@ function DriverAppPage() {
   useEffect(() => {
     let active = true;
     const { url, key } = supabaseConfig();
+    fetch(`${url}/rest/v1/driver_signup_promotions?select=enabled,amount_minor,currency_code,banner_title,banner_body&country_code=eq.${countryCode}&enabled=eq.true`, { headers: { apikey: key } })
+      .then(async response => { if (!response.ok) throw new Error("Promotion unavailable"); return response.json(); })
+      .then(rows => { if (active) setSignupPromotion(rows?.[0] ?? null); })
+      .catch(() => { if (active) setSignupPromotion(null); });
+    return () => { active = false; };
+  }, [countryCode]);
+
+  useEffect(() => {
+    let active = true;
+    const { url, key } = supabaseConfig();
     Promise.all([
       fetch(`${url}/rest/v1/countries?select=code,name,default_currency_code&is_enabled=eq.true&order=name.asc`, { headers: { apikey: key } }),
       fetch(`${url}/rest/v1/cities?select=id,country_code,name&is_enabled=eq.true&order=name.asc`, { headers: { apikey: key } }),
