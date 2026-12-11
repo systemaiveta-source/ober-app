@@ -945,8 +945,8 @@ function OberHome() {
           <p className="hero-lede">Llega a tu destino, envía lo que necesites o acércalo a quien quieras. Una experiencia para cada viaje y cada entrega.</p>
           <div className="view-tabs" role="tablist" aria-label="Experiencias de Ober">
             <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { void switchToUserMode(); setNotice(""); }}><Icon name="user" size={16}></Icon> Usuario</button>
-            {hasDriverAccess && <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}></Icon> Chofer</button>}
-            {!hasDriverAccess && <Link className="view-tab" to="/chofer" style={{ textDecoration: "none" }}><Icon name="bike" size={16}></Icon> App de choferes</Link>}
+            {hasDriverAccess && <button type="button" className={activeView === "driver" ? "view-tab driver-app-tab active" : "view-tab driver-app-tab"} onClick={() => { setView("driver"); setNotice(""); }} aria-label="Abrir aplicación de chofer"><Icon name="bike" size={21}></Icon><span className="driver-app-copy"><strong>APLICACIÓN DE CHOFER</strong><small>Recibe viajes y gestiona tu actividad</small></span><span className="driver-app-arrow">↗</span></button>}
+            {!hasDriverAccess && <Link className="view-tab driver-app-tab" to="/chofer" style={{ textDecoration: "none" }} aria-label="Abrir aplicación de chofer"><Icon name="bike" size={21}></Icon><span className="driver-app-copy"><strong>APLICACIÓN DE CHOFER</strong><small>Regístrate para conducir con ober</small></span><span className="driver-app-arrow">↗</span></Link>}
             {adminStatus === "admin" && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Admin</button>}
           </div>
           {inspection && <AdminInspectionBanner application="usuario" />}
