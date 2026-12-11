@@ -131,7 +131,16 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       const walletCurrency = String(w?.[0]?.currency_code || "").toUpperCase();
       const walletConfig = await api(session, "/rest/v1/rpc/ober_get_country_wallet_settings", { method: "POST", body: JSON.stringify({ p_country_code: driverCountry }) }).catch(() => ({ enabled: false }));
       setWalletSettings(walletConfig ?? { enabled: false });
-      const availableMethods = (m ?? []).filter((method: Row) => String(method.country_code || "").toUpperCase() === driverCountry && (walletConfig?.enabled ? (method.payment_type === "crypto" && String(method.currency_code).toUpperCase() === "USDT") : String(method.currency_code || "").toUpperCase() === walletCurrency));
+      const availableMethods = (m ?? []).filter((method: Row) => {
+        if (String(method.country_code || "").toUpperCase() !== driverCountry) return false;
+        const methodCurrency = String(method.currency_code || "").toUpperCase();
+        const methodType = String(method.payment_type || "").toLowerCase();
+        if (walletConfig?.enabled) {
+          return (methodType === "crypto" && methodCurrency === "USDT")
+            || (methodType === "bank" && methodCurrency === String(walletConfig.local_currency_code || "").toUpperCase());
+        }
+        return methodCurrency === walletCurrency || (!walletCurrency && methodCurrency === String(dp?.[0]?.payout_currency_code || "").toUpperCase());
+      });
       setWallet(w?.[0] ?? null);
       setDriverProfile(dp?.[0] ?? null);
       setApplicationNote(dp?.[0]?.moderation_reason || "");
@@ -292,15 +301,15 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       const value = Math.round(Number(amount) * (isCrypto ? 1000000 : 100));
       const minimum = isCrypto ? Number(walletSettings?.minimum_topup_usdt ?? 1) : 1;
       if (!Number.isSafeInteger(value) || value < minimum * (isCrypto ? 1000000 : 100)) throw new Error(`La recarga mínima es ${minimum} ${isCrypto ? "USDT" : currency}.`);
+      const topupArgs = {
+        p_payment_method_id: paymentMethod,
+        p_amount_minor: value,
+        p_currency_code: currency,
+        p_proof_path: proofPath,
+      };
       const created = await api(session, "/rest/v1/rpc/ober_driver_submit_wallet_topup", {
         method: "POST",
-        body: JSON.stringify({
-          p_payment_method_id: paymentMethod,
-          p_amount_minor: value,
-          p_currency_code: currency,
-          p_proof_path: proofPath,
-          p_transaction_hash: methods.find(m => m["id"] === paymentMethod)?.["payment_type"] === "crypto" ? transactionHash.trim() : null
-        })
+        body: JSON.stringify(isCrypto ? { ...topupArgs, p_transaction_hash: transactionHash.trim() } : topupArgs)
       });
       const requestId = typeof created === "string" ? created : created?.id;
       if (!requestId) throw new Error("El servidor no confirmó la solicitud. Tu comprobante sigue cargado; vuelve a intentar.");
@@ -661,8 +670,8 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         {driverTab==="wallet" && <>
           <h2>Saldo y recargas</h2>
           <article style={{padding:16,borderRadius:12,background:"#0b1420",margin:"10px 0"}}><small>Saldo actual</small><h2>{wallet?money(approvedBalance,wallet["currency_code"]):money(0,driverProfile?.["payout_currency_code"]||"NIO")}</h2>{lowBalance&&<p role="alert" style={{color:"#fbbf24"}}>Te quedan C$50 o menos. Recarga pronto.</p>}{approvedBalance<=0&&<p role="alert" style={{color:"#fca5a5"}}>No puedes recibir viajes hasta que tu recarga sea aprobada.</p>}</article>
-          <h3>Recargar crédito · {driverProfile?.["country_code"] || "País no asignado"} · USDT</h3>
-          {walletSettings?.enabled && <p className="inline-notice">Tipo de cambio actual: 1 USDT = {Number(walletSettings.usdt_to_local_rate).toFixed(4)} {walletSettings.local_currency_code}. El saldo se mantiene en USDT.</p>}
+          <h3>Recargar crédito · {driverProfile?.["country_code"] || "País no asignado"}</h3>
+          {walletSettings?.enabled && <p className="inline-notice">Billetera en USDT. Tipo de cambio actual: 1 USDT = {Number(walletSettings.usdt_to_local_rate).toFixed(4)} {walletSettings.local_currency_code}. Puedes recargar con USDT o mediante transferencia bancaria en moneda local; las transferencias aprobadas se convierten automáticamente a USDT.</p>}
           <label>Método de pago<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);setTransactionHash("");const selected=methods.find(m=>m["id"]===e.target.value);if(selected)setCurrency(selected["currency_code"]);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m["id"]} value={m["id"]}>{m["name"]} · {m["currency_code"]}</option>)}</select></label>
           {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["payment_type"] === "crypto" ? ` · Criptomoneda: ${m["account_name"] || "—"} · Dirección de billetera: ${m["account_number"] || "—"}` : `${m["account_name"] ? " · Titular: "+m["account_name"]:""} ${m["account_number"] ? " · Cuenta: "+m["account_number"]:""}`}</p>)}
           <label>Moneda<input value={currency} readOnly style={fieldStyle}/></label><label>Monto a recargar<input type="number" min={methods.find(m=>m["id"]===paymentMethod)?.["payment_type"]==="crypto"?Number(walletSettings?.minimum_topup_usdt??1):1} step={methods.find(m=>m["id"]===paymentMethod)?.["payment_type"]==="crypto"?"0.000001":"0.01"} value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
