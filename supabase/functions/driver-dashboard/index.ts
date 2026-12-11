@@ -173,7 +173,7 @@ Deno.serve(async (req: Request) => {
   // Only show the sequential offer assigned to this driver. The closest
   // eligible driver receives the first offer; the next driver is contacted
   // after rejection or expiry, rather than broadcasting every order.
-  if (!activeDelivery && canReceiveRides && !activeRide && hasFreshLocation && enabledServices.has("delivery")) {
+  if (!activeDelivery && canReceiveRides && !activeRide && hasFreshLocation && (hasDeliveryVehicle || hasFallbackVehicle)) {
     const { data: offers, error: offersError } = await admin.from("external_delivery_dispatch_offers")
       .select("delivery_order_id,expires_at,offered_at,distance_km,service_code,offer_number")
       .eq("driver_user_id", user.id)
