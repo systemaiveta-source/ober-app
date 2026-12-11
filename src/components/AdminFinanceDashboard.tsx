@@ -1,0 +1,69 @@
+import type { CSSProperties } from "react";
+
+type Row = Record<string, any>;
+type Props = { wallets: Row[]; ledger: Row[]; rides: Row[]; profiles: Row[] };
+
+const walletMoney = (value: number, currency = "NIO") => {
+  try { return new Intl.NumberFormat("es-NI", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format((Number(value) || 0) / 100); }
+  catch { return `${((Number(value) || 0) / 100).toFixed(2)} ${currency}`; }
+};
+const fareMoney = (value: number, currency = "NIO", exponent = 0) => {
+  const places = Math.max(0, Math.min(4, Number(exponent) || 0));
+  const amount = (Number(value) || 0) / Math.pow(10, places);
+  try { return new Intl.NumberFormat("es-NI", { style: "currency", currency, minimumFractionDigits: places, maximumFractionDigits: places }).format(amount); }
+  catch { return `${amount.toFixed(places)} ${currency}`; }
+};
+const date = (value?: string) => value ? new Date(value).toLocaleString("es-NI", { dateStyle: "medium", timeStyle: "short" }) : "—";
+const serviceName: Record<string, string> = { taxi: "Taxi", moto_taxi: "Mototaxi", delivery: "Entrega", package: "Envío" };
+const card: CSSProperties = { background: "var(--ober-card, #102235)", border: "1px solid var(--ober-border, #29445c)", borderRadius: 14, padding: 16, minWidth: 0 };
+const muted: CSSProperties = { color: "var(--ober-muted, #91a5b8)", fontSize: 12 };
+
+export function AdminFinanceDashboard({ wallets, ledger, rides, profiles }: Props) {
+  const name = (id?: string) => profiles.find(p => p.id === id)?.display_name || (id ? id.slice(0, 8) + "…" : "Sin asignar");
+  const commissionRows = ledger.filter(x => x.type === "commission" && x.status === "posted");
+  const commissionForRide = new Map<string, number>();
+  for (const item of commissionRows) if (item.ride_id) commissionForRide.set(item.ride_id, (commissionForRide.get(item.ride_id) || 0) + Number(item.amount_minor || 0));
+  const completed = rides.filter(r => r.status === "completed");
+  const currencies = [...new Set([...wallets.map(w => w.currency_code), ...completed.map(r => r.currency_code)].filter(Boolean))];
+  const totalCommission = commissionRows.reduce((s, x) => s + Number(x.amount_minor || 0), 0);
+  const walletTotal = wallets.reduce((s, x) => s + Number(x.balance_minor || 0), 0);
+  const topups = ledger.filter(x => x.type === "topup" && x.status === "posted");
+  const tripGross = completed.reduce((s, r) => s + Number(r.final_fare_minor ?? r.estimated_fare_minor ?? 0), 0);
+  const commissionFor = (ride: Row) => commissionForRide.get(ride.id) || 0;
+  const driverNet = (ride: Row) => Number(ride.final_fare_minor ?? ride.estimated_fare_minor ?? 0) - commissionFor(ride) / 100;
+  const table: CSSProperties = { width: "100%", borderCollapse: "collapse", minWidth: 760, fontSize: 13 };
+  const cell: CSSProperties = { padding: "11px 10px", borderBottom: "1px solid var(--ober-border, #29445c)", textAlign: "left", verticalAlign: "top" };
+  return <section style={{ display: "grid", gap: 16, color: "var(--ober-text, #e5edf6)" }}>
+    <div><h2 style={{ marginBottom: 5 }}>Control financiero y rentabilidad</h2><p style={muted}>Los viajes usan la unidad monetaria propia de su tarifa; las billeteras y comisiones se muestran en centavos contables (2 decimales). No se mezclan ambas unidades.</p></div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(165px,1fr))", gap: 10 }}>
+      <article style={card}><small style={muted}>Viajes completados</small><h2>{completed.length}</h2><small style={muted}>De {rides.length} viajes cargados</small></article>
+      <article style={card}><small style={muted}>Monto bruto de viajes</small><h2>{fareMoney(tripGross, completed[0]?.currency_code || "NIO", Number(completed[0]?.currency_exponent ?? 0))}</h2><small style={muted}>Suma de tarifas finales</small></article>
+      <article style={card}><small style={muted}>Comisiones debitadas</small><h2>{walletMoney(totalCommission, commissionRows[0]?.currency_code || "NIO")}</h2><small style={muted}>Ingreso contabilizado en el libro</small></article>
+      <article style={card}><small style={muted}>Saldo disponible en billeteras</small><h2>{walletMoney(walletTotal, wallets[0]?.currency_code || "NIO")}</h2><small style={muted}>{wallets.length} billeteras activas o registradas</small></article>
+      <article style={card}><small style={muted}>Recargas acreditadas</small><h2>{walletMoney(topups.reduce((s,x)=>s+Number(x.amount_minor||0),0), topups[0]?.currency_code || "NIO")}</h2><small style={muted}>{topups.length} movimientos de recarga</small></article>
+    </div>
+    <article style={card}>
+      <h3 style={{ marginTop: 0 }}>Saldo disponible por billetera</h3>
+      <div style={{ overflowX: "auto" }}><table style={table}><thead><tr>{["Chofer","Moneda","Saldo disponible","Última actualización"].map(x=><th style={cell} key={x}>{x}</th>)}</tr></thead><tbody>
+        {wallets.map(w=><tr key={w.driver_user_id + w.currency_code}><td style={cell}><b>{name(w.driver_user_id)}</b><small style={{display:"block",...muted}}>{w.driver_user_id}</small></td><td style={cell}>{w.currency_code}</td><td style={cell}><b>{walletMoney(Number(w.balance_minor || 0), w.currency_code)}</b></td><td style={cell}>{date(w.updated_at)}</td></tr>)}
+        {!wallets.length && <tr><td style={cell} colSpan={4}>No hay billeteras registradas.</td></tr>}
+      </tbody></table></div>
+    </article>
+    <article style={card}>
+      <h3 style={{ marginTop: 0 }}>Rentabilidad por viaje</h3>
+      <p style={muted}>La ganancia de ober corresponde a la comisión efectivamente debitada. El neto del conductor es la tarifa del viaje menos esa comisión.</p>
+      <div style={{ overflowX: "auto" }}><table style={table}><thead><tr>{["Fecha","Servicio / viaje","Chofer","Monto del viaje","Comisión ober","Neto del chofer","Estado"].map(x=><th style={cell} key={x}>{x}</th>)}</tr></thead><tbody>
+        {rides.map(r=>{const exponent=Number(r.currency_exponent ?? 0), fare=Number(r.final_fare_minor ?? r.estimated_fare_minor ?? 0), fee=commissionFor(r);return <tr key={r.id}><td style={cell}>{date(r.completed_at || r.requested_at)}</td><td style={cell}><b>{serviceName[r.service_code] || r.service_code || "Servicio"}</b><small style={{display:"block",...muted}}>{String(r.id).slice(0,8)} · {r.pickup_label || "—"} → {r.destination_label || "—"}</small></td><td style={cell}>{name(r.driver_user_id)}</td><td style={cell}>{fareMoney(fare,r.currency_code,exponent)}</td><td style={{...cell,color:"#4ade80",fontWeight:700}}>{r.status==="completed" ? walletMoney(fee,r.currency_code) : "—"}</td><td style={cell}>{r.status==="completed" ? fareMoney(driverNet(r),r.currency_code,exponent) : "—"}</td><td style={cell}>{r.status}</td></tr>})}
+        {!rides.length && <tr><td style={cell} colSpan={7}>No hay viajes disponibles.</td></tr>}
+      </tbody></table></div>
+    </article>
+    <article style={card}>
+      <h3 style={{ marginTop: 0 }}>Libro de comisiones y movimientos</h3>
+      <div style={{ overflowX: "auto" }}><table style={table}><thead><tr>{["Fecha","Chofer","Tipo","Viaje asociado","Importe contable","Estado","Detalle"].map(x=><th style={cell} key={x}>{x}</th>)}</tr></thead><tbody>
+        {ledger.map(x=><tr key={x.id}><td style={cell}>{date(x.created_at)}</td><td style={cell}>{name(x.driver_user_id)}</td><td style={cell}>{x.type}</td><td style={cell}>{x.ride_id ? String(x.ride_id).slice(0,8) : "—"}</td><td style={cell}><b>{walletMoney(Number(x.amount_minor || 0),x.currency_code)}</b></td><td style={cell}>{x.status}</td><td style={cell}>{x.description || x.reference || "—"}</td></tr>)}
+        {!ledger.length && <tr><td style={cell} colSpan={7}>No hay movimientos registrados.</td></tr>}
+      </tbody></table></div>
+    </article>
+    <p style={muted}>Resumen por moneda: {currencies.map(code=>{const bal=wallets.filter(w=>w.currency_code===code).reduce((s,w)=>s+Number(w.balance_minor||0),0);const fee=commissionRows.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0);return code+": "+walletMoney(bal,code)+" disponibles · "+walletMoney(fee,code)+" comisiones";}).join(" | ")}</p>
+  </section>;
+}
