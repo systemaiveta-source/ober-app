@@ -57,7 +57,7 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, accoun
       <article style={card}><small style={muted}>Saldo disponible en billeteras</small><h2>{walletTotalLabel}</h2><small style={muted}>{countryWallets.length} billeteras activas o registradas</small></article>
       <article style={card}><small style={muted}>Recargas acreditadas</small><h2>{currencies.map(code=>code+" "+walletMoney(topups.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0),code)).join(" · ") || "—"}</h2><small style={muted}>{topups.length} movimientos de recarga</small></article>
     </div>
-    <p style={{...muted, padding:12, borderRadius:10, border:"1px solid #8b6a2c"}}>La diferencia entre comisión calculada y debitada se muestra como control histórico; este reporte no modifica ni descuenta saldos automáticamente.</p>
+    <p style={{...muted, padding:12, borderRadius:10, border:"1px solid #8b6a2c"}}>Los ajustes históricos de comisión se registran por viaje en el libro contable y ya están reflejados en el saldo de cada billetera. Un saldo negativo representa comisión pendiente de cubrir.</p>
     <article style={card}>
       <h3 style={{ marginTop: 0 }}>Saldo disponible por billetera</h3>
       <div style={{ overflowX: "auto" }}><table style={table}><thead><tr>{["Chofer","Moneda","Saldo disponible","Última actualización"].map(x=><th style={cell} key={x}>{x}</th>)}</tr></thead><tbody>
