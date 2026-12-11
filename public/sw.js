@@ -1,5 +1,25 @@
-self.addEventListener("install", () => { self.skipWaiting(); });
-self.addEventListener("activate", (event) => { event.waitUntil(self.clients.claim()); });
+self.addEventListener("install", (event) => {
+  event.waitUntil(self.skipWaiting());
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
+// A real fetch handler is required for reliable PWA installability in Chrome.
+// Keep normal requests network-first; if navigation is offline, reopen the app shell.
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET" || event.request.mode !== "navigate") return;
+  event.respondWith(
+    fetch(event.request).catch(async () => {
+      const cached = await caches.match("/");
+      return cached || new Response("Ober no está disponible sin conexión. Comprueba tu conexión e inténtalo de nuevo.", {
+        status: 503,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }),
+  );
+});
 
 self.addEventListener("push", (event) => {
   let payload = {};
