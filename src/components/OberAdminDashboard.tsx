@@ -58,7 +58,8 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
     const { url, key } = supabaseConfig();
     const tables: Record<string, string> = {
       profiles: "profiles?select=id,display_name,phone_e164,country_code,preferred_currency_code,created_at&order=created_at.desc&limit=500",
-      currencies: "currencies?select=code,minor_unit&is_enabled=eq.true",\n      countries: "countries?select=code,name,default_currency_code,is_enabled&order=name.asc",
+      currencies: "currencies?select=code,minor_unit&is_enabled=eq.true",
+      countries: "countries?select=code,name,default_currency_code,is_enabled&order=name.asc",
       roles: "user_roles?select=user_id,role,country_code,city_id",
       applications: "driver_applications?select=id,user_id,country_code,city_id,requested_service,status,legal_name,submitted_at&order=submitted_at.desc&limit=300",
       documents: "driver_documents?select=id,driver_user_id,document_type,status,expires_at,created_at&order=created_at.desc&limit=500",
