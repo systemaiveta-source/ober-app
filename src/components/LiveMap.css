@@ -13,7 +13,8 @@
 .live-map-brand img{width:20px;height:20px;object-fit:contain}
 .ober-vehicle-marker{width:52px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 5px;border:2px solid #d9ff54;border-radius:15px;background:#111a12;box-shadow:0 4px 14px #0009;pointer-events:auto}
 .ober-vehicle-marker img{width:29px;height:29px;object-fit:contain}
-.ober-vehicle-marker span{color:#f4ffd9;font:900 8px/1 Manrope,sans-serif;letter-spacing:.6px;white-space:nowrap}
+.ober-vehicle-marker span{display:flex;align-items:center;gap:3px;color:#f4ffd9;font:900 8px/1 Manrope,sans-serif;letter-spacing:.6px;white-space:nowrap}
+.ober-vehicle-marker span::before{content:"";width:5px;height:5px;flex:0 0 5px;border-radius:50%;background:#7dff69;box-shadow:0 0 7px #7dff69}
 .ober-vehicle-marker-moto{border-radius:50% 50% 13px 13px}
 .ober-vehicle-marker-delivery,.ober-vehicle-marker-envíos{border-color:#a8d8ff}
 .live-map-route-status{position:absolute;z-index:3;left:14px;bottom:14px;max-width:calc(100% - 28px);padding:9px 12px;border:1px solid #d9ff5450;border-radius:10px;background:#141a12ed;color:#eff5e3;font-size:11px;font-weight:700;box-shadow:0 5px 18px #0006;pointer-events:none}
