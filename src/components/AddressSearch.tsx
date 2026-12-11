@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "./AddressSearch.css";
+import { LocationPinPicker, type MapPoint } from "./LocationPinPicker";
 
 export type SelectedLocation = { label: string; latitude: number; longitude: number };
 type PhotonFeature = {
@@ -131,6 +132,11 @@ async function searchLocations(
     signal.removeEventListener("abort", abortPlace);
   }
 
+  // Open-Meteo is a settlement-only fallback. Never downgrade a detailed
+  // street/house-number query to a city center and present it as an exact address.
+  const detailedAddress = /\\d|\\b(calle|callejón|avenida|av\\.?|carretera|km\\.?|manzana|reparto|residencial|barrio)\\b/i.test(query);
+  if (detailedAddress) return [];
+
   // Final fallback for settlements and municipalities.
   const cityUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
   cityUrl.searchParams.set("name", query);
@@ -158,8 +164,37 @@ export function AddressSearch({
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
+  const [mapOpen, setMapOpen] = useState(false);
   const requestId = useRef(0);
   const selectedValue = useRef<string | null>(null);
+
+  async function confirmMapPoint(point: MapPoint) {
+    let addressLabel = "";
+    try {
+      const url = new URL("https://photon.komoot.io/reverse");
+      url.searchParams.set("lat", String(point.latitude));
+      url.searchParams.set("lon", String(point.longitude));
+      url.searchParams.set("lang", "es");
+      const response = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000) });
+      if (response.ok) {
+        const data = await response.json();
+        const feature = data.features?.[0] as PhotonFeature | undefined;
+        addressLabel = feature ? featureLabel(feature) : "";
+      }
+    } catch {
+      // The selected map coordinates remain authoritative if reverse lookup is unavailable.
+    }
+    const label = addressLabel
+      ? addressLabel + " · punto ajustado en el mapa"
+      : "Punto exacto en el mapa (" + point.latitude.toFixed(6) + ", " + point.longitude.toFixed(6) + ")";
+    selectedValue.current = label.trim().replace(/\\s+/g, " ");
+    onChange(label);
+    onSelect({ label, latitude: point.latitude, longitude: point.longitude });
+    setMapOpen(false);
+    setOpen(false);
+    setResults([]);
+    setError("");
+  }
 
   useEffect(() => {
     const query = value.trim().replace(/\s+/g, " ");
@@ -193,7 +228,7 @@ export function AddressSearch({
           if (currentRequest !== requestId.current) return;
           setResults(features);
           setOpen(true);
-          if (!features.length) setError("No encontramos esa ubicación. Prueba agregando barrio, ciudad o país.");
+          if (!features.length) setError("No encontramos un punto preciso. Agrega calle, número, barrio y ciudad, o ajusta el pin en el mapa.");
         })
         .catch((cause) => {
           if (currentRequest !== requestId.current) return;
@@ -255,6 +290,21 @@ export function AddressSearch({
         />
         {loading && <span className="address-search-loading" aria-label="Buscando"></span>}
       </label>
+      <button
+        type="button"
+        className="address-map-toggle"
+        aria-expanded={mapOpen}
+        onClick={() => setMapOpen((current) => !current)}
+      >
+        <span aria-hidden="true">⌖</span>{mapOpen ? "Cerrar mapa" : "Ajustar punto exacto en el mapa"}
+      </button>
+      {mapOpen && (
+        <LocationPinPicker
+          initialCenter={locationBias}
+          onCancel={() => setMapOpen(false)}
+          onConfirm={(point) => { void confirmMapPoint(point); }}
+        />
+      )}
       {marker === "start" && onUseCurrentLocation && (
         <button type="button" className="address-use-location" onClick={onUseCurrentLocation} disabled={locating}>
           <span aria-hidden="true">◎</span>{locating ? "Obteniendo ubicación…" : "Usar mi ubicación actual"}
