@@ -138,6 +138,11 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     }
   }
   useEffect(() => {
+    const selected = commissions.find(x => x["country_code"] === commissionCountry && x["service_code"] === commissionService);
+    if (selected) setCommissionPct(String(Number(selected["commission_bps"] || 0) / 100));
+  }, [commissions, commissionCountry, commissionService]);
+
+  useEffect(() => {
     if (!session) return;
     let active = true;
     const run = () => { if (active) void refresh().catch(e => setNotice(e.message)); };
@@ -291,9 +296,17 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   }
 
   async function saveCommission() {
-    if (readOnly) return;
-    const bps = Math.round(Number(commissionPct) * 100);
-    await adminRpc("ober_admin_upsert_commission", { p_country_code: commissionCountry, p_service_code: commissionService, p_commission_bps: bps, p_minimum_commission_minor: 0 });
+    if (readOnly || !session) return;
+    const pct = Number(commissionPct);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 50) { setNotice("La comisión debe estar entre 0 % y 50 %."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const saved = await api(session, "/rest/v1/rpc/ober_admin_upsert_commission", { method: "POST", body: JSON.stringify({ p_country_code: commissionCountry.trim().toUpperCase(), p_service_code: commissionService, p_commission_bps: Math.round(pct * 100), p_minimum_commission_minor: 0 }) });
+      if (!saved || saved.country_code !== commissionCountry.trim().toUpperCase() || saved.service_code !== commissionService || Number(saved.commission_bps) !== Math.round(pct * 100)) throw new Error("El servidor no confirmó la tarifa solicitada.");
+      setCommissions(current => [...current.filter(x => !(x["country_code"] === saved.country_code && x["service_code"] === saved.service_code)), saved]);
+      setNotice("Comisión actualizada y verificada en el servidor.");
+    } catch (e) { setNotice(toSpanishMessage(e, "No se pudo actualizar la comisión.")); }
+    finally { setBusy(false); }
   }
   async function addPlatformMethod() {
     if (readOnly) return;
