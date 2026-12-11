@@ -91,6 +91,8 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [platformMethodType, setPlatformMethodType] = useState("bank");
   const [methodInstructions, setMethodInstructions] = useState("");
   const [methodAccount, setMethodAccount] = useState("");
+  const [methodAccountName, setMethodAccountName] = useState("");
+  const [editingMethodId, setEditingMethodId] = useState<string | null>(null);
   const [commissionPct, setCommissionPct] = useState("15");
   const [commissionCountry, setCommissionCountry] = useState("NI");
   const [commissionService, setCommissionService] = useState("taxi");
@@ -322,16 +324,114 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     finally { setBusy(false); }
   }
 
-  async function addPlatformMethod() {
-    if (readOnly) return;
-    if (!session || !methodName.trim() || !methodInstructions.trim()) return;
+  function resetPlatformMethodForm() {
+    setEditingMethodId(null);
+    setMethodName("");
+    setPlatformMethodType("bank");
+    setMethodInstructions("");
+    setMethodAccount("");
+    setMethodAccountName("");
+  }
+
+  function editPlatformMethod(method: Row) {
+    setEditingMethodId(method["id"]);
+    setMethodName(method["name"] || "");
+    setPlatformMethodType(method["payment_type"] || "bank");
+    setMethodInstructions(method["instructions"] || "");
+    setMethodAccount(method["account_number"] || "");
+    setMethodAccountName(method["account_name"] || "");
+    setCommissionCountry(method["country_code"] || "NI");
+    setCurrency(method["currency_code"] || "NIO");
+    setNotice("");
+  }
+
+  async function savePlatformMethod() {
+    if (readOnly || !session) return;
+    const countryCode = commissionCountry.trim().toUpperCase();
+    const currencyCode = currency.trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(countryCode)) { setNotice("Indica un código de país válido de dos letras."); return; }
+    if (!/^[A-Z]{3}$/.test(currencyCode)) { setNotice("Indica un código de moneda ISO válido de tres letras."); return; }
+    if (!methodName.trim() || !methodInstructions.trim()) { setNotice("Completa el nombre y las instrucciones del método."); return; }
     setBusy(true);
+    setNotice("");
     try {
-      await api(session, "/rest/v1/platform_payment_methods", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ country_code: commissionCountry, name: methodName.trim(), instructions: methodInstructions.trim(), account_name: methodName.trim(), account_number: methodAccount.trim(), payment_type: platformMethodType, currency_code: currency.toUpperCase(), is_active: true }) });
-      setMethodName(""); setMethodInstructions(""); setMethodAccount(""); setNotice("Método de recarga publicado."); await refresh();
-    } catch (e) { setNotice(toSpanishMessage(e, "No se pudo guardar el método.")); }
+      const payload = {
+        country_code: countryCode,
+        name: methodName.trim(),
+        instructions: methodInstructions.trim(),
+        account_name: methodAccountName.trim() || null,
+        account_number: methodAccount.trim() || null,
+        payment_type: platformMethodType,
+        currency_code: currencyCode,
+        updated_at: new Date().toISOString(),
+      };
+      const editingId = editingMethodId;
+      const result = await api(session, `/rest/v1/platform_payment_methods${editingId ? `?id=eq.${encodeURIComponent(editingId)}` : ""}`, {
+        method: editingId ? "PATCH" : "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify(editingId ? payload : { ...payload, is_active: true }),
+      });
+      const saved = Array.isArray(result) ? result[0] : result;
+      if (!saved?.id || (editingId && saved.id !== editingId)) throw new Error("El servidor no confirmó el cambio del método de pago.");
+      setNotice(editingId ? "Método de pago actualizado correctamente." : "Método de recarga publicado correctamente.");
+      resetPlatformMethodForm();
+      await refresh();
+    } catch (e) { setNotice(toSpanishMessage(e, "No se pudo guardar el método de pago.")); }
     finally { setBusy(false); }
   }
+
+  async function togglePlatformMethod(method: Row) {
+    if (readOnly || !session || busy) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await api(session, `/rest/v1/platform_payment_methods?id=eq.${encodeURIComponent(method["id"])}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ is_active: !method["is_active"], updated_at: new Date().toISOString() }),
+      });
+      const saved = Array.isArray(result) ? result[0] : result;
+      if (!saved?.id || saved.id !== method["id"] || Boolean(saved.is_active) === Boolean(method["is_active"])) {
+        throw new Error("El servidor no confirmó el estado del método de pago.");
+      }
+      setAdminMethods(current => current.map(item => item["id"] === saved.id ? saved : item));
+      setNotice(saved.is_active ? "Método de pago activado." : "Método de pago desactivado. Ya no aparecerá para nuevas recargas.");
+    } catch (e) { setNotice(toSpanishMessage(e, "No se pudo cambiar el estado del método.")); }
+    finally { setBusy(false); }
+  }
+
+  const platformPaymentMethodsPanel = <>
+    <h3>Métodos de pago para recargas</h3>
+    <p>Los cambios se reflejan en las opciones de recarga que ven los conductores. Desactiva un método para ocultarlo sin borrar su historial.</p>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8 }}>
+      <label>País ISO<input value={commissionCountry} onChange={e=>setCommissionCountry(e.target.value.toUpperCase())} maxLength={2} style={fieldStyle} /></label>
+      <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
+      <label>Moneda ISO<input value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase())} maxLength={3} style={fieldStyle} /></label>
+      <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} maxLength={120} style={fieldStyle} /></label>
+      <label>Titular de la cuenta<input value={methodAccountName} onChange={e=>setMethodAccountName(e.target.value)} maxLength={160} style={fieldStyle} /></label>
+      <label>Cuenta / referencia<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} maxLength={160} style={fieldStyle} /></label>
+    </div>
+    <label>Instrucciones de pago<textarea value={methodInstructions} onChange={e=>setMethodInstructions(e.target.value)} maxLength={2000} style={fieldStyle} /></label>
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <button className="sign-in" disabled={readOnly || busy || !methodName.trim() || !methodInstructions.trim()} onClick={()=>void savePlatformMethod()}>{busy ? "Guardando…" : editingMethodId ? "Guardar cambios" : "Publicar método"}</button>
+      {editingMethodId && <button type="button" className="sign-in" disabled={busy} onClick={resetPlatformMethodForm}>Cancelar edición</button>}
+    </div>
+    <h3>Métodos configurados · {adminMethods.length}</h3>
+    {adminMethods.map(method=><article key={method["id"]} style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",padding:12,border:"1px solid #334155",borderRadius:10,marginTop:8}}>
+      <div style={{flex:"1 1 220px",minWidth:0}}>
+        <b>{method["name"]} · {method["currency_code"]}</b>
+        <small style={{display:"block",marginTop:4}}>{method["country_code"]} · {method["payment_type"]} · {method["is_active"] ? "Activo" : "Inactivo"}</small>
+        {method["account_name"] && <small style={{display:"block"}}>Titular: {method["account_name"]}</small>}
+        {method["account_number"] && <small style={{display:"block"}}>Cuenta: {method["account_number"]}</small>}
+        <small style={{display:"block",whiteSpace:"pre-wrap",marginTop:4}}>{method["instructions"]}</small>
+      </div>
+      <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
+        <button type="button" className="sign-in" disabled={readOnly || busy} onClick={()=>editPlatformMethod(method)}>Editar</button>
+        <button type="button" className="sign-in" disabled={readOnly || busy} onClick={()=>void togglePlatformMethod(method)}>{method["is_active"] ? "Desactivar" : "Activar"}</button>
+      </div>
+    </article>)}
+    {!adminMethods.length && <p className="inline-notice">Todavía no hay métodos de pago configurados.</p>}
+  </>;
   async function reviewDoc(id: string, status: "approved" | "rejected") {
     if (readOnly) return;
     await adminRpc("ober_review_driver_document", { p_document_id: id, p_status: status, p_reason: status === "rejected" ? "Documento rechazado por administración. Revisa y vuelve a enviarlo." : null });
@@ -362,14 +462,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     <label>Título del banner<input value={promotion["banner_title"] || ""} maxLength={120} onChange={e=>setPromotion(x=>({...x,banner_title:e.target.value}))} style={fieldStyle} /></label>
     <label>Texto del banner<textarea value={promotion["banner_body"] || ""} maxLength={600} onChange={e=>setPromotion(x=>({...x,banner_body:e.target.value}))} style={fieldStyle} /></label>
     <button className="main-cta" disabled={readOnly || busy} onClick={()=>void savePromotion()}>Guardar promoción</button>
-    <h3>Métodos de recarga</h3>
-    <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
-    <label>Moneda ISO<input value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase())} maxLength={3} style={fieldStyle}></input></label>
-    <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} style={fieldStyle}></input></label>
-    <label>Cuenta / referencia<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} style={fieldStyle}></input></label>
-    <label>Instrucciones de pago<textarea value={methodInstructions} onChange={e=>setMethodInstructions(e.target.value)} style={fieldStyle}></textarea></label>
-    <button className="sign-in" disabled={readOnly || busy || !methodName.trim() || !methodInstructions.trim()} onClick={()=>void addPlatformMethod()}>Publicar método de pago</button>
-    {adminMethods.map(m=><p key={m["id"]} className="inline-notice">{m["country_code"]} · {m["name"]} · {m["currency_code"]} · {m["is_active"] ? "Activo" : "Inactivo"}</p>)}
+    {platformPaymentMethodsPanel}
     {notice && <p className="inline-notice" role="status">{notice}</p>}
   </section>;
 
@@ -510,14 +603,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     </div>
     <button className="main-cta" disabled={readOnly || busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
     <p className="inline-notice">Comisiones configuradas: {commissions.map(c=>`${c["country_code"]}/${c["service_code"]}: ${Number(c["commission_bps"])/100}%`).join(" · ") || "Aún no hay tarifas"}{!commissions.some(c=>c["country_code"]===commissionCountry && c["service_code"]===commissionService && c["is_active"]!==false) ? ` — ${commissionCountry}/${commissionService}: sin comisión configurada; los choferes no podrán aceptar ni recibir viajes de este servicio hasta definirla.` : ""}</p>
-    <h3>Métodos para recargar saldo</h3>
-    <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
-    <label>Moneda ISO<input value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase())} maxLength={3} style={fieldStyle}></input></label>
-    <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} style={fieldStyle}></input></label>
-    <label>Cuenta / referencia<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} style={fieldStyle}></input></label>
-    <label>Instrucciones de pago<textarea value={methodInstructions} onChange={e=>setMethodInstructions(e.target.value)} style={fieldStyle}></textarea></label>
-    <button className="sign-in" disabled={readOnly || busy || !methodName.trim() || !methodInstructions.trim()} onClick={()=>void addPlatformMethod()}>Publicar método de pago</button>
-    {adminMethods.map(m=><p key={m["id"]} className="inline-notice">{m["country_code"]} · {m["name"]} · {m["currency_code"]}</p>)}
+    {platformPaymentMethodsPanel}
     <h3>Vehículos pendientes de verificación</h3>
     {vehicles.filter(v=>v["verification_status"]==="pending").map(v=><article key={v["id"]} style={{padding:12,border:"1px solid #334155",borderRadius:10,marginTop:8}}>
       <b>{v["make"]} {v["model"]} · {v["registration_number"]}</b><small style={{display:"block"}}>Chofer: {v["driver_user_id"]} · {v["service_code"]}</small>
