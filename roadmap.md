@@ -1,5 +1,5 @@
 # Current tasks
 
-- [ ] Añadir «Acceso a aplicaciones» en el resumen admin con las rutas actuales.
-- [ ] Proteger la revisión de usuario y chofer, conservar sesión y regreso sin escrituras.
-- [ ] Validar permisos, navegación móvil/escritorio, pruebas y compilación; no publicar.
+- [x] Tarifas: ciudad detectada correctamente, regla ciudad→país única, panel con alcance país/ciudad, pruebas.
+- [ ] Desplegar la función create-fare-quote actualizada en el Supabase externo (necesita acceso del propietario; la app no tiene credenciales de despliegue).
+- [ ] Publicar la app y verificar cotizaciones nuevas en Managua para las cuatro categorías.

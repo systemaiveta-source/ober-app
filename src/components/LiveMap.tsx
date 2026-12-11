@@ -241,7 +241,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
         const coordinates = route.geometry.coordinates as [number, number][];
         const cumulativeMeters = [0];
         for (let index = 1; index < coordinates.length; index += 1) {
-          cumulativeMeters.push(cumulativeMeters[index - 1] + haversineMeters(coordinates[index - 1][1], coordinates[index - 1][0], coordinates[index][1], coordinates[index][0]));
+          cumulativeMeters.push(cumulativeMeters[index - 1]! + haversineMeters(coordinates[index - 1]![1], coordinates[index - 1]![0], coordinates[index]![1], coordinates[index]![0]));
         }
         const totalMeters = cumulativeMeters[cumulativeMeters.length - 1] || Number(route.distance) || 0;
         routeMetricsRef.current = { coordinates, cumulativeMeters, totalMeters, totalSeconds: Number(route.duration) || 0 };
@@ -314,7 +314,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
           let nearestIndex = 0;
           let nearestMeters = Number.POSITIVE_INFINITY;
           for (let index = 0; index < metrics.coordinates.length; index += 1) {
-            const point = metrics.coordinates[index];
+            const point = metrics.coordinates[index]; if (!point) continue;
             const distance = haversineMeters(driver.latitude, driver.longitude, point[1], point[0]);
             if (distance < nearestMeters) { nearestMeters = distance; nearestIndex = index; }
           }

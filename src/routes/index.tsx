@@ -9,6 +9,7 @@ import { getPreferredLocale, statusLabel, toSpanishMessage } from "../lib/locale
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
+import { normalizePlaceName, resolveCityId } from "../lib/fare-scope";
 import { createRideFromQuote, changeRidePaymentMethod, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, loadOnlineDrivers, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
@@ -103,6 +104,8 @@ function OberHome() {
   const [marketContext, setMarketContext] = useState<MarketContext | null>(null);
   const [countryCode, setCountryCode] = useState("");
   const [cityId, setCityId] = useState("");
+  // True while the pickup city is being resolved, so no quote is shown with the wrong (country) card.
+  const [cityResolving, setCityResolving] = useState(false);
   const [currencyCode, setCurrencyCode] = useState("");
   const [locale, setLocale] = useState("es");
   const [adminMarketSettings, setAdminMarketSettings] = useState<AdminMarketSettings | null>(null);
@@ -155,34 +158,32 @@ function OberHome() {
   }, [activeView, session?.user.id, adminStatus]);
 
   async function detectMarketFromCoordinates(latitude: number, longitude: number) {
+    setCityResolving(true);
     try {
       const url = new URL("https://photon.komoot.io/reverse");
       url.searchParams.set("lat", String(latitude));
       url.searchParams.set("lon", String(longitude));
-      url.searchParams.set("lang", locale.split("-")[0] || "es");
+      // Photon only accepts default/de/en/fr; "es" returns HTTP 400 and no place data.
       const response = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
       if (!response.ok) return;
       const data = await response.json();
       const properties = data.features?.[0]?.properties as Record<string, string> | undefined;
       if (!properties) return;
-      const countryName = properties["country"]?.trim().toLocaleLowerCase();
-      const detectedCountry = countryName
-        ? marketCatalog.countries.find((country) => country.name.toLocaleLowerCase() === countryName || country.code.toLocaleLowerCase() === countryName)
-        : undefined;
+      const countryName = normalizePlaceName(properties["country"]);
+      const countryIso = (properties["countrycode"] || "").trim().toUpperCase();
+      const detectedCountry = marketCatalog.countries.find((country) => (countryIso && country.code === countryIso) || (countryName && (normalizePlaceName(country.name) === countryName || country.code.toLocaleLowerCase() === countryName)));
       const nextCountryCode = detectedCountry?.code || countryCode;
       if (detectedCountry) {
         setCountryCode(detectedCountry.code);
         if (detectedCountry.default_currency_code) setCurrencyCode(detectedCountry.default_currency_code);
       }
-      const cityName = (properties["city"] || properties["county"] || properties["district"] || "").trim().toLocaleLowerCase();
-      const detectedCity = cityName
-        ? marketCatalog.cities.find((city) => city.country_code === nextCountryCode && city.name.toLocaleLowerCase() === cityName)
-        : undefined;
-      setCityId(detectedCity?.id || "");
+      setCityId(resolveCityId(marketCatalog.cities, nextCountryCode, properties) || "");
       // Keep the last quote visible while market metadata settles; the quote
       // effect will refresh it if country/city pricing context actually changed.
     } catch {
       // GPS and address selection remain usable even if reverse geocoding is unavailable.
+    } finally {
+      setCityResolving(false);
     }
   }
 
@@ -219,7 +220,7 @@ function OberHome() {
         const url = new URL("https://photon.komoot.io/reverse");
         url.searchParams.set("lat", String(latitude));
         url.searchParams.set("lon", String(longitude));
-        url.searchParams.set("lang", locale.split("-")[0] || "es");
+        // Photon only accepts default/de/en/fr; "es" returns HTTP 400 and no place data.
         const controller = new AbortController();
         const timeout = window.setTimeout(() => controller.abort(), 7000);
         try {
@@ -495,6 +496,7 @@ function OberHome() {
       setNotice("La recogida y el destino no pueden ser el mismo lugar. Selecciona dos ubicaciones diferentes.");
       return;
     }
+    if (cityResolving) { setFareQuote(null); setQuoteLoading(true); return; }
     let active = true;
     setQuoteLoading(true);
     const timer = window.setTimeout(async () => {
@@ -515,7 +517,7 @@ function OberHome() {
       }
     }, 350);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, quoteServiceCode, marketLoading, adminStatus]);
+  }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, cityResolving, quoteServiceCode, marketLoading, adminStatus]);
 
   useEffect(() => {
     if (activeView !== "driver" || !session) {

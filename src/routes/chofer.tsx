@@ -577,7 +577,7 @@ function DriverAppPage() {
         start_delivery: "Entrega iniciada. Navega hacia la ubicación final del cliente.",
         delivered: "Entrega finalizada. La tarifa corresponde al pago directo del cliente al conductor.",
       };
-      setNotice(messages[action]);
+      setNotice(messages[action] ?? "");
     } catch (error) {
       if (navigationWindow && !navigationWindow.closed) navigationWindow.close();
       setNotice(toSpanishMessage(error, "No se pudo actualizar la entrega."));

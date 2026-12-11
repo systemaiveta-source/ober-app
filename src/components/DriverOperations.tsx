@@ -314,7 +314,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     if (!Number.isSafeInteger(value) || value < 0) { setNotice("Indica un monto válido para el bono."); return; }
     setBusy(true); setNotice("");
     try {
-      const saved = await api(session, "/rest/v1/rpc/ober_admin_update_signup_promotion", { method: "POST", body: JSON.stringify({ p_country_code: "NI", p_enabled: Boolean(promotion.enabled), p_amount_minor: value, p_currency_code: "NIO", p_banner_title: promotion.banner_title, p_banner_body: promotion.banner_body }) });
+      const saved = await api(session, "/rest/v1/rpc/ober_admin_update_signup_promotion", { method: "POST", body: JSON.stringify({ p_country_code: "NI", p_enabled: Boolean(promotion["enabled"]), p_amount_minor: value, p_currency_code: "NIO", p_banner_title: promotion["banner_title"], p_banner_body: promotion["banner_body"] }) });
       if (!saved || Number(saved.amount_minor) !== value || saved.country_code !== "NI") throw new Error("El servidor no confirmó la promoción.");
       setPromotion(saved); setPromotionAmount(String(value / 100)); setNotice("Promoción guardada y verificada.");
     } catch (e) { setNotice(toSpanishMessage(e, "No se pudo guardar la promoción.")); }
@@ -356,10 +356,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     <p className="inline-notice">Comisiones: {commissions.map(x=>`${x["country_code"]}/${x["service_code"]}: ${Number(x["commission_bps"])/100}%`).join(" · ") || "Aún no hay tarifas"}</p>
     <h3>Promoción de bienvenida para nuevos conductores</h3>
     <p>Se acredita una sola vez cuando administración aprueba la primera solicitud del conductor en Nicaragua. El bono se consume pagando comisiones; después deberá recargar normalmente.</p>
-    <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={Boolean(promotion.enabled)} onChange={e=>setPromotion(x=>({...x,enabled:e.target.checked}))} /> Promoción activa</label>
+    <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={Boolean(promotion["enabled"])} onChange={e=>setPromotion(x=>({...x,enabled:e.target.checked}))} /> Promoción activa</label>
     <label>Monto del bono (Córdobas)<input type="number" min="0" step="1" value={promotionAmount} onChange={e=>setPromotionAmount(e.target.value)} style={fieldStyle} /></label>
-    <label>Título del banner<input value={promotion.banner_title || ""} maxLength={120} onChange={e=>setPromotion(x=>({...x,banner_title:e.target.value}))} style={fieldStyle} /></label>
-    <label>Texto del banner<textarea value={promotion.banner_body || ""} maxLength={600} onChange={e=>setPromotion(x=>({...x,banner_body:e.target.value}))} style={fieldStyle} /></label>
+    <label>Título del banner<input value={promotion["banner_title"] || ""} maxLength={120} onChange={e=>setPromotion(x=>({...x,banner_title:e.target.value}))} style={fieldStyle} /></label>
+    <label>Texto del banner<textarea value={promotion["banner_body"] || ""} maxLength={600} onChange={e=>setPromotion(x=>({...x,banner_body:e.target.value}))} style={fieldStyle} /></label>
     <button className="main-cta" disabled={readOnly || busy} onClick={()=>void savePromotion()}>Guardar promoción</button>
     <h3>Métodos de recarga</h3>
     <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>

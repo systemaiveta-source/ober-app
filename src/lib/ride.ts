@@ -221,6 +221,7 @@ export type DriverRide = {
   payment_status?: "unpaid" | "pending_review" | "rejected" | "paid";
   payment_proof_path?: string | null;
   payment_proof_url?: string | null;
+  payment_proof_error?: string | null;
   pickup_label: string;
   pickup_latitude: number;
   pickup_longitude: number;

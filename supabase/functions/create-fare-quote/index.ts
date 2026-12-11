@@ -168,12 +168,18 @@ Deno.serve(async (req: Request) => {
         .eq("is_active", true)
         .lte("effective_from", nowIso)
         .order("effective_from", { ascending: false })
+        .order("id", { ascending: true })
         .limit(10);
       query = city ? query.eq("city_id", city) : query.is("city_id", null);
       return await query;
     }
+    // City card wins only if one is active AND currently effective; otherwise the country card.
+    const effective = (rows: Record<string, unknown>[] | null) => (rows ?? []).filter((r) =>
+      r.effective_until == null || new Date(String(r.effective_until)).getTime() > Date.now());
     let { data: rates, error: rateError } = await findRate(cityId);
-    if (!rateError && (!rates || rates.length === 0) && cityId) {
+    let rateScope: "city" | "country" = cityId ? "city" : "country";
+    if (!rateError && effective(rates).length === 0 && cityId) {
+      rateScope = "country";
       const fallback = await findRate(null);
       rates = fallback.data;
       rateError = fallback.error;
@@ -182,10 +188,13 @@ Deno.serve(async (req: Request) => {
       console.error("Rate lookup failed", rateError.message);
       return json({ error: "Unable to load the active fare configuration." }, 500);
     }
-    const rate = (rates ?? []).find((r: Record<string, unknown>) =>
-      r.effective_until == null || new Date(String(r.effective_until)).getTime() > Date.now()
-    );
+    const rate = effective(rates)[0];
     if (!rate) return json({ error: "No active fare configuration exists for this market and service." }, 409);
+    if (rate.country_code !== countryCode || rate.service_code !== serviceCode || rate.currency_code !== currencyCode ||
+        (rateScope === "city" ? rate.city_id !== cityId : rate.city_id != null)) {
+      console.error("Selected rate card does not match the requested market", rate.id);
+      return json({ error: "The fare configuration does not match this market." }, 500);
+    }
 
     const currencyExponent = integer(rate.currency_exponent, "currency_exponent", 4);
     if (currencyExponent !== Number(currencyResult.data.minor_unit)) {
@@ -212,7 +221,7 @@ Deno.serve(async (req: Request) => {
       console.error("Quote insert failed", quoteError?.message);
       return json({ error: "Could not save the fare quote." }, 500);
     }
-    return json({ quote });
+    return json({ quote: { ...quote, rate_card_id: rate.id, rate_scope: rateScope } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Invalid request.";
     return json({ error: message }, 400);

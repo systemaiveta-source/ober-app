@@ -323,7 +323,7 @@ export function AddressSearch({
       </button>
       {mapOpen && (
         <LocationPinPicker
-          initialCenter={locationBias}
+          initialCenter={locationBias ?? null}
           onCancel={() => setMapOpen(false)}
           onConfirm={(point) => { void confirmMapPoint(point); }}
         />
