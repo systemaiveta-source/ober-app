@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ChoferRouteImport } from './routes/chofer'
+import { Route as DeliveryRouteImport } from './routes/delivery'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +23,40 @@ const ChoferRoute = ChoferRouteImport.update({
   path: '/chofer',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DeliveryRoute = DeliveryRouteImport.update({
+  id: '/delivery',
+  path: '/delivery',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/chofer': typeof ChoferRoute
+  '/delivery': typeof DeliveryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/chofer': typeof ChoferRoute
+  '/delivery': typeof DeliveryRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/chofer': typeof ChoferRoute
+  '/delivery': typeof DeliveryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/chofer'
+  fullPaths: '/' | '/chofer' | '/delivery'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/chofer'
-  id: '__root__' | '/' | '/chofer'
+  to: '/' | '/chofer' | '/delivery'
+  id: '__root__' | '/' | '/chofer' | '/delivery'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ChoferRoute: typeof ChoferRoute
+  DeliveryRoute: typeof DeliveryRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChoferRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/delivery': {
+      id: '/delivery'
+      path: '/delivery'
+      fullPath: '/delivery'
+      preLoaderRoute: typeof DeliveryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChoferRoute: ChoferRoute,
+  DeliveryRoute: DeliveryRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
