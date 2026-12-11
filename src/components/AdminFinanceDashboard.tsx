@@ -25,8 +25,10 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles }: Prop
   for (const item of commissionRows) if (item.ride_id) commissionForRide.set(item.ride_id, (commissionForRide.get(item.ride_id) || 0) + Number(item.amount_minor || 0));
   const completed = rides.filter(r => r.status === "completed");
   const currencies = [...new Set([...wallets.map(w => w.currency_code), ...completed.map(r => r.currency_code)].filter(Boolean))];
-  const totalCommission = commissionRows.reduce((s, x) => s + Number(x.amount_minor || 0), 0);
-  const walletTotal = wallets.reduce((s, x) => s + Number(x.balance_minor || 0), 0);
+  const currencySummary = (code: string) => ({ balance: wallets.filter(w => w.currency_code === code).reduce((s,w)=>s+Number(w.balance_minor||0),0), commission: commissionRows.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0), fare: completed.filter(r=>r.currency_code===code).reduce((s,r)=>s+Number(r.final_fare_minor??r.estimated_fare_minor??0),0), exponent: Number(completed.find(r=>r.currency_code===code)?.currency_exponent ?? 0) });
+  const commissionTotalLabel = currencies.map(code => code + " " + walletMoney(currencySummary(code).commission, code)).join(" · ") || "—";
+  const walletTotalLabel = currencies.map(code => code + " " + walletMoney(currencySummary(code).balance, code)).join(" · ") || "—";
+  const tripGrossLabel = currencies.map(code => code + " " + fareMoney(currencySummary(code).fare, code, currencySummary(code).exponent)).join(" · ") || "—";
   const topups = ledger.filter(x => x.type === "topup" && x.status === "posted");
   const tripGross = completed.reduce((s, r) => s + Number(r.final_fare_minor ?? r.estimated_fare_minor ?? 0), 0);
   const commissionFor = (ride: Row) => commissionForRide.get(ride.id) || 0;
@@ -37,9 +39,9 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles }: Prop
     <div><h2 style={{ marginBottom: 5 }}>Control financiero y rentabilidad</h2><p style={muted}>Los viajes usan la unidad monetaria propia de su tarifa; las billeteras y comisiones se muestran en centavos contables (2 decimales). No se mezclan ambas unidades.</p></div>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(165px,1fr))", gap: 10 }}>
       <article style={card}><small style={muted}>Viajes completados</small><h2>{completed.length}</h2><small style={muted}>De {rides.length} viajes cargados</small></article>
-      <article style={card}><small style={muted}>Monto bruto de viajes</small><h2>{fareMoney(tripGross, completed[0]?.currency_code || "NIO", Number(completed[0]?.currency_exponent ?? 0))}</h2><small style={muted}>Suma de tarifas finales</small></article>
-      <article style={card}><small style={muted}>Comisiones debitadas</small><h2>{walletMoney(totalCommission, commissionRows[0]?.currency_code || "NIO")}</h2><small style={muted}>Ingreso contabilizado en el libro</small></article>
-      <article style={card}><small style={muted}>Saldo disponible en billeteras</small><h2>{walletMoney(walletTotal, wallets[0]?.currency_code || "NIO")}</h2><small style={muted}>{wallets.length} billeteras activas o registradas</small></article>
+      <article style={card}><small style={muted}>Monto bruto de viajes</small><h2>{tripGrossLabel}</h2><small style={muted}>Suma de tarifas finales</small></article>
+      <article style={card}><small style={muted}>Comisiones debitadas</small><h2>{commissionTotalLabel}</h2><small style={muted}>Ingreso contabilizado en el libro</small></article>
+      <article style={card}><small style={muted}>Saldo disponible en billeteras</small><h2>{walletTotalLabel}</h2><small style={muted}>{wallets.length} billeteras activas o registradas</small></article>
       <article style={card}><small style={muted}>Recargas acreditadas</small><h2>{walletMoney(topups.reduce((s,x)=>s+Number(x.amount_minor||0),0), topups[0]?.currency_code || "NIO")}</h2><small style={muted}>{topups.length} movimientos de recarga</small></article>
     </div>
     <article style={card}>
