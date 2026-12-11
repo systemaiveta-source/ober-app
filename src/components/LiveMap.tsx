@@ -240,7 +240,12 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
           [destination!.longitude, destination!.latitude]
         );
         for (const coordinate of route.geometry.coordinates) bounds.extend(coordinate as [number, number]);
-        map.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 800 });
+        const activeDriverPosition = driverMarkerRef.current?.getLngLat();
+        if (activeDriverPosition) {
+          map.easeTo({ center: [activeDriverPosition.lng, activeDriverPosition.lat], zoom: 16, pitch: 48, duration: 900, essential: true });
+        } else {
+          map.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 800 });
+        }
         const distanceKm = (totalMeters / 1000).toFixed(1);
         const minutes = Math.max(1, Math.round((Number(route.duration) || 0) / 60));
         setRouteStatus(`${distanceKm} km · ${minutes} min estimados`);
@@ -254,7 +259,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
 
     void drawRoute();
     return () => { cancelled = true; };
-  }, [origin, destination, mapReady]);
+  }, [origin?.latitude, origin?.longitude, origin?.label, destination?.latitude, destination?.longitude, destination?.label, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
