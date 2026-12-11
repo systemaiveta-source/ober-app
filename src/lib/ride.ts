@@ -186,6 +186,14 @@ export async function changeRidePaymentMethod(input: { session: OberSession; rid
   });
 }
 
+export async function retryRideWithCash(input: { session: OberSession; rideId: string }): Promise<void> {
+  await invoke<{ ride: { ride_id: string; payment_method: "cash"; status: string } }>(
+    "change-ride-payment-method",
+    input.session,
+    { ride_id: input.rideId, retry_cash: true },
+  );
+}
+
 export async function loadCustomerActiveRide(session: OberSession): Promise<DriverRide | null> {
   const { url, key } = supabaseConfig();
   const query = new URLSearchParams({
