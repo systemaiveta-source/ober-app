@@ -79,6 +79,7 @@ Deno.serve(async (req: Request) => {
         label: `OBER ${serviceLabels[vehicle.service_code] ?? "Vehículo"} conectado`,
         latitude,
         longitude,
+        vehicleType: vehicle.service_code,
       }];
     });
 
