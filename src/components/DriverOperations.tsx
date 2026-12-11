@@ -365,7 +365,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     setEditingMethodId(method["id"]);
     setMethodName(method["name"] || "");
     setPlatformMethodType(method["payment_type"] || "bank");
-    setMethodInstructions(platformMethodType === "crypto" ? String(method["instructions"] || "").replace(/^Red:\s*[^\n]*\n?/i, "") : (method["instructions"] || ""));
+    setMethodInstructions(method["payment_type"] === "crypto" ? String(method["instructions"] || "").replace(/^Red:\s*[^\n]*\n?/i, "") : (method["instructions"] || ""));
     setMethodAccount(method["account_number"] || "");
     setMethodAccountName(method["account_name"] || "");
     setMethodNetwork(String(method["instructions"] || "").match(/Red:\s*([^\n]+)/i)?.[1] || "");
@@ -611,7 +611,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <h2>Saldo y recargas</h2>
           <article style={{padding:16,borderRadius:12,background:"#0b1420",margin:"10px 0"}}><small>Saldo actual</small><h2>{wallet?money(approvedBalance,wallet["currency_code"]):money(0,driverProfile?.["payout_currency_code"]||"NIO")}</h2>{lowBalance&&<p role="alert" style={{color:"#fbbf24"}}>Te quedan C$50 o menos. Recarga pronto.</p>}{approvedBalance<=0&&<p role="alert" style={{color:"#fca5a5"}}>No puedes recibir viajes hasta que tu recarga sea aprobada.</p>}</article>
           <h3>Recargar crédito · {driverProfile?.["country_code"] || "País no asignado"} · {wallet?.["currency_code"] || currency}</h3>
-          <label>Método de pago<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);const selected=methods.find(m=>m["id"]===e.target.value);if(selected)setCurrency(selected["currency_code"]);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m["id"]} value={m["id"]}>{m["name"]} · {m["currency_code"]}</option>)}</select></label>
+          <label>Método de pago<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);setTransactionHash("");const selected=methods.find(m=>m["id"]===e.target.value);if(selected)setCurrency(selected["currency_code"]);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m["id"]} value={m["id"]}>{m["name"]} · {m["currency_code"]}</option>)}</select></label>
           {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["payment_type"] === "crypto" ? ` · Criptomoneda: ${m["account_name"] || "—"} · Dirección de billetera: ${m["account_number"] || "—"}` : `${m["account_name"] ? " · Titular: "+m["account_name"]:""} ${m["account_number"] ? " · Cuenta: "+m["account_number"]:""}`}</p>)}
           <label>Moneda<input value={currency} readOnly style={fieldStyle}/></label><label>Monto a recargar<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
           {methods.find(m=>m["id"]===paymentMethod)?.["payment_type"] === "crypto" && <label>Hash / ID de transacción (obligatorio)<input value={transactionHash} onChange={e=>setTransactionHash(e.target.value)} placeholder="Pega aquí el TXID de la blockchain" maxLength={200} style={fieldStyle} required /></label>}
