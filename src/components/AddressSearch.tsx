@@ -250,7 +250,8 @@ export function AddressSearch({
           if (currentRequest !== requestId.current) return;
           setResults(features);
           setOpen(true);
-          if (!features.length) setError("No encontramos un punto preciso. Agrega calle, número, barrio y ciudad, o ajusta el pin en el mapa.");
+          // Empty search results are not an error: GPS is the default pickup,
+          // and manual address search is only an optional correction.
         })
         .catch((cause) => {
           if (currentRequest !== requestId.current) return;
@@ -354,7 +355,7 @@ export function AddressSearch({
           })}
         </ul>
       )}
-      {open && error && <span className="address-search-error" role="status">{error}</span>}
+
     </div>
   );
 }
