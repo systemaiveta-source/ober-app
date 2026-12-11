@@ -26,7 +26,8 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, accoun
   const countryRides = rides.filter(r => r.country_code === selectedCountry);
   const countryWallets = wallets.filter(w => profileCountry(w.driver_user_id) === selectedCountry);
   const countryLedger = ledger.filter(x => (x.ride_id && rideCountry.get(x.ride_id)) ? rideCountry.get(x.ride_id) === selectedCountry : profileCountry(x.driver_user_id) === selectedCountry);
-  const commissionRows = countryLedger.filter(x => x.type === "commission" && x.status === "posted");
+  const isCommissionMovement = (x: Row) => x.type === "commission" || (x.type === "adjustment" && String(x.description || "").toLowerCase().includes("comisión"));
+  const commissionRows = countryLedger.filter(x => isCommissionMovement(x) && x.status === "posted");
   const commissionForRide = new Map<string, number>();
   for (const item of commissionRows) if (item.ride_id) commissionForRide.set(item.ride_id, (commissionForRide.get(item.ride_id) || 0) + Number(item.amount_minor || 0));
   const completed = countryRides.filter(r => r.status === "completed");
