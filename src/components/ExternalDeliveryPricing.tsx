@@ -113,7 +113,7 @@ export function ExternalDeliveryPricing({ session }: { session: OberSession }) {
 
   if (loading) return <div className="ober-admin-empty">Cargando reglas de tarifas de entrega…</div>;
   return <div style={{ display: "grid", gap: 18 }}>
-    <div className="ober-admin-section-intro"><h2>Tarifas de OBER Delivery</h2><p>Configura precios por país, ciudad y moneda. El importe se calcula en el servidor según la distancia GPS y se conserva como copia en cada entrega aceptada. No hay una tarifa predeterminada automática.</p></div>
+    <div className="ober-admin-section-intro"><h2>Tarifas de Ober Delivery</h2><p>Configura precios por país, ciudad y moneda. El importe se calcula en el servidor según la distancia GPS y se conserva como copia en cada entrega aceptada. No hay una tarifa predeterminada automática.</p></div>
     {error && <div className="ober-admin-alert" role="alert">{error}</div>}
     {notice && <div className="ober-admin-alert" role="status">{notice}</div>}
     <form className="ober-admin-card" onSubmit={submit} style={{ display: "grid", gap: 12 }}>
@@ -137,7 +137,7 @@ export function ExternalDeliveryPricing({ session }: { session: OberSession }) {
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><button type="submit" disabled={saving}>{saving ? "Guardando…" : editingId ? "Guardar cambios" : "Crear tarifa"}</button><button type="button" onClick={reset}>Limpiar</button></div>
     </form>
     <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">REGLAS REGISTRADAS</span><h3>Tarifas por mercado</h3></div><button onClick={() => void load()}>↻ Actualizar</button></div>
-      <div className="ober-admin-table-wrap"><table><thead><tr><th>Mercado</th><th>Regla</th><th>Base / km</th><th>Distancia incluida</th><th>Conductor / OBER</th><th>Vigencia / estado</th><th>Acciones</th></tr></thead><tbody>
+      <div className="ober-admin-table-wrap"><table><thead><tr><th>Mercado</th><th>Regla</th><th>Base / km</th><th>Distancia incluida</th><th>Conductor / Ober</th><th>Vigencia / estado</th><th>Acciones</th></tr></thead><tbody>
         {rules.map(rule => { const c = countries.find(item => item.code === rule.country_code); const cityLabel = cities.find(item => item.id === rule.city_id)?.name || "Todo el país"; return <tr key={rule.id}><td><b>{c?.name || rule.country_code}</b><small>{cityLabel} · {rule.currency_code}</small></td><td>{rule.rule_name}<small>{rule.id.slice(0, 8)}</small></td><td>{fromMinor(rule.base_fee_minor)} / {fromMinor(rule.per_kilometer_minor)}</td><td>{rule.included_distance_meters} m</td><td>{(rule.driver_share_basis_points / 100).toFixed(2)}% / {(100 - rule.driver_share_basis_points / 100).toFixed(2)}%</td><td>{rule.enabled ? "Activa" : "Inactiva"}<small>{new Date(rule.effective_from).toLocaleDateString("es-NI")}</small></td><td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button onClick={() => edit(rule)}>Editar</button><button onClick={() => void toggle(rule)}>{rule.enabled ? "Desactivar" : "Activar"}</button></div></td></tr>; })}
       </tbody></table>{!rules.length && <div className="ober-admin-empty">Todavía no hay tarifas. Crea una regla para habilitar cotizaciones de entrega.</div>}</div>
     </article>
