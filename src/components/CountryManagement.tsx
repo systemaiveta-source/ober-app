@@ -52,7 +52,7 @@ const field: CSSProperties = { width: "100%", boxSizing: "border-box", padding: 
 const primary: CSSProperties = { border: 0, borderRadius: 10, padding: "11px 15px", background: "#38bdf8", color: "#07131f", fontWeight: 850, cursor: "pointer" };
 const secondary: CSSProperties = { border: "1px solid #34495e", borderRadius: 10, padding: "10px 13px", background: "#17283a", color: "#e5edf6", fontWeight: 750, cursor: "pointer" };
 
-export function CountryManagement({ session }: { session: OberSession | null }) {
+export function CountryManagement({ session, initialTab = "configuration" }: { session: OberSession | null; initialTab?: "configuration" | "pricing" | "monitoring" }) {
   const [countries, setCountries] = useState<Country[]>([]);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [markets, setMarkets] = useState<Market[]>([]);
@@ -67,7 +67,7 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
   const [radius, setRadius] = useState("25");
   const [locale, setLocale] = useState("es");
   const [selectedService, setSelectedService] = useState<ServiceCode>("taxi");
-  const [countryTab, setCountryTab] = useState<"configuration" | "pricing" | "monitoring">("configuration");
+  const [countryTab, setCountryTab] = useState<"configuration" | "pricing" | "monitoring">(initialTab);
   const [fare, setFare] = useState<Record<string, string>>({ base: "70", booking: "0", km: "15", minute: "1", minimum: "100", rounding: "1", surge: "1" });
   const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot);
   const [loading, setLoading] = useState(true);
