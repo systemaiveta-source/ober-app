@@ -82,6 +82,8 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [promotion, setPromotion] = useState<Row>({ country_code: "NI", enabled: true, amount_minor: 30000, currency_code: "NIO", banner_title: "¡Recibe C$300 de saldo promocional!", banner_body: "Al aprobar tu registro, Ober acreditará este bono una sola vez en tu billetera. Úsalo para pagar comisiones; al agotarlo, realiza una recarga para continuar operando." });
   const [promotionAmount, setPromotionAmount] = useState("300");
   const [adminMethods, setAdminMethods] = useState<Row[]>([]);
+  const [paymentConfigCountry, setPaymentConfigCountry] = useState("NI");
+  const [paymentCountrySearch, setPaymentCountrySearch] = useState("");
   const [selectedDriver, setSelectedDriver] = useState("");
   const [amount, setAmount] = useState("100");
   const [currency, setCurrency] = useState("NIO");
@@ -116,7 +118,9 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         api(session, `/rest/v1/driver_vehicles?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
         api(session, `/rest/v1/driver_profiles?select=*&user_id=eq.${session.user.id}`),
       ]);
-      const availableMethods = m ?? [];
+      const driverCountry = String(dp?.[0]?.country_code || "").toUpperCase();
+      const walletCurrency = String(w?.[0]?.currency_code || "").toUpperCase();
+      const availableMethods = (m ?? []).filter((method: Row) => String(method.country_code || "").toUpperCase() === driverCountry && String(method.currency_code || "").toUpperCase() === walletCurrency);
       setWallet(w?.[0] ?? null);
       setDriverProfile(dp?.[0] ?? null);
       setApplicationNote(dp?.[0]?.moderation_reason || "");
@@ -124,7 +128,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       setPaymentMethod(current => {
         if (current && availableMethods.some((method: Record<string, any>) => method["id"] === current)) return current;
         const first = availableMethods[0];
-        if (first) setCurrency(first["currency_code"] || "NIO");
+        if (first) setCurrency(first["currency_code"] || walletCurrency || "NIO");
         return first?.["id"] || "";
       });
       setOwnDocs(d ?? []); setOwnPayouts(p ?? []); setTopups(t ?? []); setVehicles(v ?? []);
@@ -359,17 +363,17 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     setMethodInstructions(method["instructions"] || "");
     setMethodAccount(method["account_number"] || "");
     setMethodAccountName(method["account_name"] || "");
-    setCommissionCountry(method["country_code"] || "NI");
-    setCurrency(method["currency_code"] || "NIO");
+    setPaymentConfigCountry(method["country_code"] || "NI");
     setNotice("");
   }
 
   async function savePlatformMethod() {
     if (readOnly || !session) return;
-    const countryCode = commissionCountry.trim().toUpperCase();
-    const currencyCode = currency.trim().toUpperCase();
+    const countryCode = paymentConfigCountry.trim().toUpperCase();
+    const selectedCountry = marketCountries.find(x => x.code === countryCode);
+    const currencyCode = String(selectedCountry?.default_currency_code || "").trim().toUpperCase();
     if (!/^[A-Z]{2}$/.test(countryCode)) { setNotice("Indica un código de país válido de dos letras."); return; }
-    if (!/^[A-Z]{3}$/.test(currencyCode)) { setNotice("Indica un código de moneda ISO válido de tres letras."); return; }
+    if (!/^[A-Z]{3}$/.test(currencyCode)) { setNotice("El país seleccionado no tiene una moneda predeterminada válida."); return; }
     if (!methodName.trim() || !methodInstructions.trim()) { setNotice("Completa el nombre y las instrucciones del método."); return; }
     setBusy(true);
     setNotice("");
@@ -420,12 +424,13 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   }
 
   const platformPaymentMethodsPanel = <>
-    <h3>Métodos de pago para recargas</h3>
-    <p>Los cambios se reflejan en las opciones de recarga que ven los conductores. Desactiva un método para ocultarlo sin borrar su historial.</p>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8 }}>
-      <label>País ISO<input value={commissionCountry} onChange={e=>setCommissionCountry(e.target.value.toUpperCase())} maxLength={2} style={fieldStyle} /></label>
-      <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
-      <label>Moneda ISO<input value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase())} maxLength={3} style={fieldStyle} /></label>
+    <h3>Métodos de pago por país</h3>
+    <p>Selecciona el mercado y registra únicamente las cuentas y billeteras de ese país. Los conductores solo verán los métodos de su propio país y moneda.</p>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:8}}>
+      <label>Buscar país<input value={paymentCountrySearch} onChange={e=>setPaymentCountrySearch(e.target.value)} placeholder="Escribe el nombre del país" style={fieldStyle}/></label>
+      <label>País<select value={paymentConfigCountry} onChange={e=>{setPaymentConfigCountry(e.target.value);setEditingMethodId(null);}} style={fieldStyle}>{marketCountries.filter(x=>(x.name+" "+x.code).toLowerCase().includes(paymentCountrySearch.toLowerCase())).map(x=><option key={x.code} value={x.code}>{x.name} ({x.code})</option>)}</select></label>
+      <label>Moneda del país<input value={marketCountries.find(x=>x.code===paymentConfigCountry)?.default_currency_code || "—"} readOnly style={fieldStyle}/></label>
+      <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Criptomoneda</option><option value="other">Otro método digital o pago</option></select></label>
       <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} maxLength={120} style={fieldStyle} /></label>
       <label>Titular de la cuenta<input value={methodAccountName} onChange={e=>setMethodAccountName(e.target.value)} maxLength={160} style={fieldStyle} /></label>
       <label>Cuenta / referencia<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} maxLength={160} style={fieldStyle} /></label>
@@ -435,8 +440,8 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       <button className="sign-in" disabled={readOnly || busy || !methodName.trim() || !methodInstructions.trim()} onClick={()=>void savePlatformMethod()}>{busy ? "Guardando…" : editingMethodId ? "Guardar cambios" : "Publicar método"}</button>
       {editingMethodId && <button type="button" className="sign-in" disabled={busy} onClick={resetPlatformMethodForm}>Cancelar edición</button>}
     </div>
-    <h3>Métodos configurados · {adminMethods.length}</h3>
-    {adminMethods.map(method=><article key={method["id"]} style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",padding:12,border:"1px solid #334155",borderRadius:10,marginTop:8}}>
+    <h3>Métodos configurados · {adminMethods.filter(method=>method.country_code===paymentConfigCountry).length} · {marketCountries.find(x=>x.code===paymentConfigCountry)?.name || paymentConfigCountry}</h3>
+    {adminMethods.filter(method=>method.country_code===paymentConfigCountry).map(method=><article key={method["id"]} style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",padding:12,border:"1px solid #334155",borderRadius:10,marginTop:8}}>
       <div style={{flex:"1 1 220px",minWidth:0}}>
         <b>{method["name"]} · {method["currency_code"]}</b>
         <small style={{display:"block",marginTop:4}}>{method["country_code"]} · {method["payment_type"]} · {method["is_active"] ? "Activo" : "Inactivo"}</small>
