@@ -308,6 +308,19 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     } catch (e) { setNotice(toSpanishMessage(e, "No se pudo actualizar la comisión.")); }
     finally { setBusy(false); }
   }
+  async function savePromotion() {
+    if (readOnly || !session) return;
+    const value = Math.round(Number(promotionAmount) * 100);
+    if (!Number.isSafeInteger(value) || value < 0) { setNotice("Indica un monto válido para el bono."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const saved = await api(session, "/rest/v1/rpc/ober_admin_update_signup_promotion", { method: "POST", body: JSON.stringify({ p_country_code: "NI", p_enabled: Boolean(promotion.enabled), p_amount_minor: value, p_currency_code: "NIO", p_banner_title: promotion.banner_title, p_banner_body: promotion.banner_body }) });
+      if (!saved || Number(saved.amount_minor) !== value || saved.country_code !== "NI") throw new Error("El servidor no confirmó la promoción.");
+      setPromotion(saved); setPromotionAmount(String(value / 100)); setNotice("Promoción guardada y verificada.");
+    } catch (e) { setNotice(toSpanishMessage(e, "No se pudo guardar la promoción.")); }
+    finally { setBusy(false); }
+  }
+
   async function addPlatformMethod() {
     if (readOnly) return;
     if (!session || !methodName.trim() || !methodInstructions.trim()) return;
