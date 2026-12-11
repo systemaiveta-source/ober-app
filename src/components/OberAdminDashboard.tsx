@@ -295,7 +295,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
         </div>
       </>}
       {section === "finance" && <>
-        <div className="ober-admin-section-intro"><h2>Finanzas y crédito OBER</h2><p>Consulta saldos y movimientos contables. La revisión de comprobantes y la configuración de métodos tienen áreas independientes.</p></div>
+        <div className="ober-admin-section-intro"><h2>Finanzas y crédito de Ober</h2><p>Consulta saldos y movimientos contables. La revisión de comprobantes y la configuración de métodos tienen áreas independientes.</p></div>
         <div className="ober-admin-metrics"><Metric label="Billeteras registradas" value={wallets.length} detail="Cuentas de crédito de conductores" icon="$"></Metric><Metric label="Saldos por moneda" value={walletTotals || "—"} detail="Sin conversiones entre monedas" icon="◈"></Metric><Metric label="Movimientos" value={ledger.length} detail="Registros contables disponibles" icon="↕"></Metric></div>
         <article className="ober-admin-card"><h3>Últimos movimientos del libro de crédito</h3>
           {ledger.slice(0,12).map(t=><div className="ober-admin-list-row" key={t["id"]}><div><b>{t["type"]} · {money(t["amount_minor"],t["currency_code"],exponentFor(t["currency_code"]))}</b><small>{profileName(t["driver_user_id"])} · {t["description"] || t["reference"] || "—"} · {date(t["created_at"])}</small></div>{status(t["status"])}</div>)}
@@ -309,7 +309,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
         <div className="ober-admin-section-intro"><h2>Configuración financiera</h2><p>Administra bancos, cuentas de depósito, métodos de recarga y comisiones por servicio. Esta área no contiene comprobantes ni decisiones de aprobación.</p></div>
         <DriverOperations mode="admin" adminView="finance-config" session={session}></DriverOperations>
       </>}
-      <footer className="ober-admin-footer"><span>OVER · ADMINISTRACIÓN</span><span>Acceso restringido a administradores autorizados</span></footer>
+      <footer className="ober-admin-footer"><span>Ober · Administración</span><span>Acceso restringido a administradores autorizados</span></footer>
     </div>
   </section>;
 }
