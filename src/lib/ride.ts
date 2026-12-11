@@ -9,6 +9,7 @@ export type OnlineDriverLocation = {
   label: string;
   latitude: number;
   longitude: number;
+  vehicleType?: OberServiceCode;
 };
 
 export async function loadOnlineDrivers(): Promise<OnlineDriverLocation[]> {
