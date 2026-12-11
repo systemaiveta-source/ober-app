@@ -4,12 +4,15 @@ self.addEventListener("push", (event) => {
   catch { payload = { body: event.data ? event.data.text() : "" }; }
 
   const title = payload.title || "OBER";
+  const isIncomingOffer = /offer|ride|delivery|solicitud|viaje|entrega/i.test(String(payload.tag || "") + " " + title);
   const options = {
     body: payload.body || "Tienes una actualización de tu servicio.",
     icon: "/favicon.svg",
     badge: "/favicon.svg",
     tag: payload.tag || "ober-update",
     renotify: true,
+    silent: false,
+    ...(isIncomingOffer ? { requireInteraction: true, vibrate: [500, 150, 500, 150, 800, 200, 800] } : {}),
     data: { url: payload.url || "/" },
   };
   event.waitUntil(self.registration.showNotification(title, options));
