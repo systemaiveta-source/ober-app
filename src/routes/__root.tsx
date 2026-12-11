@@ -32,7 +32,7 @@ export const Route = createRootRoute({
 });
 
 function RootShell({ children }: { children: ReactNode }) {
-  return <html lang="es"><head><HeadContent></HeadContent><script dangerouslySetInnerHTML={{ __html: `try { var savedTheme = localStorage.getItem("OBER.theme"); document.documentElement.dataset.theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); } catch { document.documentElement.dataset.theme = "dark"; }` }}></script></head><body>
+  return <html lang="es"><head><HeadContent></HeadContent><script dangerouslySetInnerHTML={{ __html: `try { var savedTheme = localStorage.getItem("OBER.theme"); document.documentElement.dataset.theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); } catch { document.documentElement.dataset.theme = "dark"; }\nwindow.addEventListener("beforeinstallprompt", function(event) { event.preventDefault(); window.__oberInstallPrompt = event; window.dispatchEvent(new Event("oberinstallprompt")); });\nif ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(function() {});` }}></script></head><body>
     {children}
     <style>{`.wordmark .OBER-brand-logo{display:block;width:136px;max-width:34vw;height:auto}.driver-brand .OBER-brand-logo{display:block;width:112px;height:auto}
 html[data-theme="light"] .OBER-brand-logo{content:url("/over-logo-light.svg")}
@@ -173,20 +173,22 @@ function RootRouteContent() {
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: minimal-ui)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
     const dismissed = window.sessionStorage.getItem("ober.install.dismissed") === "1";
+    const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     setIsInstalled(standalone);
-    setIsAppleMobile(/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-    if (!standalone && !dismissed) setInstallVisible(true);
-    const onBeforeInstall = (event: Event) => {
-      event.preventDefault();
-      setInstallPrompt(event as Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> });
+    setIsAppleMobile(appleMobile);
+    const pendingPrompt = (window as Window & { __oberInstallPrompt?: Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } }).__oberInstallPrompt;
+    if (!standalone && !dismissed && appleMobile) setInstallVisible(true);
+    const onBeforeInstall = () => {
+      const prompt = (window as Window & { __oberInstallPrompt?: Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } }).__oberInstallPrompt;
+      if (prompt) setInstallPrompt(prompt);
       if (!dismissed && !standalone) setInstallVisible(true);
     };
+    if (pendingPrompt) onBeforeInstall();
     const onInstalled = () => { setIsInstalled(true); setInstallVisible(false); setInstallHelpOpen(false); setInstallPrompt(null); };
-    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("oberinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onInstalled);
-    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).then((registration) => registration.update()).catch(() => undefined);
     return () => {
-      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("oberinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
