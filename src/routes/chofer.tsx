@@ -634,7 +634,8 @@ function DriverAppPage() {
             <h1>{authMode === "register" ? "Crea tu cuenta de conductor" : "Bienvenido de nuevo"}</h1>
             <p>{authMode === "register" ? "Regístrate para comenzar tu proceso de verificación." : "Inicia sesión para conectarte y recibir solicitudes."}</p>
           </div>
-          {authMode === "register" && countryCode === "NI" && <aside className="driver-promo-banner"><strong>{signupPromotion?.banner_title || "¡Recibe C$300 de saldo promocional!"}</strong><p>{signupPromotion?.banner_body || "Cuando administración apruebe tu registro como chofer, recibirás C$300 una sola vez en tu back office para pagar comisiones. Al agotarse, deberás realizar una recarga para seguir operando."}</p></aside>}\n          <form onSubmit={handleAuth} className="driver-form">
+          {authMode === "register" && countryCode === "NI" && <aside className="driver-promo-banner"><strong>{signupPromotion?.banner_title || "¡Recibe C$300 de saldo promocional!"}</strong><p>{signupPromotion?.banner_body || "Cuando administración apruebe tu registro como chofer, recibirás C$300 una sola vez en tu back office para pagar comisiones. Al agotarse, deberás realizar una recarga para seguir operando."}</p></aside>}
+          <form onSubmit={handleAuth} className="driver-form">
             {authMode === "register" && <>
               <label>Nombre legal completo<input required minLength={2} maxLength={120} autoComplete="name" value={legalName} onChange={(event) => setLegalName(event.target.value)} /></label>
               <div className="driver-form-grid">
