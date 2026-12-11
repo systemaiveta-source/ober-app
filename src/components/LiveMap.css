@@ -8,6 +8,8 @@
 .live-map-canvas .maplibregl-ctrl-group button{filter:invert(.9) sepia(.3) saturate(.8)}
 .live-map-canvas .maplibregl-ctrl-attrib{background:#171d15d9;color:#d8ddcf;font-size:9px}
 .live-map-canvas .maplibregl-ctrl-attrib a{color:#d9ff75}
+.live-map-attribution{position:absolute;z-index:4;right:10px;bottom:10px;max-width:calc(100% - 20px);padding:6px 9px;border:1px solid #ffffff35;border-radius:8px;background:#111a12ed;color:#f0f4e8;font:600 9px/1.4 Manrope,sans-serif;text-align:right;white-space:normal;overflow-wrap:anywhere;box-shadow:0 3px 12px #0007;pointer-events:none}
+@media(max-width:560px){.live-map-attribution{right:8px;bottom:8px;max-width:calc(100% - 16px);font-size:8px;padding:5px 7px}}
 .live-map-loading{position:absolute;z-index:2;inset:0;display:grid;place-items:center;background:#202820;color:#d8e3c4;font-size:12px;pointer-events:none}
 .live-map-brand{position:absolute;top:14px;left:14px;z-index:1;display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #ffffff30;border-radius:10px;background:#141a12ed;color:#f7f8f4;font:800 12px Manrope,sans-serif;letter-spacing:1.2px;pointer-events:none;box-shadow:0 3px 12px #0005}
 .live-map-brand img{width:20px;height:20px;object-fit:contain}
