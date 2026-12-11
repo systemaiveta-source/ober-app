@@ -70,6 +70,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       ledger: "wallet_transactions?select=*&order=created_at.desc&limit=5000",
       topups: "wallet_topup_requests?select=*&order=created_at.desc&limit=300",
       methods: "platform_payment_methods?select=id,country_code,name,payment_type,currency_code,is_active&order=sort_order.asc",
+      commissionRates: "platform_commissions?select=country_code,service_code,commission_bps,minimum_commission_minor,is_active",
     };
     const entries = await Promise.all(Object.entries(tables).map(async ([name, path]) => {
       const response = await fetch(`${url}/rest/v1/${path}`, {
@@ -297,7 +298,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
           {!visibleTopups.length && <Empty text={topupView==="pending" ? "No hay comprobantes pendientes de revisión." : topupView==="approved" ? "Todavía no hay comprobantes aprobados." : "No hay comprobantes rechazados."}></Empty>}
         </div>
       </>}
-      {section === "finance" && <AdminFinanceDashboard wallets={wallets} ledger={ledger} rides={rides} profiles={profiles} />}
+      {section === "finance" && <AdminFinanceDashboard wallets={wallets} ledger={ledger} rides={rides} profiles={profiles} commissionRates={data["commissionRates"] ?? []} />}
       {section === "delivery-pricing" && <ExternalDeliveryPricing session={session} />}
       {section === "finance-config" && <>
         <div className="ober-admin-section-intro"><h2>Configuración financiera</h2><p>Administra bancos, cuentas de depósito, métodos de recarga y comisiones por servicio. Esta área no contiene comprobantes ni decisiones de aprobación.</p></div>
