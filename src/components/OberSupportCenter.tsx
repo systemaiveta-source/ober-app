@@ -20,6 +20,20 @@ export function OberSupportCenter() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const openSupport = useCallback(async () => {
+    const s = await getCurrentSession();
+    setSession(s);
+    setOpen(true);
+    if (!s) { setAdmin(false); return; }
+    try {
+      const { url, key } = supabaseConfig();
+      const response = await fetch(url + "/rest/v1/user_roles?select=role&user_id=eq." + s.user.id, { headers: { apikey: key, Authorization: "Bearer " + s.access_token }, cache: "no-store" });
+      const rows = response.ok ? await response.json().catch(() => []) : [];
+      setAdmin(s.user.email?.toLowerCase() === adminEmail || rows.some((r: {role:string}) => r.role === "super_admin"));
+      setRole(rows.some((r: {role:string}) => r.role === "driver") ? "driver" : "passenger");
+    } catch { setAdmin(s.user.email?.toLowerCase() === adminEmail); }
+  }, []);
+
   const request = useCallback(async (path: string, init: RequestInit = {}) => {
     if (!session) throw new Error("Inicia sesión para contactar a soporte.");
     const { url, key } = supabaseConfig();
@@ -118,7 +132,7 @@ export function OberSupportCenter() {
 
   const current = conversations.find(x => x.id === selected);
   return <>
-    <button className="ober-support-launch" type="button" onClick={() => setOpen(v => !v)} aria-label="Contactar soporte">?</button>
+    <button className="ober-support-launch" type="button" onClick={() => void openSupport()} aria-label="Contactar soporte">?</button>
     {open && <section className="ober-support-panel" role="dialog" aria-label="Centro de soporte Ober">
       <header className="ober-support-head"><div><strong>{admin ? "Soporte Ober · Administración" : "Soporte Ober"}</strong><small>{admin ? "Bandeja de atención" : "Atención a pasajeros y conductores"}</small></div><button type="button" onClick={() => setOpen(false)} aria-label="Cerrar">×</button></header>
       {!session ? <div className="ober-support-empty">Inicia sesión en Ober para enviar una consulta privada al equipo de soporte.</div> :
