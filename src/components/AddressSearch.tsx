@@ -51,6 +51,27 @@ function prioritizeCountry(features: PhotonFeature[], countryCode?: string | nul
   });
 }
 
+
+function isDetailedAddressQuery(query: string): boolean {
+  return /\d|\b(calle|callejón|avenida|av\.?|carretera|km\.?|manzana|reparto|residencial|barrio|casa|número|numero)\b/i.test(query);
+}
+
+function keepPreciseAddressMatches(features: PhotonFeature[], query: string): PhotonFeature[] {
+  if (!isDetailedAddressQuery(query)) return features;
+  const needsHouseNumber = /\d/.test(query);
+  const tokens = query.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((token) => token.length >= 3 && !["calle", "callejon", "avenida", "carretera", "barrio", "manzana", "reparto", "residencial", "casa", "numero", "managua", "nicaragua"].includes(token));
+  return features.filter((feature) => {
+    const properties = feature.properties ?? {};
+    const name = properties.name ?? "";
+    const detail = [properties.housenumber, properties.street, name, properties.district].filter(Boolean).join(" ")
+      .normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase();
+    if (needsHouseNumber && !properties.housenumber && !/\d/.test(name)) return false;
+    return !tokens.length || tokens.some((token) => detail.includes(token));
+  });
+}
+
 async function searchLocations(
   query: string,
   bias: Props["locationBias"],
@@ -58,6 +79,7 @@ async function searchLocations(
   countryCode: string | null | undefined,
   signal: AbortSignal,
 ): Promise<PhotonFeature[]> {
+  const detailedAddress = isDetailedAddressQuery(query);
   // Keep the user's exact free-form query. The detected country is a ranking hint,
   // never a hard filter: users may enter another country, city, street or landmark.
   const photonUrl = new URL("https://photon.komoot.io/api/");
@@ -77,7 +99,7 @@ async function searchLocations(
     const response = await fetch(photonUrl, { signal: photonController.signal, headers: { Accept: "application/json" } });
     if (response.ok) {
       const data = await response.json();
-      const features = prioritizeCountry(Array.isArray(data.features) ? data.features as PhotonFeature[] : [], countryCode, countryName);
+      const features = keepPreciseAddressMatches(prioritizeCountry(Array.isArray(data.features) ? data.features as PhotonFeature[] : [], countryCode, countryName), query);
       if (features.length) return features.slice(0, 20);
     }
   } catch (error) {
@@ -121,7 +143,7 @@ async function searchLocations(
           },
         } as PhotonFeature;
       });
-      const normalizedPlaces = prioritizeCountry(placeFeatures, countryCode, countryName);
+      const normalizedPlaces = keepPreciseAddressMatches(prioritizeCountry(placeFeatures, countryCode, countryName), query);
       if (normalizedPlaces.length) return normalizedPlaces.slice(0, 20);
     }
   } catch (error) {
@@ -134,7 +156,6 @@ async function searchLocations(
 
   // Open-Meteo is a settlement-only fallback. Never downgrade a detailed
   // street/house-number query to a city center and present it as an exact address.
-  const detailedAddress = /\d|\b(calle|callejón|avenida|av\.?|carretera|km\.?|manzana|reparto|residencial|barrio)\b/i.test(query);
   if (detailedAddress) return [];
 
   // Final fallback for settlements and municipalities.
