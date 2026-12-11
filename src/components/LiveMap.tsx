@@ -377,6 +377,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
       <div className="live-map-canvas" ref={containerRef}>
         {!mapReady && <div className="live-map-loading">{mapError || "Cargando mapa de calles…"}</div>}
         <div className="live-map-brand"><img src="/favicon.svg" alt="" /> OBER</div>
+        <div className="live-map-attribution" aria-label="Atribución del mapa">MapLibre | OpenFreeMap © OpenMapTiles Data from OpenStreetMap</div>
         {routeStatus && <div className="live-map-route-status" role="status">{routeStatus}</div>}
       </div>
     </section>
