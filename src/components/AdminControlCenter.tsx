@@ -167,7 +167,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
 
   return <section style={{ display: "grid", gap: 18, margin: "18px 0 26px", color: "#e5edf6" }}>
     <header style={{ ...panel, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-      <div><span style={{ color: "#38bdf8", fontSize: 10, fontWeight: 900, letterSpacing: 2 }}>OBER · OPERATIONS COMMAND</span><h2 style={{ margin: "7px 0 4px", fontSize: 26 }}>Centro de control administrativo</h2><p style={{ margin: 0, color: "#8fa3b8", fontSize: 12 }}>Supervisión de choferes, flota, viajes, seguridad y dinero</p></div>
+      <div><span style={{ color: "#38bdf8", fontSize: 10, fontWeight: 900, letterSpacing: 2 }}>Ober · Centro de operaciones</span><h2 style={{ margin: "7px 0 4px", fontSize: 26 }}>Centro de control administrativo</h2><p style={{ margin: 0, color: "#8fa3b8", fontSize: 12 }}>Supervisión de choferes, flota, viajes, seguridad y dinero</p></div>
       <div style={{ display: "grid", justifyItems: "end", gap: 7 }}><Status value="live_monitoring"></Status><small style={{ color: "#71869c" }}>Actualizado: {updatedAt ? time(updatedAt.toISOString()) : "cargando"}</small><button style={secondary} onClick={() => void refresh()} disabled={loading}>Actualizar ahora</button></div>
     </header>
 
