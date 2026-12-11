@@ -234,12 +234,29 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
           </article>}
 
           {countryTab === "pricing" && <article style={{ ...card, display: "grid", gap: 12 }}>
-            <div><span style={{ color: "#38bdf8", fontSize: 10, fontWeight: 900, letterSpacing: 1.5 }}>TARIFAS POR SERVICIO</span><h3 style={{ margin: "5px 0" }}>Configurar precios de {selectedCountry.name}</h3><p style={{ margin: 0, color: "#94a3b8", fontSize: 12 }}>Abre una categoría para administrar exclusivamente sus precios.</p></div>
+            <div><span style={{ color: "#38bdf8", fontSize: 10, fontWeight: 900, letterSpacing: 1.5 }}>TARIFAS POR SERVICIO</span><h3 style={{ margin: "5px 0" }}>Configurar precios por categoría de {selectedCountry.name}</h3><p style={{ margin: 0, color: "#94a3b8", fontSize: 12 }}>Selecciona la categoría del transporte. Cada servicio conserva su propia tarifa independiente; Taxi, Moto Taxi, Entregas y Envíos no comparten precios.</p></div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
               {serviceItems.map(s => <button key={s.code} onClick={() => setSelectedService(s.code)} style={{ ...secondary, borderColor: selectedService === s.code ? "#38bdf8" : "#34495e", background: selectedService === s.code ? "#12314a" : "#17283a", display: "grid", gap: 5, justifyItems: "start" }}><span style={{ fontSize: 22 }}>{s.icon}</span><b>{s.title}</b><small style={{ color: serviceActive(s.code) ? "#86efac" : "#94a3b8" }}>{serviceActive(s.code) ? "Servicio habilitado" : "Servicio deshabilitado"}</small></button>)}
             </div>
+            <label style={{ display: "grid", gap: 7, color: "#a9bbce", fontSize: 12, fontWeight: 800 }}>
+              CATEGORÍA DEL SERVICIO AL QUE PERTENECE LA TARIFA
+              <select aria-label="Categoría del servicio para la tarifa" style={field} value={selectedService} onChange={e => setSelectedService(e.target.value as ServiceCode)}>
+                {serviceItems.map(s => <option key={s.code} value={s.code}>{s.icon} {s.title} — {s.subtitle}</option>)}
+              </select>
+              <small style={{ color: "#94a3b8", fontWeight: 500 }}>La tarifa que guardes quedará asociada únicamente a esta categoría, país y moneda.</small>
+            </label>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
+              {serviceItems.map(s => {
+                const rate = selectedRates.find(r => r.service_code === s.code && r.currency_code === currency && r.is_active)
+                  || selectedRates.find(r => r.service_code === s.code && r.currency_code === currency);
+                return <button type="button" key={s.code} onClick={() => setSelectedService(s.code)} style={{ ...secondary, textAlign: "left", borderColor: selectedService === s.code ? "#38bdf8" : "#34495e", background: selectedService === s.code ? "#12314a" : "#17283a" }}>
+                  <b>{s.icon} {s.title}</b>
+                  <small style={{ display: "block", color: rate?.is_active ? "#86efac" : "#94a3b8", marginTop: 5 }}>{rate ? money(rate.base_fare_minor, currency, exponent) + " · tarifa base" : "Sin tarifa configurada"}</small>
+                </button>;
+              })}
+            </div>
             <div style={{ border: "1px solid #26384b", borderRadius: 13, padding: 14, display: "grid", gap: 11 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b>{serviceItems.find(s => s.code === selectedService)?.title} · {currency}</b><small style={{ color: "#94a3b8" }}>{currentRate ? "Tarifa existente" : "Nueva tarifa"}</small></div>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b>{serviceItems.find(s => s.code === selectedService)?.icon} {serviceItems.find(s => s.code === selectedService)?.title} · {currency}</b><small style={{ color: "#94a3b8" }}>{currentRate ? "Tarifa existente" : "Nueva tarifa"}</small></div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 9 }}>
                 {([["base","Tarifa base"],["booking","Cargo por reserva"],["km","Precio por km"],["minute","Precio por minuto"],["minimum","Tarifa mínima"],["rounding","Redondeo"]] as [string,string][]).map(([key,label]) => <label key={key} style={{ display: "grid", gap: 5, color: "#a9bbce", fontSize: 12 }}>{label} ({currency})<input style={field} type="number" min="0" step="any" value={fare[key]} onChange={e => setFare(v => ({ ...v, [key]: e.target.value }))} /></label>)}
                 <label style={{ display: "grid", gap: 5, color: "#a9bbce", fontSize: 12 }}>Multiplicador dinámico<input style={field} type="number" min="1" max="10" step=".1" value={fare["surge"]} onChange={e => setFare(v => ({ ...v, surge: e.target.value }))} /></label>
