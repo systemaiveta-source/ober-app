@@ -131,8 +131,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         api(session, "/rest/v1/platform_commissions?select=*&order=country_code.asc"),
         api(session, "/rest/v1/platform_payment_methods?select=*&order=sort_order.asc"),
         api(session, "/rest/v1/driver_vehicles?select=*&order=created_at.desc"),
+        api(session, "/rest/v1/driver_signup_promotions?select=*&country_code=eq.NI").catch(() => []),
       ]);
       setDrivers(d ?? []); setDocuments(docs ?? []); setTopups(t ?? []); setCommissions(c ?? []); setAdminMethods(m ?? []); setVehicles(v ?? []);
+      if (p?.[0]) { setPromotion(p[0]); setPromotionAmount(String(Number(p[0].amount_minor || 0) / 100)); }
     }
   }
   useEffect(() => {
