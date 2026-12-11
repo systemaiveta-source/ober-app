@@ -296,7 +296,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
                 <div><b>{account?.["display_name"] || profile?.["display_name"] || driver?.["legal_name"] || "Chofer sin nombre"}</b><small>Nombre del chofer</small></div>
                 <div><b>{account?.["email"] || "Correo no disponible"}</b><small>Correo de la cuenta</small></div>
                 <div><b>{profile?.["phone_e164"] || account?.["phone_e164"] || "Teléfono no registrado"}</b><small>Teléfono</small></div>
-                <div><b>{profile?.["country_code"] || account?.["country_code"] || driver?.["country_code"] || "—"}</b><small>País</small></div>
+                <div><b>{t["country_code"] || profile?.["country_code"] || account?.["country_code"] || driver?.["country_code"] || "—"}</b><small>País de la recarga</small></div>
               </div>
               <p className="ober-admin-muted">ID único de cuenta del chofer: <b>{id}</b> · Viajes completados: <b>{driver?.["completed_trips"] ?? 0}</b> · Calificación: <b>{driver?.["rating"] ?? "—"}</b> · Moneda de pago: <b>{driver?.["payout_currency_code"] || profile?.["preferred_currency_code"] || "—"}</b></p>
               <div className="ober-admin-status-grid">
