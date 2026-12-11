@@ -47,8 +47,9 @@ async function uploadPrivateFile(baseUrl: string, apiKey: string, accessToken: s
   });
 }
 
-function money(value: number, currency: string) {
-  return new Intl.NumberFormat("es-NI", { style: "currency", currency, maximumFractionDigits: 2 }).format(value / 100);
+function money(value: number, currency: string, exponent = 2) {
+  const places = Math.max(0, Math.min(6, exponent));
+  return new Intl.NumberFormat("es-NI", { style: "currency", currency, minimumFractionDigits: places, maximumFractionDigits: places }).format(value / Math.pow(10, places));
 }
 
 export function DriverOperations({ mode, session, adminView = "all", readOnly = false }: { mode: Mode; session: OberSession | null; adminView?: "all" | "finance-config"; readOnly?: boolean }) {
@@ -60,6 +61,12 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [documentUploadProgress, setDocumentUploadProgress] = useState(0);
   const [uploadedDocumentNames, setUploadedDocumentNames] = useState<Record<string, string>>({});
   const [wallet, setWallet] = useState<Row | null>(null);
+  const [walletSettings, setWalletSettings] = useState<Row | null>(null);
+  const [walletFxRate, setWalletFxRate] = useState("36.70");
+  const [walletMinTopup, setWalletMinTopup] = useState("1");
+  const [walletNetworks, setWalletNetworks] = useState("TRC20");
+  const [walletEnabled, setWalletEnabled] = useState(false);
+  const [walletRateSource, setWalletRateSource] = useState("manual");
   const [driverProfile, setDriverProfile] = useState<Row | null>(null);
   const [methods, setMethods] = useState<Row[]>([]);
   const [ownDocs, setOwnDocs] = useState<Row[]>([]);
@@ -122,7 +129,9 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       ]);
       const driverCountry = String(dp?.[0]?.country_code || "").toUpperCase();
       const walletCurrency = String(w?.[0]?.currency_code || "").toUpperCase();
-      const availableMethods = (m ?? []).filter((method: Row) => String(method.country_code || "").toUpperCase() === driverCountry && String(method.currency_code || "").toUpperCase() === walletCurrency);
+      const walletConfig = await api(session, "/rest/v1/rpc/ober_get_country_wallet_settings", { method: "POST", body: JSON.stringify({ p_country_code: driverCountry }) }).catch(() => ({ enabled: false }));
+      setWalletSettings(walletConfig ?? { enabled: false });
+      const availableMethods = (m ?? []).filter((method: Row) => String(method.country_code || "").toUpperCase() === driverCountry && ((walletConfig?.enabled && method.payment_type === "crypto" && String(method.currency_code).toUpperCase() === "USDT") || String(method.currency_code || "").toUpperCase() === walletCurrency));
       setWallet(w?.[0] ?? null);
       setDriverProfile(dp?.[0] ?? null);
       setApplicationNote(dp?.[0]?.moderation_reason || "");
@@ -153,6 +162,21 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     const selected = commissions.find(x => x["country_code"] === commissionMarketCountry && x["service_code"] === commissionService && x["is_active"] !== false);
     setCommissionPct(selected ? String(Number(selected["commission_bps"] || 0) / 100) : "");
   }, [commissions, commissionMarketCountry, commissionService]);
+
+  useEffect(() => {
+    if (!session || mode !== "admin" || !paymentConfigCountry) return;
+    let active = true;
+    void api(session, "/rest/v1/rpc/ober_admin_get_country_wallet_settings", { method:"POST", body:JSON.stringify({ p_country_code:paymentConfigCountry }) }).then((cfg: Row) => {
+      if (!active) return;
+      setWalletSettings(cfg);
+      setWalletFxRate(cfg?.usdt_to_local_rate == null ? "36.70" : String(cfg.usdt_to_local_rate));
+      setWalletMinTopup(String(cfg?.minimum_topup_usdt ?? 1));
+      setWalletNetworks((cfg?.accepted_networks ?? ["TRC20"]).join(", "));
+      setWalletEnabled(Boolean(cfg?.enabled));
+      setWalletRateSource(cfg?.rate_source ?? "manual");
+    }).catch(() => { if (active) setWalletSettings({enabled:false}); });
+    return () => { active = false; };
+  }, [session?.access_token, mode, paymentConfigCountry]);
 
   useEffect(() => {
     if (!session) return;
@@ -264,8 +288,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     setBusy(true);
     setNotice("Enviando comprobante y registrando la solicitud…");
     try {
-      const value = Math.round(Number(amount) * 100);
-      if (!Number.isFinite(value) || value < 100) throw new Error("La recarga mínima es 1 unidad monetaria.");
+      const isCrypto = methods.find(m => m["id"] === paymentMethod)?.["payment_type"] === "crypto";
+      const value = Math.round(Number(amount) * (isCrypto ? 1000000 : 100));
+      const minimum = isCrypto ? Number(walletSettings?.minimum_topup_usdt ?? 1) : 1;
+      if (!Number.isSafeInteger(value) || value < minimum * (isCrypto ? 1000000 : 100)) throw new Error(`La recarga mínima es ${minimum} ${isCrypto ? "USDT" : currency}.`);
       const created = await api(session, "/rest/v1/rpc/ober_driver_submit_wallet_topup", {
         method: "POST",
         body: JSON.stringify({
@@ -325,6 +351,20 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     finally { setBusy(false); }
   }
 
+  async function saveCountryWalletSettings() {
+    if (readOnly || !session) return;
+    const rate = Number(walletFxRate), minimum = Number(walletMinTopup);
+    const networks = walletNetworks.split(",").map(x=>x.trim().toUpperCase()).filter(Boolean);
+    if (!(rate > 0) || !(minimum > 0) || !networks.length) { setNotice("Revisa el tipo de cambio, el mínimo y las redes permitidas."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const saved = await api(session, "/rest/v1/rpc/ober_admin_set_country_wallet_settings", { method:"POST", body:JSON.stringify({ p_country_code:paymentConfigCountry, p_usdt_to_local_rate:rate, p_minimum_topup_usdt:minimum, p_accepted_networks:networks, p_is_enabled:walletEnabled, p_rate_source:walletRateSource }) });
+      if (!saved || saved.country_code !== paymentConfigCountry) throw new Error("El servidor no confirmó la configuración.");
+      setWalletSettings(saved); setNotice("Configuración USDT guardada para " + paymentConfigCountry + ". Ya puedes agregar métodos de recarga en USDT.");
+    } catch(e) { setNotice(toSpanishMessage(e,"No se pudo guardar la configuración USDT.")); }
+    finally { setBusy(false); }
+  }
+
   async function saveCommission() {
     if (readOnly || !session) return;
     const pct = Number(commissionPct);
@@ -377,7 +417,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     if (readOnly || !session) return;
     const countryCode = paymentConfigCountry.trim().toUpperCase();
     const selectedCountry = marketCountries.find(x => x.code === countryCode);
-    const currencyCode = String(selectedCountry?.default_currency_code || "").trim().toUpperCase();
+    const currencyCode = platformMethodType === "crypto" ? "USDT" : String(selectedCountry?.default_currency_code || "").trim().toUpperCase();
     if (!/^[A-Z]{2}$/.test(countryCode)) { setNotice("Indica un código de país válido de dos letras."); return; }
     if (!/^[A-Z]{3}$/.test(currencyCode)) { setNotice("El país seleccionado no tiene una moneda predeterminada válida."); return; }
     if (!methodName.trim() || !methodInstructions.trim()) { setNotice("Completa el nombre y las instrucciones del método."); return; }
@@ -430,6 +470,16 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   }
 
   const platformPaymentMethodsPanel = <>
+    <h3>Configuración de billetera internacional</h3>
+    <p>El conductor recarga en USDT. ober calcula cada comisión en moneda nacional y convierte el débito usando el tipo de cambio guardado para este país.</p>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:9,padding:12,border:"1px solid #2563eb",borderRadius:10,marginBottom:14}}>
+      <label>1 USDT equivale a ( {marketCountries.find(x=>x.code===paymentConfigCountry)?.default_currency_code || "moneda local"})<input type="number" min="0.000001" step="0.000001" value={walletFxRate} onChange={e=>setWalletFxRate(e.target.value)} style={fieldStyle}/></label>
+      <label>Recarga mínima (USDT)<input type="number" min="0.000001" step="0.000001" value={walletMinTopup} onChange={e=>setWalletMinTopup(e.target.value)} style={fieldStyle}/></label>
+      <label>Redes permitidas<input value={walletNetworks} onChange={e=>setWalletNetworks(e.target.value)} placeholder="TRC20, ERC20" style={fieldStyle}/></label>
+      <label>Fuente del tipo de cambio<select value={walletRateSource} onChange={e=>setWalletRateSource(e.target.value)} style={fieldStyle}><option value="manual">Manual (administrador)</option><option value="external">Externa (integración futura)</option></select></label>
+      <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={walletEnabled} onChange={e=>setWalletEnabled(e.target.checked)}/> Habilitar billetera USDT</label>
+    </div>
+    <button className="sign-in" disabled={readOnly || busy || !(Number(walletFxRate)>0) || !(Number(walletMinTopup)>0)} onClick={()=>void saveCountryWalletSettings()}>Guardar configuración USDT · {paymentConfigCountry}</button>
     <h3>Métodos de pago por país</h3>
     <p>Selecciona el mercado y registra únicamente las cuentas y billeteras de ese país. Los conductores solo verán los métodos de su propio país y moneda.</p>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:8}}>
@@ -527,8 +577,9 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     const vehicleDocs = requiredDocs.filter(([type]) => type.startsWith("vehicle_"));
     const publicPhotoDocs = requiredDocs.filter(([type]) => ["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type));
     const otherRequiredDocs = requiredDocs.filter(([type]) => !["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type));
-    const approvedBalance = wallet ? Number(wallet["balance_minor"]) : 0;
-    const lowBalance = wallet?.["currency_code"] === "NIO" && approvedBalance > 0 && approvedBalance <= 5000;
+    const approvedBalance = wallet ? (wallet["currency_code"] === "USDT" ? Number(wallet["balance_usdt_micro"] || 0) : Number(wallet["balance_minor"] || 0)) : 0;
+    const walletExponent = wallet?.["currency_code"] === "USDT" ? 6 : 2;
+    const lowBalance = wallet?.["currency_code"] === "USDT" ? approvedBalance > 0 && approvedBalance <= 50000000 : wallet?.["currency_code"] === "NIO" && approvedBalance > 0 && approvedBalance <= 5000;
     const tabs = [
       ["dashboard","Dashboard"],["earnings","Ganancias e historial"],["profile","Mi información"],["documents","Documentos"],["category","Categoría"],["wallet","Saldo y recargas"]
     ] as const;
@@ -579,7 +630,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         {driverTab==="dashboard" && <>
           <h2>Tu dashboard de conductor</h2>
           <article style={{padding:18,borderRadius:14,background:"#0b1420",border:"1px solid #334155",margin:"12px 0"}}>
-            <small>Saldo disponible</small><h2 style={{fontSize:32,margin:"8px 0"}}>{wallet?money(approvedBalance,wallet["currency_code"]):money(0,driverProfile?.["payout_currency_code"]||"NIO")}</h2>
+            <small>Saldo disponible</small><h2 style={{fontSize:32,margin:"8px 0"}}>{wallet?money(approvedBalance,wallet["currency_code"],walletExponent):money(0,driverProfile?.["payout_currency_code"]||"NIO")}</h2>
             <small>Tu saldo se descuenta automáticamente según las comisiones de los viajes completados.</small>
             {lowBalance && <p role="alert" style={{color:"#fbbf24",fontWeight:800,marginBottom:0}}>Tu saldo está llegando al mínimo de C$50. Recarga para evitar quedarte sin crédito.</p>}
             {approvedBalance<=0 && <p role="alert" style={{color:"#fca5a5",fontWeight:800}}>Saldo agotado. No puedes recibir nuevos viajes hasta recargar.</p>}
@@ -610,7 +661,8 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         {driverTab==="wallet" && <>
           <h2>Saldo y recargas</h2>
           <article style={{padding:16,borderRadius:12,background:"#0b1420",margin:"10px 0"}}><small>Saldo actual</small><h2>{wallet?money(approvedBalance,wallet["currency_code"]):money(0,driverProfile?.["payout_currency_code"]||"NIO")}</h2>{lowBalance&&<p role="alert" style={{color:"#fbbf24"}}>Te quedan C$50 o menos. Recarga pronto.</p>}{approvedBalance<=0&&<p role="alert" style={{color:"#fca5a5"}}>No puedes recibir viajes hasta que tu recarga sea aprobada.</p>}</article>
-          <h3>Recargar crédito · {driverProfile?.["country_code"] || "País no asignado"} · {wallet?.["currency_code"] || currency}</h3>
+          <h3>Recargar crédito · {driverProfile?.["country_code"] || "País no asignado"} · USDT</h3>
+          {walletSettings?.enabled && <p className="inline-notice">Tipo de cambio actual: 1 USDT = {Number(walletSettings.usdt_to_local_rate).toFixed(4)} {walletSettings.local_currency_code}. El saldo se mantiene en USDT.</p>}
           <label>Método de pago<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);setTransactionHash("");const selected=methods.find(m=>m["id"]===e.target.value);if(selected)setCurrency(selected["currency_code"]);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m["id"]} value={m["id"]}>{m["name"]} · {m["currency_code"]}</option>)}</select></label>
           {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["payment_type"] === "crypto" ? ` · Criptomoneda: ${m["account_name"] || "—"} · Dirección de billetera: ${m["account_number"] || "—"}` : `${m["account_name"] ? " · Titular: "+m["account_name"]:""} ${m["account_number"] ? " · Cuenta: "+m["account_number"]:""}`}</p>)}
           <label>Moneda<input value={currency} readOnly style={fieldStyle}/></label><label>Monto a recargar<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
@@ -620,7 +672,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           {proofPath&&<p role="status">✓ Comprobante cargado</p>}
           <button type="button" className="main-cta" disabled={readOnly || busy||!paymentMethod||!proofPath||(methods.find(m=>m["id"]===paymentMethod)?.["payment_type"] === "crypto" && !transactionHash.trim())} onClick={()=>void submitTopup()}>{busy?"Enviando…":"Enviar comprobante y solicitar recarga"}</button>
           {!methods.length&&<p className="inline-notice">No hay métodos de pago habilitados. Contacta con administración.</p>}
-          <h3>Historial de recargas</h3>{topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {statusLabel(t["status"])}</p>)}
+          <h3>Historial de recargas</h3>{topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"],t["currency_code"]==="USDT"?6:2)} · {statusLabel(t["status"])}</p>)}
           <section aria-label="Métodos de pago que aceptas" style={{marginTop:22,padding:15,border:"1px solid #334155",borderRadius:12,background:"#101b27"}}>
             <h3 style={{marginTop:0}}>Métodos de pago que aceptas de los pasajeros</h3>
             <p style={{fontSize:13,lineHeight:1.5,color:"#cbd5e1"}}>Agrega las cuentas o billeteras donde puedes recibir transferencias. Si solo aceptas efectivo, deja únicamente efectivo activo. Los pasajeros podrán ver tus métodos activos y, si el viaje comenzó en efectivo, podrán solicitar cambiar a una opción digital durante el viaje.</p>
