@@ -87,7 +87,7 @@ export function PassengerPermissionOnboarding({ session, enabled, onComplete }: 
   }
 
   return (
-    <div role="region" aria-label="Notificaciones OBER" style={{
+    <div role="region" aria-label="Notificaciones de Ober" style={{
       display: "flex", alignItems: "center", justifyContent: "space-between",
       gap: 10, padding: "9px 12px", margin: "8px 0",
       border: "1px solid var(--ober-border, rgba(148,163,184,.28))",
