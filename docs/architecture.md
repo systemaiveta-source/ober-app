@@ -1,8 +1,8 @@
-# OBER global architecture
+# Ober global architecture
 
 ## Product boundaries
 
-OBER is a multi-country mobility and logistics platform. The initial service catalog is taxi, moto-taxi, delivery and parcel/document shipping. User, driver and administration experiences share one identity and policy model, but have separate application routes and permission scopes.
+Ober is a multi-country mobility and logistics platform. The initial service catalog is taxi, moto-taxi, delivery and parcel/document shipping. User, driver and administration experiences share one identity and policy model, but have separate application routes and permission scopes.
 
 ## Global configuration
 
