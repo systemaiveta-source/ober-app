@@ -268,6 +268,62 @@ export function getGoogleMapsNavigationUrl(ride: Pick<DriverRide,
 }
 
 
+export type PendingDriverRating = {
+  ride_id: string;
+  driver_user_id: string;
+  service_code: OberServiceCode;
+  completed_at: string;
+  driver_name: string;
+  driver_rating: number | null;
+  completed_trips: number;
+};
+
+export async function loadPendingDriverRating(session: OberSession): Promise<PendingDriverRating | null> {
+  const { url, key } = supabaseConfig();
+  const response = await fetch(`${url}/rest/v1/rpc/ober_get_pending_driver_rating`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: key,
+      Authorization: `Bearer ${session.access_token}`,
+    },
+    body: "{}",
+  });
+  const data = await response.json().catch(() => null) as PendingDriverRating | null | { message?: string };
+  if (!response.ok) throw new Error(toSpanishMessage((data as { message?: string } | null)?.message, "No se pudo consultar la calificación pendiente."));
+  return data && "ride_id" in data ? data as PendingDriverRating : null;
+}
+
+export async function submitDriverRating(input: {
+  session: OberSession;
+  rideId: string;
+  rating: number;
+  comment?: string;
+}): Promise<{ success: boolean; driver_rating: number; rating_count: number }> {
+  const { url, key } = supabaseConfig();
+  const response = await fetch(`${url}/rest/v1/rpc/ober_submit_driver_rating`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: key,
+      Authorization: `Bearer ${input.session.access_token}`,
+    },
+    body: JSON.stringify({
+      p_ride_id: input.rideId,
+      p_rating: input.rating,
+      p_comment: input.comment?.trim() || null,
+    }),
+  });
+  const data = await response.json().catch(() => ({})) as { success?: boolean; driver_rating?: number; rating_count?: number; message?: string };
+  if (!response.ok || !data.success) throw new Error(toSpanishMessage(data.message, "No se pudo guardar tu calificación."));
+  return {
+    success: true,
+    driver_rating: Number(data.driver_rating),
+    rating_count: Number(data.rating_count),
+  };
+}
+
+
 export type DriverVehicle = {
   id: string;
   service_code: string;
