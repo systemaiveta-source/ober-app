@@ -38,7 +38,7 @@ function createOberVehicleMarker(vehicleType?: string): HTMLDivElement {
   element.className = `ober-vehicle-marker ober-vehicle-marker-${label.toLowerCase()}`;
   const logo = document.createElement("img");
   logo.src = "/favicon.svg";
-  logo.alt = "Símbolo oficial OBER";
+  logo.alt = "Símbolo oficial de Ober";
   logo.width = 30;
   logo.height = 30;
   logo.draggable = false;
@@ -361,7 +361,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
         const element = createOberVehicleMarker(item.vehicleType);
         const marker = new maplibre.Marker({ element, anchor: "center" })
           .setLngLat([item.longitude, item.latitude])
-          .setPopup(new maplibre.Popup({ offset: 24 }).setText(item.label || "Vehículo conectado de OBER"))
+          .setPopup(new maplibre.Popup({ offset: 24 }).setText(item.label || "Vehículo conectado de Ober"))
           .addTo(map);
         onlineDriverMarkersRef.current.set(id, marker);
       }
@@ -370,13 +370,13 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
   }, [onlineDrivers, driver?.id, mapReady]);
 
   return (
-    <section className="live-map-shell" aria-label="Mapa interactivo de OBER">
+    <section className="live-map-shell" aria-label="Mapa interactivo de Ober">
       <div className="live-map-heading">
         <span className="live-map-kicker"><i></i> MAPA DE NAVEGACIÓN · {onlineDrivers.length} CONECTADOS</span>
       </div>
       <div className="live-map-canvas" ref={containerRef}>
         {!mapReady && <div className="live-map-loading">{mapError || "Cargando mapa de calles…"}</div>}
-        <div className="live-map-brand"><img src="/favicon.svg" alt="" /> OBER</div>
+        <div className="live-map-brand"><img src="/favicon.svg" alt="" /> Ober</div>
         <div className="live-map-attribution" aria-label="Atribución del mapa">© OpenMapTiles · © OpenStreetMap contributors</div>
         {routeStatus && <div className="live-map-route-status" role="status">{routeStatus}</div>}
       </div>
