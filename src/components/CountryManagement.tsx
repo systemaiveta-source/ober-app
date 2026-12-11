@@ -192,7 +192,7 @@ export function CountryManagement({ session }: { session: OberSession | null }) 
 
   return <section style={{ display: "grid", gap: 16, color: "#e5edf6", minWidth: 0 }}>
     <header style={{ ...card, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-      <div><span style={{ color: "#38bdf8", fontSize: 10, fontWeight: 900, letterSpacing: 2 }}>OBER GLOBAL · MERCADOS</span><h2 style={{ margin: "6px 0", fontSize: 25 }}>Países y servicios</h2><p style={{ margin: 0, color: "#94a3b8", fontSize: 13 }}>Cada país tiene su propia activación, tarifas y centro de monitoreo.</p></div>
+      <div><span style={{ color: "#38bdf8", fontSize: 10, fontWeight: 900, letterSpacing: 2 }}>Ober Global · Mercados</span><h2 style={{ margin: "6px 0", fontSize: 25 }}>Países y servicios</h2><p style={{ margin: 0, color: "#94a3b8", fontSize: 13 }}>Cada país tiene su propia activación, tarifas y centro de monitoreo.</p></div>
       <button style={secondary} onClick={() => void refresh()} disabled={loading}>↻ Actualizar países</button>
     </header>
     {error && <div role="alert" style={{ ...card, color: "#fda4af", borderColor: "#7f1d1d" }}>{error}</div>}
