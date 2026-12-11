@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from "react";
 
 type Row = Record<string, any>;
-type Props = { wallets: Row[]; ledger: Row[]; rides: Row[]; profiles: Row[]; accounts: Row[]; commissionRates: Row[]; countries: Row[] };
+type Props = { wallets: Row[]; ledger: Row[]; rides: Row[]; profiles: Row[]; accounts: Row[]; drivers: Row[]; commissionRates: Row[]; countries: Row[] };
 
 const walletMoney = (value: number, currency = "NIO") => {
   try { return new Intl.NumberFormat("es-NI", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format((Number(value) || 0) / 100); }
@@ -18,10 +18,10 @@ const serviceName: Record<string, string> = { taxi: "Taxi", moto_taxi: "Mototaxi
 const card: CSSProperties = { background: "var(--ober-card, #102235)", border: "1px solid var(--ober-border, #29445c)", borderRadius: 14, padding: 16, minWidth: 0 };
 const muted: CSSProperties = { color: "var(--ober-muted, #91a5b8)", fontSize: 12 };
 
-export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, accounts, commissionRates, countries }: Props) {
+export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, accounts, drivers, commissionRates, countries }: Props) {
   const [selectedCountry, setSelectedCountry] = useState("NI");
   const name = (id?: string) => profiles.find(p => p.id === id)?.display_name || accounts.find(p => p.id === id)?.display_name || accounts.find(p => p.id === id)?.email || (id ? id.slice(0, 8) + "…" : "Sin asignar");
-  const profileCountry = (id?: string) => profiles.find(p => p.id === id)?.country_code || accounts.find(p => p.id === id)?.country_code || "";
+  const profileCountry = (id?: string) => drivers.find(p => p.user_id === id)?.country_code || profiles.find(p => p.id === id)?.country_code || accounts.find(p => p.id === id)?.country_code || "";
   const rideCountry = new Map(rides.map(r => [r.id, r.country_code]));
   const countryRides = rides.filter(r => r.country_code === selectedCountry);
   const countryWallets = wallets.filter(w => profileCountry(w.driver_user_id) === selectedCountry);
