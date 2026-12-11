@@ -76,6 +76,8 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [vehicleService, setVehicleService] = useState("taxi");
   const [documents, setDocuments] = useState<Row[]>([]);
   const [commissions, setCommissions] = useState<Row[]>([]);
+  const [promotion, setPromotion] = useState<Row>({ country_code: "NI", enabled: true, amount_minor: 30000, currency_code: "NIO", banner_title: "¡Recibe C$300 de saldo promocional!", banner_body: "Al aprobar tu registro, OBER acreditará este bono una sola vez en tu billetera. Úsalo para pagar comisiones; al agotarlo, realiza una recarga para continuar operando." });
+  const [promotionAmount, setPromotionAmount] = useState("300");
   const [adminMethods, setAdminMethods] = useState<Row[]>([]);
   const [selectedDriver, setSelectedDriver] = useState("");
   const [amount, setAmount] = useState("100");
@@ -324,7 +326,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     </div>
     <button className="main-cta" disabled={readOnly || busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
     <p className="inline-notice">Comisiones: {commissions.map(x=>`${x["country_code"]}/${x["service_code"]}: ${Number(x["commission_bps"])/100}%`).join(" · ") || "Aún no hay tarifas"}</p>
-    <h3>Métodos de recarga</h3>
+    <h3>Promoción de bienvenida para nuevos conductores</h3>\n    <p>Se acredita una sola vez cuando administración aprueba la primera solicitud del conductor en Nicaragua. El bono se consume pagando comisiones; después deberá recargar normalmente.</p>\n    <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={Boolean(promotion.enabled)} onChange={e=>setPromotion(x=>({...x,enabled:e.target.checked}))} /> Promoción activa</label>\n    <label>Monto del bono (Córdobas)<input type="number" min="0" step="1" value={promotionAmount} onChange={e=>setPromotionAmount(e.target.value)} style={fieldStyle} /></label>\n    <label>Título del banner<input value={promotion.banner_title || ""} maxLength={120} onChange={e=>setPromotion(x=>({...x,banner_title:e.target.value}))} style={fieldStyle} /></label>\n    <label>Texto del banner<textarea value={promotion.banner_body || ""} maxLength={600} onChange={e=>setPromotion(x=>({...x,banner_body:e.target.value}))} style={fieldStyle} /></label>\n    <button className="main-cta" disabled={readOnly || busy} onClick={()=>void savePromotion()}>Guardar promoción</button>\n    <h3>Métodos de recarga</h3>
     <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Cripto</option><option value="other">Otro</option></select></label>
     <label>Moneda ISO<input value={currency} onChange={e=>setCurrency(e.target.value.toUpperCase())} maxLength={3} style={fieldStyle}></input></label>
     <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} style={fieldStyle}></input></label>
