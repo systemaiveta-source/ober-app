@@ -76,7 +76,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [vehicleService, setVehicleService] = useState("taxi");
   const [documents, setDocuments] = useState<Row[]>([]);
   const [commissions, setCommissions] = useState<Row[]>([]);
-  const [promotion, setPromotion] = useState<Row>({ country_code: "NI", enabled: true, amount_minor: 30000, currency_code: "NIO", banner_title: "¡Recibe C$300 de saldo promocional!", banner_body: "Al aprobar tu registro, OBER acreditará este bono una sola vez en tu billetera. Úsalo para pagar comisiones; al agotarlo, realiza una recarga para continuar operando." });
+  const [promotion, setPromotion] = useState<Row>({ country_code: "NI", enabled: true, amount_minor: 30000, currency_code: "NIO", banner_title: "¡Recibe C$300 de saldo promocional!", banner_body: "Al aprobar tu registro, Ober acreditará este bono una sola vez en tu billetera. Úsalo para pagar comisiones; al agotarlo, realiza una recarga para continuar operando." });
   const [promotionAmount, setPromotionAmount] = useState("300");
   const [adminMethods, setAdminMethods] = useState<Row[]>([]);
   const [selectedDriver, setSelectedDriver] = useState("");
