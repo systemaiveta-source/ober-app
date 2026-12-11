@@ -12,7 +12,7 @@ export function DriverEarningsDashboard({ session }: { session: OberSession | nu
  const gross=done.reduce((s,x)=>s+Number(x.final_fare_minor??x.estimated_fare_minor??0),0)+delivered.reduce((s,x)=>s+Number(x.driver_payout_minor??x.delivery_fee_minor??0),0);
  const fees=ll.filter(x=>x.type==="commission"&&x.status==="posted").reduce((s,x)=>s+Number(x.amount_minor||0),0)+delivered.reduce((s,x)=>s+Number(x.platform_fee_minor||0),0);
  const feeMap=new Map<string,number>();ledger.filter(x=>x.type==="commission"&&x.status==="posted").forEach(x=>feeMap.set(String(x.ride_id),Number(x.amount_minor||0)));
- const label=(s:string)=>({taxi:"Taxi",moto_taxi:"Moto taxi",delivery:"Entrega",package:"Envío"}[s]||String(s||"Servicio").replaceAll("_"," "));
+ const label=(s:string)=>(({taxi:"Taxi",moto_taxi:"Moto taxi",delivery:"Entrega",package:"Envío"} as Record<string,string>)[s]||String(s||"Servicio").replaceAll("_"," "));
  const card:CSSProperties={padding:14,borderRadius:12,background:"#102235",border:"1px solid #29445c"};
  return <section style={{display:"grid",gap:12,color:"#e5edf6"}}><header><h2>Ganancias e historial financiero</h2><p style={{color:"#9fb2c5"}}>Consulta ingresos, comisiones debitadas y ganancia neta. Los datos se actualizan automáticamente.</p></header>
  {error&&<p role="alert" style={{color:"#fca5a5"}}>{error}</p>}{loading&&<p>Cargando movimientos…</p>}
