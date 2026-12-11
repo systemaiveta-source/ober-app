@@ -298,7 +298,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
           {!visibleTopups.length && <Empty text={topupView==="pending" ? "No hay comprobantes pendientes de revisión." : topupView==="approved" ? "Todavía no hay comprobantes aprobados." : "No hay comprobantes rechazados."}></Empty>}
         </div>
       </>}
-      {section === "finance" && <AdminFinanceDashboard wallets={wallets} ledger={ledger} rides={rides} profiles={profiles} commissionRates={data["commissionRates"] ?? []} />}
+      {section === "finance" && <AdminFinanceDashboard wallets={wallets} ledger={ledger} rides={rides} profiles={profiles} accounts={directory} commissionRates={data["commissionRates"] ?? []} />}
       {section === "delivery-pricing" && <ExternalDeliveryPricing session={session} />}
       {section === "finance-config" && <>
         <div className="ober-admin-section-intro"><h2>Configuración financiera</h2><p>Administra bancos, cuentas de depósito, métodos de recarga y comisiones por servicio. Esta área no contiene comprobantes ni decisiones de aprobación.</p></div>
