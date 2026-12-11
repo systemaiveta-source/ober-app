@@ -333,10 +333,10 @@ function DriverAppPage() {
           const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
           const distanceMeters = 6371008.8 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
           if (Number.isFinite(distanceMeters) && distanceMeters <= 120) {
-            autoArrivedDeliveryId.current = delivery.id;
             await actOnExternalDelivery({ session, orderId: delivery.id, action: "arrive" });
+            autoArrivedDeliveryId.current = delivery.id;
             if (active) {
-              setNotice("Llegaste al comercio. OBER registró tu llegada automáticamente. Cuando tengas el pedido contigo, pulsa «PEDIDO RECOGIDO» para abrir la ruta al cliente.");
+              setNotice("Llegaste al comercio. OBER registró tu llegada automáticamente. Cuando tengas el pedido contigo, pulsa «PEDIDO RECOGIDO» para abrir la navegación al cliente.");
               await refreshDashboard();
             }
           }
@@ -489,7 +489,7 @@ function DriverAppPage() {
             : "El cliente no tiene coordenadas GPS válidas para abrir la ruta.");
         }
         const destination = `${latitude},${longitude}`;
-        const navigationUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving`;
+        const navigationUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving&dir_action=navigate`;
         if (navigationWindow && !navigationWindow.closed) navigationWindow.location.replace(navigationUrl);
         else window.location.assign(navigationUrl);
       }
