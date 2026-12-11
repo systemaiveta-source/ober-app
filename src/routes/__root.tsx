@@ -33,7 +33,7 @@ export const Route = createRootRoute({
 });
 
 function RootShell({ children }: { children: ReactNode }) {
-  return <html lang="es"><head><HeadContent></HeadContent><script dangerouslySetInnerHTML={{ __html: `try { var savedTheme = localStorage.getItem("OBER.theme"); document.documentElement.dataset.theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); } catch { document.documentElement.dataset.theme = "dark"; }\nwindow.addEventListener("beforeinstallprompt", function(event) { event.preventDefault(); window.__oberInstallPrompt = event; window.dispatchEvent(new Event("oberinstallprompt")); });\nif ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(function() {});` }}></script></head><body>
+  return <html lang="es"><head><HeadContent></HeadContent><script dangerouslySetInnerHTML={{ __html: `try { var savedTheme = localStorage.getItem("OBER.theme"); document.documentElement.dataset.theme = savedTheme === "light" ? "light" : "dark"; } catch { document.documentElement.dataset.theme = "dark"; }\nwindow.addEventListener("beforeinstallprompt", function(event) { event.preventDefault(); window.__oberInstallPrompt = event; window.dispatchEvent(new Event("oberinstallprompt")); });\nif ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(function() {});` }}></script></head><body>
     {children}
     <style>{`.wordmark .OBER-brand-logo{display:block;width:136px;max-width:34vw;height:auto}.driver-brand .OBER-brand-logo{display:block;width:112px;height:auto}
 html[data-theme="light"] .OBER-brand-logo{content:url("/over-logo-light.svg")}
@@ -212,9 +212,7 @@ function RootRouteContent() {
   }
   useEffect(() => {
     const saved = window.localStorage.getItem("OBER.theme");
-    const preferred = saved === "dark" || saved === "light"
-      ? saved
-      : window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    const preferred = saved === "light" ? "light" : "dark";
     setTheme(preferred);
   }, []);
   useEffect(() => {
