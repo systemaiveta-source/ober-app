@@ -58,7 +58,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
     const { url, key } = supabaseConfig();
     const tables: Record<string, string> = {
       profiles: "profiles?select=id,display_name,phone_e164,country_code,preferred_currency_code,created_at&order=created_at.desc&limit=500",
-      currencies: "currencies?select=code,minor_unit&is_enabled=eq.true",
+      currencies: "currencies?select=code,minor_unit&is_enabled=eq.true",\n      countries: "countries?select=code,name,default_currency_code,is_enabled&order=name.asc",
       roles: "user_roles?select=user_id,role,country_code,city_id",
       applications: "driver_applications?select=id,user_id,country_code,city_id,requested_service,status,legal_name,submitted_at&order=submitted_at.desc&limit=300",
       documents: "driver_documents?select=id,driver_user_id,document_type,status,expires_at,created_at&order=created_at.desc&limit=500",
@@ -298,7 +298,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
           {!visibleTopups.length && <Empty text={topupView==="pending" ? "No hay comprobantes pendientes de revisión." : topupView==="approved" ? "Todavía no hay comprobantes aprobados." : "No hay comprobantes rechazados."}></Empty>}
         </div>
       </>}
-      {section === "finance" && <AdminFinanceDashboard wallets={wallets} ledger={ledger} rides={rides} profiles={profiles} accounts={directory} commissionRates={data["commissionRates"] ?? []} />}
+      {section === "finance" && <AdminFinanceDashboard wallets={wallets} ledger={ledger} rides={rides} profiles={profiles} accounts={directory} commissionRates={data["commissionRates"] ?? []} countries={(data["countries"] ?? []).filter(x => x.is_enabled !== false)} />}
       {section === "delivery-pricing" && <ExternalDeliveryPricing session={session} />}
       {section === "finance-config" && <>
         <div className="ober-admin-section-intro"><h2>Configuración financiera</h2><p>Administra bancos, cuentas de depósito, métodos de recarga y comisiones por servicio. Esta área no contiene comprobantes ni decisiones de aprobación.</p></div>
