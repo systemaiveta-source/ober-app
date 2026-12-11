@@ -10,9 +10,11 @@ create table if not exists public.driver_signup_promotions (
   updated_at timestamptz not null default now()
 );
 alter table public.driver_signup_promotions enable row level security;
-grant select on public.driver_signup_promotions to authenticated;
+grant select on public.driver_signup_promotions to authenticated,anon;
 drop policy if exists "authenticated read driver signup promotion" on public.driver_signup_promotions;
 create policy "authenticated read driver signup promotion" on public.driver_signup_promotions for select to authenticated using (true);
+drop policy if exists "public read driver signup promotion" on public.driver_signup_promotions;
+create policy "public read driver signup promotion" on public.driver_signup_promotions for select to anon using (true);
 drop policy if exists "admins manage driver signup promotion" on public.driver_signup_promotions;
 create policy "admins manage driver signup promotion" on public.driver_signup_promotions for all to authenticated using (public.ober_is_admin()) with check (public.ober_is_admin());
 insert into public.driver_signup_promotions(country_code,enabled,amount_minor,currency_code)
@@ -48,18 +50,16 @@ grant execute on function public.ober_admin_update_signup_promotion(text,boolean
 
 create or replace function public.ober_credit_driver_signup_promotion()
 returns trigger language plpgsql security definer set search_path=public,auth as $$
-declare v_app public.driver_applications%rowtype; v_promo public.driver_signup_promotions%rowtype; v_inserted uuid;
+declare v_profile public.driver_profiles%rowtype; v_promo public.driver_signup_promotions%rowtype; v_inserted uuid;
 begin
-  if new.onboarding_status='approved' and old.onboarding_status is distinct from 'approved' then
-    select * into v_app from public.driver_applications
-      where user_id=new.user_id and status='approved'
-      order by reviewed_at desc nulls last,submitted_at desc limit 1;
-    if not found then return new; end if;
-    select * into v_promo from public.driver_signup_promotions where country_code=v_app.country_code and enabled=true;
+  if new.status='approved' and old.status is distinct from 'approved' then
+    select * into v_profile from public.driver_profiles where user_id=new.user_id;
+    if not found or v_profile.onboarding_status <> 'approved' then return new; end if;
+    select * into v_promo from public.driver_signup_promotions where country_code=new.country_code and enabled=true;
     if not found or v_promo.amount_minor <= 0 then return new; end if;
     insert into public.wallet_transactions(driver_user_id,type,amount_minor,currency_code,status,reference,description)
     values(new.user_id,'promotion',v_promo.amount_minor,v_promo.currency_code,'posted',
-      'driver-signup-promotion:'||v_app.country_code,coalesce(v_promo.banner_title,'Bono promocional de bienvenida'))
+      'driver-signup-promotion:'||new.country_code,coalesce(v_promo.banner_title,'Bono promocional de bienvenida'))
     on conflict (driver_user_id) where type='promotion' do nothing returning id into v_inserted;
     if v_inserted is not null then
       insert into public.driver_wallets(driver_user_id,currency_code,balance_minor)
@@ -72,7 +72,8 @@ begin
   return new;
 end; $$;
 drop trigger if exists ober_credit_driver_signup_promotion on public.driver_profiles;
-create trigger ober_credit_driver_signup_promotion after update of onboarding_status on public.driver_profiles
+drop trigger if exists ober_credit_driver_signup_promotion on public.driver_applications;
+create trigger ober_credit_driver_signup_promotion after update of status on public.driver_applications
 for each row execute function public.ober_credit_driver_signup_promotion();
 
 drop function if exists public.ober_admin_upsert_commission(char(2),text,integer,bigint);
