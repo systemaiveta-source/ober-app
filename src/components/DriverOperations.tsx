@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { supabaseConfig, type OberSession } from "../lib/auth";
+import { DriverEarningsDashboard } from "./DriverEarningsDashboard";
 
 type Mode = "driver" | "admin";
 type Row = Record<string, any>;
@@ -97,7 +98,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [commissionCountry, setCommissionCountry] = useState("NI");
   const [commissionService, setCommissionService] = useState("taxi");
   const [onboardingStep, setOnboardingStep] = useState(0);
-  const [driverTab, setDriverTab] = useState<"dashboard" | "documents" | "category" | "wallet" | "profile">("dashboard");
+  const [driverTab, setDriverTab] = useState<"dashboard" | "documents" | "category" | "wallet" | "profile" | "earnings">("dashboard");
   const [categoryVehicle, setCategoryVehicle] = useState("");
   const [categoryService, setCategoryService] = useState("taxi");
 
@@ -140,10 +141,9 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     }
   }
   useEffect(() => {
-    const selected = commissions.find(x => x["country_code"] === commissionCountry && x["service_code"] === commissionService);
-    // No row means "not configured" (the database blocks acceptance), never 0% or another service's rate.
+    const selected = commissions.find(x => x["is_active"] !== false);
     setCommissionPct(selected ? String(Number(selected["commission_bps"] || 0) / 100) : "");
-  }, [commissions, commissionCountry, commissionService]);
+  }, [commissions]);
 
   useEffect(() => {
     if (!session) return;
@@ -320,10 +320,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     if (!Number.isFinite(pct) || pct < 0 || pct > 50) { setNotice("La comisión debe estar entre 0 % y 50 %."); return; }
     setBusy(true); setNotice("");
     try {
-      const saved = await api(session, "/rest/v1/rpc/ober_admin_upsert_commission", { method: "POST", body: JSON.stringify({ p_country_code: commissionCountry.trim().toUpperCase(), p_service_code: commissionService, p_commission_bps: Math.round(pct * 100), p_minimum_commission_minor: 0 }) });
-      if (!saved || saved.country_code !== commissionCountry.trim().toUpperCase() || saved.service_code !== commissionService || Number(saved.commission_bps) !== Math.round(pct * 100)) throw new Error("El servidor no confirmó la tarifa solicitada.");
-      setCommissions(current => [...current.filter(x => !(x["country_code"] === saved.country_code && x["service_code"] === saved.service_code)), saved]);
-      setNotice("Comisión actualizada y verificada en el servidor.");
+      const saved = await api(session, "/rest/v1/rpc/ober_admin_set_global_commission", { method: "POST", body: JSON.stringify({ p_commission_bps: Math.round(pct * 100) }) });
+      if (!saved || Number(saved.commission_bps) !== Math.round(pct * 100) || saved.is_global !== true) throw new Error("El servidor no confirmó la comisión global.");
+      await refresh();
+      setNotice("Comisión global del " + pct + "% aplicada a " + saved.countries + " países y las 4 categorías.");
     } catch (e) { setNotice(toSpanishMessage(e, "No se pudo actualizar la comisión.")); }
     finally { setBusy(false); }
   }
@@ -463,21 +463,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     <span className="panel-eyebrow">Ober · Configuración financiera</span>
     <h2>Métodos de pago y comisiones</h2>
     <p>Esta área administra únicamente los métodos habilitados para recargas y las comisiones por servicio. Los comprobantes se revisan en su bandeja independiente.</p>
-    <h3>Comisión por viaje</h3>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
-      <label>País<input value={commissionCountry} onChange={e=>setCommissionCountry(e.target.value.toUpperCase())} maxLength={2} style={fieldStyle}></input></label>
-      <label>Servicio<select value={commissionService} onChange={e=>setCommissionService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Entregas</option><option value="package">Envíos</option></select></label>
-      <label>Comisión (%)<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
-    </div>
-    <button className="main-cta" disabled={readOnly || busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
-    <p className="inline-notice">Comisiones: {commissions.map(x=>`${x["country_code"]}/${x["service_code"]}: ${Number(x["commission_bps"])/100}%`).join(" · ") || "Aún no hay tarifas"}{!commissions.some(c=>c["country_code"]===commissionCountry && c["service_code"]===commissionService && c["is_active"]!==false) ? ` — ${commissionCountry}/${commissionService}: sin comisión configurada; los choferes no podrán aceptar ni recibir viajes de este servicio hasta definirla.` : ""}</p>
-    <h3>Promoción de bienvenida para nuevos conductores</h3>
-    <p>Se acredita una sola vez cuando administración aprueba la primera solicitud del conductor en Nicaragua. El bono se consume pagando comisiones; después deberá recargar normalmente.</p>
-    <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={Boolean(promotion["enabled"])} onChange={e=>setPromotion(x=>({...x,enabled:e.target.checked}))} /> Promoción activa</label>
-    <label>Monto del bono (Córdobas)<input type="number" min="0" step="1" value={promotionAmount} onChange={e=>setPromotionAmount(e.target.value)} style={fieldStyle} /></label>
-    <label>Título del banner<input value={promotion["banner_title"] || ""} maxLength={120} onChange={e=>setPromotion(x=>({...x,banner_title:e.target.value}))} style={fieldStyle} /></label>
-    <label>Texto del banner<textarea value={promotion["banner_body"] || ""} maxLength={600} onChange={e=>setPromotion(x=>({...x,banner_body:e.target.value}))} style={fieldStyle} /></label>
-    <button className="main-cta" disabled={readOnly || busy} onClick={()=>void savePromotion()}>Guardar promoción</button>
+    <h3>Comisión global por viaje</h3>
+    <label>Porcentaje único para todos los países y categorías<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
+    <button className="main-cta" disabled={readOnly || busy} onClick={()=>void saveCommission()}>Aplicar comisión a todo ober</button>
+    <p className="inline-notice">Se aplica a taxi, moto taxi, entregas y envíos en todos los países habilitados. Los países nuevos heredarán esta comisión global.</p>
     {platformPaymentMethodsPanel}
     {notice && <p className="inline-notice" role="status">{notice}</p>}
   </section>;
@@ -513,7 +502,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     const approvedBalance = wallet ? Number(wallet["balance_minor"]) : 0;
     const lowBalance = wallet?.["currency_code"] === "NIO" && approvedBalance > 0 && approvedBalance <= 5000;
     const tabs = [
-      ["dashboard","Dashboard"],["profile","Mi información"],["documents","Documentos"],["category","Categoría"],["wallet","Saldo y recargas"]
+      ["dashboard","Dashboard"],["earnings","Ganancias e historial"],["profile","Mi información"],["documents","Documentos"],["category","Categoría"],["wallet","Saldo y recargas"]
     ] as const;
     return <section className="action-panel" style={{marginTop:18,padding:18}}>
       <span className="panel-eyebrow">Ober · {approved ? "PANEL DEL CONDUCTOR" : "SOLICITUD DE REGISTRO"}</span>
@@ -570,6 +559,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <p>Estado de aprobación: <b>{statusLabel(driverProfile?.["onboarding_status"])}</b> · Vehículo aprobado: <b>{approvedVehicle?"Sí":"No"}</b> · Documentos vigentes: <b>{allRequiredDocsApproved?"Sí":"No"}</b></p>
           <button className="main-cta" onClick={()=>setDriverTab("wallet")}>Recargar saldo</button>
         </>}
+        {driverTab==="earnings" && <DriverEarningsDashboard session={session} />}
         {driverTab==="profile" && <>
           <h2>Mi información y fotografías</h2>
           <p>Actualiza las imágenes que verá el pasajero cuando acepte tu viaje. Las fotografías nuevas pasan por revisión antes de mostrarse públicamente.</p>
