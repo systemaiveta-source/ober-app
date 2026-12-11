@@ -60,6 +60,7 @@ export function subscribeFareRateChanges(onChange: (change: FareRateChange) => v
   let reconnect: number | undefined;
   let delay = 1000;
   let ref = 1;
+  let joinRef = "";
   const connect = () => {
     if (stopped) return;
     try {
@@ -67,7 +68,9 @@ export function subscribeFareRateChanges(onChange: (change: FareRateChange) => v
       socket = new WebSocket(url.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(key) + "&vsn=1.0.0");
     } catch { return; }
     socket.onopen = () => {
-      socket?.send(JSON.stringify({ topic: "realtime:" + FARE_RATE_TOPIC, event: "phx_join", payload: { config: { broadcast: { ack: false, self: false }, private: false } }, ref: String(ref++) }));
+      joinRef = String(ref++);
+      // Phoenix Channels requires join_ref on phx_join; without it the server rejects the subscription.
+      socket?.send(JSON.stringify({ topic: "realtime:" + FARE_RATE_TOPIC, event: "phx_join", payload: { config: { broadcast: { ack: false, self: false }, private: false } }, ref: joinRef, join_ref: joinRef }));
       heartbeat = window.setInterval(() => {
         if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(ref++) }));
       }, 25000);
@@ -76,6 +79,15 @@ export function subscribeFareRateChanges(onChange: (change: FareRateChange) => v
     socket.onmessage = (message) => {
       try {
         const event = JSON.parse(String(message.data));
+        if (event.event === "phx_reply" && event.payload?.status === "error") {
+          // A rejected join is not a live subscription. Close so the existing backoff reconnects.
+          socket?.close(4001, "Realtime channel join rejected");
+          return;
+        }
+        if (event.event === "phx_error" || event.event === "phx_close") {
+          socket?.close(4002, "Realtime channel closed");
+          return;
+        }
         if (event.event === "broadcast" && event.payload?.event === FARE_RATE_EVENT) {
           const change = parseFareRateChange(event.payload?.payload);
           if (change) onChange(change);
