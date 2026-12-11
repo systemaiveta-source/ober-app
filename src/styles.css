@@ -329,3 +329,32 @@ html[data-theme="light"] .driver-upload-feedback {
 .ober-inspection-controls{min-width:0;max-width:100%;margin:0;border:0}
 .ober-inspection-controls:disabled :is(button,input,select,textarea){cursor:not-allowed}
 @media(max-width:640px){.ober-app-access{padding:16px}.ober-app-access-grid{grid-template-columns:minmax(0,1fr)}.ober-admin-return{width:100%}.ober-app-access-card{padding:16px}}
+
+
+/* Auth actions are deliberately separate and clearly labeled. */
+.header-actions{align-items:center;flex-wrap:wrap}
+.account-label{display:inline-flex;align-items:center;gap:7px;max-width:190px;padding:10px 12px;border:1px solid #ffffff20;border-radius:10px;color:#e6e8e2;font-size:11px;font-weight:650}
+.account-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auth-action{min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;border:1px solid transparent;border-radius:10px;font-size:12px;font-weight:800;white-space:nowrap;transition:filter .15s,transform .15s}
+.auth-action:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.auth-login{background:#d9ff54;border-color:#d9ff54;color:#17200d}
+.auth-register{background:transparent;border-color:#d9ff54;color:#e9f5d1}
+.auth-logout{background:#a8322d;border-color:#d86c65;color:#fff}
+.auth-action:focus-visible{outline:3px solid #8dc9ff;outline-offset:3px}
+html[data-theme="light"] .account-label{color:#263124;border-color:#18201630}
+html[data-theme="light"] .auth-login{background:#83c900;border-color:#83c900;color:#11180a}
+html[data-theme="light"] .auth-register{background:#fff;border-color:#679b20;color:#263b17}
+html[data-theme="light"] .auth-logout{background:#a8322d;border-color:#a8322d;color:#fff}
+@media(max-width:760px){
+  .header-actions{gap:6px}
+  .auth-action{min-height:40px;padding:8px 9px;font-size:10px;gap:5px}
+  .account-label{max-width:92px;padding:8px 9px;font-size:10px}
+  .header-actions .sign-in{font-size:10px;padding:8px 9px}
+  .header-actions .sign-in span{display:inline}
+}
+@media(max-width:390px){
+  .auth-action{padding:7px 6px;font-size:9px;gap:4px}
+  .auth-action svg{width:14px;height:14px}
+  .account-label{max-width:74px;padding:7px 6px}
+  .header-actions{gap:4px}
+}
