@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { getCurrentSession, supabaseConfig, type OberSession } from "../lib/auth";
 
 type Conversation = { id: string; user_id: string; user_role: "passenger" | "driver"; subject: string; status: "open" | "pending" | "resolved"; priority: string; created_at: string; updated_at: string; last_message_at: string };
@@ -94,7 +94,7 @@ export function OberSupportCenter() {
     finally { setBusy(false); }
   }
 
-  async function sendMessage(e: React.FormEvent) {
+  async function sendMessage(e: FormEvent) {
     e.preventDefault();
     if (!session || !selected || !draft.trim() || busy) return;
     const body = draft.trim();
