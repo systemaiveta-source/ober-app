@@ -33,6 +33,7 @@ const services: { value: OberServiceCode; label: string }[] = [
 function DriverAppPage() {
   const seenOfferIds = useRef<Set<string>>(new Set());
   const lowWalletNotified = useRef(false);
+  const autoArrivedDeliveryId = useRef<string | null>(null);
   const [session, setSession] = useState<OberSession | null>(null);
   const [roleStatus, setRoleStatus] = useState<AdminStatus>("none");
   const [checkedCredential, setCheckedCredential] = useState("");
@@ -301,7 +302,7 @@ function DriverAppPage() {
     // Once a delivery is assigned, stop idle GPS heartbeats. The driver is
     // navigating between fixed pickup/drop-off coordinates and must not be
     // blocked by the idle-location rate limiter.
-    if (!session || adminStatus !== "none" || dashboard?.profile?.onboarding_status !== "approved" || !online || dashboard?.active_delivery) return;
+    if (!session || adminStatus !== "none" || dashboard?.profile?.onboarding_status !== "approved" || !online) return;
     if (!navigator.geolocation) { setNotice("Este dispositivo no permite compartir la ubicación GPS."); return; }
     let active = true;
     let latestPosition: GeolocationPosition | null = null;
@@ -320,6 +321,26 @@ function DriverAppPage() {
           latitude: position.coords.latitude, longitude: position.coords.longitude,
           headingDegrees: position.coords.heading, speedMps: position.coords.speed,
         }, dashboard.active_ride?.id ?? null);
+        // Automatically register arrival at the merchant using the live GPS.
+        // The driver no longer has to press a separate "Ya llegué" button.
+        const delivery = dashboard.active_delivery;
+        if (delivery?.status === "accepted" && autoArrivedDeliveryId.current !== delivery.id) {
+          const toRadians = (value: number) => value * Math.PI / 180;
+          const dLat = toRadians(Number(delivery.pickup_latitude) - position.coords.latitude);
+          const dLon = toRadians(Number(delivery.pickup_longitude) - position.coords.longitude);
+          const lat1 = toRadians(position.coords.latitude);
+          const lat2 = toRadians(Number(delivery.pickup_latitude));
+          const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+          const distanceMeters = 6371008.8 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
+          if (Number.isFinite(distanceMeters) && distanceMeters <= 120) {
+            autoArrivedDeliveryId.current = delivery.id;
+            await actOnExternalDelivery({ session, orderId: delivery.id, action: "arrive" });
+            if (active) {
+              setNotice("Llegaste al comercio. OBER registró tu llegada automáticamente. Cuando tengas el pedido contigo, pulsa «PEDIDO RECOGIDO» para abrir la ruta al cliente.");
+              await refreshDashboard();
+            }
+          }
+        }
       } catch (error) {
         // GPS heartbeat errors must never overwrite the result of accepting
         // or progressing a delivery. A rate-limit response is self-recovering.
@@ -358,7 +379,7 @@ function DriverAppPage() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("focus", requestFreshPosition);
     };
-  }, [session?.user.id, dashboard?.profile?.onboarding_status, online, dashboard?.active_ride?.id, dashboard?.active_delivery?.id, adminStatus]);
+  }, [session?.user.id, dashboard?.profile?.onboarding_status, online, dashboard?.active_ride?.id, dashboard?.active_delivery?.id, dashboard?.active_delivery?.status, adminStatus]);
 
   async function switchToUserApp() {
     if (adminStatus !== "none") return;
@@ -645,8 +666,8 @@ function DriverAppPage() {
               <p><b>El cliente te paga:</b> {dashboard.active_delivery.driver_payment_method === "cash" ? "En efectivo" : "Por transferencia bancaria"}. Este importe es únicamente la tarifa de entrega; los productos se pagan al comercio.</p>
               <div className="driver-actions">
                 <button className="driver-secondary" onClick={() => window.open("https://www.google.com/maps/dir/?api=1&destination=" + (["picked_up", "in_transit"].includes(dashboard.active_delivery!.status || "") ? dashboard.active_delivery!.delivery_latitude + "," + dashboard.active_delivery!.delivery_longitude : dashboard.active_delivery!.pickup_latitude + "," + dashboard.active_delivery!.pickup_longitude) + "&travelmode=driving", "_blank", "noopener,noreferrer")}>{["picked_up", "in_transit"].includes(dashboard.active_delivery.status || "") ? "Navegar al cliente" : "Navegar al comercio"}</button>
-                {dashboard.active_delivery.status === "accepted" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "arrive")}>YA LLEGUÉ AL COMERCIO</button>}
-                {dashboard.active_delivery.status === "at_pickup" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "picked_up")}>PEDIDO RECOGIDO · IR AL CLIENTE</button>}
+                {dashboard.active_delivery.status === "accepted" && <p className="driver-notice" role="status">En ruta al comercio. OBER detectará tu llegada automáticamente por GPS.</p>}
+                {dashboard.active_delivery.status === "at_pickup" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "picked_up")}>✓ PEDIDO RECOGIDO · ABRIR RUTA AL CLIENTE</button>}
                 {dashboard.active_delivery.status === "picked_up" && <p className="driver-notice" role="status">Ruta al cliente iniciada automáticamente. Google Maps está abriendo el destino.</p>}
                 {dashboard.active_delivery.status === "in_transit" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "delivered")}>CONFIRMAR PEDIDO ENTREGADO</button>}
               </div>
