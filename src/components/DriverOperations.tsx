@@ -97,6 +97,8 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [methodInstructions, setMethodInstructions] = useState("");
   const [methodAccount, setMethodAccount] = useState("");
   const [methodAccountName, setMethodAccountName] = useState("");
+  const [methodNetwork, setMethodNetwork] = useState("");
+  const [transactionHash, setTransactionHash] = useState("");
   const [editingMethodId, setEditingMethodId] = useState<string | null>(null);
   const [commissionPct, setCommissionPct] = useState("15");
   const [commissionCountry, setCommissionCountry] = useState("NI");
@@ -270,12 +272,14 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           p_payment_method_id: paymentMethod,
           p_amount_minor: value,
           p_currency_code: currency,
-          p_proof_path: proofPath
+          p_proof_path: proofPath,
+          p_transaction_hash: methods.find(m => m["id"] === paymentMethod)?.["payment_type"] === "crypto" ? transactionHash.trim() : null
         })
       });
       const requestId = typeof created === "string" ? created : created?.id;
       if (!requestId) throw new Error("El servidor no confirmó la solicitud. Tu comprobante sigue cargado; vuelve a intentar.");
       setProofPath("");
+      setTransactionHash("");
       setNotice("✓ Comprobante enviado y solicitud registrada. El administrador ya recibió el reporte para validar tu pago.");
       try { await refresh(); } catch { /* The insert is confirmed; refresh is only for the visible history. */ }
     } catch (e) {
@@ -354,6 +358,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     setMethodInstructions("");
     setMethodAccount("");
     setMethodAccountName("");
+    setMethodNetwork("");
   }
 
   function editPlatformMethod(method: Row) {
@@ -363,6 +368,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     setMethodInstructions(method["instructions"] || "");
     setMethodAccount(method["account_number"] || "");
     setMethodAccountName(method["account_name"] || "");
+    setMethodNetwork(String(method["instructions"] || "").match(/Red:\s*([^\n]+)/i)?.[1] || "");
     setPaymentConfigCountry(method["country_code"] || "NI");
     setNotice("");
   }
@@ -381,7 +387,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       const payload = {
         country_code: countryCode,
         name: methodName.trim(),
-        instructions: methodInstructions.trim(),
+        instructions: platformMethodType === "crypto" ? `Red: ${methodNetwork.trim()}\n${methodInstructions.trim()}` : methodInstructions.trim(),
         account_name: methodAccountName.trim() || null,
         account_number: methodAccount.trim() || null,
         payment_type: platformMethodType,
@@ -432,12 +438,18 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       <div aria-live="polite" style={{padding:"10px 12px",margin:"6px 0 12px",borderRadius:9,border:"1px solid #2563eb",background:"#172554",color:"#fff",display:"flex",flexDirection:"column",justifyContent:"center",minHeight:48}}><small style={{color:"#bfdbfe",fontWeight:700}}>MONEDA ASIGNADA AUTOMÁTICAMENTE</small><strong style={{fontSize:18,marginTop:3}}>{marketCountries.find(x=>x.code===paymentConfigCountry)?.default_currency_code || "No disponible"}</strong><small style={{color:"#bfdbfe",marginTop:2}}>Se obtiene del país seleccionado. No necesitas escribirla.</small></div>
       <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Criptomoneda</option><option value="digital_payment">Pago digital</option><option value="other">Otro</option></select></label>
       <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} maxLength={120} style={fieldStyle} /></label>
-      <label>Titular de la cuenta<input value={methodAccountName} onChange={e=>setMethodAccountName(e.target.value)} maxLength={160} style={fieldStyle} /></label>
-      <label>Cuenta / referencia<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} maxLength={160} style={fieldStyle} /></label>
+      {platformMethodType === "crypto" ? <>
+        <label>Red blockchain<input value={methodNetwork} onChange={e=>setMethodNetwork(e.target.value)} placeholder="Ej. TRC20, ERC20, BEP20" maxLength={80} style={fieldStyle}/></label>
+        <label>Criptomoneda / token<input value={methodAccountName} onChange={e=>setMethodAccountName(e.target.value)} placeholder="Ej. USDT, BTC, ETH" maxLength={80} style={fieldStyle}/></label>
+        <label>Dirección de la billetera receptora<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} placeholder="Dirección pública para recibir fondos" maxLength={200} style={fieldStyle}/></label>
+      </> : <>
+        <label>Titular de la cuenta<input value={methodAccountName} onChange={e=>setMethodAccountName(e.target.value)} maxLength={160} style={fieldStyle} /></label>
+        <label>Cuenta / referencia<input value={methodAccount} onChange={e=>setMethodAccount(e.target.value)} maxLength={160} style={fieldStyle} /></label>
+      </>}
     </div>
-    <label>Instrucciones de pago<textarea value={methodInstructions} onChange={e=>setMethodInstructions(e.target.value)} maxLength={2000} style={fieldStyle} /></label>
+    <label>{platformMethodType === "crypto" ? "Instrucciones para enviar criptomonedas" : "Instrucciones de pago"}<textarea value={methodInstructions} onChange={e=>setMethodInstructions(e.target.value)} maxLength={2000} style={fieldStyle} /></label>
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <button className="sign-in" disabled={readOnly || busy || !methodName.trim() || !methodInstructions.trim()} onClick={()=>void savePlatformMethod()}>{busy ? "Guardando…" : editingMethodId ? "Guardar cambios" : "Publicar método"}</button>
+      <button className="sign-in" disabled={readOnly || busy || !methodName.trim() || !methodInstructions.trim() || (platformMethodType === "crypto" && (!methodNetwork.trim() || !methodAccountName.trim() || !methodAccount.trim()))} onClick={()=>void savePlatformMethod()}>{busy ? "Guardando…" : editingMethodId ? "Guardar cambios" : "Publicar método"}</button>
       {editingMethodId && <button type="button" className="sign-in" disabled={busy} onClick={resetPlatformMethodForm}>Cancelar edición</button>}
     </div>
     <h3>Métodos configurados · {adminMethods.filter(method=>method.country_code===paymentConfigCountry).length} · {marketCountries.find(x=>x.code===paymentConfigCountry)?.name || paymentConfigCountry}</h3>
@@ -600,12 +612,13 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <article style={{padding:16,borderRadius:12,background:"#0b1420",margin:"10px 0"}}><small>Saldo actual</small><h2>{wallet?money(approvedBalance,wallet["currency_code"]):money(0,driverProfile?.["payout_currency_code"]||"NIO")}</h2>{lowBalance&&<p role="alert" style={{color:"#fbbf24"}}>Te quedan C$50 o menos. Recarga pronto.</p>}{approvedBalance<=0&&<p role="alert" style={{color:"#fca5a5"}}>No puedes recibir viajes hasta que tu recarga sea aprobada.</p>}</article>
           <h3>Recargar crédito · {driverProfile?.["country_code"] || "País no asignado"} · {wallet?.["currency_code"] || currency}</h3>
           <label>Método de pago<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);const selected=methods.find(m=>m["id"]===e.target.value);if(selected)setCurrency(selected["currency_code"]);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m["id"]} value={m["id"]}>{m["name"]} · {m["currency_code"]}</option>)}</select></label>
-          {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["account_name"]? " · Titular: "+m["account_name"]:""} {m["account_number"]? " · Cuenta: "+m["account_number"]:""}</p>)}
+          {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["payment_type"] === "crypto" ? ` · Criptomoneda: ${m["account_name"] || "—"} · Dirección de billetera: ${m["account_number"] || "—"}` : `${m["account_name"] ? " · Titular: "+m["account_name"]:""} ${m["account_number"] ? " · Cuenta: "+m["account_number"]:""}`}</p>)}
           <label>Moneda<input value={currency} readOnly style={fieldStyle}/></label><label>Monto a recargar<input type="number" min="1" value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
-          <b>Comprobante de pago</b><button type="button" className="sign-in" disabled={readOnly || busy} onClick={()=>proofInputRef.current?.click()}>Adjuntar comprobante</button>
+          {methods.find(m=>m["id"]===paymentMethod)?.["payment_type"] === "crypto" && <label>Hash / ID de transacción (obligatorio)<input value={transactionHash} onChange={e=>setTransactionHash(e.target.value)} placeholder="Pega aquí el TXID de la blockchain" maxLength={200} style={fieldStyle} required /></label>}
+          <b>{methods.find(m=>m["id"]===paymentMethod)?.["payment_type"] === "crypto" ? "Comprobante de la transacción" : "Comprobante de pago"}</b><button type="button" className="sign-in" disabled={readOnly || busy} onClick={()=>proofInputRef.current?.click()}>Adjuntar comprobante</button>
           <input ref={proofInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={readOnly || busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadProof(selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}}/>
           {proofPath&&<p role="status">✓ Comprobante cargado</p>}
-          <button type="button" className="main-cta" disabled={readOnly || busy||!paymentMethod||!proofPath} onClick={()=>void submitTopup()}>{busy?"Enviando…":"Enviar comprobante y solicitar recarga"}</button>
+          <button type="button" className="main-cta" disabled={readOnly || busy||!paymentMethod||!proofPath||(methods.find(m=>m["id"]===paymentMethod)?.["payment_type"] === "crypto" && !transactionHash.trim())} onClick={()=>void submitTopup()}>{busy?"Enviando…":"Enviar comprobante y solicitar recarga"}</button>
           {!methods.length&&<p className="inline-notice">No hay métodos de pago habilitados. Contacta con administración.</p>}
           <h3>Historial de recargas</h3>{topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"])} · {statusLabel(t["status"])}</p>)}
           <section aria-label="Métodos de pago que aceptas" style={{marginTop:22,padding:15,border:"1px solid #334155",borderRadius:12,background:"#101b27"}}>
