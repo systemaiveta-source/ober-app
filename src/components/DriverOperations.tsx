@@ -621,14 +621,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   return <section className="action-panel" style={{ marginTop: 18, padding: 18 }}>
     <span className="panel-eyebrow">Ober · Centro de control, SEGURIDAD Y FINANZAS</span>
     <h2>Choferes, verificaciones y comisiones</h2>
-    <h3>Comisión por viaje</h3>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
-      <label>País<input value={commissionCountry} onChange={e=>setCommissionCountry(e.target.value.toUpperCase())} maxLength={2} style={fieldStyle}></input></label>
-      <label>Servicio<select value={commissionService} onChange={e=>setCommissionService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto taxi</option><option value="delivery">Entregas</option><option value="package">Envíos</option></select></label>
-      <label>Comisión (%)<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
-    </div>
-    <button className="main-cta" disabled={readOnly || busy} onClick={()=>void saveCommission()}>Guardar comisión</button>
-    <p className="inline-notice">Comisiones configuradas: {commissions.map(c=>`${c["country_code"]}/${c["service_code"]}: ${Number(c["commission_bps"])/100}%`).join(" · ") || "Aún no hay tarifas"}{!commissions.some(c=>c["country_code"]===commissionCountry && c["service_code"]===commissionService && c["is_active"]!==false) ? ` — ${commissionCountry}/${commissionService}: sin comisión configurada; los choferes no podrán aceptar ni recibir viajes de este servicio hasta definirla.` : ""}</p>
+    <h3>Comisión global por viaje</h3>
+    <label>Porcentaje único para todos los países y categorías<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
+    <button className="main-cta" disabled={readOnly || busy} onClick={()=>void saveCommission()}>Aplicar comisión a todo ober</button>
+    <p className="inline-notice">Se aplica a taxi, moto taxi, entregas y envíos en todos los países habilitados. Los países nuevos heredarán esta comisión global.</p>
     {platformPaymentMethodsPanel}
     <h3>Vehículos pendientes de verificación</h3>
     {vehicles.filter(v=>v["verification_status"]==="pending").map(v=><article key={v["id"]} style={{padding:12,border:"1px solid #334155",borderRadius:10,marginTop:8}}>
