@@ -269,7 +269,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
             const method = topupMethod(t["payment_method_id"]);
             return <article className="ober-admin-card" key={t["id"]} style={{borderLeft:"4px solid #16a34a"}}>
               <div className="ober-admin-card-head">
-                <div><span className="ober-admin-kicker">SOLICITUD · {String(t["id"]).slice(0,8).toUpperCase()}</span><h3>{money(Number(t["amount_minor"]),t["currency_code"],exponentFor(t["currency_code"]))}</h3></div>
+                <div><span className="ober-admin-kicker">SOLICITUD · {String(t["id"]).slice(0,8).toUpperCase()}</span><h3>{money(Number(t["amount_minor"]),t["currency_code"],2)}</h3></div>
                 {status(t["status"])}
               </div>
               <div className="ober-admin-status-grid">
