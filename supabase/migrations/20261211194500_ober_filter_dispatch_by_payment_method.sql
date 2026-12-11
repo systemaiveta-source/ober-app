@@ -1,12 +1,12 @@
 -- Enforce payment-method eligibility in server-side nearby ride dispatch.
 -- Cash requests remain eligible for every otherwise-qualified driver.
 -- Bank transfers require at least one active bank or mobile-wallet payment account.
-create or replace function private.ober_offer_next_driver(p_ride_id uuid)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $function$
+CREATE OR REPLACE FUNCTION private.ober_offer_next_driver(p_ride_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
 declare
   v_ride public.ride_requests%rowtype;
   v_radius numeric(6,2);
@@ -61,8 +61,8 @@ begin
   where dp.onboarding_status = 'approved'
     and dp.availability_status = 'available'
     and dp.archived_at is null
+    and dp.suspended_at is null
     and dp.country_code = v_ride.country_code
-    and (dp.city_id is null or v_ride.city_id is null or dp.city_id = v_ride.city_id)
     and dl.recorded_at >= now() - interval '90 seconds'
     and dw.currency_code = v_ride.currency_code
     and dw.balance_minor >= greatest(
@@ -77,7 +77,7 @@ begin
         and dv.is_active = true
         and (dv.registration_country is null or dv.registration_country = v_ride.country_code)
     )
-    -- Bank-transfer requests are offered only to drivers with an active bank or mobile-wallet account.
+    -- Transfer requests require a driver with an active bank or mobile-wallet account.
     and (
       v_ride.payment_method <> 'bank_transfer'
       or exists (
@@ -97,6 +97,12 @@ begin
       select 1 from public.ride_dispatch_offers previous_offer
       where previous_offer.ride_id = p_ride_id
         and previous_offer.driver_user_id = dp.user_id
+    )
+    and not exists (
+      select 1 from public.ride_dispatch_offers active_offer
+      where active_offer.driver_user_id = dp.user_id
+        and active_offer.status = 'pending'
+        and active_offer.expires_at > now()
     )
     and 6371.0088 * 2 * asin(least(1, sqrt(
       power(sin(radians(v_ride.pickup_latitude - dl.latitude) / 2), 2) +
@@ -154,5 +160,5 @@ begin
     'expires_at', now() + interval '30 seconds'
   );
 end;
-$function$;
+$function$
 
