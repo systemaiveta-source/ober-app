@@ -18,9 +18,15 @@ const serviceName: Record<string, string> = { taxi: "Taxi", moto_taxi: "Mototaxi
 const card: CSSProperties = { background: "var(--ober-card, #102235)", border: "1px solid var(--ober-border, #29445c)", borderRadius: 14, padding: 16, minWidth: 0 };
 const muted: CSSProperties = { color: "var(--ober-muted, #91a5b8)", fontSize: 12 };
 
-export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, accounts, commissionRates, countries }: Props) {\n  const [selectedCountry, setSelectedCountry] = useState("NI");
+export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, accounts, commissionRates, countries }: Props) {
+  const [selectedCountry, setSelectedCountry] = useState("NI");
   const name = (id?: string) => profiles.find(p => p.id === id)?.display_name || accounts.find(p => p.id === id)?.display_name || accounts.find(p => p.id === id)?.email || (id ? id.slice(0, 8) + "…" : "Sin asignar");
-  const profileCountry = (id?: string) => profiles.find(p => p.id === id)?.country_code || accounts.find(p => p.id === id)?.country_code || "";\n  const rideCountry = new Map(rides.map(r => [r.id, r.country_code]));\n  const countryRides = rides.filter(r => r.country_code === selectedCountry);\n  const countryWallets = wallets.filter(w => profileCountry(w.driver_user_id) === selectedCountry);\n  const countryLedger = ledger.filter(x => (x.ride_id && rideCountry.get(x.ride_id)) ? rideCountry.get(x.ride_id) === selectedCountry : profileCountry(x.driver_user_id) === selectedCountry);\n  const commissionRows = countryLedger.filter(x => x.type === "commission" && x.status === "posted");
+  const profileCountry = (id?: string) => profiles.find(p => p.id === id)?.country_code || accounts.find(p => p.id === id)?.country_code || "";
+  const rideCountry = new Map(rides.map(r => [r.id, r.country_code]));
+  const countryRides = rides.filter(r => r.country_code === selectedCountry);
+  const countryWallets = wallets.filter(w => profileCountry(w.driver_user_id) === selectedCountry);
+  const countryLedger = ledger.filter(x => (x.ride_id && rideCountry.get(x.ride_id)) ? rideCountry.get(x.ride_id) === selectedCountry : profileCountry(x.driver_user_id) === selectedCountry);
+  const commissionRows = countryLedger.filter(x => x.type === "commission" && x.status === "posted");
   const commissionForRide = new Map<string, number>();
   for (const item of commissionRows) if (item.ride_id) commissionForRide.set(item.ride_id, (commissionForRide.get(item.ride_id) || 0) + Number(item.amount_minor || 0));
   const completed = countryRides.filter(r => r.status === "completed");
@@ -34,7 +40,8 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, accoun
   const expectedCommission = (ride: Row) => { const rate=commissionRates.find(x=>x.country_code===ride.country_code && x.service_code===ride.service_code && x.is_active); if(!rate) return 0; const exponent=Number(ride.currency_exponent??0); const fareMajor=Number(ride.final_fare_minor??ride.estimated_fare_minor??0)/Math.pow(10,exponent); return Math.max(Number(rate.minimum_commission_minor||0)*100,Math.ceil(fareMajor*Number(rate.commission_bps||0)/10000*100)); };
   const expectedTotals = currencies.map(code=>code+" "+walletMoney(completed.filter(r=>r.currency_code===code).reduce((s,r)=>s+expectedCommission(r),0),code)).join(" · ") || "—";
   const uncollectedTotals = currencies.map(code=>{const expected=completed.filter(r=>r.currency_code===code).reduce((s,r)=>s+expectedCommission(r),0);const charged=commissionRows.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0);return code+" "+walletMoney(Math.max(0,expected-charged),code);}).join(" · ") || "—";
-  const countryName = countries.find(x => x.code === selectedCountry)?.name || selectedCountry;\n  const driverNet = (ride: Row) => Number(ride.final_fare_minor ?? ride.estimated_fare_minor ?? 0) - (commissionFor(ride) / 100) * Math.pow(10, Number(ride.currency_exponent ?? 0));
+  const countryName = countries.find(x => x.code === selectedCountry)?.name || selectedCountry;
+  const driverNet = (ride: Row) => Number(ride.final_fare_minor ?? ride.estimated_fare_minor ?? 0) - (commissionFor(ride) / 100) * Math.pow(10, Number(ride.currency_exponent ?? 0));
   const table: CSSProperties = { width: "100%", borderCollapse: "collapse", minWidth: 760, fontSize: 13 };
   const cell: CSSProperties = { padding: "11px 10px", borderBottom: "1px solid var(--ober-border, #29445c)", textAlign: "left", verticalAlign: "top" };
   return <section style={{ display: "grid", gap: 16, color: "var(--ober-text, #e5edf6)" }}>
