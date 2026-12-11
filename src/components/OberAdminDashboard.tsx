@@ -10,10 +10,11 @@ import { ExternalDeliveryPricing } from "./ExternalDeliveryPricing";
 import "./OberAdminDashboard.css";
 
 type Row = Record<string, any>;
-type Section = "overview" | "markets" | "drivers" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config" | "delivery-pricing";
+type Section = "overview" | "markets" | "fares" | "drivers" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config" | "delivery-pricing";
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "Resumen", icon: "▦" },
   { id: "markets", label: "Países y servicios", icon: "◎" },
+  { id: "fares", label: "Tarifas por categoría", icon: "💲" },
   { id: "drivers", label: "Choferes y pagos", icon: "♙" },
   { id: "fleet", label: "Flota y vehículos", icon: "▱" },
   { id: "trips", label: "Viajes y rutas", icon: "⌁" },
@@ -224,6 +225,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
         </div>
       </>}
       {section === "markets" && <CountryManagement session={session}></CountryManagement>}
+      {section === "fares" && <CountryManagement session={session} initialTab="pricing"></CountryManagement>}
       {section === "drivers" && <AdminControlCenter key={section} session={session} initialSection="drivers" hideNavigation></AdminControlCenter>}
       {section === "fleet" && <AdminControlCenter key={section} session={session} initialSection="vehicles" hideNavigation></AdminControlCenter>}
       {section === "trips" && <>
