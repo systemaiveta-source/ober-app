@@ -3,7 +3,7 @@ self.addEventListener("push", (event) => {
   try { payload = event.data ? event.data.json() : {}; }
   catch { payload = { body: event.data ? event.data.text() : "" }; }
 
-  const title = payload.title || "OBER";
+  const title = payload.title || "Ober";
   const isIncomingOffer = /offer|ride|delivery|solicitud|viaje|entrega/i.test(String(payload.tag || "") + " " + title);
   const options = {
     body: payload.body || "Tienes una actualización de tu servicio.",
