@@ -46,3 +46,7 @@ drop policy if exists "assigned drivers read own delivery earnings" on public.ex
 create policy "assigned drivers read own delivery earnings"
 on public.external_delivery_orders for select to authenticated
 using (assigned_driver_user_id = (select auth.uid()));
+
+-- The trigger function is internal; it must not be callable through the public RPC API.
+revoke all on function public.ober_seed_global_commission_for_country() from public, anon, authenticated;
+grant execute on function public.ober_seed_global_commission_for_country() to service_role;
