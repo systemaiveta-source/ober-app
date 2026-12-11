@@ -33,6 +33,7 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, commis
   const commissionFor = (ride: Row) => commissionForRide.get(ride.id) || 0;
   const expectedCommission = (ride: Row) => { const rate=commissionRates.find(x=>x.country_code===ride.country_code && x.service_code===ride.service_code && x.is_active); if(!rate) return 0; const exponent=Number(ride.currency_exponent??0); const fareMajor=Number(ride.final_fare_minor??ride.estimated_fare_minor??0)/Math.pow(10,exponent); return Math.max(Number(rate.minimum_commission_minor||0)*100,Math.ceil(fareMajor*Number(rate.commission_bps||0)/10000*100)); };
   const expectedTotals = currencies.map(code=>code+" "+walletMoney(completed.filter(r=>r.currency_code===code).reduce((s,r)=>s+expectedCommission(r),0),code)).join(" · ") || "—";
+  const uncollectedTotals = currencies.map(code=>{const expected=completed.filter(r=>r.currency_code===code).reduce((s,r)=>s+expectedCommission(r),0);const charged=commissionRows.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0);return code+" "+walletMoney(Math.max(0,expected-charged),code);}).join(" · ") || "—";
   const driverNet = (ride: Row) => Number(ride.final_fare_minor ?? ride.estimated_fare_minor ?? 0) - (commissionFor(ride) / 100) * Math.pow(10, Number(ride.currency_exponent ?? 0));
   const table: CSSProperties = { width: "100%", borderCollapse: "collapse", minWidth: 760, fontSize: 13 };
   const cell: CSSProperties = { padding: "11px 10px", borderBottom: "1px solid var(--ober-border, #29445c)", textAlign: "left", verticalAlign: "top" };
@@ -43,9 +44,11 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, commis
       <article style={card}><small style={muted}>Monto bruto de viajes</small><h2>{tripGrossLabel}</h2><small style={muted}>Suma de tarifas finales</small></article>
       <article style={card}><small style={muted}>Comisión generada según tarifa</small><h2>{expectedTotals}</h2><small style={muted}>Cálculo de la comisión configurada</small></article>
       <article style={card}><small style={muted}>Comisiones debitadas</small><h2>{commissionTotalLabel}</h2><small style={muted}>Ingreso efectivamente descontado de billeteras</small></article>
+      <article style={card}><small style={muted}>Diferencia por revisar</small><h2>{uncollectedTotals}</h2><small style={muted}>Comisión calculada menos lo debitado</small></article>
       <article style={card}><small style={muted}>Saldo disponible en billeteras</small><h2>{walletTotalLabel}</h2><small style={muted}>{wallets.length} billeteras activas o registradas</small></article>
       <article style={card}><small style={muted}>Recargas acreditadas</small><h2>{currencies.map(code=>code+" "+walletMoney(topups.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0),code)).join(" · ") || "—"}</h2><small style={muted}>{topups.length} movimientos de recarga</small></article>
     </div>
+    <p style={{...muted, padding:12, borderRadius:10, border:"1px solid #8b6a2c"}}>La diferencia entre comisión calculada y debitada se muestra como control histórico; este reporte no modifica ni descuenta saldos automáticamente.</p>
     <article style={card}>
       <h3 style={{ marginTop: 0 }}>Saldo disponible por billetera</h3>
       <div style={{ overflowX: "auto" }}><table style={table}><thead><tr>{["Chofer","Moneda","Saldo disponible","Última actualización"].map(x=><th style={cell} key={x}>{x}</th>)}</tr></thead><tbody>
