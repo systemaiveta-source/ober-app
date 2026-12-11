@@ -70,6 +70,7 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 
 function OberHome() {
   const seenDriverOfferIds = useRef<Set<string>>(new Set());
+  const autoLocationRequestedForUser = useRef("");
   const [view, setView] = useState<View>("rider");
   const search = getRouteApi("/").useSearch();
   const [roleStatus, setAdminStatus] = useState<AdminStatus>("none");
@@ -187,53 +188,86 @@ function OberHome() {
 
   async function locateCurrentPickup() {
     if (!("geolocation" in navigator)) {
-      setNotice("Este navegador no permite acceder al GPS. Escribe tu dirección manualmente.");
+      setNotice("Este navegador no permite acceder al GPS. Activa los permisos de ubicación o escribe la dirección.");
       return;
     }
     setLocatingPickup(true);
-    setNotice("Solicitando permiso para acceder a tu ubicación…");
-    navigator.geolocation.getCurrentPosition(async (position) => {
+    setNotice("Detectando tu ubicación GPS…");
+    try {
+      // Prefer a fresh, precise GPS fix. If indoor GPS is unavailable, retry
+      // with the device's network-assisted location instead of failing outright.
+      const getPosition = (options: PositionOptions) => new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, options);
+      });
+      let position: GeolocationPosition;
+      try {
+        position = await getPosition({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+      } catch (firstError) {
+        const gpsError = firstError as GeolocationPositionError;
+        if (gpsError.code === gpsError.PERMISSION_DENIED) throw firstError;
+        position = await getPosition({ enableHighAccuracy: false, timeout: 15000, maximumAge: 120000 });
+      }
       const latitude = position.coords.latitude;
       const longitude = position.coords.longitude;
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+          latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+        throw new Error("El dispositivo devolvió coordenadas GPS no válidas.");
+      }
       setPickupSearchBias({ latitude, longitude });
+      let label = "Mi ubicación actual";
       try {
         const url = new URL("https://photon.komoot.io/reverse");
         url.searchParams.set("lat", String(latitude));
         url.searchParams.set("lon", String(longitude));
         url.searchParams.set("lang", locale.split("-")[0] || "es");
-        const response = await fetch(url, { headers: { Accept: "application/json" } });
-        if (!response.ok) throw new Error("No se pudo convertir la ubicación en una dirección.");
-        const data = await response.json();
-        const feature = data.features?.[0] as { properties?: Record<string, string>; geometry?: { coordinates?: [number, number] } } | undefined;
-        const p = feature?.properties ?? {};
-        const street = [p["housenumber"], p["street"]].filter(Boolean).join(" ");
-        const label = [p["name"], street, p["district"], p["city"], p["county"], p["state"], p["country"]]
-          .filter((part, index, all) => Boolean(part) && all.indexOf(part) === index)
-          .join(", ") || "Mi ubicación actual";
-        setPickup(label);
-        setPickupCoordinates({ label, latitude, longitude });
-        await detectMarketFromCoordinates(latitude, longitude);
-        setFareQuote(null);
-        setNotice("Punto de recogida establecido con tu ubicación actual.");
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 7000);
+        try {
+          const response = await fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal });
+          if (response.ok) {
+            const data = await response.json();
+            const feature = data.features?.[0] as { properties?: Record<string, string> } | undefined;
+            const p = feature?.properties ?? {};
+            const street = [p["housenumber"], p["street"]].filter(Boolean).join(" ");
+            label = [p["name"], street, p["district"], p["city"], p["county"], p["state"], p["country"]]
+              .filter((part, index, all) => Boolean(part) && all.indexOf(part) === index)
+              .join(", ") || label;
+          }
+        } finally {
+          window.clearTimeout(timeout);
+        }
       } catch {
-        const label = "Mi ubicación actual";
-        setPickup(label);
-        setPickupCoordinates({ label, latitude, longitude });
-        void detectMarketFromCoordinates(latitude, longitude);
-        setNotice("Usaremos tu ubicación GPS como punto de recogida. Puedes completar la dirección si lo necesitas.");
-      } finally {
-        setLocatingPickup(false);
+        // GPS coordinates are still a valid pickup even if reverse geocoding fails.
       }
-    }, (error) => {
-      setLocatingPickup(false);
-      const message = error.code === error.PERMISSION_DENIED
-        ? "No autorizaste el GPS. Activa el permiso de ubicación para OBER en tu navegador o dispositivo y vuelve a intentarlo."
-        : error.code === error.POSITION_UNAVAILABLE
-          ? "No pudimos detectar tu ubicación. Comprueba que el GPS esté activado e inténtalo de nuevo."
-          : "La ubicación tardó demasiado. Inténtalo otra vez o escribe la dirección manualmente.";
+      setPickup(label);
+      setPickupCoordinates({ label, latitude, longitude });
+      void detectMarketFromCoordinates(latitude, longitude);
+      setFareQuote(null);
+      setNotice("Tu ubicación actual fue detectada y establecida como punto de recogida.");
+    } catch (error) {
+      const gpsError = error as GeolocationPositionError;
+      const message = gpsError?.code === 1
+        ? "El permiso de ubicación está bloqueado. Activa la ubicación para OBER en los permisos del navegador o del teléfono."
+        : gpsError?.code === 2
+          ? "El dispositivo no pudo determinar tu ubicación. Activa el GPS y comprueba que tengas señal."
+          : gpsError?.code === 3
+            ? "La ubicación tardó demasiado. Activa el GPS y vuelve a intentarlo."
+            : error instanceof Error ? error.message : "No se pudo detectar tu ubicación.";
       setNotice(message);
-    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    } finally {
+      setLocatingPickup(false);
+    }
   }
+
+  // Automatically set the passenger pickup point on entry, once per account
+  // and app session. Never overwrite a location the passenger selected manually.
+  useEffect(() => {
+    if (!session || activeView !== "rider" || customerRide ||
+        pickupCoordinates || pickup.trim() || locatingPickup ||
+        autoLocationRequestedForUser.current === session.user.id) return;
+    autoLocationRequestedForUser.current = session.user.id;
+    void locateCurrentPickup();
+  }, [session?.user.id, activeView, customerRide?.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, pickup, locatingPickup]);
 
   const sessionUserId = session?.user.id ?? "";
   useEffect(() => {
