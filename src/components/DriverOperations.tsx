@@ -76,7 +76,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [vehicleType, setVehicleType] = useState("car");
   const [vehicleService, setVehicleService] = useState("taxi");
   const [documents, setDocuments] = useState<Row[]>([]);
-  const [commissions, setCommissions] = useState<Row[]>([]);
+  const [commissions, setCommissions] = useState<Row[]>([]);\n  const [marketCountries, setMarketCountries] = useState<Row[]>([]);\n  const [commissionMarketCountry, setCommissionMarketCountry] = useState("NI");
   const [promotion, setPromotion] = useState<Row>({ country_code: "NI", enabled: true, amount_minor: 30000, currency_code: "NIO", banner_title: "¡Recibe C$300 de saldo promocional!", banner_body: "Al aprobar tu registro, Ober acreditará este bono una sola vez en tu billetera. Úsalo para pagar comisiones; al agotarlo, realiza una recarga para continuar operando." });
   const [promotionAmount, setPromotionAmount] = useState("300");
   const [adminMethods, setAdminMethods] = useState<Row[]>([]);
@@ -127,23 +127,23 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       });
       setOwnDocs(d ?? []); setOwnPayouts(p ?? []); setTopups(t ?? []); setVehicles(v ?? []);
     } else {
-      const [d, docs, t, c, m, v, p] = await Promise.all([
+      const [d, docs, t, c, m, v, p, countries] = await Promise.all([
         api(session, "/rest/v1/driver_profiles?select=*&order=created_at.desc"),
         api(session, "/rest/v1/driver_documents?select=*&order=created_at.desc"),
         api(session, "/rest/v1/wallet_topup_requests?select=*&order=created_at.desc"),
         api(session, "/rest/v1/platform_commissions?select=*&order=country_code.asc"),
         api(session, "/rest/v1/platform_payment_methods?select=*&order=sort_order.asc"),
         api(session, "/rest/v1/driver_vehicles?select=*&order=created_at.desc"),
-        api(session, "/rest/v1/driver_signup_promotions?select=*&country_code=eq.NI").catch(() => []),
+        api(session, "/rest/v1/driver_signup_promotions?select=*&country_code=eq.NI").catch(() => []),\n        api(session, "/rest/v1/countries?select=code,name,default_currency_code,is_enabled&order=name.asc"),
       ]);
-      setDrivers(d ?? []); setDocuments(docs ?? []); setTopups(t ?? []); setCommissions(c ?? []); setAdminMethods(m ?? []); setVehicles(v ?? []);
+      setDrivers(d ?? []); setDocuments(docs ?? []); setTopups(t ?? []); setCommissions(c ?? []); setAdminMethods(m ?? []); setVehicles(v ?? []); setMarketCountries((countries ?? []).filter((x: Row) => x.is_enabled !== false));
       if (p?.[0]) { setPromotion(p[0]); setPromotionAmount(String(Number(p[0].amount_minor || 0) / 100)); }
     }
   }
   useEffect(() => {
-    const selected = commissions.find(x => x["is_active"] !== false);
+    const selected = commissions.find(x => x["country_code"] === commissionMarketCountry && x["service_code"] === commissionService && x["is_active"] !== false);
     setCommissionPct(selected ? String(Number(selected["commission_bps"] || 0) / 100) : "");
-  }, [commissions]);
+  }, [commissions, commissionMarketCountry, commissionService]);
 
   useEffect(() => {
     if (!session) return;
@@ -320,10 +320,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     if (!Number.isFinite(pct) || pct < 0 || pct > 50) { setNotice("La comisión debe estar entre 0 % y 50 %."); return; }
     setBusy(true); setNotice("");
     try {
-      const saved = await api(session, "/rest/v1/rpc/ober_admin_set_global_commission", { method: "POST", body: JSON.stringify({ p_commission_bps: Math.round(pct * 100) }) });
-      if (!saved || Number(saved.commission_bps) !== Math.round(pct * 100) || saved.is_global !== true) throw new Error("El servidor no confirmó la comisión global.");
+      const saved = await api(session, "/rest/v1/rpc/ober_admin_set_market_commission", { method: "POST", body: JSON.stringify({ p_country_code: commissionMarketCountry, p_service_code: commissionService, p_commission_bps: Math.round(pct * 100) }) });
+      if (!saved || saved.country_code !== commissionMarketCountry || saved.service_code !== commissionService || Number(saved.commission_bps) !== Math.round(pct * 100)) throw new Error("El servidor no confirmó la comisión del país y categoría seleccionados.");
       await refresh();
-      setNotice("Comisión global del " + pct + "% aplicada a " + saved.countries + " países y las 4 categorías.");
+      setNotice("Comisión del " + pct + "% guardada únicamente para " + commissionMarketCountry + " · " + commissionService + ".");
     } catch (e) { setNotice(toSpanishMessage(e, "No se pudo actualizar la comisión.")); }
     finally { setBusy(false); }
   }
@@ -463,10 +463,18 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     <span className="panel-eyebrow">Ober · Configuración financiera</span>
     <h2>Métodos de pago y comisiones</h2>
     <p>Esta área administra únicamente los métodos habilitados para recargas y las comisiones por servicio. Los comprobantes se revisan en su bandeja independiente.</p>
-    <h3>Comisión global por viaje</h3>
-    <label>Porcentaje único para todos los países y categorías<input type="number" min="0" max="50" step=".5" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
-    <button className="main-cta" disabled={readOnly || busy} onClick={()=>void saveCommission()}>Aplicar comisión a todo ober</button>
-    <p className="inline-notice">Se aplica a taxi, moto taxi, entregas y envíos en todos los países habilitados. Los países nuevos heredarán esta comisión global.</p>
+    <h3>Comisiones independientes por país y categoría</h3>
+    <p>Cada cambio afecta exclusivamente al país y servicio seleccionados. Los porcentajes de otros países y categorías permanecen intactos.</p>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10}}>
+      <label>País<select value={commissionMarketCountry} onChange={e=>setCommissionMarketCountry(e.target.value)} style={fieldStyle}>{marketCountries.map(x=><option key={x.code} value={x.code}>{x.name} ({x.code})</option>)}</select></label>
+      <label>Categoría<select value={commissionService} onChange={e=>setCommissionService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto Taxi</option><option value="delivery">Entregas</option><option value="package">Envíos</option></select></label>
+      <label>Comisión del chofer (%)<input type="number" min="0" max="50" step=".01" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
+    </div>
+    <button className="main-cta" disabled={readOnly || busy || !commissionMarketCountry} onClick={()=>void saveCommission()}>Guardar comisión de este país y categoría</button>
+    <div style={{display:"grid",gap:6,marginTop:12}}>
+      <b>Comisiones configuradas por mercado</b>
+      {marketCountries.map(country=><div key={country.code} style={{padding:10,border:"1px solid #334155",borderRadius:9}}><b>{country.name} ({country.code})</b><div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:5}}>{["taxi","moto_taxi","delivery","package"].map(service=>{const row=commissions.find(x=>x.country_code===country.code&&x.service_code===service);return <small key={service}>{service}: {row ? (Number(row.commission_bps)/100).toFixed(2)+"%" : "Sin configurar"}</small>;})}</div></div>)}
+    </div>
     {platformPaymentMethodsPanel}
     {notice && <p className="inline-notice" role="status">{notice}</p>}
   </section>;
