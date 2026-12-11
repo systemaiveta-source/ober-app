@@ -69,7 +69,7 @@ export function PassengerPermissionOnboarding({ session, enabled, onComplete }: 
       await enableOberPush(session);
       try { localStorage.setItem(key + ".push-dismissed", "1"); } catch { /* optional */ }
       setShowPushAction(false);
-      onComplete("Notificaciones de OBER activadas correctamente en este dispositivo.");
+      onComplete("Notificaciones de Ober activadas correctamente en este dispositivo.");
     } catch (error) {
       const text = error instanceof Error ? error.message : "No se pudieron activar las notificaciones.";
       setMessage(text);
@@ -94,7 +94,7 @@ export function PassengerPermissionOnboarding({ session, enabled, onComplete }: 
       borderRadius: 12, background: "var(--ober-card, rgba(100,116,139,.08))",
       color: "var(--ober-text, inherit)", fontSize: 13,
     }}>
-      <span style={{ minWidth: 0 }}>Activa los avisos de viaje de OBER.</span>
+      <span style={{ minWidth: 0 }}>Activa los avisos de viaje de Ober.</span>
       <button type="button" disabled={busy} onClick={() => void activatePush()} style={{
         flex: "0 0 auto", border: 0, borderRadius: 9, padding: "8px 11px",
         background: "var(--ober-accent, #b7ed62)", color: "#14210b",
