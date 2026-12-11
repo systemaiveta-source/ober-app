@@ -57,7 +57,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
     setError("");
     const { url, key } = supabaseConfig();
     const tables: Record<string, string> = {
-      profiles: "profiles?select=id,display_name,phone_e164,country_code,preferred_currency_code,created_at&order=created_at.desc&limit=500",
+      profiles: "profiles?select=id,display_name,phone_e164,country_code,preferred_currency_code,created_at&order=created_at.desc",
       currencies: "currencies?select=code,minor_unit&is_enabled=eq.true",
       countries: "countries?select=code,name,default_currency_code,is_enabled&order=name.asc",
       roles: "user_roles?select=user_id,role,country_code,city_id",
@@ -67,14 +67,14 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       vehicles: "driver_vehicles?select=*&order=created_at.desc&limit=300",
       locations: "driver_live_locations?select=driver_user_id,latitude,longitude,heading_degrees,speed_mps,recorded_at,ride_id&order=recorded_at.desc&limit=300",
       rides: "ride_requests?select=*&order=requested_at.desc&limit=5000",
-      wallets: "driver_wallets?select=driver_user_id,currency_code,balance_minor,updated_at&order=updated_at.desc&limit=300",
+      wallets: "driver_wallets?select=driver_user_id,currency_code,balance_minor,updated_at&order=updated_at.desc",
       ledger: "wallet_transactions?select=*&order=created_at.desc&limit=5000",
-      topups: "wallet_topup_requests?select=*&order=created_at.desc&limit=300",
+      topups: "wallet_topup_requests?select=*&order=created_at.desc",
       methods: "platform_payment_methods?select=id,country_code,name,payment_type,currency_code,is_active&order=sort_order.asc",
       commissionRates: "platform_commissions?select=country_code,service_code,commission_bps,minimum_commission_minor,is_active",
     };
     const entries = await Promise.all(Object.entries(tables).map(async ([name, path]) => {
-      const paged = ["rides", "wallets", "ledger", "topups"].includes(name);
+      const paged = ["profiles", "rides", "wallets", "ledger", "topups"].includes(name);
       if (paged) {
         const all: Row[] = [];
         for (let offset = 0; offset < 100000; offset += 1000) {
