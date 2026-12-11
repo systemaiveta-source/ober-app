@@ -99,7 +99,8 @@ html[data-theme="light"] .OBER-theme-toggle span:first-child{color:#658d16}
 @media(max-width:480px){.ober-global-footer{gap:9px 14px;padding-left:12px;padding-right:12px}.OBER-theme-toggle{min-height:34px;padding:0 10px}}
 .ober-global-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 18px;padding:20px 16px calc(20px + env(safe-area-inset-bottom));border-top:1px solid #ffffff18;color:#9aa493;font:12px/1.5 "DM Sans",Arial,sans-serif}
 .ober-global-footer button{border:0;background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit}
-.ober-global-footer button:hover{color:#b7f52c}
+.ober-global-footer button:hover,.ober-global-footer a:hover{color:#b7f52c}
+.ober-global-footer a{color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit}
 .ober-chat-launch{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));z-index:100000;min-width:104px;height:48px;padding:0 15px;border:1px solid #b7f52c88;border-radius:999px;background:rgba(24,34,22,.94);color:#d9ff8c;box-shadow:0 8px 26px #0005;backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;gap:8px;font:750 13px/1 "DM Sans",Arial,sans-serif}
 .ober-chat-launch img{width:25px;height:25px;object-fit:contain;flex:none}
 .ober-chat-launch:focus-visible,.OBER-theme-toggle:focus-visible{outline:3px solid #b7f52c;outline-offset:3px}
@@ -229,6 +230,7 @@ function RootRouteContent() {
       <span>© {new Date().getFullYear()} Ober</span>
       <button type="button" onClick={() => setLegalView("terms")}>Términos y Condiciones</button>
       <button type="button" onClick={() => setLegalView("privacy")}>Política de Privacidad</button>
+      <a href="#soporte" onClick={e => { e.preventDefault(); window.dispatchEvent(new Event("ober-open-support")); }}>Soporte</a>
     <button className="OBER-theme-toggle" type="button" aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} aria-pressed={theme === "light"} onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}>
       <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
       <span>{theme === "dark" ? "Modo claro" : "Modo oscuro"}</span>
