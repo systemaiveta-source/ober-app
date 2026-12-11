@@ -1051,7 +1051,7 @@ function OberHome() {
               <p style={{ fontSize: 13, margin: "4px 0 8px" }}>Destino: {customerRide.destination_label}</p>
               {customerRide.estimated_fare_minor != null && <p style={{ fontSize: 14, fontWeight: 750, margin: "4px 0 12px" }}>Precio aceptado: {new Intl.NumberFormat(locale, { style: "currency", currency: customerRide.currency_code || currencyCode, maximumFractionDigits: customerRide.currency_exponent ?? 2 }).format(customerRide.estimated_fare_minor / (10 ** (customerRide.currency_exponent ?? 2)))}</p>}
               {["requested", "searching"].includes(customerRide.status) && <p role="status" style={{ margin: "10px 0", color: "#b9c4d0", fontSize: 13 }}>Buscando al conductor disponible más cercano. La solicitud se ofrece a un conductor a la vez; si no responde, Ober pasa al siguiente.</p>}
-              {customerRide.status === "no_driver" && <p role="alert" style={{ margin: "10px 0", color: "#f5c66b", fontSize: 13 }}>No encontramos un conductor disponible en este momento. Puedes cancelar esta solicitud e intentarlo nuevamente más tarde.</p>}
+              {customerRide.status === "no_driver" && <p role="alert" style={{ margin: "10px 0", color: "#f5c66b", fontSize: 13 }}>{customerRide.payment_method === "bank_transfer" ? "No hay choferes disponibles en tu zona que acepten transferencia en este momento. Cancela esta solicitud, cambia el método de pago a efectivo y vuelve a solicitar el viaje." : "No encontramos un conductor disponible en este momento. Puedes cancelar esta solicitud e intentarlo nuevamente más tarde."}</p>}
               {customerRide.status === "driver_arriving" && <div role="alert" aria-live="assertive" style={{ margin: "12px 0", padding: 15, borderRadius: 12, border: "1px solid rgba(134,239,172,.55)", background: "rgba(20,83,45,.28)", color: "#dcfce7" }}>
                 <strong style={{ display: "block", fontSize: 16 }}>¡Tu conductor ya llegó!</strong>
                 <p style={{ margin: "6px 0 0", fontSize: 14, lineHeight: 1.5 }}>Está afuera, en el punto de recogida, esperándote. Revisa los datos y el vehículo del conductor para identificarlo.</p>
@@ -1145,8 +1145,13 @@ function OberHome() {
                   setNotice("");
                   try {
                     await transitionRide({ session, rideId: customerRide.id, action: "cancel" });
+                    if (customerRide.status === "no_driver" && customerRide.payment_method === "bank_transfer") {
+                      setPaymentMethod("cash");
+                      setNotice("No había choferes disponibles para transferencia en tu zona. Seleccionamos efectivo; confirma el método y vuelve a solicitar tu viaje.");
+                    } else {
+                      setNotice("Tu viaje fue cancelado correctamente. Puedes solicitar otro cuando quieras.");
+                    }
                     setCustomerRide(null);
-                    setNotice("Tu viaje fue cancelado correctamente. Puedes solicitar otro cuando quieras.");
                   } catch (error) { setNotice(toSpanishMessage(error, "No se pudo cancelar el viaje. Inténtalo nuevamente.")); }
                   finally { setDriverActionBusy(false); }
                 }}>{driverActionBusy ? "Cancelando viaje…" : "Cancelar viaje"}</button>
