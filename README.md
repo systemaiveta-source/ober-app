@@ -1,13 +1,13 @@
-# OBER
+# Ober
 
 Global mobility and delivery platform built from a clean, independently managed codebase.
 
 ## Product surfaces
 
-- **OBER Usuario** — passenger, delivery and parcel booking.
-- **OBER Chófer** — driver onboarding, availability, trip and delivery operations.
-- **OBER Admin** — country, city, service, safety, pricing and operational control.
-- **OBER Global** — country-aware currency, locale, time zone and service configuration.
+- **Ober Usuario** — passenger, delivery and parcel booking.
+- **Ober Chófer** — driver onboarding, availability, trip and delivery operations.
+- **Ober Admin** — country, city, service, safety, pricing and operational control.
+- **Ober Global** — country-aware currency, locale, time zone and service configuration.
 
 ## Technology
 
