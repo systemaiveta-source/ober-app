@@ -605,7 +605,7 @@ function OberHome() {
         const drivers = await loadOnlineDrivers();
         if (active) setOnlineDrivers(drivers);
       } catch (error) {
-        console.warn("OBER: no se pudo actualizar la flota conectada", error);
+        console.warn("Ober: no se pudo actualizar la flota conectada", error);
       } finally {
         loading = false;
       }
@@ -931,7 +931,7 @@ function OberHome() {
               {availableServiceItems.map((item) => <button key={item.id} onClick={() => { if (item.id === "delivery") { window.location.assign("/delivery"); return; } setService(item.id); setFareQuote(null); }} className={service === item.id ? "service-card chosen" : "service-card"}>
                 <span className="service-symbol"><Icon name={item.icon} size={21}></Icon></span><span className="service-copy"><strong>{item.name}</strong><small>{item.subtitle}</small></span>{service === item.id && <span className="selected-check"><Icon name="check" size={13}></Icon></span>}
               </button>)}
-              {!availableServiceItems.length && <p className="inline-notice">{marketContext?.detected ? "OBER todavía no tiene servicios habilitados en este país." : "Detectando los servicios disponibles…"}</p>}
+              {!availableServiceItems.length && <p className="inline-notice">{marketContext?.detected ? "Ober todavía no tiene servicios habilitados en este país." : "Detectando los servicios disponibles…"}</p>}
             </div>
             <div className="market-detected" role="status" aria-live="polite">
               <Icon name="globe" size={14}></Icon> {marketLoading ? "Detectando tu mercado…" : [marketCatalog.cities.find((city) => city.id === cityId)?.name, marketContext?.country?.name || marketCatalog.countries.find((country) => country.code === countryCode)?.name, selectedCurrency ? selectedCurrency.code : currencyCode].filter(Boolean).join(" · ") || "Mercado automático"}
@@ -1099,7 +1099,7 @@ function OberHome() {
                 {customerRide.status === "in_progress" && customerRide.payment_status === "pending_review" && <button type="button" className="main-cta" disabled>✓ COMPROBANTE ENVIADO · EN REVISIÓN</button>}
                 {customerRide.status !== "in_progress" && customerRide.payment_status !== "paid" && <small style={{ color: "#cbd5e1" }}>Podrás adjuntar el comprobante cuando el viaje esté en curso.</small>}
               </section>}
-              <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, OBER vuelve a consultar automáticamente.</small>
+              <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, Ober vuelve a consultar automáticamente.</small>
               {["requested", "searching", "no_driver", "accepted", "driver_arriving"].includes(customerRide.status) && <div style={{ marginTop: 14, padding: 12, borderRadius: 10, border: "1px solid rgba(248,113,113,.35)", background: "rgba(127,29,29,.12)" }}>
                 <button type="button" className="sign-in cancel-trip-button" disabled={driverActionBusy} aria-label="Cancelar viaje" onClick={async () => {
                   if (!session || !window.confirm("¿Deseas cancelar este viaje? Se notificará al conductor y el viaje dejará de estar activo.")) return;
@@ -1160,7 +1160,7 @@ function OberHome() {
                 });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(result.error || "No se pudo enviar la solicitud de conductor.");
-                setNotice("Solicitud enviada. Tu perfil permanecerá inactivo hasta que OBER revise y apruebe tus datos.");
+                setNotice("Solicitud enviada. Tu perfil permanecerá inactivo hasta que Ober revise y apruebe tus datos.");
               } catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar la solicitud de conductor.")); }
               finally { setDriverApplicationBusy(false); }
             }}>{driverApplicationBusy ? "Enviando solicitud…" : "Solicitar registro como conductor"}<Icon name="arrow" size={18}></Icon></button>
@@ -1180,7 +1180,7 @@ function OberHome() {
                   </button>}
                 </div>
                 <p className="inline-notice">Radio de asignación cercano: {driverDashboard.driver_dispatch_radius_km ?? 25} km · GPS en tiempo real</p>
-                {!driverDashboard.can_receive_rides && <p className="inline-notice" role="alert">{toSpanishMessage(driverDashboard.wallet_message, "Tu saldo OBER está agotado. Recarga para volver a recibir viajes.")}</p>}
+                {!driverDashboard.can_receive_rides && <p className="inline-notice" role="alert">{toSpanishMessage(driverDashboard.wallet_message, "Tu saldo Ober está agotado. Recarga para volver a recibir viajes.")}</p>}
                 {marketContext?.accepted_driver_currency_codes && marketContext.accepted_driver_currency_codes.length > 0 && <label style={{ display: "grid", gap: 6, color: "#b9c4d0", fontSize: 12, margin: "12px 0" }}>Moneda en la que puedes cobrar
                   <select value={driverDashboard.profile?.payout_currency_code || marketContext.accepted_driver_currency_codes[0]} onChange={async (event) => {
                     try {
