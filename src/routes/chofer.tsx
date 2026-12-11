@@ -32,6 +32,8 @@ const services: { value: OberServiceCode; label: string }[] = [
 
 function DriverAppPage() {
   const seenOfferIds = useRef<Set<string>>(new Set());
+  const alarmAudioRef = useRef<AudioContext | null>(null);
+  const [alarmAudioReady, setAlarmAudioReady] = useState(false);
   const lowWalletNotified = useRef(false);
   const autoArrivedDeliveryId = useRef<string | null>(null);
   const [session, setSession] = useState<OberSession | null>(null);
@@ -210,8 +212,19 @@ function DriverAppPage() {
     setDashboard(result);
   }
 
+  function unlockDriverAlarm() {
+    const AudioContextConstructor = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextConstructor) return;
+    try {
+      const audio = alarmAudioRef.current ?? new AudioContextConstructor();
+      alarmAudioRef.current = audio;
+      void audio.resume().then(() => setAlarmAudioReady(audio.state === "running")).catch(() => setAlarmAudioReady(false));
+    } catch { setAlarmAudioReady(false); }
+  }
+
   async function activatePushNotifications() {
     if (!session || pushBusy) return;
+    unlockDriverAlarm();
     setPushBusy(true);
     try {
       await enableOberPush(session);
@@ -276,8 +289,45 @@ function DriverAppPage() {
     }
   }, [dashboard?.approved, offerAlarmKey]);
 
-  // Keep ringing while at least one offer is assigned to this driver.
-  // The backend removes/reassigns an offer after its 30-second response window.
+  // A new offer rings loudly and repeatedly until it is accepted/rejected or
+  // the backend removes it from this driver's available offers. Audio is
+  // unlocked by the driver's explicit tap (mobile autoplay policy).
+  useEffect(() => {
+    if (!dashboard?.approved || dashboard.active_ride || dashboard.active_delivery || !offerAlarmKey || !alarmAudioReady) return;
+    const audio = alarmAudioRef.current;
+    if (!audio || audio.state === "closed") return;
+    let stopped = false;
+    const ring = () => {
+      if (stopped || document.visibilityState !== "visible" || audio.state !== "running") return;
+      [0, 0.34, 0.68].forEach((offset, index) => {
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        oscillator.type = "square";
+        oscillator.frequency.value = index === 1 ? 1046 : 784;
+        gain.gain.setValueAtTime(0.0001, audio.currentTime + offset);
+        gain.gain.exponentialRampToValueAtTime(0.72, audio.currentTime + offset + 0.025);
+        gain.gain.setValueAtTime(0.72, audio.currentTime + offset + 0.22);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + offset + 0.27);
+        oscillator.connect(gain);
+        gain.connect(audio.destination);
+        oscillator.start(audio.currentTime + offset);
+        oscillator.stop(audio.currentTime + offset + 0.28);
+      });
+      try { if ("vibrate" in navigator) navigator.vibrate([450, 120, 450, 120, 650]); } catch { /* optional */ }
+    };
+    const resumeWhenVisible = () => {
+      if (document.visibilityState === "visible" && audio.state === "suspended") void audio.resume().then(ring).catch(() => undefined);
+    };
+    void audio.resume().then(() => { if (!stopped) ring(); }).catch(() => undefined);
+    const timer = window.setInterval(ring, 1650);
+    document.addEventListener("visibilitychange", resumeWhenVisible);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", resumeWhenVisible);
+      try { if ("vibrate" in navigator) navigator.vibrate(0); } catch { /* optional */ }
+    };
+  }, [dashboard?.approved, dashboard?.active_ride?.id, dashboard?.active_delivery?.id, offerAlarmKey, alarmAudioReady]);
   useEffect(() => {
     if (!dashboard?.approved || dashboard.active_ride || dashboard.active_delivery || !offerAlarmKey) return;
     const AudioContextConstructor = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -420,6 +470,7 @@ function DriverAppPage() {
 
   async function toggleAvailability() {
     if (!session || !dashboard?.approved) return;
+    unlockDriverAlarm();
     setAvailabilityBusy(true);
     setNotice("");
     try {
@@ -624,7 +675,7 @@ function DriverAppPage() {
                 {availabilityBusy ? "ACTUALIZANDO…" : online ? "DESACTIVAR" : "ACTIVAR"}
               </button>
               {((online && !dashboard.can_receive_rides) || (!online && !canGoOnline)) && <small className="driver-block-reason">{toSpanishMessage(dashboard.wallet_message, approvedVehicles.length ? "Necesitas saldo disponible y GPS actualizado para recibir solicitudes." : "Necesitas un vehículo aprobado para conectarte.")}</small>}
-              {typeof Notification !== "undefined" && <button type="button" className="driver-secondary" style={{ marginTop: 10, width: "100%" }} disabled={pushBusy} onClick={() => void activatePushNotifications()}>{pushBusy ? "ACTIVANDO NOTIFICACIONES…" : "ACTIVAR AVISOS DE NUEVAS SOLICITUDES"}</button>}
+              {typeof Notification !== "undefined" && <button type="button" className="driver-secondary" style={{ marginTop: 10, width: "100%" }} disabled={pushBusy} onClick={() => void activatePushNotifications()}>{pushBusy ? "ACTIVANDO…" : "ACTIVAR NOTIFICACIONES Y SONIDO FUERTE"}</button>}
             </section>
 
             {dashboard.active_ride ? <article className="driver-ride-card active-trip">
