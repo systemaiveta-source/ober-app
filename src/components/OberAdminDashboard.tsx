@@ -7,6 +7,7 @@ import { DriverOperations } from "./DriverOperations";
 import { AdminControlCenter } from "./AdminControlCenter";
 import { CountryManagement } from "./CountryManagement";
 import { ExternalDeliveryPricing } from "./ExternalDeliveryPricing";
+import { AdminFinanceDashboard } from "./AdminFinanceDashboard";
 import "./OberAdminDashboard.css";
 
 type Row = Record<string, any>;
@@ -64,9 +65,9 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       drivers: "driver_profiles?select=*&order=created_at.desc&limit=300",
       vehicles: "driver_vehicles?select=*&order=created_at.desc&limit=300",
       locations: "driver_live_locations?select=driver_user_id,latitude,longitude,heading_degrees,speed_mps,recorded_at,ride_id&order=recorded_at.desc&limit=300",
-      rides: "ride_requests?select=*&order=requested_at.desc&limit=500",
+      rides: "ride_requests?select=*&order=requested_at.desc&limit=5000",
       wallets: "driver_wallets?select=driver_user_id,currency_code,balance_minor,updated_at&order=updated_at.desc&limit=300",
-      ledger: "wallet_transactions?select=*&order=created_at.desc&limit=300",
+      ledger: "wallet_transactions?select=*&order=created_at.desc&limit=5000",
       topups: "wallet_topup_requests?select=*&order=created_at.desc&limit=300",
       methods: "platform_payment_methods?select=id,country_code,name,payment_type,currency_code,is_active&order=sort_order.asc",
     };
@@ -119,7 +120,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
     acc[w["currency_code"]] = (acc[w["currency_code"]] || 0) + Number(w["balance_minor"] || 0);
     return acc;
   }, {});
-  const walletTotals = Object.entries(balanceGroups).map(([code, amount]) => money(amount, code, exponentFor(code))).join(" · ");
+  const walletTotals = Object.entries(balanceGroups).map(([code, amount]) => money(amount, code, 2)).join(" · ");
   const ledger = data["ledger"] ?? [];
   const topups = data["topups"] ?? [];
   const pendingDocs = (data["documents"] ?? []).filter(d => d["status"] === "pending").length;
@@ -296,16 +297,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
           {!visibleTopups.length && <Empty text={topupView==="pending" ? "No hay comprobantes pendientes de revisión." : topupView==="approved" ? "Todavía no hay comprobantes aprobados." : "No hay comprobantes rechazados."}></Empty>}
         </div>
       </>}
-      {section === "finance" && <>
-        <div className="ober-admin-section-intro"><h2>Finanzas y crédito de Ober</h2><p>Consulta saldos y movimientos contables. La revisión de comprobantes y la configuración de métodos tienen áreas independientes.</p></div>
-        <div className="ober-admin-metrics"><Metric label="Billeteras registradas" value={wallets.length} detail="Cuentas de crédito de conductores" icon="$"></Metric><Metric label="Saldos por moneda" value={walletTotals || "—"} detail="Sin conversiones entre monedas" icon="◈"></Metric><Metric label="Movimientos" value={ledger.length} detail="Registros contables disponibles" icon="↕"></Metric></div>
-        <article className="ober-admin-card"><h3>Últimos movimientos del libro de crédito</h3>
-          {ledger.slice(0,12).map(t=><div className="ober-admin-list-row" key={t["id"]}><div><b>{t["type"]} · {money(t["amount_minor"],t["currency_code"],exponentFor(t["currency_code"]))}</b><small>{profileName(t["driver_user_id"])} · {t["description"] || t["reference"] || "—"} · {date(t["created_at"])}</small></div>{status(t["status"])}</div>)}
-          {!ledger.length && <Empty text="Todavía no hay movimientos contables registrados."></Empty>}
-        </article>
-        <div className="ober-admin-section-intro"><h3>Métodos de pago y comisiones</h3><p>Agrega los bancos, billeteras, agentes y cuentas donde los conductores depositarán sus recargas.</p></div>
-        
-      </>}
+      {section === "finance" && <AdminFinanceDashboard wallets={wallets} ledger={ledger} rides={rides} profiles={profiles} />}
       {section === "delivery-pricing" && <ExternalDeliveryPricing session={session} />}
       {section === "finance-config" && <>
         <div className="ober-admin-section-intro"><h2>Configuración financiera</h2><p>Administra bancos, cuentas de depósito, métodos de recarga y comisiones por servicio. Esta área no contiene comprobantes ni decisiones de aprobación.</p></div>
