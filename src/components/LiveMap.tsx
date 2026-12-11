@@ -93,10 +93,6 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
           cooperativeGestures: true,
           attributionControl: false,
         });
-        map.addControl(new maplibre.AttributionControl({
-          compact: false,
-          customAttribution: "MapLibre | OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
-        }), "bottom-right");
         mapRef.current = map;
         map.addControl(new maplibre.NavigationControl({ showCompass: true }), "top-right");
         map.addControl(new maplibre.GeolocateControl({
