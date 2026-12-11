@@ -67,7 +67,8 @@ function keepPreciseAddressMatches(features: PhotonFeature[], query: string): Ph
     const name = properties.name ?? "";
     const detail = [properties.housenumber, properties.street, name, properties.district].filter(Boolean).join(" ")
       .normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase();
-    if (needsHouseNumber && !properties.housenumber && !/\d/.test(name)) return false;
+    const addressCore = [properties.housenumber, properties.street, name].filter(Boolean).join(" ");
+    if (needsHouseNumber && !/\d/.test(addressCore)) return false;
     return !tokens.length || tokens.some((token) => detail.includes(token));
   });
 }
