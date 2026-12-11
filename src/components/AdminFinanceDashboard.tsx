@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 type Row = Record<string, any>;
-type Props = { wallets: Row[]; ledger: Row[]; rides: Row[]; profiles: Row[] };
+type Props = { wallets: Row[]; ledger: Row[]; rides: Row[]; profiles: Row[]; commissionRates: Row[] };
 
 const walletMoney = (value: number, currency = "NIO") => {
   try { return new Intl.NumberFormat("es-NI", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format((Number(value) || 0) / 100); }
@@ -18,7 +18,7 @@ const serviceName: Record<string, string> = { taxi: "Taxi", moto_taxi: "Mototaxi
 const card: CSSProperties = { background: "var(--ober-card, #102235)", border: "1px solid var(--ober-border, #29445c)", borderRadius: 14, padding: 16, minWidth: 0 };
 const muted: CSSProperties = { color: "var(--ober-muted, #91a5b8)", fontSize: 12 };
 
-export function AdminFinanceDashboard({ wallets, ledger, rides, profiles }: Props) {
+export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, commissionRates }: Props) {
   const name = (id?: string) => profiles.find(p => p.id === id)?.display_name || (id ? id.slice(0, 8) + "…" : "Sin asignar");
   const commissionRows = ledger.filter(x => x.type === "commission" && x.status === "posted");
   const commissionForRide = new Map<string, number>();
@@ -31,6 +31,8 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles }: Prop
   const tripGrossLabel = currencies.map(code => code + " " + fareMoney(currencySummary(code).fare, code, currencySummary(code).exponent)).join(" · ") || "—";
   const topups = ledger.filter(x => x.type === "topup" && x.status === "posted");
   const commissionFor = (ride: Row) => commissionForRide.get(ride.id) || 0;
+  const expectedCommission = (ride: Row) => { const rate=commissionRates.find(x=>x.country_code===ride.country_code && x.service_code===ride.service_code && x.is_active); if(!rate) return 0; const exponent=Number(ride.currency_exponent??0); const fareMajor=Number(ride.final_fare_minor??ride.estimated_fare_minor??0)/Math.pow(10,exponent); return Math.max(Number(rate.minimum_commission_minor||0)*100,Math.ceil(fareMajor*Number(rate.commission_bps||0)/10000*100)); };
+  const expectedTotals = currencies.map(code=>code+" "+walletMoney(completed.filter(r=>r.currency_code===code).reduce((s,r)=>s+expectedCommission(r),0),code)).join(" · ") || "—";
   const driverNet = (ride: Row) => Number(ride.final_fare_minor ?? ride.estimated_fare_minor ?? 0) - (commissionFor(ride) / 100) * Math.pow(10, Number(ride.currency_exponent ?? 0));
   const table: CSSProperties = { width: "100%", borderCollapse: "collapse", minWidth: 760, fontSize: 13 };
   const cell: CSSProperties = { padding: "11px 10px", borderBottom: "1px solid var(--ober-border, #29445c)", textAlign: "left", verticalAlign: "top" };
@@ -39,7 +41,8 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles }: Prop
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(165px,1fr))", gap: 10 }}>
       <article style={card}><small style={muted}>Viajes completados</small><h2>{completed.length}</h2><small style={muted}>De {rides.length} viajes cargados</small></article>
       <article style={card}><small style={muted}>Monto bruto de viajes</small><h2>{tripGrossLabel}</h2><small style={muted}>Suma de tarifas finales</small></article>
-      <article style={card}><small style={muted}>Comisiones debitadas</small><h2>{commissionTotalLabel}</h2><small style={muted}>Ingreso contabilizado en el libro</small></article>
+      <article style={card}><small style={muted}>Comisión generada según tarifa</small><h2>{expectedTotals}</h2><small style={muted}>Cálculo de la comisión configurada</small></article>
+      <article style={card}><small style={muted}>Comisiones debitadas</small><h2>{commissionTotalLabel}</h2><small style={muted}>Ingreso efectivamente descontado de billeteras</small></article>
       <article style={card}><small style={muted}>Saldo disponible en billeteras</small><h2>{walletTotalLabel}</h2><small style={muted}>{wallets.length} billeteras activas o registradas</small></article>
       <article style={card}><small style={muted}>Recargas acreditadas</small><h2>{currencies.map(code=>code+" "+walletMoney(topups.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0),code)).join(" · ") || "—"}</h2><small style={muted}>{topups.length} movimientos de recarga</small></article>
     </div>
@@ -53,9 +56,9 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles }: Prop
     <article style={card}>
       <h3 style={{ marginTop: 0 }}>Rentabilidad por viaje</h3>
       <p style={muted}>La ganancia de ober corresponde a la comisión efectivamente debitada. El neto del conductor es la tarifa del viaje menos esa comisión.</p>
-      <div style={{ overflowX: "auto" }}><table style={table}><thead><tr>{["Fecha","Servicio / viaje","Chofer","Monto del viaje","Comisión ober","Neto del chofer","Estado"].map(x=><th style={cell} key={x}>{x}</th>)}</tr></thead><tbody>
-        {rides.map(r=>{const exponent=Number(r.currency_exponent ?? 0), fare=Number(r.final_fare_minor ?? r.estimated_fare_minor ?? 0), fee=commissionFor(r);return <tr key={r.id}><td style={cell}>{date(r.completed_at || r.requested_at)}</td><td style={cell}><b>{serviceName[r.service_code] || r.service_code || "Servicio"}</b><small style={{display:"block",...muted}}>{String(r.id).slice(0,8)} · {r.pickup_label || "—"} → {r.destination_label || "—"}</small></td><td style={cell}>{name(r.driver_user_id)}</td><td style={cell}>{fareMoney(fare,r.currency_code,exponent)}</td><td style={{...cell,color:"#4ade80",fontWeight:700}}>{r.status==="completed" ? walletMoney(fee,r.currency_code) : "—"}</td><td style={cell}>{r.status==="completed" ? fareMoney(driverNet(r),r.currency_code,exponent) : "—"}</td><td style={cell}>{r.status}</td></tr>})}
-        {!rides.length && <tr><td style={cell} colSpan={7}>No hay viajes disponibles.</td></tr>}
+      <div style={{ overflowX: "auto" }}><table style={table}><thead><tr>{["Fecha","Servicio / viaje","Chofer","Monto del viaje","Comisión calculada","Comisión debitada","Neto real del chofer","Estado"].map(x=><th style={cell} key={x}>{x}</th>)}</tr></thead><tbody>
+        {rides.map(r=>{const exponent=Number(r.currency_exponent ?? 0), fare=Number(r.final_fare_minor ?? r.estimated_fare_minor ?? 0), fee=commissionFor(r);return <tr key={r.id}><td style={cell}>{date(r.completed_at || r.requested_at)}</td><td style={cell}><b>{serviceName[r.service_code] || r.service_code || "Servicio"}</b><small style={{display:"block",...muted}}>{String(r.id).slice(0,8)} · {r.pickup_label || "—"} → {r.destination_label || "—"}</small></td><td style={cell}>{name(r.driver_user_id)}</td><td style={cell}>{fareMoney(fare,r.currency_code,exponent)}</td><td style={cell}>{r.status==="completed" ? walletMoney(expectedCommission(r),r.currency_code) : "—"}</td><td style={{...cell,color:"#4ade80",fontWeight:700}}>{r.status==="completed" ? walletMoney(fee,r.currency_code) : "—"}</td><td style={cell}>{r.status==="completed" ? fareMoney(driverNet(r),r.currency_code,exponent) : "—"}</td><td style={cell}>{r.status}</td></tr>})}
+        {!rides.length && <tr><td style={cell} colSpan={8}>No hay viajes disponibles.</td></tr>}
       </tbody></table></div>
     </article>
     <article style={card}>
