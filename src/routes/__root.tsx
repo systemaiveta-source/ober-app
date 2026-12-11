@@ -172,7 +172,7 @@ function RootRouteContent() {
   }
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: minimal-ui)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    const dismissed = window.localStorage.getItem("ober.install.dismissed") === "1";
+    const dismissed = window.sessionStorage.getItem("ober.install.dismissed") === "1";
     setIsInstalled(standalone);
     setIsAppleMobile(/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
     if (!standalone && !dismissed) setInstallVisible(true);
@@ -203,7 +203,7 @@ function RootRouteContent() {
   }
   function dismissInstall() {
     setInstallVisible(false);
-    window.localStorage.setItem("ober.install.dismissed", "1");
+    window.sessionStorage.setItem("ober.install.dismissed", "1");
   }
   useEffect(() => {
     const saved = window.localStorage.getItem("OBER.theme");
