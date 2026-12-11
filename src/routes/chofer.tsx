@@ -155,7 +155,7 @@ function DriverAppPage() {
     if (!session || !dashboard?.approved || typeof Notification === "undefined" || Notification.permission !== "granted") return;
     let active = true;
     void enableOberPush(session).catch((error) => {
-      if (active) console.warn("OBER push auto-registration failed", error);
+      if (active) console.warn("Ober push auto-registration failed", error);
     });
     return () => { active = false; };
   }, [session?.user.id, session?.access_token, dashboard?.approved]);
@@ -293,7 +293,7 @@ function DriverAppPage() {
         const ride = incomingRides[0];
         const delivery = incomingDeliveries[0];
         const notification = delivery
-          ? new Notification("Nueva entrega OBER", { body: delivery.store_name + " · " + delivery.pickup_address, tag: "ober-delivery-offer-" + delivery.id, requireInteraction: true })
+          ? new Notification("Nueva entrega de Ober", { body: delivery.store_name + " · " + delivery.pickup_address, tag: "ober-delivery-offer-" + delivery.id, requireInteraction: true })
           : ride ? new Notification("Nueva solicitud de Ober", { body: ride.pickup_label + " → " + ride.destination_label, tag: "ober-driver-offer-" + ride.id, requireInteraction: true }) : null;
         if (notification) notification.onclick = () => { window.focus(); notification.close(); };
       } catch { /* browser notifications are optional */ }
@@ -611,11 +611,11 @@ function DriverAppPage() {
       <style>{driverStyles}</style>
       {sessionLoading || (Boolean(session) && adminStatus === "loading") || (Boolean(session) && adminStatus === "none" && dashboardLoading && !dashboardLoadFailed) ? (
         <section className="driver-refresh-splash" aria-busy="true" aria-label="Cargando aplicación del conductor">
-          <div className="driver-refresh-emblem"><span className="driver-refresh-glow"></span><img src="/ober-brand-centered.svg" alt="Ober" /></div>
+          <div className="driver-refresh-emblem"><span className="driver-refresh-glow"></span><img src="/over-logo-dark.svg" alt="Ober" /></div>
         </section>
       ) : <>
       <header className="driver-header">
-        <a href="/" className="driver-brand" aria-label="Ober, inicio"><img className="OBER-brand-logo" src="/ober-brand-centered.svg" alt="Ober" /><small>CHOFER</small></a>
+        <a href="/" className="driver-brand" aria-label="Ober, inicio"><img className="OBER-brand-logo" src="/over-logo-dark.svg" alt="Ober" /><small>CHOFER</small></a>
         {session && <div className="driver-header-actions">
           {inspection ? <Link to="/" search={{ view: "rider" }} className="driver-user-app-link">APP DE USUARIO</Link> : <button type="button" className="driver-user-app-link" onClick={() => void switchToUserApp()} disabled={adminStatus !== "none" || availabilityBusy || rideBusy}>APP DE USUARIO</button>}
           <button className="driver-menu-trigger" type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>☰ Menú</button>
@@ -654,7 +654,7 @@ function DriverAppPage() {
         <section className="driver-workspace">
 
           {dashboardLoading || dashboardLoadFailed ? <div className="driver-quiet-loading" aria-busy="true" aria-label={dashboardLoadFailed ? "No se pudo sincronizar" : "Cargando"}>{dashboardLoadFailed && <button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button>}</div> : <>
-          <div className="driver-welcome"><div><span className="driver-kicker">CONDUCTOR OBER</span><h1>Hola, {session.user.email || "conductor"}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
+          <div className="driver-welcome"><div><span className="driver-kicker">CONDUCTOR Ober</span><h1>Hola, {session.user.email || "conductor"}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
 
           {!dashboard?.profile && !applicationSent && <div className="driver-approval">
             <h2>Completa tu solicitud</h2><p>Registra tus datos para que Ober pueda verificar tu cuenta.</p>
@@ -670,7 +670,7 @@ function DriverAppPage() {
 
           {dashboard?.profile && !dashboard.approved && <div className="driver-approval">
             <span className="driver-kicker">VERIFICACIÓN</span><h2>{status === "rejected" ? "Solicitud rechazada" : status === "suspended" ? "Cuenta suspendida" : status === "approved" ? "Expediente en revisión" : "Cuenta en revisión"}</h2>
-            <p>{status === "approved" ? "" : "Todavía no puedes acceder al dashboard ni recibir viajes. OBER debe aprobar tu información, los 12 documentos vigentes y al menos un vehículo activo."}</p>
+            <p>{status === "approved" ? "" : "Todavía no puedes acceder al dashboard ni recibir viajes. Ober debe aprobar tu información, los 12 documentos vigentes y al menos un vehículo activo."}</p>
             <span className="driver-pending-state">{statusLabel(status)}</span>
           </div>}
 
