@@ -24,10 +24,10 @@ export const Route = createFileRoute("/chofer")({
 });
 
 const services: { value: OberServiceCode; label: string }[] = [
-  { value: "taxi", label: "OBER Taxi" },
-  { value: "moto_taxi", label: "OBER Moto" },
-  { value: "delivery", label: "OBER Entregas" },
-  { value: "package", label: "OBER Envíos" },
+  { value: "taxi", label: "Ober Taxi" },
+  { value: "moto_taxi", label: "Ober Moto" },
+  { value: "delivery", label: "Ober Entregas" },
+  { value: "package", label: "Ober Envíos" },
 ];
 
 function DriverAppPage() {
@@ -141,7 +141,7 @@ function DriverAppPage() {
       () => { /* permission and initial fix acquired */ },
       (error) => {
         if (active && error.code === error.PERMISSION_DENIED) {
-          setNotice("Activa el permiso de ubicación para que OBER pueda recibir tu posición GPS.");
+          setNotice("Activa el permiso de ubicación para que Ober pueda recibir tu posición GPS.");
         }
       },
       { enableHighAccuracy: true, maximumAge: 10000, timeout: 12000 },
@@ -175,7 +175,7 @@ function DriverAppPage() {
       throw new Error(toSpanishMessage(result.error, "No se pudo enviar tu solicitud."));
     }
     setApplicationSent(true);
-    setNotice("Solicitud enviada. OBER revisará tus datos y te avisará cuando puedas comenzar.");
+    setNotice("Solicitud enviada. Ober revisará tus datos y te avisará cuando puedas comenzar.");
   }
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
@@ -239,9 +239,9 @@ function DriverAppPage() {
     setPushBusy(true);
     try {
       await enableOberPush(session);
-      setNotice("✓ Notificaciones activadas. Este dispositivo recibirá las nuevas solicitudes de OBER.");
+      setNotice("✓ Notificaciones activadas. Este dispositivo recibirá las nuevas solicitudes de Ober.");
     } catch (error) {
-      setNotice(toSpanishMessage(error, "No se pudieron activar las notificaciones de OBER."));
+      setNotice(toSpanishMessage(error, "No se pudieron activar las notificaciones de Ober."));
     } finally {
       setPushBusy(false);
     }
@@ -273,10 +273,10 @@ function DriverAppPage() {
     lowWalletNotified.current = true;
     const message = balance > 0
       ? "Tu saldo está llegando al mínimo de C$50. Recarga pronto para seguir recibiendo viajes."
-      : "Tu saldo OBER se agotó. No puedes recibir nuevos viajes hasta que se apruebe una recarga.";
+      : "Tu saldo Ober se agotó. No puedes recibir nuevos viajes hasta que se apruebe una recarga.";
     setNotice(message);
     if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-      try { new Notification("Aviso de saldo OBER", { body: message, tag: "ober-low-wallet" }); } catch { /* notifications are optional */ }
+      try { new Notification("Aviso de saldo Ober", { body: message, tag: "ober-low-wallet" }); } catch { /* notifications are optional */ }
     }
   }, [dashboard?.approved, dashboard?.wallet_balance_minor, dashboard?.wallet_currency_code]);
 
@@ -294,7 +294,7 @@ function DriverAppPage() {
         const delivery = incomingDeliveries[0];
         const notification = delivery
           ? new Notification("Nueva entrega OBER", { body: delivery.store_name + " · " + delivery.pickup_address, tag: "ober-delivery-offer-" + delivery.id, requireInteraction: true })
-          : ride ? new Notification("Nueva solicitud de OBER", { body: ride.pickup_label + " → " + ride.destination_label, tag: "ober-driver-offer-" + ride.id, requireInteraction: true }) : null;
+          : ride ? new Notification("Nueva solicitud de Ober", { body: ride.pickup_label + " → " + ride.destination_label, tag: "ober-driver-offer-" + ride.id, requireInteraction: true }) : null;
         if (notification) notification.onclick = () => { window.focus(); notification.close(); };
       } catch { /* browser notifications are optional */ }
     }
@@ -411,7 +411,7 @@ function DriverAppPage() {
             await actOnExternalDelivery({ session, orderId: delivery.id, action: "arrive" });
             autoArrivedDeliveryId.current = delivery.id;
             if (active) {
-              setNotice("Llegaste al comercio. OBER registró tu llegada automáticamente. Cuando tengas el pedido contigo, pulsa «PEDIDO RECOGIDO» para abrir la navegación al cliente.");
+              setNotice("Llegaste al comercio. Ober registró tu llegada automáticamente. Cuando tengas el pedido contigo, pulsa «PEDIDO RECOGIDO» para abrir la navegación al cliente.");
               await refreshDashboard();
             }
           }
@@ -421,13 +421,13 @@ function DriverAppPage() {
         // or progressing a delivery. A rate-limit response is self-recovering.
         const message = error instanceof Error ? error.message : String(error ?? "");
         if (active && !rideBusy && !/too frequently|429/i.test(message)) {
-          setNotice(toSpanishMessage(error, "No se pudo actualizar tu ubicación GPS. Mantén OBER abierto y permite el GPS."));
+          setNotice(toSpanishMessage(error, "No se pudo actualizar tu ubicación GPS. Mantén Ober abierto y permite el GPS."));
         }
       } finally { sending = false; }
     };
     const onPosition = (position: GeolocationPosition) => { latestPosition = position; void publish(position); };
     const onPositionError = () => {
-      if (active) setNotice("No se pudo obtener tu GPS en tiempo real. Activa la ubicación precisa y permite el acceso a OBER.");
+      if (active) setNotice("No se pudo obtener tu GPS en tiempo real. Activa la ubicación precisa y permite el acceso a Ober.");
     };
     const watchId = navigator.geolocation.watchPosition(onPosition, onPositionError, {
       enableHighAccuracy: true, maximumAge: 0, timeout: 15000,
@@ -498,7 +498,7 @@ function DriverAppPage() {
           latitude: position.coords.latitude, longitude: position.coords.longitude,
           headingDegrees: position.coords.heading, speedMps: position.coords.speed,
         });
-        setNotice("Estás en servicio. OBER buscará solicitudes cercanas.");
+        setNotice("Estás en servicio. Ober buscará solicitudes cercanas.");
       }
       await refreshDashboard();
     } catch (error) {
@@ -571,7 +571,7 @@ function DriverAppPage() {
       }
       const messages: Record<string, string> = {
         accept: "Entrega aceptada. Navega al comercio para recoger el pedido.",
-        decline: "Solicitud rechazada. OBER buscará al siguiente conductor disponible.",
+        decline: "Solicitud rechazada. Ober buscará al siguiente conductor disponible.",
         arrive: "Llegada al comercio registrada.",
         picked_up: "Pedido recogido. Abriendo el mapa con la ruta hacia la casa del cliente.",
         start_delivery: "Entrega iniciada. Navega hacia la ubicación final del cliente.",
@@ -630,7 +630,7 @@ function DriverAppPage() {
         <DriverOperations mode="driver" session={session} readOnly />
       </section> : session && adminStatus === "error" ? <section className="driver-workspace" role="alert">No se pudieron verificar los permisos. Las operaciones están bloqueadas; vuelve a iniciar sesión para reintentar.</section> : !session ? (
         <section className="driver-auth" id="registro">
-          <div className="driver-auth-heading"><span className="driver-kicker">OBER DRIVER</span>
+          <div className="driver-auth-heading"><span className="driver-kicker">Ober Conductores</span>
             <h1>{authMode === "register" ? "Crea tu cuenta de conductor" : "Bienvenido de nuevo"}</h1>
             <p>{authMode === "register" ? "Regístrate para comenzar tu proceso de verificación." : "Inicia sesión para conectarte y recibir solicitudes."}</p>
           </div>
@@ -657,7 +657,7 @@ function DriverAppPage() {
           <div className="driver-welcome"><div><span className="driver-kicker">CONDUCTOR OBER</span><h1>Hola, {session.user.email || "conductor"}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
 
           {!dashboard?.profile && !applicationSent && <div className="driver-approval">
-            <h2>Completa tu solicitud</h2><p>Registra tus datos para que OBER pueda verificar tu cuenta.</p>
+            <h2>Completa tu solicitud</h2><p>Registra tus datos para que Ober pueda verificar tu cuenta.</p>
             {countryCode === "NI" && <aside className="driver-promo-banner"><strong>{signupPromotion?.banner_title || "¡Recibe C$300 de saldo promocional!"}</strong><p>{signupPromotion?.banner_body || "Cuando administración apruebe tu registro como chofer, recibirás C$300 una sola vez en tu back office para pagar comisiones. Al agotarse, deberás realizar una recarga para seguir operando."}</p></aside>}
             <form className="driver-form" onSubmit={async (event) => { event.preventDefault(); setBusy(true); try { await submitApplication(session); await refreshDashboard(); } catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar la solicitud.")); } finally { setBusy(false); } }}>
               <label>Nombre legal completo<input required minLength={2} value={legalName} onChange={(event) => setLegalName(event.target.value)} /></label>
@@ -693,7 +693,7 @@ function DriverAppPage() {
 
             {dashboard.active_ride ? <article className="driver-ride-card active-trip">
               <span className="driver-kicker">VIAJE EN CURSO · {statusLabel(dashboard.active_ride.status).toUpperCase()}</span>
-              <h2>{dashboard.active_ride.service_code === "moto_taxi" ? "OBER Moto" : dashboard.active_ride.service_code === "taxi" ? "OBER Taxi" : dashboard.active_ride.service_code === "delivery" ? "OBER Entregas" : "OBER Envíos"}</h2>
+              <h2>{dashboard.active_ride.service_code === "moto_taxi" ? "Ober Moto" : dashboard.active_ride.service_code === "taxi" ? "Ober Taxi" : dashboard.active_ride.service_code === "delivery" ? "Ober Entregas" : "Ober Envíos"}</h2>
               <p><b>Recogida:</b> {dashboard.active_ride.pickup_label}</p><p><b>Destino:</b> {dashboard.active_ride.destination_label}</p>
               {dashboard.active_ride.payment_method !== "cash" && dashboard.active_ride.payment_method_details && <div className="driver-notice" style={{ margin: "12px 0" }}><b>Método elegido por el pasajero: {dashboard.active_ride.payment_method_details.name}</b>{dashboard.active_ride.payment_method_details.account_name && <p style={{ margin: "5px 0 0" }}>Titular: {dashboard.active_ride.payment_method_details.account_name}</p>}{dashboard.active_ride.payment_method_details.account_number && <p style={{ margin: "5px 0 0" }}>Cuenta: {dashboard.active_ride.payment_method_details.account_number}</p>}{dashboard.active_ride.payment_method_details.instructions && <p style={{ margin: "5px 0 0" }}>{dashboard.active_ride.payment_method_details.instructions}</p>}</div>}
               <div className="driver-actions">
@@ -744,7 +744,7 @@ function DriverAppPage() {
               <p><b>El cliente te paga:</b> {dashboard.active_delivery.driver_payment_method === "cash" ? "En efectivo" : "Por transferencia bancaria"}. Este importe es únicamente la tarifa de entrega; los productos se pagan al comercio.</p>
               <div className="driver-actions">
                 <button className="driver-secondary" onClick={() => window.open("https://www.google.com/maps/dir/?api=1&destination=" + (["picked_up", "in_transit"].includes(dashboard.active_delivery!.status || "") ? dashboard.active_delivery!.delivery_latitude + "," + dashboard.active_delivery!.delivery_longitude : dashboard.active_delivery!.pickup_latitude + "," + dashboard.active_delivery!.pickup_longitude) + "&travelmode=driving", "_blank", "noopener,noreferrer")}>{["picked_up", "in_transit"].includes(dashboard.active_delivery.status || "") ? "Navegar al cliente" : "Navegar al comercio"}</button>
-                {dashboard.active_delivery.status === "accepted" && <p className="driver-notice" role="status">En ruta al comercio. OBER detectará tu llegada automáticamente por GPS.</p>}
+                {dashboard.active_delivery.status === "accepted" && <p className="driver-notice" role="status">En ruta al comercio. Ober detectará tu llegada automáticamente por GPS.</p>}
                 {dashboard.active_delivery.status === "at_pickup" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "picked_up")}>✓ PEDIDO RECOGIDO · ABRIR RUTA AL CLIENTE</button>}
                 {dashboard.active_delivery.status === "picked_up" && <p className="driver-notice" role="status">Ruta al cliente iniciada automáticamente. Google Maps está abriendo el destino.</p>}
                 {dashboard.active_delivery.status === "in_transit" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "delivered")}>CONFIRMAR PEDIDO ENTREGADO</button>}
@@ -777,7 +777,7 @@ function DriverAppPage() {
           </>}
         </section>
       )}
-      <footer className="driver-footer">© {new Date().getFullYear()} OBER · Conduce con seguridad.</footer>
+      <footer className="driver-footer">© {new Date().getFullYear()} Ober · Conduce con seguridad.</footer>
       </>}
     </main>
   );
