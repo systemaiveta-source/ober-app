@@ -63,7 +63,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       roles: "user_roles?select=user_id,role,country_code,city_id",
       applications: "driver_applications?select=id,user_id,country_code,city_id,requested_service,status,legal_name,submitted_at&order=submitted_at.desc&limit=300",
       documents: "driver_documents?select=id,driver_user_id,document_type,status,expires_at,created_at&order=created_at.desc&limit=500",
-      drivers: "driver_profiles?select=*&order=created_at.desc&limit=300",
+      drivers: "driver_profiles?select=*&order=created_at.desc",
       vehicles: "driver_vehicles?select=*&order=created_at.desc&limit=300",
       locations: "driver_live_locations?select=driver_user_id,latitude,longitude,heading_degrees,speed_mps,recorded_at,ride_id&order=recorded_at.desc&limit=300",
       rides: "ride_requests?select=*&order=requested_at.desc&limit=5000",
@@ -74,7 +74,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       commissionRates: "platform_commissions?select=country_code,service_code,commission_bps,minimum_commission_minor,is_active",
     };
     const entries = await Promise.all(Object.entries(tables).map(async ([name, path]) => {
-      const paged = ["profiles", "rides", "wallets", "ledger", "topups"].includes(name);
+      const paged = ["profiles", "drivers", "rides", "wallets", "ledger", "topups"].includes(name);
       if (paged) {
         const all: Row[] = [];
         for (let offset = 0; offset < 100000; offset += 1000) {
