@@ -41,7 +41,7 @@ create policy ober_support_conversations_insert on public.ober_support_conversat
 for insert to authenticated
 with check (
   user_id = (select auth.uid())
-  and (select auth.jwt() ->> 'email') <> 'systemaiveta@gmail.com'
+  and coalesce((select auth.jwt() ->> 'email'), '') <> 'systemaiveta@gmail.com'
 );
 drop policy if exists ober_support_conversations_update_admin on public.ober_support_conversations;
 create policy ober_support_conversations_update_admin on public.ober_support_conversations
