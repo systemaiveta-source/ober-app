@@ -129,10 +129,9 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       ]);
       const driverCountry = String(dp?.[0]?.country_code || w?.[0]?.country_code || "").toUpperCase();
       const walletCurrency = String(w?.[0]?.currency_code || "").toUpperCase();
-      const localCurrency = String(dp?.[0]?.payout_currency_code || walletConfig?.local_currency_code || "").toUpperCase();
       const walletConfig = await api(session, "/rest/v1/rpc/ober_get_country_wallet_settings", { method: "POST", body: JSON.stringify({ p_country_code: driverCountry }) }).catch(() => ({ enabled: false }));
       setWalletSettings(walletConfig ?? { enabled: false });
-      const countryLocalCurrency = String(walletConfig?.local_currency_code || localCurrency || "").toUpperCase();
+      const countryLocalCurrency = String(walletConfig?.local_currency_code || dp?.[0]?.payout_currency_code || "").toUpperCase();
       // Los métodos activos del país son la fuente de disponibilidad. No ocultar la transferencia local si falla la consulta de configuración USDT.
       const availableMethods = (m ?? []).filter((method: Row) => {
         if (String(method.country_code || "").toUpperCase() !== driverCountry) return false;
