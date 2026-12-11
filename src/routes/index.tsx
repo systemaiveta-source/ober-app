@@ -247,7 +247,7 @@ function OberHome() {
     } catch (error) {
       const gpsError = error as GeolocationPositionError;
       const message = gpsError?.code === 1
-        ? "El permiso de ubicación está bloqueado. Activa la ubicación para OBER en los permisos del navegador o del teléfono."
+        ? "El permiso de ubicación está bloqueado. Activa la ubicación para Ober en los permisos del navegador o del teléfono."
         : gpsError?.code === 2
           ? "El dispositivo no pudo determinar tu ubicación. Activa el GPS y comprueba que tengas señal."
           : gpsError?.code === 3
@@ -387,7 +387,7 @@ function OberHome() {
         if (!active) return;
         setMarketContext(detected);
         if (detected.detected && !detected.market_enabled) {
-          setNotice(`OBER detectó ${detected.country?.name || detected.country_code}, pero ese mercado aún no tiene tarifas aprobadas por el administrador.`);
+          setNotice(`Ober detectó ${detected.country?.name || detected.country_code}, pero ese mercado aún no tiene tarifas aprobadas por el administrador.`);
         }
         const savedLocale = typeof window !== "undefined" ? window.localStorage.getItem("ober.locale") : null;
         const initialLocale = savedLocale || getPreferredLocale(detected.country_code);
@@ -531,8 +531,8 @@ function OberHome() {
           dashboard.available_rides.forEach((ride) => seenDriverOfferIds.current.add(ride.id));
           if (newOffers.length) {
             setNotice(newOffers.length === 1
-              ? "Nueva solicitud prioritaria de OBER: eres el conductor más cercano. Responde antes de que venza la oferta."
-              : `Tienes ${newOffers.length} nuevas solicitudes prioritarias de OBER.`);
+              ? "Nueva solicitud prioritaria de Ober: eres el conductor más cercano. Responde antes de que venza la oferta."
+              : `Tienes ${newOffers.length} nuevas solicitudes prioritarias de Ober.`);
           }
           setDriverDashboard(dashboard);
           if (!selectedVehicleId) {
@@ -761,7 +761,7 @@ function OberHome() {
       const refreshed = await loadDriverDashboard(session);
       setDriverDashboard(refreshed);
       setNotice(action === "decline"
-        ? "Oferta rechazada. OBER continuará con el siguiente conductor disponible."
+        ? "Oferta rechazada. Ober continuará con el siguiente conductor disponible."
         : "Viaje actualizado: " + (refreshed.active_ride?.status ?? "solicitud actualizada"));
     } catch (error) {
       setNotice(toSpanishMessage(error, "No se pudo actualizar el viaje."));
@@ -796,7 +796,7 @@ function OberHome() {
       }
       const refreshed = await loadDriverDashboard(session);
       setDriverDashboard(refreshed);
-      setNotice(currentlyAvailable ? "Te has desconectado. Ya no recibirás nuevas solicitudes." : "Estás en línea. OBER buscará solicitudes dentro del radio configurado.");
+      setNotice(currentlyAvailable ? "Te has desconectado. Ya no recibirás nuevas solicitudes." : "Estás en línea. Ober buscará solicitudes dentro del radio configurado.");
     } catch (error) {
       const geoCode = error && typeof error === "object" && "code" in error ? Number((error as { code?: number }).code) : 0;
       const message = geoCode === 1 ? "Debes permitir el acceso al GPS para conectarte."
@@ -855,7 +855,7 @@ function OberHome() {
           setAuthOpen(false);
           setAuthPassword("");
           setAuthMessage("");
-          setNotice("¡Registro completado! Conservamos tu recogida y destino. Espera a que OBER calcule el precio para continuar con tu viaje.");
+          setNotice("¡Registro completado! Conservamos tu recogida y destino. Espera a que Ober calcule el precio para continuar con tu viaje.");
           window.setTimeout(() => document.getElementById("services")?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
         } else {
           setAuthMessage("Tu cuenta fue registrada, pero no se pudo iniciar sesión. Inténtalo nuevamente o contacta al soporte.");
@@ -888,15 +888,15 @@ function OberHome() {
   return (
     <main className={activeView === "admin" ? "ober-app ober-app-admin" : "ober-app"}>
       <header className="site-header">
-        <a className="wordmark" href="/" aria-label="OBER, inicio"><img className="OBER-brand-logo" src="/over-logo-dark.svg" alt="OBER" /></a>
-        <nav className="desktop-nav"><a href="#services">Servicios</a><a href="#promise">Por qué OBER</a><a href="#partner" onClick={(event) => { if (adminStatus !== "none") { event.preventDefault(); window.location.assign("/chofer"); } else setView("driver"); }}>Conviértete en socio</a></nav>
+        <a className="wordmark" href="/" aria-label="Ober, inicio"><img className="OBER-brand-logo" src="/over-logo-dark.svg" alt="Ober" /></a>
+        <nav className="desktop-nav"><a href="#services">Servicios</a><a href="#promise">Por qué Ober</a><a href="#partner" onClick={(event) => { if (adminStatus !== "none") { event.preventDefault(); window.location.assign("/chofer"); } else setView("driver"); }}>Conviértete en socio</a></nav>
         <div className="header-actions"><span className="market-button"><Icon name="globe" size={16}></Icon> {marketContext?.country?.name || marketContext?.country_code || "Detectando…"}</span>{session && adminStatus === "admin" && <button className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Panel admin</button>}{session ? <button className="sign-in" onClick={handleSignOut}><Icon name="user" size={16}></Icon> {session.user.email?.split("@")[0] ?? "Cuenta"} · Cerrar sesión</button> : <button className="sign-in" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user" size={16}></Icon> Iniciar sesión</button>}</div>
       </header>
 
       {authOpen && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(5,12,20,.72)", display: "grid", placeItems: "center", padding: 20 }}>
         <section role="dialog" aria-modal="true" aria-labelledby="ober-auth-title" style={{ width: "min(100%, 430px)", background: "#101b27", color: "#f5f7fa", border: "1px solid rgba(255,255,255,.14)", borderRadius: 20, padding: 26, boxShadow: "0 24px 80px rgba(0,0,0,.4)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
-            <div><span className="panel-eyebrow">CUENTA OBER</span><h2 id="ober-auth-title" style={{ margin: "8px 0 4px" }}>{authMode === "signin" ? "Te damos la bienvenida" : "Regístrate para continuar"}</h2></div>
+            <div><span className="panel-eyebrow">CUENTA Ober</span><h2 id="ober-auth-title" style={{ margin: "8px 0 4px" }}>{authMode === "signin" ? "Te damos la bienvenida" : "Regístrate para continuar"}</h2></div>
             <button type="button" aria-label="Cerrar" onClick={() => setAuthOpen(false)} style={{ background: "transparent", color: "inherit", border: 0, fontSize: 25, cursor: "pointer" }}>×</button>
           </div>
           <form onSubmit={submitAuth} style={{ display: "grid", gap: 12, marginTop: 18 }}>
@@ -906,7 +906,7 @@ function OberHome() {
             <button className="main-cta" type="submit" disabled={authBusy}>{authBusy ? "Espera un momento…" : authMode === "signin" ? "Iniciar sesión" : "Crear cuenta"}<Icon name="arrow" size={18}></Icon></button>
           </form>
           {authMessage && <p role="status" style={{ color: "#f5c66b", fontSize: 13, lineHeight: 1.5 }}>{authMessage}</p>}
-          <p style={{ fontSize: 13, color: "#b9c4d0", marginTop: 18 }}>{authMode === "signin" ? "¿Nuevo en OBER?" : "¿Ya tienes una cuenta?"} <button type="button" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMessage(""); }} style={{ color: "#8bd3ff", background: "none", border: 0, padding: 0, cursor: "pointer" }}>{authMode === "signin" ? "Crear cuenta" : "Iniciar sesión"}</button></p>
+          <p style={{ fontSize: 13, color: "#b9c4d0", marginTop: 18 }}>{authMode === "signin" ? "¿Nuevo en Ober?" : "¿Ya tienes una cuenta?"} <button type="button" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMessage(""); }} style={{ color: "#8bd3ff", background: "none", border: 0, padding: 0, cursor: "pointer" }}>{authMode === "signin" ? "Crear cuenta" : "Iniciar sesión"}</button></p>
         </section>
       </div>}
       {session && <PassengerPermissionOnboarding session={session} enabled={adminStatus === "none" && activeView === "rider" && !customerRide} onComplete={(message) => setNotice(message)} />}
@@ -915,7 +915,7 @@ function OberHome() {
           <div className="overline"><span className="overline-line"></span> MOVILIDAD SIN LÍMITES</div>
           <h1>Tu mundo.<br></br><em>En movimiento.</em></h1>
           <p className="hero-lede">Llega a tu destino, envía lo que necesites o acércalo a quien quieras. Una experiencia para cada viaje y cada entrega.</p>
-          <div className="view-tabs" role="tablist" aria-label="OBER experiences">
+          <div className="view-tabs" role="tablist" aria-label="Experiencias de Ober">
             <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { void switchToUserMode(); setNotice(""); }}><Icon name="user" size={16}></Icon> Usuario</button>
             {hasDriverAccess && <button className={activeView === "driver" ? "view-tab active" : "view-tab"} onClick={() => { setView("driver"); setNotice(""); }}><Icon name="bike" size={16}></Icon> Chofer</button>}
             {!hasDriverAccess && <Link className="view-tab" to="/chofer" style={{ textDecoration: "none" }}><Icon name="bike" size={16}></Icon> App de choferes</Link>}
@@ -926,7 +926,7 @@ function OberHome() {
           {session && adminStatus === "error" && <p role="alert">No se pudieron verificar los permisos. Vuelve a iniciar sesión para reintentar; los accesos administrativos permanecen bloqueados.</p>}
 
           {activeView === "rider" && <div className="action-panel" id="services">
-            <div className="panel-top"><div><span className="panel-eyebrow">COMIENZA CON OVER</span><h2>¿A dónde vamos hoy?</h2></div><span className="availability"><i></i> Listo para tu ciudad</span></div>
+            <div className="panel-top"><div><span className="panel-eyebrow">COMIENZA CON Ober</span><h2>¿A dónde vamos hoy?</h2></div><span className="availability"><i></i> Listo para tu ciudad</span></div>
             <div className="service-options">
               {availableServiceItems.map((item) => <button key={item.id} onClick={() => { if (item.id === "delivery") { window.location.assign("/delivery"); return; } setService(item.id); setFareQuote(null); }} className={service === item.id ? "service-card chosen" : "service-card"}>
                 <span className="service-symbol"><Icon name={item.icon} size={21}></Icon></span><span className="service-copy"><strong>{item.name}</strong><small>{item.subtitle}</small></span>{service === item.id && <span className="selected-check"><Icon name="check" size={13}></Icon></span>}
@@ -994,7 +994,7 @@ function OberHome() {
               if (!session) { setAuthMode("signup"); setAuthMessage(""); setAuthOpen(true); setNotice("Crea tu cuenta para continuar. Tus direcciones permanecerán guardadas."); return; }
               if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
                 setFareQuote(null);
-                setNotice("La cotización venció. Espera a que OBER calcule el precio actualizado.");
+                setNotice("La cotización venció. Espera a que Ober calcule el precio actualizado.");
                 return;
               }
               setBookingBusy(true); setNotice("");
@@ -1023,7 +1023,7 @@ function OberHome() {
                 {customerRide.driver_details.vehicle_side_photo_url && <img src={customerRide.driver_details.vehicle_side_photo_url} alt="Vista lateral del vehículo asignado" style={{ width: "100%", height: 150, objectFit: "cover", borderRadius: 9, marginBottom: 10 }}></img>}
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                   {customerRide.driver_details.profile_photo_url && <img src={customerRide.driver_details.profile_photo_url} alt="Foto del chofer" style={{ width: 58, height: 58, borderRadius: "50%", objectFit: "cover" }}></img>}
-                  <div><strong>{customerRide.driver_details.display_name}</strong><small style={{ display: "block", color: "#b9c4d0" }}>Chofer OBER · ★ {customerRide.driver_details.rating ?? "Nuevo"} · {customerRide.driver_details.completed_trips} viajes</small></div>
+                  <div><strong>{customerRide.driver_details.display_name}</strong><small style={{ display: "block", color: "#b9c4d0" }}>Chofer Ober · ★ {customerRide.driver_details.rating ?? "Nuevo"} · {customerRide.driver_details.completed_trips} viajes</small></div>
                 </div>
                 {customerRide.driver_details.vehicle && <div style={{ display: "flex", gap: 10, marginTop: 12, alignItems: "center" }}>
                   {customerRide.driver_details.vehicle_photo_url && <img src={customerRide.driver_details.vehicle_photo_url} alt="Vehículo asignado" style={{ width: 84, height: 62, borderRadius: 8, objectFit: "cover" }}></img>}
@@ -1121,7 +1121,7 @@ function OberHome() {
             </article>}
             </fieldset>
             {!session && <p className="inline-notice">Iniciar sesión is required to request a quote and book.</p>}
-            {marketCatalog.countries.length === 0 && !marketLoading && <p className="inline-notice">Todavía no hay mercados habilitados. OBER no calculará ni cobrará tarifas hasta que se configure un país, una ciudad y sus tarifas.</p>}
+            {marketCatalog.countries.length === 0 && !marketLoading && <p className="inline-notice">Todavía no hay mercados habilitados. Ober no calculará ni cobrará tarifas hasta que se configure un país, una ciudad y sus tarifas.</p>}
             <div className="panel-foot"><Icon name="shield" size={14}></Icon> Precios claros desde el inicio. Socios verificados. Atención que te acompaña.</div>
             {(pickupCoordinates || destinationCoordinates) && <p className="inline-notice">{pickupCoordinates ? "Recogida seleccionada" : "Selecciona la recogida"} · {destinationCoordinates ? "Destino seleccionado" : "Selecciona el destino"}</p> }
             {notice && <p className="inline-notice" role="status">{notice}</p>}
@@ -1171,7 +1171,7 @@ function OberHome() {
                 <div><span className="panel-eyebrow">PANEL DEL CONDUCTOR</span><h3 style={{ margin: "6px 0 12px" }}>Tus viajes</h3></div>
                 <span className="inline-notice">{driverDashboardBusy ? "Cargando…" : "Actualización automática · 10 s"}</span>
               </div>
-              {!driverDashboard?.approved && <p className="inline-notice">Tu perfil de conductor aún no está aprobado. OBER debe revisar tu solicitud y verificar tu vehículo antes de que puedas recibir viajes.</p>}
+              {!driverDashboard?.approved && <p className="inline-notice">Tu perfil de conductor aún no está aprobado. Ober debe revisar tu solicitud y verificar tu vehículo antes de que puedas recibir viajes.</p>}
               {driverDashboard?.approved && <>
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "10px 0" }}>
                   <p className="inline-notice" style={{ margin: 0 }}>Estado: {statusLabel(driverDashboard.profile?.availability_status)} · Viajes completados: {driverDashboard.profile?.completed_trips ?? 0}</p>
@@ -1244,7 +1244,7 @@ function OberHome() {
             onlineDrivers={onlineDrivers}
             origin={customerRide?.driver_user_id ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) } : null}
             destination={customerRide?.driver_user_id ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) } : null}
-            driver={customerDriverLocation && customerRide?.driver_user_id ? { id: customerRide.driver_user_id, label: "Conductor OBER", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude, vehicleType: customerRide.service_code } : null}
+            driver={customerDriverLocation && customerRide?.driver_user_id ? { id: customerRide.driver_user_id, label: "Conductor Ober", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude, vehicleType: customerRide.service_code } : null}
           ></LiveMap>
         </div>}
       </section>
@@ -1254,7 +1254,7 @@ function OberHome() {
         <div><Icon name="globe" size={21}></Icon><span><b>Diseñado para todo el mundo</b><small>Moneda, idioma y horario locales</small></span></div>
         <div><Icon name="clock" size={21}></Icon><span><b>Tu tiempo importa</b><small>Viajes claros, menos obstáculos</small></span></div>
       </section>
-      <footer className="site-footer"><span>© {new Date().getFullYear()} OBER Mobility</span><span>Mucho más que movilidad.</span><span className="preview-label"><i></i> Vista previa de la aplicación</span></footer>
+      <footer className="site-footer"><span>© {new Date().getFullYear()} Ober Mobility</span><span>Mucho más que movilidad.</span><span className="preview-label"><i></i> Vista previa de la aplicación</span></footer>
     </main>
   );
 }
