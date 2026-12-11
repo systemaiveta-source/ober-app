@@ -365,7 +365,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     setEditingMethodId(method["id"]);
     setMethodName(method["name"] || "");
     setPlatformMethodType(method["payment_type"] || "bank");
-    setMethodInstructions(method["instructions"] || "");
+    setMethodInstructions(platformMethodType === "crypto" ? String(method["instructions"] || "").replace(/^Red:\s*[^\n]*\n?/i, "") : (method["instructions"] || ""));
     setMethodAccount(method["account_number"] || "");
     setMethodAccountName(method["account_name"] || "");
     setMethodNetwork(String(method["instructions"] || "").match(/Red:\s*([^\n]+)/i)?.[1] || "");
