@@ -66,6 +66,8 @@ export function OberSupportCenter() {
   }, [selected, session, request]);
 
   useEffect(() => {
+    const openListener = () => { void openSupport(); };
+    window.addEventListener("ober-open-support", openListener);
     let active = true;
     void getCurrentSession().then(async s => {
       if (!active) return;
@@ -79,8 +81,8 @@ export function OberSupportCenter() {
       setAdmin(isAdmin);
       setRole(rows.some((r: {role:string}) => r.role === "driver") ? "driver" : "passenger");
     }).catch(() => {});
-    return () => { active = false; };
-  }, []);
+    return () => { active = false; window.removeEventListener("ober-open-support", openListener); };
+  }, [openSupport]);
 
   useEffect(() => {
     if (!open || !session) return;
