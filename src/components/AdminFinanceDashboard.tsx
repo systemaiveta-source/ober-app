@@ -31,7 +31,7 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles }: Prop
   const tripGrossLabel = currencies.map(code => code + " " + fareMoney(currencySummary(code).fare, code, currencySummary(code).exponent)).join(" · ") || "—";
   const topups = ledger.filter(x => x.type === "topup" && x.status === "posted");
   const commissionFor = (ride: Row) => commissionForRide.get(ride.id) || 0;
-  const driverNet = (ride: Row) => Number(ride.final_fare_minor ?? ride.estimated_fare_minor ?? 0) - commissionFor(ride) / 100;
+  const driverNet = (ride: Row) => Number(ride.final_fare_minor ?? ride.estimated_fare_minor ?? 0) - (commissionFor(ride) / 100) * Math.pow(10, Number(ride.currency_exponent ?? 0));
   const table: CSSProperties = { width: "100%", borderCollapse: "collapse", minWidth: 760, fontSize: 13 };
   const cell: CSSProperties = { padding: "11px 10px", borderBottom: "1px solid var(--ober-border, #29445c)", textAlign: "left", verticalAlign: "top" };
   return <section style={{ display: "grid", gap: 16, color: "var(--ober-text, #e5edf6)" }}>
