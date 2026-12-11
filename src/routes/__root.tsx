@@ -109,7 +109,7 @@ html[data-theme="light"] .OBER-theme-toggle span:first-child{color:#658d16}
 .ober-chat-close{margin-left:auto;border:0;background:transparent;color:#fff;font-size:23px}
 .ober-chat-role{display:flex;gap:6px;padding:9px 12px;border-bottom:1px solid #ffffff14}
 .ober-chat-role button{flex:1;padding:7px;border:1px solid #ffffff24;border-radius:9px;background:transparent;color:#cbd5c3;font-size:11px}
-.ober-chat-role button.active{background:#b7f52c;color:#17210f;border-color:#b7f52c;font-weight:800}
+.ober-chat-role button.active{background:#b7f52c;color:#17210f;border-color:#b7f52c;font-weight:800} .ober-chat-support-link{margin:8px 12px 0;padding:8px;border:1px solid #b7f52c66;border-radius:9px;background:#1a2817;color:#b7f52c;font-size:11px;font-weight:800;text-align:center}
 .ober-chat-log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:9px}
 .ober-chat-bubble{max-width:90%;padding:10px 12px;border-radius:13px;background:#263225;color:#edf4e8;font-size:12px;line-height:1.5;white-space:pre-wrap}
 .ober-chat-bubble.user{align-self:flex-end;background:#b7f52c;color:#17210f}
@@ -235,6 +235,7 @@ function RootRouteContent() {
     {chatOpen && <section className="ober-chat-panel" role="dialog" aria-label="Asistente OBER">
       <header className="ober-chat-head"><img src="/favicon.svg" alt="Logo Ober"/><div><strong>OBER</strong><small>Asistente de Ober</small></div><button className="ober-chat-close" type="button" aria-label="Cerrar chat" onClick={() => setChatOpen(false)}>×</button></header>
       <div className="ober-chat-role"><button type="button" className={chatRole === "pasajero" ? "active" : ""} onClick={() => setChatRole("pasajero")}>Pasajero</button><button type="button" className={chatRole === "conductor" ? "active" : ""} onClick={() => setChatRole("conductor")}>Conductor</button></div>
+      <button className="ober-chat-support-link" type="button" onClick={() => window.dispatchEvent(new Event("ober-open-support"))}>¿Necesitas atención del equipo? Contactar soporte</button>
       <div className="ober-chat-log" aria-live="polite">{chatMessages.map((m,i) => <div key={i} className={"ober-chat-bubble " + (m.role === "user" ? "user" : "")}>{m.text}</div>)}</div>
       <form className="ober-chat-compose" onSubmit={e => {e.preventDefault(); askOber();}}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Escribe tu pregunta…" aria-label="Escribe tu pregunta"/><button type="submit">Enviar</button></form>
     </section>}
