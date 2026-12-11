@@ -30,6 +30,15 @@ function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number)
   return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+function bearingBetween(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const radians = (degrees: number) => degrees * Math.PI / 180;
+  const degrees = (value: number) => (value * 180 / Math.PI + 360) % 360;
+  const dLon = radians(lon2 - lon1);
+  const y = Math.sin(dLon) * Math.cos(radians(lat2));
+  const x = Math.cos(radians(lat1)) * Math.sin(radians(lat2)) - Math.sin(radians(lat1)) * Math.cos(radians(lat2)) * Math.cos(dLon);
+  return degrees(Math.atan2(y, x));
+}
+
 export function LiveMap({ origin = null, destination = null, driver = null, onlineDrivers = [], autoTrack = false }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -316,8 +325,11 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
         const previous = lastCameraFixRef.current;
         const moved = previous ? haversineMeters(previous.latitude, previous.longitude, driver.latitude, driver.longitude) : Number.POSITIVE_INFINITY;
         if (moved >= 5 || !previous) {
+          const bearing = previous
+            ? bearingBetween(previous.latitude, previous.longitude, driver.latitude, driver.longitude)
+            : map.getBearing();
           lastCameraFixRef.current = { latitude: driver.latitude, longitude: driver.longitude, at: Date.now() };
-          map.easeTo({ center: [driver.longitude, driver.latitude], zoom: Math.max(map.getZoom(), 16), pitch: 48, duration: 1100, essential: true });
+          map.easeTo({ center: [driver.longitude, driver.latitude], zoom: Math.max(map.getZoom(), 16), pitch: 48, bearing, duration: 1100, essential: true });
         }
       }
     }).catch(() => undefined);
