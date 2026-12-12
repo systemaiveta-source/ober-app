@@ -640,13 +640,11 @@ function DriverAppPage() {
 
 
 
-      {!inspection && menuOpen ? <section className="driver-panel-page" id="driver-control-panel" aria-label="Panel del conductor">
-        <div className="driver-panel-page-heading">
-          <div><span className="driver-kicker">TU ESPACIO DE CONDUCTOR</span><h1>Panel del conductor</h1><p>Administra tu cuenta, documentos, vehículo y saldo desde aquí.</p></div>
-          <button type="button" className="driver-panel-back" onClick={() => setMenuOpen(false)}>← Volver al inicio</button>
-        </div>
+      {!inspection && menuOpen && dashboard?.approved && <section className="driver-menu-panel driver-menu-panel-open" id="driver-control-panel">
+        <div className="driver-menu-heading"><div><span className="driver-kicker">TU ESPACIO DE CONDUCTOR</span><h2>Panel del conductor</h2><p>Administra tu cuenta, documentos, vehículo, saldo e historial desde aquí.</p></div><button type="button" onClick={() => setMenuOpen(false)}>Cerrar ✕</button></div>
         <DriverPanelErrorBoundary><DriverOperations mode="driver" session={session} /></DriverPanelErrorBoundary>
-      </section> : <>
+      </section>}
+
       {inspection ? <section className="driver-workspace">
         <AdminInspectionBanner application="chofer" />
         <h1>Aplicación de chofer</h1>
@@ -797,7 +795,6 @@ function DriverAppPage() {
           </>}
         </section>
       )}
-      </>}
       <footer className="driver-footer">© {new Date().getFullYear()} Ober · Conduce con seguridad.</footer>
       </>}
     </main>
@@ -827,12 +824,6 @@ html[data-theme="light"] .driver-refresh-splash::before{border-color:#79a83b35;b
 html[data-theme="light"] .driver-refresh-emblem{background:linear-gradient(145deg,#ffffffed,#f3f7efed);border-color:#9bbd6b66;box-shadow:0 24px 80px #26391b18,0 0 42px #79a83b12}
 html[data-theme="light"] .driver-refresh-emblem img{content:url("/over-logo-light.svg")}
 .driver-notice{border:1px solid #d9ff5450;background:#d9ff540d;color:#e4edcf;padding:12px;border-radius:9px;font-size:11px;line-height:1.6}
-.driver-panel-page{display:block;position:relative;z-index:1;width:min(980px,calc(100% - 28px));min-height:calc(100dvh - 150px);margin:22px auto;padding:clamp(16px,3vw,28px);box-sizing:border-box;overflow:visible;border:1px solid #a8d83b80;border-radius:18px;background:linear-gradient(160deg,#18231a,#111713);box-shadow:0 12px 34px #0007}
-.driver-panel-page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:18px;margin-bottom:20px;border-bottom:1px solid #ffffff20}
-.driver-panel-page-heading h1{font-size:clamp(22px,4vw,30px);margin:7px 0}
-.driver-panel-page-heading p{font-size:13px;line-height:1.55;color:#c0c9bd;margin:0}
-.driver-panel-back{flex:0 0 auto;min-height:42px;padding:10px 14px;border:1px solid #d9ff5480;border-radius:10px;background:#d9ff54;color:#17200d;font-weight:900;cursor:pointer}
-@media(max-width:600px){.driver-panel-page{width:calc(100% - 20px);min-height:calc(100dvh - 130px);margin:12px auto;padding:14px;border-radius:14px}.driver-panel-page-heading{display:block}.driver-panel-back{margin-top:14px;width:100%}}
 .driver-menu-panel{position:relative;display:block;box-sizing:border-box;width:min(900px,100%);max-width:100%;max-height:min(72dvh,760px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin:14px auto 22px;padding:clamp(14px,3vw,22px);border:1px solid #a8d83b80;background:linear-gradient(160deg,#18231a,#111713);border-radius:16px;box-shadow:0 12px 34px #0007;animation:driver-panel-fade .18s ease-out both;scroll-margin-top:12px}.driver-menu-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:14px;border-bottom:1px solid #ffffff18;margin-bottom:16px}.driver-menu-heading h2{font-size:clamp(19px,3vw,24px);margin:6px 0}.driver-menu-heading p{font-size:12px;line-height:1.55;color:#c0c9bd;margin:0}.driver-menu-heading button{flex:0 0 auto;border:1px solid #ffffff24;background:#29332b;color:#fff;padding:10px 13px;border-radius:9px;font-size:11px;font-weight:800;min-height:40px}@keyframes driver-panel-fade{from{opacity:0}to{opacity:1}}
 .driver-footer{border-top:1px solid #ffffff17;padding:20px 0 26px;text-align:center;color:#778174;font-size:10px}
 @media(max-width:600px){.driver-header{height:auto;min-height:62px;padding:8px 0;flex-wrap:wrap}.driver-workspace{padding-top:22px}.driver-menu-panel{width:100%;max-height:72dvh;margin:10px auto 18px;padding:13px}.driver-menu-heading{align-items:flex-start}.driver-menu-heading button{padding:9px 10px;font-size:10px}.driver-welcome{align-items:flex-start}.driver-form-grid{grid-template-columns:1fr}.driver-menu-panel{padding:13px}.driver-header-actions{gap:5px;flex-wrap:wrap;justify-content:flex-end}.driver-menu-trigger,.driver-signout,.driver-user-app-link{padding:9px 10px;font-size:10px}.driver-user-app-link{min-height:36px}}
