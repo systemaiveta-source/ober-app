@@ -180,7 +180,7 @@ function RootRouteContent() {
     setIsInstalled(standalone);
     setIsAppleMobile(appleMobile);
     const pendingPrompt = (window as Window & { __oberInstallPrompt?: Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } }).__oberInstallPrompt;
-    if (!standalone && !dismissed && appleMobile) setInstallVisible(true);
+    if (!standalone && !dismissed) setInstallVisible(true);
     const onBeforeInstall = () => {
       const prompt = (window as Window & { __oberInstallPrompt?: Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } }).__oberInstallPrompt;
       if (prompt) setInstallPrompt(prompt);
