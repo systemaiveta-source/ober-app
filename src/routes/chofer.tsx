@@ -511,11 +511,6 @@ function DriverAppPage() {
 
   async function rideAction(ride: DriverRide, action: "accept" | "decline" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) return;
-    // Abrir una pestaña en blanco dentro del gesto del usuario para que Chrome
-    // no bloquee la navegación después de completar las llamadas asíncronas.
-    const navigationTab = action === "accept" || action === "start"
-      ? window.open("about:blank", "_blank")
-      : null;
     setRideBusy(true);
     setNotice("");
     try {
@@ -530,21 +525,23 @@ function DriverAppPage() {
         const mapsUrl = getGoogleMapsNavigationUrl(navigationRide);
         const destination = new URL(mapsUrl).searchParams.get("destination");
         if (!destination) throw new Error("No se encontró el destino para Google Maps.");
-        // Use the HTTPS universal Maps URL in both browser and installed PWA.
-        // Android Chrome can hand it to the Maps app when available; otherwise
-        // it remains usable in the browser. Avoid intent:// from a blank popup,
-        // which can return Chrome to the driver screen on some devices.
-        if (navigationTab && !navigationTab.closed) navigationTab.location.replace(mapsUrl);
-        else window.location.assign(mapsUrl);
+        // En Android Chrome abrir Maps mediante el intent explícito de la app.
+        // La URL HTTPS queda como respaldo si Google Maps no está instalado.
+        // La navegación ocurre en la pestaña actual: no crear about:blank ni
+        // una ventana temporal que Android Chrome pueda cerrar al cambiar de app.
+        if (/Android/i.test(navigator.userAgent)) {
+          const fallback = encodeURIComponent(mapsUrl);
+          window.location.assign(
+            `intent://maps.google.com/maps?daddr=${destination}&dirflg=d#Intent;scheme=https;package=com.google.android.apps.maps;S.browser_fallback_url=${fallback};end`
+          );
+          return;
+        }
+        window.location.assign(mapsUrl);
+        return;
       }
       await refreshDashboard();
-      setNotice(action === "accept"
-        ? "Viaje aceptado. Abriendo Google Maps hacia el punto de recogida."
-        : action === "start"
-          ? "Viaje iniciado. Abriendo Google Maps hacia el destino final."
-          : "Estado del servicio actualizado.");
+      setNotice("Estado del servicio actualizado.");
     } catch (error) {
-      if (navigationTab && !navigationTab.closed) navigationTab.close();
       setNotice(toSpanishMessage(error, "No se pudo actualizar el viaje."));
     } finally { setRideBusy(false); }
   }
