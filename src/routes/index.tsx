@@ -1398,10 +1398,24 @@ function OberHome() {
 
         {activeView === "rider" && <div className="hero-map-column">
           <LiveMap
-            autoTrack={adminStatus === "none"}
+            // Keep the rider GPS camera active while searching; once a driver is
+            // assigned, let the existing map follow the live vehicle instead.
+            autoTrack={adminStatus === "none" && !customerRide?.driver_user_id}
             onlineDrivers={onlineDrivers}
-            origin={customerRide?.driver_user_id ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) } : null}
-            destination={customerRide?.driver_user_id ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) } : null}
+            // Before pickup, route from the driver's latest GPS position to the
+            // passenger pickup. Once the trip starts, show pickup-to-destination.
+            origin={customerRide?.driver_user_id
+              ? customerRide.status === "in_progress"
+                ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) }
+                : customerDriverLocation
+                  ? { label: "Ubicación actual del chofer", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude }
+                  : { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) }
+              : null}
+            destination={customerRide?.driver_user_id
+              ? customerRide.status === "in_progress"
+                ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) }
+                : { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) }
+              : null}
             driver={customerDriverLocation && customerRide?.driver_user_id ? { id: customerRide.driver_user_id, label: "Conductor Ober", latitude: customerDriverLocation.latitude, longitude: customerDriverLocation.longitude, vehicleType: customerRide.service_code } : null}
           ></LiveMap>
         </div>}
