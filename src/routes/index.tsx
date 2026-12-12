@@ -842,7 +842,7 @@ function OberHome() {
           // Google Navigation URI starts turn-by-turn guidance immediately,
           // without showing the route preview or requiring the driver to tap Start.
           window.location.assign(
-            `intent://q=${destination}&mode=d#Intent;scheme=google.navigation;package=com.google.android.apps.maps;end`
+            `intent:q=${destination}&mode=d#Intent;scheme=google.navigation;package=com.google.android.apps.maps;end`
           );
           return;
         }
