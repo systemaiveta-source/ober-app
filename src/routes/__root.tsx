@@ -202,15 +202,37 @@ function RootRouteContent() {
     };
   }, []);
   async function startInstall() {
-    if (installPrompt) {
-      await installPrompt.prompt();
-      const choice = await installPrompt.userChoice;
-      setInstallPrompt(null);
-      if (choice.outcome === "accepted") { setIsInstalled(true); setInstallVisible(false); }
-      else setInstallHelpOpen(true);
+    // Read the event captured in the document head as well as React state.
+    // This keeps the native install prompt available on the very same tap.
+    const pending = installPrompt || (window as Window & {
+      __oberInstallPrompt?: Event & {
+        prompt: () => Promise<void>;
+        userChoice: Promise<{ outcome: string }>;
+      };
+    }).__oberInstallPrompt;
+
+    if (!pending || typeof (pending as any).prompt !== "function") {
+      // Browsers such as iOS Safari do not expose a programmatic PWA install
+      // prompt. Keep the user in Ober and explain the platform limitation.
+      setInstallHelpOpen(true);
       return;
     }
-    setInstallHelpOpen(true);
+
+    try {
+      await pending.prompt();
+      const choice = await pending.userChoice;
+      setInstallPrompt(null);
+      (window as Window & { __oberInstallPrompt?: unknown }).__oberInstallPrompt = undefined;
+      if (choice.outcome === "accepted") {
+        setIsInstalled(true);
+        setInstallVisible(false);
+        setInstallHelpOpen(false);
+      } else {
+        setInstallHelpOpen(true);
+      }
+    } catch {
+      setInstallHelpOpen(true);
+    }
   }
   function dismissInstall() {
     setInstallVisible(false);
@@ -298,12 +320,12 @@ function RootRouteContent() {
         {installHelpOpen && <div className="ober-install-help">
           <strong>{isAppleMobile ? "Instalar en iPhone o iPad" : isMacDesktop ? "Instalar en Mac" : isAndroid ? "Instalar en Android" : "Instalar en tu computadora"}</strong>
           {isAppleMobile
-            ? <p>En Safari, toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. Confirma con <b>Añadir</b>. No necesitas buscar Ober en una tienda.</p>
+            ? <p>Safari en iPhone y iPad no permite que una página instale una PWA automáticamente con un botón. Para instalarla, iOS exige confirmar desde Compartir → Añadir a pantalla de inicio. Ober no te sacará de la aplicación ni abrirá otra página.</p>
             : isMacDesktop
-              ? <p>En Safari 17 o posterior, abre <b>Archivo → Añadir al Dock</b>. En Chrome o Edge, usa el icono de instalación de la barra de direcciones o el menú del navegador y elige <b>Instalar Ober</b>.</p>
+              ? <p>Si el navegador admite instalación directa, el botón anterior abre la confirmación nativa. Si no aparece, ese navegador no ha habilitado la instalación para esta sesión.</p>
               : isAndroid
-                ? <p>En Chrome, abre oberr.app directamente y usa <b>⋮ → Instalar aplicación</b>. Si Chrome indica que no se puede instalar, actualiza la página y vuelve a intentarlo; no elijas solamente “Crear acceso directo”. También puedes instalar desde Samsung Internet en dispositivos Samsung.</p>
-                : <p>En Windows, Linux o ChromeOS, abre Ober en <b>Chrome o Edge</b> y selecciona <b>Instalar Ober</b> desde el icono de instalación de la barra de direcciones o desde el menú del navegador. En Firefox de escritorio, la instalación PWA no está integrada; utiliza Chrome o Edge. En macOS, Safari permite <b>Archivo → Añadir al Dock</b>.</p>}
+                ? <p>En Android, el botón debe abrir la confirmación nativa de instalación de Chrome o del navegador compatible, sin enviarte a otra página. Si no aparece, Chrome todavía no ha habilitado la instalación de Ober en esta sesión.</p>
+                : <p>En Windows, Linux y ChromeOS, Chrome o Edge muestran la confirmación nativa al tocar el botón cuando la PWA es instalable. Si no aparece, el navegador no ha habilitado la instalación. Firefox de escritorio no ofrece instalación PWA nativa.</p>}
           <button type="button" onClick={() => setInstallHelpOpen(false)}>Entendido</button>
         </div>}
       </section>
