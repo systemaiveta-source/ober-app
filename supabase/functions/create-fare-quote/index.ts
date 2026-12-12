@@ -53,9 +53,11 @@ function calculateFare(rate: Record<string, unknown>, distance: number, duration
   const raw = BigInt(base) + BigInt(booking) +
     ceilRatio(distance, perKm, 1000) +
     ceilRatio(duration, perMinute, 60);
-  const surged = (raw * surgeMilli + 999n) / 1000n;
-  const minimumApplied = surged > BigInt(minimum) ? surged : BigInt(minimum);
-  const rounded = ((minimumApplied + BigInt(increment) - 1n) / BigInt(increment)) * BigInt(increment);
+  // Apply the multiplier to the fare floor too; otherwise short trips protected
+  // by the minimum fare would silently receive no dynamic-pricing adjustment.
+  const fareBeforeSurge = raw > BigInt(minimum) ? raw : BigInt(minimum);
+  const surged = (fareBeforeSurge * surgeMilli + 999n) / 1000n;
+  const rounded = ((surged + BigInt(increment) - 1n) / BigInt(increment)) * BigInt(increment);
   if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("Calculated fare exceeds safe integer range.");
   return Number(rounded);
 }
@@ -134,29 +136,77 @@ Deno.serve(async (req: Request) => {
       return json({ error: "The selected currency does not match this market." }, 400);
     }
 
-    // Open-source routing via OSRM. Coordinates are longitude,latitude per OSRM API.
-    const routeUrl = new URL(
-      `${routingBaseUrl}/route/v1/driving/${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}`
-    );
-    routeUrl.searchParams.set("overview", "false");
-    routeUrl.searchParams.set("steps", "false");
-    routeUrl.searchParams.set("alternatives", "false");
-    const routeResponse = await fetch(routeUrl, {
-      headers: { "Accept": "application/json" },
-      signal: AbortSignal.timeout(12_000),
-    });
-    if (!routeResponse.ok) {
-      const providerError = await routeResponse.text();
-      console.error("OSRM route error", routeResponse.status, providerError.slice(0, 500));
-      return json({ error: "Could not calculate a route for these locations. Please try again." }, 502);
+    // Prefer Google Routes traffic-aware duration when a server-side key is configured.
+    // OSRM remains the no-key fallback; it does not provide live traffic.
+    let distanceMeters = 0;
+    let durationSeconds = 0;
+    let trafficAware = false;
+    let routingProvider: "google_routes" | "osrm" = "osrm";
+    const googleRoutesKey = Deno.env.get("GOOGLE_ROUTES_API_KEY");
+    if (googleRoutesKey) {
+      try {
+        const trafficResponse = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": googleRoutesKey,
+            "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.staticDuration",
+          },
+          body: JSON.stringify({
+            origin: { location: { latLng: { latitude: origin.latitude, longitude: origin.longitude } } },
+            destination: { location: { latLng: { latitude: destination.latitude, longitude: destination.longitude } } },
+            travelMode: "DRIVE",
+            routingPreference: "TRAFFIC_AWARE_OPTIMAL",
+            departureTime: new Date().toISOString(),
+          }),
+          signal: AbortSignal.timeout(12_000),
+        });
+        if (!trafficResponse.ok) {
+          const providerError = await trafficResponse.text();
+          console.error("Google Routes traffic-aware request failed", trafficResponse.status, providerError.slice(0, 500));
+        } else {
+          const trafficData = await trafficResponse.json();
+          const trafficRoute = trafficData.routes?.[0];
+          const parsedDuration = Number.parseInt(String(trafficRoute?.duration ?? "").replace(/s$/, ""), 10);
+          const parsedDistance = Number(trafficRoute?.distanceMeters);
+          if (trafficRoute && Number.isSafeInteger(parsedDistance) && parsedDistance >= 0 &&
+              Number.isSafeInteger(parsedDuration) && parsedDuration >= 0) {
+            distanceMeters = parsedDistance;
+            durationSeconds = parsedDuration;
+            trafficAware = true;
+            routingProvider = "google_routes";
+          }
+        }
+      } catch (trafficError) {
+        console.error("Google Routes request unavailable; falling back to OSRM", trafficError);
+      }
     }
-    const routeData = await routeResponse.json();
-    const route = routeData.routes?.[0];
-    if (routeData.code !== "Ok" || !route) return json({ error: "No drivable route was found." }, 422);
-    const distanceMeters = integer(Math.round(Number(route.distance)), "route.distance");
-    const durationSeconds = Math.ceil(Number(route.duration));
-    if (!Number.isSafeInteger(durationSeconds) || durationSeconds < 0) {
-      return json({ error: "Routing provider returned an invalid duration." }, 502);
+
+    if (!trafficAware) {
+      // Open-source routing via OSRM. Coordinates are longitude,latitude per OSRM API.
+      const routeUrl = new URL(
+        `${routingBaseUrl}/route/v1/driving/${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}`
+      );
+      routeUrl.searchParams.set("overview", "false");
+      routeUrl.searchParams.set("steps", "false");
+      routeUrl.searchParams.set("alternatives", "false");
+      const routeResponse = await fetch(routeUrl, {
+        headers: { "Accept": "application/json" },
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!routeResponse.ok) {
+        const providerError = await routeResponse.text();
+        console.error("OSRM route error", routeResponse.status, providerError.slice(0, 500));
+        return json({ error: "Could not calculate a route for these locations. Please try again." }, 502);
+      }
+      const routeData = await routeResponse.json();
+      const route = routeData.routes?.[0];
+      if (routeData.code !== "Ok" || !route) return json({ error: "No drivable route was found." }, 422);
+      distanceMeters = integer(Math.round(Number(route.distance)), "route.distance");
+      durationSeconds = Math.ceil(Number(route.duration));
+      if (!Number.isSafeInteger(durationSeconds) || durationSeconds < 0) {
+        return json({ error: "Routing provider returned an invalid duration." }, 502);
+      }
     }
 
     const nowIso = new Date().toISOString();
@@ -201,27 +251,41 @@ Deno.serve(async (req: Request) => {
       console.error("Rate card currency exponent does not match currency metadata", rate.id);
       return json({ error: "The fare configuration has an invalid currency precision." }, 500);
     }
-    const amountMinor = calculateFare(rate, distanceMeters, durationSeconds);
+    // Recalculate demand for the pickup's hyperlocal grid on every quote.
+    // The client cannot supply or override the multiplier.
+    const { data: calculatedSurgeData, error: surgeError } = await admin.rpc("ober_calculate_market_surge", {
+      p_country_code: countryCode, p_city_id: cityId, p_service_code: serviceCode,
+      p_latitude: origin.latitude, p_longitude: origin.longitude,
+    });
+    // Dynamic pricing must never make a normal fare quote unavailable. If the
+    // surge function is temporarily unavailable, quote the unchanged base fare.
+    if (surgeError || !calculatedSurgeData) {
+      console.error("Dynamic pricing unavailable; using standard fare", surgeError?.message);
+    }
+    const surgeData = calculatedSurgeData ?? {
+      multiplier: 1, reason: "calculation_unavailable", zone_key: null, demand: 0, supply: 0,
+    };
+    const surgeMultiplier = Number(surgeData.multiplier ?? 1);
+    if (!Number.isFinite(surgeMultiplier) || surgeMultiplier < 1 || surgeMultiplier > 5) {
+      console.error("Invalid dynamic pricing multiplier", surgeData);
+      return json({ error: "La tarifa dinámica no está disponible temporalmente." }, 503);
+    }
+    const effectiveRate = { ...rate, surge_multiplier: surgeMultiplier.toFixed(3) };
+    const amountMinor = calculateFare(effectiveRate, distanceMeters, durationSeconds);
     const expiresAt = new Date(Date.now() + 3 * 60 * 1000).toISOString();
     const { data: quote, error: quoteError } = await admin.from("fare_quotes").insert({
-      customer_user_id: user.id,
-      rate_card_id: rate.id,
-      country_code: countryCode,
-      city_id: cityId,
-      service_code: serviceCode,
-      currency_code: currencyCode,
-      currency_exponent: currencyExponent,
-      distance_meters: distanceMeters,
-      duration_seconds: durationSeconds,
-      amount_minor: amountMinor,
-      expires_at: expiresAt,
-    }).select("id,amount_minor,currency_code,currency_exponent,distance_meters,duration_seconds,expires_at").single();
+      customer_user_id: user.id, rate_card_id: rate.id, country_code: countryCode, city_id: cityId,
+      service_code: serviceCode, currency_code: currencyCode, currency_exponent: currencyExponent,
+      distance_meters: distanceMeters, duration_seconds: durationSeconds, amount_minor: amountMinor,
+      surge_multiplier: surgeMultiplier, surge_zone_key: surgeData.zone_key ?? null,
+      surge_reason: surgeData.reason ?? "normal", traffic_aware: trafficAware, routing_provider: routingProvider, expires_at: expiresAt,
+    }).select("id,amount_minor,currency_code,currency_exponent,distance_meters,duration_seconds,expires_at,surge_multiplier,surge_reason,traffic_aware,routing_provider").single();
 
     if (quoteError || !quote) {
       console.error("Quote insert failed", quoteError?.message);
       return json({ error: "Could not save the fare quote." }, 500);
     }
-    return json({ quote: { ...quote, rate_card_id: rate.id, rate_scope: rateScope } });
+    return json({ quote: { ...quote, rate_card_id: rate.id, rate_scope: rateScope, surge_zone_key: surgeData.zone_key ?? null, surge_demand: surgeData.demand ?? 0, surge_supply: surgeData.supply ?? 0, traffic_aware: trafficAware, routing_provider } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Invalid request.";
     return json({ error: message }, 400);

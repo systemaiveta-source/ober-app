@@ -34,6 +34,11 @@ export type FareQuote = {
   distance_meters: number;
   duration_seconds: number;
   expires_at: string;
+  surge_multiplier?: number;
+  surge_reason?: string;
+  surge_zone_key?: string | null;
+  traffic_aware?: boolean;
+  routing_provider?: "osrm" | "google_routes";
 };
 
 export type RideBookingResult = {
