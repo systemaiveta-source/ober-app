@@ -73,6 +73,7 @@ function DriverAppPage() {
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const dashboardEverLoaded = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -223,7 +224,9 @@ function DriverAppPage() {
   async function refreshDashboard() {
     if (!session || adminStatus !== "none") return;
     const result = await loadDriverDashboard(session);
+    dashboardEverLoaded.current = true;
     setDashboard(result);
+    setDashboardLoadFailed(false);
   }
 
   function unlockDriverAlarm() {
@@ -256,9 +259,18 @@ function DriverAppPage() {
     const refresh = async () => {
       try {
         const result = await loadDriverDashboard(session);
-        if (active) { setDashboard(result); setDashboardLoadFailed(false); }
+        if (active) {
+          dashboardEverLoaded.current = true;
+          setDashboard(result);
+          setDashboardLoadFailed(false);
+        }
       } catch (error) {
-        if (active) { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }
+        if (active) {
+          // A temporary polling failure must not replace an already loaded
+          // driver workspace with the full-screen retry state.
+          if (!dashboardEverLoaded.current) setDashboardLoadFailed(true);
+          setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor. Se conservaron los datos ya cargados; vuelve a intentar en unos segundos."));
+        }
       }
     };
     setDashboardLoading(true);
