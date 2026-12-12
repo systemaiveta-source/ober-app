@@ -306,16 +306,20 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         p_amount_minor: value,
         p_currency_code: currency,
         p_proof_path: proofPath,
+        // PostgREST resolves RPC overloads by the complete argument signature.
+        // The SQL function requires this argument for bank transfers too; send null when no TXID applies.
+        p_transaction_hash: isCrypto ? transactionHash.trim() : null,
       };
       const created = await api(session, "/rest/v1/rpc/ober_driver_submit_wallet_topup", {
         method: "POST",
-        body: JSON.stringify(isCrypto ? { ...topupArgs, p_transaction_hash: transactionHash.trim() } : topupArgs)
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify(topupArgs)
       });
       const requestId = typeof created === "string" ? created : created?.id;
       if (!requestId) throw new Error("El servidor no confirmó la solicitud. Tu comprobante sigue cargado; vuelve a intentar.");
       setProofPath("");
       setTransactionHash("");
-      setNotice("✓ Comprobante enviado y solicitud registrada. El administrador ya recibió el reporte para validar tu pago.");
+      setNotice("✓ Solicitud de recarga enviada correctamente. Tu comprobante está en revisión; recibirás la acreditación cuando administración apruebe el pago.");
       try { await refresh(); } catch { /* The insert is confirmed; refresh is only for the visible history. */ }
     } catch (e) {
       setNotice(e instanceof Error ? `No se pudo enviar la solicitud: ${e.message}` : "No se pudo enviar la solicitud. Tu comprobante sigue cargado; inténtalo nuevamente.");
@@ -681,7 +685,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           {proofPath&&<p role="status">✓ Comprobante cargado</p>}
           <button type="button" className="main-cta" disabled={readOnly || busy||!paymentMethod||!proofPath||(methods.find(m=>m["id"]===paymentMethod)?.["payment_type"] === "crypto" && !transactionHash.trim())} onClick={()=>void submitTopup()}>{busy?"Enviando…":"Enviar comprobante y solicitar recarga"}</button>
           {!methods.length&&<p className="inline-notice">No hay métodos de pago habilitados. Contacta con administración.</p>}
-          <h3>Historial de recargas</h3>{topups.map(t=><p key={t["id"]} className="inline-notice">{money(Number(t["amount_minor"]),t["currency_code"],t["currency_code"]==="USDT"?6:2)} · {statusLabel(t["status"])}</p>)}
+          <h3>Historial de recargas</h3>{topups.map(t=><article key={t["id"]} className="inline-notice" style={{marginTop:8,padding:12,borderRadius:10,border:"1px solid #334155"}}><b>{money(Number(t["amount_minor"]),t["currency_code"],t["currency_code"]==="USDT"?6:2)}</b><p role="status" style={{margin:"6px 0 0",fontWeight:700,color:t["status"]==="approved"?"#86efac":t["status"]==="pending"?"#fbbf24":t["status"]==="rejected"?"#fca5a5":"inherit"}}>{t["status"]==="pending"?"En revisión: recibimos tu comprobante. Estamos verificando el pago.":t["status"]==="approved"?"¡Recarga aprobada! Tu saldo ya fue acreditado en tu billetera.":t["status"]==="rejected"?"Recarga rechazada. Revisa la observación y vuelve a enviar el comprobante.":statusLabel(t["status"])}</p>{t["admin_note"]&&<small style={{display:"block",marginTop:5}}>Observación: {t["admin_note"]}</small>}{t["reviewed_at"]&&<small style={{display:"block",marginTop:4}}>Revisada: {new Date(t["reviewed_at"]).toLocaleString("es-NI")}</small>}</article>)}
           <section aria-label="Métodos de pago que aceptas" style={{marginTop:22,padding:15,border:"1px solid #334155",borderRadius:12,background:"#101b27"}}>
             <h3 style={{marginTop:0}}>Métodos de pago que aceptas de los pasajeros</h3>
             <p style={{fontSize:13,lineHeight:1.5,color:"#cbd5e1"}}>Agrega las cuentas o billeteras donde puedes recibir transferencias. Si solo aceptas efectivo, deja únicamente efectivo activo. Los pasajeros podrán ver tus métodos activos y, si el viaje comenzó en efectivo, podrán solicitar cambiar a una opción digital durante el viaje.</p>
