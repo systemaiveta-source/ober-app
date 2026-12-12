@@ -129,7 +129,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
   }, []);
 
   useEffect(() => {
-    if (!autoTrack || driver || !mapReady || !mapRef.current || !("geolocation" in navigator)) return;
+    if (!autoTrack || !mapReady || !mapRef.current || !("geolocation" in navigator)) return;
     const map = mapRef.current;
     let cancelled = false;
     let marker: Marker | null = null;
@@ -326,7 +326,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
         }
         const previous = lastCameraFixRef.current;
         const moved = previous ? haversineMeters(previous.latitude, previous.longitude, driver.latitude, driver.longitude) : Number.POSITIVE_INFINITY;
-        if (moved >= 5 || !previous) {
+        if (!autoTrack && (moved >= 5 || !previous)) {
           const bearing = previous
             ? bearingBetween(previous.latitude, previous.longitude, driver.latitude, driver.longitude)
             : map.getBearing();
@@ -335,7 +335,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
         }
       }
     }).catch(() => undefined);
-  }, [driver?.latitude, driver?.longitude, driver?.label, destination?.latitude, destination?.longitude, mapReady]);
+  }, [driver?.latitude, driver?.longitude, driver?.label, destination?.latitude, destination?.longitude, autoTrack, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
