@@ -118,7 +118,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   async function refresh() {
     if (!session) return;
     if (mode === "driver") {
-      const [w, m, d, p, t, v, dp] = await Promise.all([
+      // El menú no debe quedar bloqueado si una consulta secundaria falla.
+      // Cargar cada sección de forma independiente permite mostrar el panel y
+      // conservar los datos de saldo, recargas, documentos y vehículo que sí respondan.
+      const results = await Promise.allSettled([
         api(session, `/rest/v1/driver_wallets?select=*&driver_user_id=eq.${session.user.id}`),
         api(session, `/rest/v1/platform_payment_methods?select=*&is_active=eq.true&order=sort_order.asc`),
         api(session, `/rest/v1/driver_documents?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
@@ -127,6 +130,12 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         api(session, `/rest/v1/driver_vehicles?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
         api(session, `/rest/v1/driver_profiles?select=*&user_id=eq.${session.user.id}`),
       ]);
+      const [w, m, d, p, t, v, dp] = results.map((result) =>
+        result.status === "fulfilled" ? result.value : []
+      );
+      if (results.some((result) => result.status === "rejected")) {
+        setNotice("El menú está disponible. Algunos datos no se pudieron sincronizar; puedes volver a actualizar.");
+      }
       const driverCountry = String(dp?.[0]?.country_code || w?.[0]?.country_code || "").toUpperCase();
       const walletCurrency = String(w?.[0]?.currency_code || "").toUpperCase();
       const walletConfig = await api(session, "/rest/v1/rpc/ober_get_country_wallet_settings", { method: "POST", body: JSON.stringify({ p_country_code: driverCountry }) }).catch(() => ({ enabled: false }));
