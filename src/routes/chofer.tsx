@@ -508,11 +508,6 @@ function DriverAppPage() {
 
   async function rideAction(ride: DriverRide, action: "accept" | "decline" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) return;
-    // Open a browsing context directly from the driver's tap so Android/browser
-    // popup protection does not block Google Maps after the API request resolves.
-    const navigationWindow = action === "accept" || action === "start"
-      ? window.open("about:blank", "_blank")
-      : null;
     setRideBusy(true);
     setNotice("");
     try {
@@ -522,64 +517,38 @@ function DriverAppPage() {
           vehicle.service_code === ride.service_code && vehicle.is_active && vehicle.verification_status === "approved")?.id ?? null : null,
       });
       await refreshDashboard();
-      if (action === "accept" || action === "start") {
-        const navigationRide = action === "start" ? { ...ride, status: "in_progress" } : { ...ride, status: "accepted" };
-        const navigationUrl = getGoogleMapsNavigationUrl(navigationRide);
-        if (navigationWindow && !navigationWindow.closed) navigationWindow.location.replace(navigationUrl);
-        else window.location.assign(navigationUrl);
-      }
-      setNotice(action === "accept" ? "Viaje aceptado. Abriendo la ruta hacia el punto de recogida." :
-        action === "start" ? "Viaje iniciado. Abriendo la ruta hacia el destino del pasajero." :
-        "Estado del servicio actualizado.");
+      setNotice(action === "accept"
+        ? "Viaje aceptado. Pulsa «Navegar a recogida» para abrir Google Maps."
+        : action === "start"
+          ? "Viaje iniciado. Pulsa «Navegar al destino» para abrir Google Maps."
+          : "Estado del servicio actualizado.");
     } catch (error) {
-      if (navigationWindow && !navigationWindow.closed) navigationWindow.close();
       setNotice(toSpanishMessage(error, "No se pudo actualizar el viaje."));
     } finally { setRideBusy(false); }
   }
 
   async function externalDeliveryAction(order: ExternalDelivery, action: "accept" | "decline" | "arrive" | "picked_up" | "start_delivery" | "delivered") {
     if (!session) return;
-    // Open the map tab synchronously from the driver's tap so mobile browsers
-    // do not block navigation after the authenticated status update resolves.
-    const navigationWindow = action === "accept" || action === "picked_up" || action === "start_delivery"
-      ? window.open("about:blank", "_blank")
-      : null;
     setRideBusy(true);
     setNotice("");
     try {
       await actOnExternalDelivery({ session, orderId: order.id, action });
-      // Picking up the package is also the driver's confirmation to start the
-      // customer leg. Persist both ordered transitions so WhatsShop receives
-      // picked_up followed by in_transit without requiring a second tap.
+      // Picking up the package also starts the customer leg; navigation is
+      // launched only by the driver's separate map-button tap.
       if (action === "picked_up") {
         await actOnExternalDelivery({ session, orderId: order.id, action: "start_delivery" });
       }
       await refreshDashboard();
-      if (action === "accept" || action === "picked_up" || action === "start_delivery") {
-        const goingToStore = action === "accept";
-        const latitude = goingToStore ? order.pickup_latitude : order.delivery_latitude;
-        const longitude = goingToStore ? order.pickup_longitude : order.delivery_longitude;
-        if (latitude == null || longitude == null || !Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) {
-          throw new Error(goingToStore
-            ? "El comercio no tiene coordenadas GPS válidas para abrir la ruta."
-            : "El cliente no tiene coordenadas GPS válidas para abrir la ruta.");
-        }
-        const destination = `${latitude},${longitude}`;
-        const navigationUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=driving&dir_action=navigate`;
-        if (navigationWindow && !navigationWindow.closed) navigationWindow.location.replace(navigationUrl);
-        else window.location.assign(navigationUrl);
-      }
       const messages: Record<string, string> = {
-        accept: "Entrega aceptada. Navega al comercio para recoger el pedido.",
+        accept: "Entrega aceptada. Pulsa «Navegar al comercio» para abrir Google Maps.",
         decline: "Solicitud rechazada. Ober buscará al siguiente conductor disponible.",
         arrive: "Llegada al comercio registrada.",
-        picked_up: "Pedido recogido. Abriendo el mapa con la ruta hacia la casa del cliente.",
-        start_delivery: "Entrega iniciada. Navega hacia la ubicación final del cliente.",
+        picked_up: "Pedido recogido. Pulsa «Navegar al cliente» para abrir Google Maps.",
+        start_delivery: "Entrega iniciada. Pulsa «Navegar al cliente» para abrir Google Maps.",
         delivered: "Entrega finalizada. La tarifa corresponde al pago directo del cliente al conductor.",
       };
       setNotice(messages[action] ?? "");
     } catch (error) {
-      if (navigationWindow && !navigationWindow.closed) navigationWindow.close();
       setNotice(toSpanishMessage(error, "No se pudo actualizar la entrega."));
     } finally { setRideBusy(false); }
   }
