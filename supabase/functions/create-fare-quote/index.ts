@@ -45,7 +45,7 @@ function calculateFare(rate: Record<string, unknown>, distance: number, duration
   if (increment < 1) throw new Error("Invalid fare rounding increment.");
 
   const surgeText = String(rate.surge_multiplier ?? "1");
-  if (!/^\d+(\.\d{1,3})?$/.test(surgeText)) throw new Error("Invalid surge multiplier.");
+  if (!/^\\d+(\\.\\d{1,3})?$/.test(surgeText)) throw new Error("Invalid surge multiplier.");
   const [whole, fraction = ""] = surgeText.split(".");
   const surgeMilli = BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, "0"));
   if (surgeMilli < 1000n || surgeMilli > 10000n) throw new Error("Surge multiplier is outside allowed bounds.");
@@ -53,9 +53,11 @@ function calculateFare(rate: Record<string, unknown>, distance: number, duration
   const raw = BigInt(base) + BigInt(booking) +
     ceilRatio(distance, perKm, 1000) +
     ceilRatio(duration, perMinute, 60);
-  const surged = (raw * surgeMilli + 999n) / 1000n;
-  const minimumApplied = surged > BigInt(minimum) ? surged : BigInt(minimum);
-  const rounded = ((minimumApplied + BigInt(increment) - 1n) / BigInt(increment)) * BigInt(increment);
+  // Apply the multiplier to the fare floor too; otherwise short trips protected
+  // by the minimum fare would silently receive no dynamic-pricing adjustment.
+  const fareBeforeSurge = raw > BigInt(minimum) ? raw : BigInt(minimum);
+  const surged = (fareBeforeSurge * surgeMilli + 999n) / 1000n;
+  const rounded = ((surged + BigInt(increment) - 1n) / BigInt(increment)) * BigInt(increment);
   if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("Calculated fare exceeds safe integer range.");
   return Number(rounded);
 }
