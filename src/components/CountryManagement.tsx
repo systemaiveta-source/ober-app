@@ -55,7 +55,7 @@ const field: CSSProperties = { width: "100%", boxSizing: "border-box", padding: 
 const primary: CSSProperties = { border: 0, borderRadius: 10, padding: "11px 15px", background: "#38bdf8", color: "#07131f", fontWeight: 850, cursor: "pointer" };
 const secondary: CSSProperties = { border: "1px solid #34495e", borderRadius: 10, padding: "10px 13px", background: "#17283a", color: "#e5edf6", fontWeight: 750, cursor: "pointer" };
 
-export function CountryManagement({ session, initialTab = "configuration" }: { session: OberSession | null; initialTab?: "configuration" | "pricing" | "monitoring" }) {
+export function CountryManagement({ session, initialTab = "configuration" }: { session: OberSession | null; initialTab?: "configuration" | "pricing" | "dynamic" | "monitoring" }) {
   const [countries, setCountries] = useState<Country[]>([]);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [markets, setMarkets] = useState<Market[]>([]);
