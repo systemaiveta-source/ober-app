@@ -610,9 +610,11 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     const vehicleDocs = requiredDocs.filter(([type]) => type.startsWith("vehicle_"));
     const publicPhotoDocs = requiredDocs.filter(([type]) => ["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type));
     const otherRequiredDocs = requiredDocs.filter(([type]) => !["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type));
-    const approvedBalance = wallet ? (wallet["currency_code"] === "USDT" ? Number(wallet["balance_usdt_micro"] || 0) : Number(wallet["balance_minor"] || 0)) : 0;
-    const walletExponent = wallet?.["currency_code"] === "USDT" ? 6 : 2;
-    const lowBalance = wallet?.["currency_code"] === "USDT" ? approvedBalance > 0 && approvedBalance <= 50000000 : wallet?.["currency_code"] === "NIO" && approvedBalance <= 5000;
+    const localWalletCurrency = driverProfile?.["payout_currency_code"] || wallet?.["currency_code"] || "NIO";
+    const localWalletBalance = Number(wallet?.["balance_minor"] || 0);
+    const usdtWalletBalance = Number(wallet?.["balance_usdt_micro"] || 0);
+    const hasAnyWalletFunds = localWalletBalance > 0 || usdtWalletBalance > 0;
+    const lowBalance = localWalletCurrency === "NIO" && localWalletBalance <= 5000 && usdtWalletBalance <= 0;
     const tabs = [
       ["dashboard","Dashboard"],["earnings","Ganancias e historial"],["profile","Mi información"],["documents","Documentos"],["category","Categoría"],["wallet","Saldo y recargas"]
     ] as const;
@@ -663,10 +665,11 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         {driverTab==="dashboard" && <>
           <h2>Tu dashboard de conductor</h2>
           <article style={{padding:18,borderRadius:14,background:"#0b1420",border:"1px solid #334155",margin:"12px 0"}}>
-            <small>Saldo disponible</small><h2 style={{fontSize:32,margin:"8px 0"}}>{wallet?money(approvedBalance,wallet["currency_code"],walletExponent):money(0,driverProfile?.["payout_currency_code"]||"NIO")}</h2>
-            <small>Tu saldo se descuenta automáticamente según las comisiones de los viajes completados.</small>
-            {lowBalance && <p role="alert" style={{color:"#fbbf24",fontWeight:800,marginBottom:0}}>Saldo insuficiente: con C$50 o menos no recibirás nuevos viajes. Recarga para volver a recibir solicitudes.</p>}
-            {approvedBalance<=0 && !lowBalance && <p role="alert" style={{color:"#fca5a5",fontWeight:800}}>Saldo agotado. No puedes recibir nuevos viajes hasta recargar.</p>}
+            <small>Billetera en moneda local</small><h2 style={{fontSize:32,margin:"8px 0"}}>{money(localWalletBalance,localWalletCurrency,2)}</h2>
+            <small>Billetera en USDT</small><h3 style={{fontSize:21,margin:"4px 0 8px"}}>{money(usdtWalletBalance,"USDT",6)}</h3>
+            <small>Son saldos independientes. Las comisiones se descuentan completas de una sola billetera, sin mezclar monedas.</small>
+            {lowBalance && <p role="alert" style={{color:"#fbbf24",fontWeight:800,marginBottom:0}}>La billetera local tiene C$50 o menos y no hay saldo USDT disponible. Recarga para volver a recibir solicitudes.</p>}
+            {!hasAnyWalletFunds && <p role="alert" style={{color:"#fca5a5",fontWeight:800}}>Ambas billeteras están agotadas. No puedes recibir viajes hasta recargar.</p>}
           </article>
           <p>Estado de aprobación: <b>{statusLabel(driverProfile?.["onboarding_status"])}</b> · Vehículo aprobado: <b>{approvedVehicle?"Sí":"No"}</b> · Documentos vigentes: <b>{allRequiredDocsApproved?"Sí":"No"}</b></p>
           <button className="main-cta" onClick={()=>setDriverTab("wallet")}>Recargar saldo</button>
@@ -693,9 +696,9 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         </>}
         {driverTab==="wallet" && <>
           <h2>Saldo y recargas</h2>
-          <article style={{padding:16,borderRadius:12,background:"#0b1420",margin:"10px 0"}}><small>Saldo actual</small><h2>{wallet?money(approvedBalance,wallet["currency_code"]):money(0,driverProfile?.["payout_currency_code"]||"NIO")}</h2>{lowBalance&&<p role="alert" style={{color:"#fbbf24"}}>Te quedan C$50 o menos. Recarga pronto.</p>}{approvedBalance<=0&&<p role="alert" style={{color:"#fca5a5"}}>No puedes recibir viajes hasta que tu recarga sea aprobada.</p>}</article>
+          <article style={{padding:16,borderRadius:12,background:"#0b1420",margin:"10px 0",display:"grid",gap:8}}><div><small>Billetera en moneda local ({localWalletCurrency})</small><h2>{money(localWalletBalance,localWalletCurrency,2)}</h2></div><div><small>Billetera en USDT</small><h3>{money(usdtWalletBalance,"USDT",6)}</h3></div><small>Las dos billeteras son independientes. Cada recarga acredita únicamente la moneda seleccionada.</small>{lowBalance&&<p role="alert" style={{color:"#fbbf24"}}>Te quedan C$50 o menos en la billetera local y no tienes saldo USDT. Recarga pronto.</p>}{!hasAnyWalletFunds&&<p role="alert" style={{color:"#fca5a5"}}>Ambas billeteras están agotadas. No puedes recibir viajes hasta que tu recarga sea aprobada.</p>}</article>
           <h3>Recargar crédito · {driverProfile?.["country_code"] || "País no asignado"}</h3>
-          {walletSettings?.enabled && <p className="inline-notice">Billetera en USDT. Tipo de cambio actual: 1 USDT = {Number(walletSettings.usdt_to_local_rate).toFixed(4)} {walletSettings.local_currency_code}. Puedes recargar con USDT o mediante transferencia bancaria en moneda local; las transferencias aprobadas se convierten automáticamente a USDT.</p>}
+          {walletSettings?.enabled && <p className="inline-notice">Tienes dos billeteras independientes: {walletSettings.local_currency_code} y USDT. Una transferencia en moneda local se acredita solo en {walletSettings.local_currency_code}; una recarga cripto se acredita solo en USDT. Tipo de cambio informativo: 1 USDT = {Number(walletSettings.usdt_to_local_rate).toFixed(4)} {walletSettings.local_currency_code}. No se convierten ni se duplican los saldos.</p>}
           <label>Método de pago<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);setTransactionHash("");const selected=methods.find(m=>m["id"]===e.target.value);if(selected)setCurrency(selected["currency_code"]);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m["id"]} value={m["id"]}>{m["name"]} · {m["currency_code"]}</option>)}</select></label>
           {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["payment_type"] === "crypto" ? ` · Criptomoneda: ${m["account_name"] || "—"} · Dirección de billetera: ${m["account_number"] || "—"}` : `${m["account_name"] ? " · Titular: "+m["account_name"]:""} ${m["account_number"] ? " · Cuenta: "+m["account_number"]:""}`}</p>)}
           <label>Moneda<input value={currency} readOnly style={fieldStyle}/></label><label>Monto a recargar<input type="number" min={methods.find(m=>m["id"]===paymentMethod)?.["payment_type"]==="crypto"?Number(walletSettings?.minimum_topup_usdt??1):1} step={methods.find(m=>m["id"]===paymentMethod)?.["payment_type"]==="crypto"?"0.000001":"0.01"} value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
