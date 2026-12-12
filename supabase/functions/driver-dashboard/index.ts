@@ -47,8 +47,12 @@ Deno.serve(async (req: Request) => {
     .select("user_id,country_code,city_id,onboarding_status,availability_status,completed_trips,rating,payout_currency_code,accepted_currency_codes,archived_at")
     .eq("user_id", user.id).maybeSingle();
   if (profileError) return json({ error: "Unable to load driver profile." }, 500);
+  const { data: driverApplication, error: applicationError } = await admin.from("driver_applications")
+    .select("legal_name").eq("user_id", user.id).order("submitted_at", { ascending: false }).limit(1).maybeSingle();
+  if (applicationError) return json({ error: "Unable to load driver name." }, 500);
+  const driverName = String(driverApplication?.legal_name ?? user.user_metadata?.full_name ?? user.user_metadata?.name ?? "").trim();
   if (!profile || profile.onboarding_status !== "approved" || profile.archived_at) {
-    return json({ approved: false, profile: profile ?? null, vehicles: [], active_ride: null, available_rides: [], can_receive_rides: false });
+    return json({ approved: false, profile: profile ?? null, driver_name: driverName, vehicles: [], active_ride: null, available_rides: [], can_receive_rides: false });
   }
 
   // A driver workspace is available only after the latest version of every
@@ -230,6 +234,7 @@ Deno.serve(async (req: Request) => {
 
   return json({
     approved: true,
+    driver_name: driverName,
     profile,
     vehicles: vehicles ?? [],
     active_ride: activeRidePayload,
