@@ -271,6 +271,11 @@ export function getGoogleMapsNavigationUrl(ride: Pick<DriverRide,
       latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
     throw new Error("Las coordenadas de navegación no son válidas.");
   }
+  // Android's native navigation URI starts turn-by-turn guidance directly,
+  // instead of opening a route preview that asks the driver to press "Start".
+  if (typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)) {
+    return "google.navigation:q=" + latitude + "," + longitude + "&mode=d";
+  }
   const params = new URLSearchParams({
     api: "1",
     destination: latitude + "," + longitude,
