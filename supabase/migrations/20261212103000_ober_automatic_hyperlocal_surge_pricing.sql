@@ -29,7 +29,9 @@ grant select,insert,update,delete on public.market_surge_settings to service_rol
 alter table public.fare_quotes
   add column if not exists surge_multiplier numeric(6,3) not null default 1.000,
   add column if not exists surge_zone_key text,
-  add column if not exists surge_reason text not null default 'normal',\n  add column if not exists traffic_aware boolean not null default false,\n  add column if not exists routing_provider text not null default 'osrm' check (routing_provider in ('osrm','google_routes'));
+  add column if not exists surge_reason text not null default 'normal',
+  add column if not exists traffic_aware boolean not null default false,
+  add column if not exists routing_provider text not null default 'osrm' check (routing_provider in ('osrm','google_routes'));
 
 create index if not exists ride_requests_surge_demand_idx
   on public.ride_requests(country_code,city_id,service_code,status,requested_at desc);
