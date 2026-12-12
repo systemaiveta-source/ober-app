@@ -60,7 +60,7 @@ BEGIN
 END;
 $function$;
 
--- Reconcile prior NIO commissions that were stored in whole units instead of hundredths.
+-- Reconcile NIO commission ledger entries and the corresponding wallet balances atomically.
 WITH deltas AS (
   SELECT driver_user_id,sum(ceil(local_commission_amount*100)::bigint-amount_minor)::bigint AS delta
   FROM public.wallet_transactions
@@ -68,22 +68,16 @@ WITH deltas AS (
     AND local_commission_amount IS NOT NULL
     AND amount_minor<>ceil(local_commission_amount*100)::bigint
   GROUP BY driver_user_id
-)
-UPDATE public.wallet_transactions
-SET amount_minor=ceil(local_commission_amount*100)::bigint,
-    local_amount_minor=ceil(local_commission_amount*100)::bigint,
-    description='Comisión ober · débito en córdobas (precisión de centavos)'
-WHERE type='commission' AND currency_code='NIO' AND local_currency_code='NIO'
-  AND local_commission_amount IS NOT NULL
-  AND amount_minor<>ceil(local_commission_amount*100)::bigint;
-
-WITH deltas AS (
-  SELECT driver_user_id,sum(ceil(local_commission_amount*100)::bigint-amount_minor)::bigint AS delta
-  FROM public.wallet_transactions
+),
+corrected AS (
+  UPDATE public.wallet_transactions
+  SET amount_minor=ceil(local_commission_amount*100)::bigint,
+      local_amount_minor=ceil(local_commission_amount*100)::bigint,
+      description='Comisión ober · débito en córdobas (precisión de centavos)'
   WHERE type='commission' AND currency_code='NIO' AND local_currency_code='NIO'
     AND local_commission_amount IS NOT NULL
     AND amount_minor<>ceil(local_commission_amount*100)::bigint
-  GROUP BY driver_user_id
+  RETURNING driver_user_id
 )
 UPDATE public.driver_wallets w SET balance_minor=w.balance_minor-d.delta,updated_at=now()
 FROM deltas d WHERE w.driver_user_id=d.driver_user_id;
