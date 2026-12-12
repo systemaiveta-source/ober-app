@@ -105,11 +105,14 @@ Deno.serve(async (req: Request) => {
     .select("minor_unit").eq("code", walletCurrency).maybeSingle();
   if (currencyError) return json({ error: "Unable to load wallet currency settings." }, 500);
   const walletCurrencyExponent = Number(walletCurrencyRow?.minor_unit ?? 2);
+  const walletBelowMinimum = walletCurrency === "NIO" && balance <= 5000;
 
   let availableRides: Record<string, unknown>[] = [];
   let canReceiveRides = false;
   let walletMessage = "";
-  if (!wallet || !hasWalletFunds) {
+  if (walletBelowMinimum) {
+    walletMessage = "Sin fondos suficientes: con C$50 o menos no recibirás nuevos viajes. Recarga tu billetera para volver a recibir solicitudes.";
+  } else if (!wallet || !hasWalletFunds) {
     walletMessage = "Tu saldo OBER está agotado. Recarga para poder recibir solicitudes.";
   } else if (!approvedVehicles.length) {
     walletMessage = "Necesitas al menos un vehículo aprobado y activo para recibir solicitudes.";
