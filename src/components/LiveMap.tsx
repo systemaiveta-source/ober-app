@@ -85,11 +85,13 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
         map = new maplibre.Map({
           container: containerRef.current,
           style: OPENFREEMAP_STYLE,
+          // Use a conventional street-navigation map, never a globe projection.
+          projection: { type: "mercator" },
           center: DEFAULT_CENTER,
           zoom: 15,
-          pitch: 42,
+          pitch: 0,
           bearing: 0,
-          maxPitch: 60,
+          maxPitch: 0,
           cooperativeGestures: true,
           attributionControl: false,
         });
@@ -166,7 +168,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
       map.easeTo({
         center: [longitude, latitude],
         zoom: Math.max(map.getZoom(), 17),
-        pitch: 52,
+        pitch: 0,
         bearing: typeof heading === "number" && Number.isFinite(heading) && heading >= 0 ? heading : map.getBearing(),
         duration: firstFix ? 900 : 1000,
         essential: true,
@@ -212,7 +214,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
           .setPopup(new maplibre.Popup().setText("Punto de recogida: " + origin.label))
           .addTo(map);
         markersRef.current = [pickupMarker];
-        map.flyTo({ center: [origin.longitude, origin.latitude], zoom: 15, duration: 900 });
+        map.flyTo({ center: [origin.longitude, origin.latitude], zoom: 15, pitch: 0, duration: 900 });
         setRouteStatus("Ubicación de recogida detectada");
       }).catch(() => setRouteStatus("Ubicación detectada; no se pudo mostrar el marcador."));
       return () => { cancelled = true; markersRef.current.forEach((marker) => marker.remove()); markersRef.current = []; };
@@ -270,7 +272,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
         for (const coordinate of route.geometry.coordinates) bounds.extend(coordinate as [number, number]);
         const activeDriverPosition = driverMarkerRef.current?.getLngLat();
         if (activeDriverPosition) {
-          map.easeTo({ center: [activeDriverPosition.lng, activeDriverPosition.lat], zoom: 16, pitch: 48, duration: 900, essential: true });
+          map.easeTo({ center: [activeDriverPosition.lng, activeDriverPosition.lat], zoom: 16, pitch: 0, duration: 900, essential: true });
         } else {
           map.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 800 });
         }
@@ -331,7 +333,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
             ? bearingBetween(previous.latitude, previous.longitude, driver.latitude, driver.longitude)
             : map.getBearing();
           lastCameraFixRef.current = { latitude: driver.latitude, longitude: driver.longitude, at: Date.now() };
-          map.easeTo({ center: [driver.longitude, driver.latitude], zoom: Math.max(map.getZoom(), 16), pitch: 48, bearing, duration: 1100, essential: true });
+          map.easeTo({ center: [driver.longitude, driver.latitude], zoom: Math.max(map.getZoom(), 16), pitch: 0, bearing, duration: 1100, essential: true });
         }
       }
     }).catch(() => undefined);
