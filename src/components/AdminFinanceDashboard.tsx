@@ -34,8 +34,8 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, accoun
   for (const item of commissionRows) if (item.ride_id) commissionForRide.set(item.ride_id, (commissionForRide.get(item.ride_id) || 0) + Number(item.amount_minor || 0));
   const completed = countryRides.filter(r => r.status === "completed");
   const countryCurrency = countries.find(x => x.code === selectedCountry)?.default_currency_code;
-  const currencies = [...new Set([countryCurrency, ...countryWallets.map(w => w.currency_code), ...completed.map(r => r.currency_code), ...countryLedger.map(x => x.currency_code)].filter(Boolean))];
-  const currencySummary = (code: string) => ({ balance: countryWallets.filter(w => w.currency_code === code).reduce((s,w)=>s+Number(code==="USDT"?(w.balance_usdt_micro??0):(w.balance_minor??0)),0), commission: commissionRows.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0), fare: completed.filter(r=>r.currency_code===code).reduce((s,r)=>s+Number(r.final_fare_minor??r.estimated_fare_minor??0),0), exponent: Number(completed.find(r=>r.currency_code===code)?.currency_exponent ?? 0) });
+  const currencies = [...new Set([countryCurrency, ...countryWallets.map(w => w.currency_code), ...(countryWallets.some(w => Number(w.balance_usdt_micro ?? 0) !== 0) ? ["USDT"] : []), ...completed.map(r => r.currency_code), ...countryLedger.map(x => x.currency_code)].filter(Boolean))];
+  const currencySummary = (code: string) => ({ balance: code==="USDT" ? countryWallets.reduce((s,w)=>s+Number(w.balance_usdt_micro??0),0) : countryWallets.filter(w => w.currency_code === code).reduce((s,w)=>s+Number(w.balance_minor??0),0), commission: commissionRows.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0), fare: completed.filter(r=>r.currency_code===code).reduce((s,r)=>s+Number(r.final_fare_minor??r.estimated_fare_minor??0),0), exponent: Number(completed.find(r=>r.currency_code===code)?.currency_exponent ?? 0) });
   const commissionTotalLabel = currencies.map(code => code + " " + walletMoney(currencySummary(code).commission, code)).join(" · ") || "—";
   const walletTotalLabel = currencies.map(code => code + " " + walletMoney(currencySummary(code).balance, code)).join(" · ") || "—";
   const tripGrossLabel = currencies.map(code => code + " " + fareMoney(currencySummary(code).fare, code, currencySummary(code).exponent)).join(" · ") || "—";
@@ -63,7 +63,7 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, accoun
     <article style={card}>
       <h3 style={{ marginTop: 0 }}>Saldo disponible por billetera</h3>
       <div style={{ overflowX: "auto" }}><table style={table}><thead><tr>{["Chofer","Moneda","Saldo disponible","Última actualización"].map(x=><th style={cell} key={x}>{x}</th>)}</tr></thead><tbody>
-        {countryWallets.map(w=><tr key={w.driver_user_id + w.currency_code}><td style={cell}><b>{name(w.driver_user_id)}</b><small style={{display:"block",...muted}}>{w.driver_user_id}</small></td><td style={cell}>{w.currency_code}</td><td style={cell}><b>{walletMoney(Number(w.balance_minor || 0), w.currency_code)}</b></td><td style={cell}>{date(w.updated_at)}</td></tr>)}
+        {countryWallets.flatMap(w=>[{driver_user_id:w.driver_user_id,currency_code:w.currency_code,balance:Number(w.balance_minor||0),updated_at:w.updated_at},{driver_user_id:w.driver_user_id,currency_code:"USDT",balance:Number(w.balance_usdt_micro||0),updated_at:w.updated_at}]).map(w=><tr key={w.driver_user_id + w.currency_code}><td style={cell}><b>{name(w.driver_user_id)}</b><small style={{display:"block",...muted}}>{w.driver_user_id}</small></td><td style={cell}>{w.currency_code}</td><td style={cell}><b>{walletMoney(w.balance, w.currency_code)}</b></td><td style={cell}>{date(w.updated_at)}</td></tr>)}
         {!wallets.length && <tr><td style={cell} colSpan={4}>No hay billeteras registradas.</td></tr>}
       </tbody></table></div>
     </article>
@@ -82,6 +82,6 @@ export function AdminFinanceDashboard({ wallets, ledger, rides, profiles, accoun
         {!countryLedger.length && <tr><td style={cell} colSpan={7}>No hay movimientos registrados para este país.</td></tr>}
       </tbody></table></div>
     </article>
-    <p style={muted}>Resumen de {countryName} por moneda: {currencies.map(code=>{const bal=countryWallets.filter(w=>w.currency_code===code).reduce((s,w)=>s+Number(w.balance_minor||0),0);const fee=commissionRows.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0);return code+": "+walletMoney(bal,code)+" disponibles · "+walletMoney(fee,code)+" comisiones";}).join(" | ")}</p>
+    <p style={muted}>Resumen de {countryName} por moneda: {currencies.map(code=>{const bal=code==="USDT" ? countryWallets.reduce((s,w)=>s+Number(w.balance_usdt_micro||0),0) : countryWallets.filter(w=>w.currency_code===code).reduce((s,w)=>s+Number(w.balance_minor||0),0);const fee=commissionRows.filter(x=>x.currency_code===code).reduce((s,x)=>s+Number(x.amount_minor||0),0);return code+": "+walletMoney(bal,code)+" disponibles · "+walletMoney(fee,code)+" comisiones";}).join(" | ")}</p>
   </section>;
 }
