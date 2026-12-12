@@ -88,7 +88,12 @@ begin
   elsif v_ratio<1.25 then v_multiplier:=1.100; v_reason:='moderate_demand';
   elsif v_ratio<2.00 then v_multiplier:=1.250; v_reason:='high_demand';
   elsif v_ratio<3.00 then v_multiplier:=1.500; v_reason:='very_high_demand';
-  else v_multiplier:=1.750; v_reason:='exceptional_demand'; end if;
+  elsif v_ratio<4.00 then v_multiplier:=1.750; v_reason:='exceptional_demand';
+  elsif v_ratio<5.00 then v_multiplier:=2.000; v_reason:='exceptional_demand';
+  elsif v_ratio<6.00 then v_multiplier:=2.500; v_reason:='exceptional_demand';
+  elsif v_ratio<8.00 then v_multiplier:=3.000; v_reason:='exceptional_demand';
+  elsif v_ratio<10.00 then v_multiplier:=4.000; v_reason:='exceptional_demand';
+  else v_multiplier:=5.000; v_reason:='exceptional_demand'; end if;
   v_multiplier:=least(v_multiplier,v_setting.max_multiplier);
   return jsonb_build_object('multiplier',v_multiplier,'reason',v_reason,'zone_key',v_zone,
     'demand',v_demand,'supply',v_supply,'ratio',round(v_ratio,3),'updated_at',now());
