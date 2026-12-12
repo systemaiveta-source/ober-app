@@ -201,27 +201,37 @@ Deno.serve(async (req: Request) => {
       console.error("Rate card currency exponent does not match currency metadata", rate.id);
       return json({ error: "The fare configuration has an invalid currency precision." }, 500);
     }
-    const amountMinor = calculateFare(rate, distanceMeters, durationSeconds);
+    // Recalculate demand for the pickup's hyperlocal grid on every quote.
+    // The client cannot supply or override the multiplier.
+    const { data: surgeData, error: surgeError } = await admin.rpc("ober_calculate_market_surge", {
+      p_country_code: countryCode, p_city_id: cityId, p_service_code: serviceCode,
+      p_latitude: origin.latitude, p_longitude: origin.longitude,
+    });
+    if (surgeError || !surgeData) {
+      console.error("Dynamic pricing calculation failed", surgeError?.message);
+      return json({ error: "No se pudo calcular la demanda actual. Intenta nuevamente." }, 503);
+    }
+    const surgeMultiplier = Number(surgeData.multiplier ?? 1);
+    if (!Number.isFinite(surgeMultiplier) || surgeMultiplier < 1 || surgeMultiplier > 5) {
+      console.error("Invalid dynamic pricing multiplier", surgeData);
+      return json({ error: "La tarifa dinámica no está disponible temporalmente." }, 503);
+    }
+    const effectiveRate = { ...rate, surge_multiplier: surgeMultiplier.toFixed(3) };
+    const amountMinor = calculateFare(effectiveRate, distanceMeters, durationSeconds);
     const expiresAt = new Date(Date.now() + 3 * 60 * 1000).toISOString();
     const { data: quote, error: quoteError } = await admin.from("fare_quotes").insert({
-      customer_user_id: user.id,
-      rate_card_id: rate.id,
-      country_code: countryCode,
-      city_id: cityId,
-      service_code: serviceCode,
-      currency_code: currencyCode,
-      currency_exponent: currencyExponent,
-      distance_meters: distanceMeters,
-      duration_seconds: durationSeconds,
-      amount_minor: amountMinor,
-      expires_at: expiresAt,
-    }).select("id,amount_minor,currency_code,currency_exponent,distance_meters,duration_seconds,expires_at").single();
+      customer_user_id: user.id, rate_card_id: rate.id, country_code: countryCode, city_id: cityId,
+      service_code: serviceCode, currency_code: currencyCode, currency_exponent: currencyExponent,
+      distance_meters: distanceMeters, duration_seconds: durationSeconds, amount_minor: amountMinor,
+      surge_multiplier: surgeMultiplier, surge_zone_key: surgeData.zone_key ?? null,
+      surge_reason: surgeData.reason ?? "normal", expires_at: expiresAt,
+    }).select("id,amount_minor,currency_code,currency_exponent,distance_meters,duration_seconds,expires_at,surge_multiplier,surge_reason").single();
 
     if (quoteError || !quote) {
       console.error("Quote insert failed", quoteError?.message);
       return json({ error: "Could not save the fare quote." }, 500);
     }
-    return json({ quote: { ...quote, rate_card_id: rate.id, rate_scope: rateScope } });
+    return json({ quote: { ...quote, rate_card_id: rate.id, rate_scope: rateScope, surge_zone_key: surgeData.zone_key ?? null, surge_demand: surgeData.demand ?? 0, surge_supply: surgeData.supply ?? 0 } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Invalid request.";
     return json({ error: message }, 400);

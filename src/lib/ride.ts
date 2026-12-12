@@ -34,6 +34,9 @@ export type FareQuote = {
   distance_meters: number;
   duration_seconds: number;
   expires_at: string;
+  surge_multiplier?: number;
+  surge_reason?: string;
+  surge_zone_key?: string | null;
 };
 
 export type RideBookingResult = {
