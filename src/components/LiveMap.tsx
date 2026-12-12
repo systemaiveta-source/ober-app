@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Map as MapLibreMap, Marker } from "maplibre-gl";
+import type { Map as MapLibreMap, Marker, MapOptions } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./LiveMap.css";
 
@@ -94,7 +94,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
           maxPitch: 0,
           cooperativeGestures: true,
           attributionControl: false,
-        });
+        } as MapOptions);
         mapRef.current = map;
         map.addControl(new maplibre.NavigationControl({ showCompass: true }), "top-right");
         map.addControl(new maplibre.GeolocateControl({

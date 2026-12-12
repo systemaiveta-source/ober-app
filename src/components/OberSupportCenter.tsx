@@ -55,7 +55,7 @@ export function OberSupportCenter() {
       : "ober_support_conversations?select=*&user_id=eq." + session.user.id + "&order=updated_at.desc&limit=50";
     const rows = await request(query) as Conversation[];
     setConversations(rows);
-    if (!selected && rows.length) setSelected(rows[0].id);
+    if (!selected && rows.length) setSelected(rows[0]!.id);
     if (selected && !rows.some(x => x.id === selected)) setSelected(rows[0]?.id || "");
   }, [session, admin, request, selected]);
 

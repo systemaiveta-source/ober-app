@@ -154,9 +154,9 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       const countryLocalCurrency = String(walletConfig?.local_currency_code || dp?.[0]?.payout_currency_code || "").toUpperCase();
       // Los métodos activos del país son la fuente de disponibilidad. No ocultar la transferencia local si falla la consulta de configuración USDT.
       const availableMethods = (m ?? []).filter((method: Row) => {
-        if (String(method.country_code || "").toUpperCase() !== driverCountry) return false;
-        const methodCurrency = String(method.currency_code || "").toUpperCase();
-        const methodType = String(method.payment_type || "").toLowerCase();
+        if (String(method["country_code"] || "").toUpperCase() !== driverCountry) return false;
+        const methodCurrency = String(method["currency_code"] || "").toUpperCase();
+        const methodType = String(method["payment_type"] || "").toLowerCase();
         if (methodType === "crypto") return methodCurrency === "USDT" && (walletConfig?.enabled === true || walletCurrency === "USDT");
         if (methodType === "bank") return !!countryLocalCurrency && methodCurrency === countryLocalCurrency;
         return methodCurrency === walletCurrency || methodCurrency === countryLocalCurrency;
@@ -183,7 +183,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         api(session, "/rest/v1/driver_signup_promotions?select=*&country_code=eq.NI").catch(() => []),
         api(session, "/rest/v1/countries?select=code,name,default_currency_code,is_enabled&order=name.asc"),
       ]);
-      setDrivers(d ?? []); setDocuments(docs ?? []); setTopups(t ?? []); setCommissions(c ?? []); setAdminMethods(m ?? []); setVehicles(v ?? []); setMarketCountries((countries ?? []).filter((x: Row) => x.is_enabled !== false));
+      setDrivers(d ?? []); setDocuments(docs ?? []); setTopups(t ?? []); setCommissions(c ?? []); setAdminMethods(m ?? []); setVehicles(v ?? []); setMarketCountries((countries ?? []).filter((x: Row) => x["is_enabled"] !== false));
       if (p?.[0]) { setPromotion(p[0]); setPromotionAmount(String(Number(p[0].amount_minor || 0) / 100)); }
     }
   }
@@ -198,11 +198,11 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     void api(session, "/rest/v1/rpc/ober_admin_get_country_wallet_settings", { method:"POST", body:JSON.stringify({ p_country_code:paymentConfigCountry }) }).then((cfg: Row) => {
       if (!active) return;
       setWalletSettings(cfg);
-      setWalletFxRate(cfg?.usdt_to_local_rate == null ? "36.70" : String(cfg.usdt_to_local_rate));
-      setWalletMinTopup(String(cfg?.minimum_topup_usdt ?? 1));
-      setWalletNetworks((cfg?.accepted_networks ?? ["TRC20"]).join(", "));
-      setWalletEnabled(Boolean(cfg?.enabled));
-      setWalletRateSource(cfg?.rate_source ?? "manual");
+      setWalletFxRate(cfg?.["usdt_to_local_rate"] == null ? "36.70" : String(cfg["usdt_to_local_rate"]));
+      setWalletMinTopup(String(cfg?.["minimum_topup_usdt"] ?? 1));
+      setWalletNetworks((cfg?.["accepted_networks"] ?? ["TRC20"]).join(", "));
+      setWalletEnabled(Boolean(cfg?.["enabled"]));
+      setWalletRateSource(cfg?.["rate_source"] ?? "manual");
     }).catch(() => { if (active) setWalletSettings({enabled:false}); });
     return () => { active = false; };
   }, [session?.access_token, mode, paymentConfigCountry]);
@@ -319,7 +319,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     try {
       const isCrypto = methods.find(m => m["id"] === paymentMethod)?.["payment_type"] === "crypto";
       const value = Math.round(Number(amount) * (isCrypto ? 1000000 : 100));
-      const minimum = isCrypto ? Number(walletSettings?.minimum_topup_usdt ?? 1) : 1;
+      const minimum = isCrypto ? Number(walletSettings?.["minimum_topup_usdt"] ?? 1) : 1;
       if (!Number.isSafeInteger(value) || value < minimum * (isCrypto ? 1000000 : 100)) throw new Error(`La recarga mínima es ${minimum} ${isCrypto ? "USDT" : currency}.`);
       const topupArgs = {
         p_payment_method_id: paymentMethod,
@@ -449,8 +449,8 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   async function savePlatformMethod() {
     if (readOnly || !session) return;
     const countryCode = paymentConfigCountry.trim().toUpperCase();
-    const selectedCountry = marketCountries.find(x => x.code === countryCode);
-    const currencyCode = platformMethodType === "crypto" ? "USDT" : String(selectedCountry?.default_currency_code || "").trim().toUpperCase();
+    const selectedCountry = marketCountries.find(x => x["code"] === countryCode);
+    const currencyCode = platformMethodType === "crypto" ? "USDT" : String(selectedCountry?.["default_currency_code"] || "").trim().toUpperCase();
     if (!/^[A-Z]{2}$/.test(countryCode)) { setNotice("Indica un código de país válido de dos letras."); return; }
     if (!/^(?:[A-Z]{3}|USDT)$/.test(currencyCode)) { setNotice("La moneda del método no es válida."); return; }
     if (!methodName.trim() || !methodInstructions.trim()) { setNotice("Completa el nombre y las instrucciones del método."); return; }
@@ -506,7 +506,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     <h3>Configuración de billetera internacional</h3>
     <p>El conductor recarga en USDT. ober calcula cada comisión en moneda nacional y convierte el débito usando el tipo de cambio guardado para este país.</p>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:9,padding:12,border:"1px solid #2563eb",borderRadius:10,marginBottom:14}}>
-      <label>1 USDT equivale a ( {marketCountries.find(x=>x.code===paymentConfigCountry)?.default_currency_code || "moneda local"})<input type="number" min="0.000001" step="0.000001" value={walletFxRate} onChange={e=>setWalletFxRate(e.target.value)} style={fieldStyle}/></label>
+      <label>1 USDT equivale a ( {marketCountries.find(x=>x["code"]===paymentConfigCountry)?.["default_currency_code"] || "moneda local"})<input type="number" min="0.000001" step="0.000001" value={walletFxRate} onChange={e=>setWalletFxRate(e.target.value)} style={fieldStyle}/></label>
       <label>Recarga mínima (USDT)<input type="number" min="0.000001" step="0.000001" value={walletMinTopup} onChange={e=>setWalletMinTopup(e.target.value)} style={fieldStyle}/></label>
       <label>Redes permitidas<input value={walletNetworks} onChange={e=>setWalletNetworks(e.target.value)} placeholder="TRC20, ERC20" style={fieldStyle}/></label>
       <label>Fuente del tipo de cambio<select value={walletRateSource} onChange={e=>setWalletRateSource(e.target.value)} style={fieldStyle}><option value="manual">Manual (administrador)</option><option value="external">Externa (integración futura)</option></select></label>
@@ -517,8 +517,8 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     <p>Selecciona el mercado y registra únicamente las cuentas y billeteras de ese país. Los conductores solo verán los métodos de su propio país y moneda.</p>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:8}}>
       <label>Buscar país<input value={paymentCountrySearch} onChange={e=>setPaymentCountrySearch(e.target.value)} placeholder="Escribe el nombre del país" style={fieldStyle}/></label>
-      <label>País<select value={paymentConfigCountry} onChange={e=>{setPaymentConfigCountry(e.target.value);setEditingMethodId(null);}} style={fieldStyle}>{marketCountries.filter(x=>(x.name+" "+x.code).toLowerCase().includes(paymentCountrySearch.toLowerCase())).map(x=><option key={x.code} value={x.code}>{x.name} ({x.code})</option>)}</select></label>
-      <div aria-live="polite" style={{padding:"10px 12px",margin:"6px 0 12px",borderRadius:9,border:"1px solid #2563eb",background:"#172554",color:"#fff",display:"flex",flexDirection:"column",justifyContent:"center",minHeight:48}}><small style={{color:"#bfdbfe",fontWeight:700}}>MONEDA ASIGNADA AUTOMÁTICAMENTE</small><strong style={{fontSize:18,marginTop:3}}>{platformMethodType==="crypto"?"USDT":marketCountries.find(x=>x.code===paymentConfigCountry)?.default_currency_code || "No disponible"}</strong><small style={{color:"#bfdbfe",marginTop:2}}>{platformMethodType==="crypto"?"Las recargas cripto se contabilizan en USDT.":"Se obtiene del país seleccionado automáticamente."}</small></div>
+      <label>País<select value={paymentConfigCountry} onChange={e=>{setPaymentConfigCountry(e.target.value);setEditingMethodId(null);}} style={fieldStyle}>{marketCountries.filter(x=>(x["name"]+" "+x["code"]).toLowerCase().includes(paymentCountrySearch.toLowerCase())).map(x=><option key={x["code"]} value={x["code"]}>{x["name"]} ({x["code"]})</option>)}</select></label>
+      <div aria-live="polite" style={{padding:"10px 12px",margin:"6px 0 12px",borderRadius:9,border:"1px solid #2563eb",background:"#172554",color:"#fff",display:"flex",flexDirection:"column",justifyContent:"center",minHeight:48}}><small style={{color:"#bfdbfe",fontWeight:700}}>MONEDA ASIGNADA AUTOMÁTICAMENTE</small><strong style={{fontSize:18,marginTop:3}}>{platformMethodType==="crypto"?"USDT":marketCountries.find(x=>x["code"]===paymentConfigCountry)?.["default_currency_code"] || "No disponible"}</strong><small style={{color:"#bfdbfe",marginTop:2}}>{platformMethodType==="crypto"?"Las recargas cripto se contabilizan en USDT.":"Se obtiene del país seleccionado automáticamente."}</small></div>
       <label>Tipo de pago<select value={platformMethodType} onChange={e=>setPlatformMethodType(e.target.value)} style={fieldStyle}><option value="bank">Banco</option><option value="mobile_wallet">Billetera móvil</option><option value="cash_agent">Agente de pago</option><option value="crypto">Criptomoneda</option><option value="digital_payment">Pago digital</option><option value="other">Otro</option></select></label>
       <label>Nombre del método<input value={methodName} onChange={e=>setMethodName(e.target.value)} maxLength={120} style={fieldStyle} /></label>
       {platformMethodType === "crypto" ? <>
@@ -535,8 +535,8 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       <button className="sign-in" disabled={readOnly || busy || !methodName.trim() || !methodInstructions.trim() || (platformMethodType === "crypto" && (!methodNetwork.trim() || !methodAccountName.trim() || !methodAccount.trim()))} onClick={()=>void savePlatformMethod()}>{busy ? "Guardando…" : editingMethodId ? "Guardar cambios" : "Publicar método"}</button>
       {editingMethodId && <button type="button" className="sign-in" disabled={busy} onClick={resetPlatformMethodForm}>Cancelar edición</button>}
     </div>
-    <h3>Métodos configurados · {adminMethods.filter(method=>method.country_code===paymentConfigCountry).length} · {marketCountries.find(x=>x.code===paymentConfigCountry)?.name || paymentConfigCountry}</h3>
-    {adminMethods.filter(method=>method.country_code===paymentConfigCountry).map(method=><article key={method["id"]} style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",padding:12,border:"1px solid #334155",borderRadius:10,marginTop:8}}>
+    <h3>Métodos configurados · {adminMethods.filter(method=>method["country_code"]===paymentConfigCountry).length} · {marketCountries.find(x=>x["code"]===paymentConfigCountry)?.["name"] || paymentConfigCountry}</h3>
+    {adminMethods.filter(method=>method["country_code"]===paymentConfigCountry).map(method=><article key={method["id"]} style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap",padding:12,border:"1px solid #334155",borderRadius:10,marginTop:8}}>
       <div style={{flex:"1 1 220px",minWidth:0}}>
         <b>{method["name"]} · {method["currency_code"]}</b>
         <small style={{display:"block",marginTop:4}}>{method["country_code"]} · {method["payment_type"]} · {method["is_active"] ? "Activo" : "Inactivo"}</small>
@@ -569,14 +569,14 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     <h3>Comisiones independientes por país y categoría</h3>
     <p>Cada cambio afecta exclusivamente al país y servicio seleccionados. Los porcentajes de otros países y categorías permanecen intactos.</p>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10}}>
-      <label>País<select value={commissionMarketCountry} onChange={e=>setCommissionMarketCountry(e.target.value)} style={fieldStyle}>{marketCountries.map(x=><option key={x.code} value={x.code}>{x.name} ({x.code})</option>)}</select></label>
+      <label>País<select value={commissionMarketCountry} onChange={e=>setCommissionMarketCountry(e.target.value)} style={fieldStyle}>{marketCountries.map(x=><option key={x["code"]} value={x["code"]}>{x["name"]} ({x["code"]})</option>)}</select></label>
       <label>Categoría<select value={commissionService} onChange={e=>setCommissionService(e.target.value)} style={fieldStyle}><option value="taxi">Taxi</option><option value="moto_taxi">Moto Taxi</option><option value="delivery">Entregas</option><option value="package">Envíos</option></select></label>
       <label>Comisión del chofer (%)<input type="number" min="0" max="50" step=".01" value={commissionPct} onChange={e=>setCommissionPct(e.target.value)} style={fieldStyle}></input></label>
     </div>
     <button className="main-cta" disabled={readOnly || busy || !commissionMarketCountry} onClick={()=>void saveCommission()}>Guardar comisión de este país y categoría</button>
     <div style={{display:"grid",gap:6,marginTop:12}}>
       <b>Comisiones configuradas por mercado</b>
-      {marketCountries.map(country=><div key={country.code} style={{padding:10,border:"1px solid #334155",borderRadius:9}}><b>{country.name} ({country.code})</b><div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:5}}>{["taxi","moto_taxi","delivery","package"].map(service=>{const row=commissions.find(x=>x.country_code===country.code&&x.service_code===service);return <small key={service}>{service}: {row ? (Number(row.commission_bps)/100).toFixed(2)+"%" : "Sin configurar"}</small>;})}</div></div>)}
+      {marketCountries.map(country=><div key={country["code"]} style={{padding:10,border:"1px solid #334155",borderRadius:9}}><b>{country["name"]} ({country["code"]})</b><div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:5}}>{["taxi","moto_taxi","delivery","package"].map(service=>{const row=commissions.find(x=>x["country_code"]===country["code"]&&x["service_code"]===service);return <small key={service}>{service}: {row ? (Number(row["commission_bps"])/100).toFixed(2)+"%" : "Sin configurar"}</small>;})}</div></div>)}
     </div>
     {platformPaymentMethodsPanel}
     {notice && <p className="inline-notice" role="status">{notice}</p>}
@@ -698,10 +698,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <h2>Saldo y recargas</h2>
           <article style={{padding:16,borderRadius:12,background:"#0b1420",margin:"10px 0",display:"grid",gap:8}}><div><small>Billetera en moneda local ({localWalletCurrency})</small><h2>{money(localWalletBalance,localWalletCurrency,2)}</h2></div><div><small>Billetera en USDT</small><h3>{money(usdtWalletBalance,"USDT",6)}</h3></div><small>Las dos billeteras son independientes. Cada recarga acredita únicamente la moneda seleccionada.</small>{lowBalance&&<p role="alert" style={{color:"#fbbf24"}}>Te quedan C$50 o menos en la billetera local y no tienes saldo USDT. Recarga pronto.</p>}{!hasAnyWalletFunds&&<p role="alert" style={{color:"#fca5a5"}}>Ambas billeteras están agotadas. No puedes recibir viajes hasta que tu recarga sea aprobada.</p>}</article>
           <h3>Recargar crédito · {driverProfile?.["country_code"] || "País no asignado"}</h3>
-          {walletSettings?.enabled && <p className="inline-notice">Tienes dos billeteras independientes: {walletSettings.local_currency_code} y USDT. Una transferencia en moneda local se acredita solo en {walletSettings.local_currency_code}; una recarga cripto se acredita solo en USDT. Tipo de cambio informativo: 1 USDT = {Number(walletSettings.usdt_to_local_rate).toFixed(4)} {walletSettings.local_currency_code}. No se convierten ni se duplican los saldos.</p>}
+          {walletSettings?.["enabled"] && <p className="inline-notice">Tienes dos billeteras independientes: {walletSettings["local_currency_code"]} y USDT. Una transferencia en moneda local se acredita solo en {walletSettings["local_currency_code"]}; una recarga cripto se acredita solo en USDT. Tipo de cambio informativo: 1 USDT = {Number(walletSettings["usdt_to_local_rate"]).toFixed(4)} {walletSettings["local_currency_code"]}. No se convierten ni se duplican los saldos.</p>}
           <label>Método de pago<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);setTransactionHash("");const selected=methods.find(m=>m["id"]===e.target.value);if(selected)setCurrency(selected["currency_code"]);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m["id"]} value={m["id"]}>{m["name"]} · {m["currency_code"]}</option>)}</select></label>
           {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["payment_type"] === "crypto" ? ` · Criptomoneda: ${m["account_name"] || "—"} · Dirección de billetera: ${m["account_number"] || "—"}` : `${m["account_name"] ? " · Titular: "+m["account_name"]:""} ${m["account_number"] ? " · Cuenta: "+m["account_number"]:""}`}</p>)}
-          <label>Moneda<input value={currency} readOnly style={fieldStyle}/></label><label>Monto a recargar<input type="number" min={methods.find(m=>m["id"]===paymentMethod)?.["payment_type"]==="crypto"?Number(walletSettings?.minimum_topup_usdt??1):1} step={methods.find(m=>m["id"]===paymentMethod)?.["payment_type"]==="crypto"?"0.000001":"0.01"} value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
+          <label>Moneda<input value={currency} readOnly style={fieldStyle}/></label><label>Monto a recargar<input type="number" min={methods.find(m=>m["id"]===paymentMethod)?.["payment_type"]==="crypto"?Number(walletSettings?.["minimum_topup_usdt"]??1):1} step={methods.find(m=>m["id"]===paymentMethod)?.["payment_type"]==="crypto"?"0.000001":"0.01"} value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
           {methods.find(m=>m["id"]===paymentMethod)?.["payment_type"] === "crypto" && <label>Hash / ID de transacción (obligatorio)<input value={transactionHash} onChange={e=>setTransactionHash(e.target.value)} placeholder="Pega aquí el TXID de la blockchain" maxLength={200} style={fieldStyle} required /></label>}
           <b>{methods.find(m=>m["id"]===paymentMethod)?.["payment_type"] === "crypto" ? "Comprobante de la transacción" : "Comprobante de pago"}</b><button type="button" className="sign-in" disabled={readOnly || busy} onClick={()=>proofInputRef.current?.click()}>Adjuntar comprobante</button>
           <input ref={proofInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={readOnly || busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadProof(selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}}/>

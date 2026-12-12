@@ -2,6 +2,7 @@ import { createRootRoute, HeadContent, Link, Outlet, Scripts, useRouter, type Er
 import { useEffect, useState, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { OberSupportCenter } from "../components/OberSupportCenter";
+import { INSTALL_CAPTURE_SCRIPT, mayOfferInstall, requestNativeInstall, type InstallWindow } from "../lib/pwa-install";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -24,7 +25,7 @@ export const Route = createRootRoute({
       { name: "twitter:image", content: "https://oberr.app/ober-social-preview.svg" },
 
     ],
-    links: [{ rel: "icon", href: "/ober-icon-192.png", type: "image/png", sizes: "192x192" }, { rel: "apple-touch-icon", href: "/ober-icon-512.png", sizes: "512x512" }, { rel: "manifest", href: "/manifest.webmanifest" }, { rel: "stylesheet", href: appCss }],
+    links: [{ rel: "icon", href: "/ober-install-192.png", type: "image/png", sizes: "192x192" }, { rel: "apple-touch-icon", href: "/ober-install-512.png", sizes: "512x512" }, { rel: "manifest", href: "/manifest.webmanifest" }, { rel: "stylesheet", href: appCss }],
   }),
   shellComponent: RootShell,
   component: RootRouteContent,
@@ -33,7 +34,7 @@ export const Route = createRootRoute({
 });
 
 function RootShell({ children }: { children: ReactNode }) {
-  return <html lang="es"><head><HeadContent></HeadContent><script dangerouslySetInnerHTML={{ __html: `try { var savedTheme = localStorage.getItem("OBER.theme"); document.documentElement.dataset.theme = savedTheme === "light" ? "light" : "dark"; } catch { document.documentElement.dataset.theme = "dark"; }\nwindow.addEventListener("beforeinstallprompt", function(event) { event.preventDefault(); window.__oberInstallPrompt = event; window.dispatchEvent(new Event("oberinstallprompt")); });\nif ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(function() {});` }}></script></head><body>
+  return <html lang="es"><head><HeadContent></HeadContent><script dangerouslySetInnerHTML={{ __html: `try { var savedTheme = localStorage.getItem("OBER.theme"); document.documentElement.dataset.theme = savedTheme === "light" ? "light" : "dark"; } catch { document.documentElement.dataset.theme = "dark"; }\n${INSTALL_CAPTURE_SCRIPT}\nif ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(function() {});` }}></script></head><body>
     {children}
     <style>{`.wordmark .OBER-brand-logo{display:block;width:136px;max-width:34vw;height:auto}.driver-brand .OBER-brand-logo{display:block;width:112px;height:auto}
 html[data-theme="light"] .OBER-brand-logo{content:url("/over-logo-light.svg")}
@@ -123,8 +124,8 @@ html[data-theme="light"] .OBER-theme-toggle span:first-child{color:#658d16}
 .ober-legal-card h2{color:#b7f52c}.ober-legal-card h3{margin:20px 0 7px;color:#f5f8f1;font-size:15px}.ober-legal-card p,.ober-legal-card li{font-size:13px;line-height:1.65;color:#c5cec0}
 .ober-legal-card>button{position:sticky;top:0;float:right;border:0;border-radius:8px;padding:8px 12px;background:#b7f52c;color:#17210f;font-weight:800}
 @media(max-width:480px){.ober-chat-launch{left:max(12px,env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));height:46px;min-width:98px}.ober-chat-panel{left:10px;bottom:calc(68px + env(safe-area-inset-bottom));width:calc(100vw - 20px);height:min(540px,calc(100dvh - 92px - env(safe-area-inset-bottom)))}.ober-legal-card{padding:18px}}
-.ober-install-backdrop{position:fixed;inset:0;z-index:100002;display:grid;place-items:center;padding:18px;background:#050805c9;backdrop-filter:blur(9px)}
-.ober-install-card{position:relative;width:min(100%,420px);padding:28px 24px 22px;border:1px solid #9be72e55;border-radius:24px;background:linear-gradient(155deg,#202a1c,#101510 72%);color:#f5f9ef;text-align:center;box-shadow:0 28px 90px #0009}
+.ober-install-backdrop{position:fixed;bottom:16px;right:16px;z-index:100002;width:min(420px,calc(100% - 32px));max-height:65dvh;overflow:auto;pointer-events:none}
+.ober-install-card{position:relative;pointer-events:auto;width:100%;padding:28px 24px 22px;border:1px solid #9be72e55;border-radius:24px;background:linear-gradient(155deg,#202a1c,#101510 72%);color:#f5f9ef;text-align:center;box-shadow:0 28px 90px #0009}
 .ober-install-card>img{width:66px;height:66px;object-fit:contain;margin:2px auto 10px;display:block}
 .ober-install-eyebrow{margin:0;color:#b7f52c;font-size:10px;font-weight:900;letter-spacing:2px}
 .ober-install-card h2{margin:9px 0;font-size:24px;line-height:1.15;color:#fff}
@@ -145,7 +146,7 @@ html[data-theme="light"] .OBER-theme-toggle span:first-child{color:#658d16}
 
 function RootRouteContent() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [installPrompt, setInstallPrompt] = useState<any>(null);
+  const [installBusy, setInstallBusy] = useState(false);
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const [installVisible, setInstallVisible] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
@@ -177,66 +178,48 @@ function RootRouteContent() {
   }
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: minimal-ui)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    const dismissed = window.sessionStorage.getItem("ober.install.dismissed") === "1";
     const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    const macDesktop = /Macintosh|Mac OS X/i.test(navigator.userAgent) && !appleMobile;
-    const android = /Android/i.test(navigator.userAgent);
-    setIsInstalled(standalone);
     setIsAppleMobile(appleMobile);
-    setIsMacDesktop(macDesktop);
-    setIsAndroid(android);
-    const pendingPrompt = (window as Window & { __oberInstallPrompt?: Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } }).__oberInstallPrompt;
-    if (!standalone && !dismissed) setInstallVisible(true);
-    const onBeforeInstall = () => {
-      const prompt = (window as Window & { __oberInstallPrompt?: Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } }).__oberInstallPrompt;
-      if (prompt) setInstallPrompt(prompt);
-      if (!dismissed && !standalone) setInstallVisible(true);
+    setIsMacDesktop(/Macintosh|Mac OS X/i.test(navigator.userAgent) && !appleMobile);
+    setIsAndroid(/Android/i.test(navigator.userAgent));
+    const sync = () => {
+      const state = (window as InstallWindow).__oberInstall;
+      setIsInstalled(standalone || state?.installed === true);
+      if (standalone || state?.installed) {
+        setInstallVisible(false);
+        setInstallHelpOpen(false);
+        return;
+      }
+      let dismissedAt = 0;
+      try { dismissedAt = Number(localStorage.getItem("ober.install.dismissedAt")); } catch { /* Storage can be unavailable. */ }
+      if (state?.pending && mayOfferInstall(dismissedAt, Date.now())) setInstallVisible(true);
     };
-    if (pendingPrompt) onBeforeInstall();
-    const onInstalled = () => { setIsInstalled(true); setInstallVisible(false); setInstallHelpOpen(false); setInstallPrompt(null); };
-    window.addEventListener("oberinstallprompt", onBeforeInstall);
-    window.addEventListener("appinstalled", onInstalled);
-    return () => {
-      window.removeEventListener("oberinstallprompt", onBeforeInstall);
-      window.removeEventListener("appinstalled", onInstalled);
-    };
+    window.addEventListener("oberinstallchange", sync);
+    sync();
+    return () => window.removeEventListener("oberinstallchange", sync);
   }, []);
-  async function startInstall() {
-    // Read the event captured in the document head as well as React state.
-    // This keeps the native install prompt available on the very same tap.
-    const pending = installPrompt || (window as Window & {
-      __oberInstallPrompt?: Event & {
-        prompt: () => Promise<void>;
-        userChoice: Promise<{ outcome: string }>;
-      };
-    }).__oberInstallPrompt;
-
-    if (!pending || typeof (pending as any).prompt !== "function") {
-      // Browsers such as iOS Safari do not expose a programmatic PWA install
-      // prompt. Keep the user in Ober and explain the platform limitation.
+  function startInstall() {
+    const state = (window as InstallWindow).__oberInstall;
+    if (!state || !state.pending || state.busy || state.installed) {
       setInstallHelpOpen(true);
       return;
     }
-
-    try {
-      await pending.prompt();
-      const choice = await pending.userChoice;
-      setInstallPrompt(null);
-      (window as Window & { __oberInstallPrompt?: unknown }).__oberInstallPrompt = undefined;
-      if (choice.outcome === "accepted") {
-        setIsInstalled(true);
-        setInstallVisible(false);
-        setInstallHelpOpen(false);
-      } else {
-        setInstallHelpOpen(true);
-      }
-    } catch {
-      setInstallHelpOpen(true);
-    }
+    // No await, timer, or deferred callback before the native prompt.
+    const result = requestNativeInstall(state);
+    setInstallBusy(true);
+    setInstallHelpOpen(false);
+    void result.then(outcome => {
+      setInstallBusy(false);
+      if (state.installed) return;
+      if (outcome === "accepted") setInstallVisible(false);
+      else setInstallHelpOpen(true);
+      // Only appinstalled / standalone confirms actual installation.
+    });
   }
   function dismissInstall() {
     setInstallVisible(false);
-    window.sessionStorage.setItem("ober.install.dismissed", "1");
+    setInstallHelpOpen(false);
+    try { localStorage.setItem("ober.install.dismissedAt", String(Date.now())); } catch { /* Closing always works. */ }
   }
   useEffect(() => {
     const saved = window.localStorage.getItem("OBER.theme");
@@ -253,6 +236,7 @@ function RootRouteContent() {
     <Outlet></Outlet>
     <OberSupportCenter />
     <footer className="ober-global-footer" aria-label="Información legal de Ober">
+      {!isInstalled && <button type="button" onClick={() => { setInstallVisible(true); setInstallHelpOpen(false); }}>Descargar Ober</button>}
       <span>© {new Date().getFullYear()} Ober</span>
       <button type="button" onClick={() => setLegalView("terms")}>Términos y Condiciones</button>
       <button type="button" onClick={() => setLegalView("privacy")}>Política de Privacidad</button>
@@ -308,24 +292,20 @@ function RootRouteContent() {
         </>}
       </article>
     </div>}
-    {installVisible && !isInstalled && <div className="ober-install-backdrop" role="dialog" aria-modal="true" aria-labelledby="ober-install-title">
+    {installVisible && !isInstalled && <div className="ober-install-backdrop" role="region" aria-labelledby="ober-install-title">
       <section className="ober-install-card">
         <button className="ober-install-close" type="button" aria-label="Cerrar" onClick={dismissInstall}>×</button>
         <img src="/favicon.svg" alt="Ober" />
         <p className="ober-install-eyebrow">APLICACIÓN OFICIAL</p>
         <h2 id="ober-install-title">Lleva Ober a tu pantalla de inicio</h2>
         <p>Accede más rápido, como una aplicación, sin tener que buscar Ober cada vez.</p>
-        <button className="ober-install-primary" type="button" onClick={() => void startInstall()}>Descargar Ober</button>
+        <button className="ober-install-primary" type="button" disabled={installBusy} onClick={startInstall}>Descargar Ober</button>
         <button className="ober-install-later" type="button" onClick={dismissInstall}>Ahora no</button>
         {installHelpOpen && <div className="ober-install-help">
           <strong>{isAppleMobile ? "Instalar en iPhone o iPad" : isMacDesktop ? "Instalar en Mac" : isAndroid ? "Instalar en Android" : "Instalar en tu computadora"}</strong>
-          {isAppleMobile
-            ? <p>Safari en iPhone y iPad no permite que una página instale una PWA automáticamente con un botón. Para instalarla, iOS exige confirmar desde Compartir → Añadir a pantalla de inicio. Ober no te sacará de la aplicación ni abrirá otra página.</p>
-            : isMacDesktop
-              ? <p>Si el navegador admite instalación directa, el botón anterior abre la confirmación nativa. Si no aparece, ese navegador no ha habilitado la instalación para esta sesión.</p>
-              : isAndroid
-                ? <p>En Android, el botón debe abrir la confirmación nativa de instalación de Chrome o del navegador compatible, sin enviarte a otra página. Si no aparece, Chrome todavía no ha habilitado la instalación de Ober en esta sesión.</p>
-                : <p>En Windows, Linux y ChromeOS, Chrome o Edge muestran la confirmación nativa al tocar el botón cuando la PWA es instalable. Si no aparece, el navegador no ha habilitado la instalación. Firefox de escritorio no ofrece instalación PWA nativa.</p>}
+          <p role="status">{isAppleMobile
+            ? "iOS no ofrece instalación nativa desde este botón. Puedes seguir usando Ober aquí sin instalarla."
+            : "La instalación nativa aún no está disponible. Puedes seguir usando Ober y reintentar más tarde."}</p>
           <button type="button" onClick={() => setInstallHelpOpen(false)}>Entendido</button>
         </div>}
       </section>
