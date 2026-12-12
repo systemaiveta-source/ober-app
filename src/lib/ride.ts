@@ -286,6 +286,21 @@ export function getGoogleMapsNavigationUrl(ride: Pick<DriverRide,
 }
 
 
+/** URI nativa de Google Maps para abrir navegación giro a giro en Android. */
+export function getGoogleMapsNavigationUri(ride: Pick<DriverRide,
+  "status" | "pickup_latitude" | "pickup_longitude" | "destination_latitude" | "destination_longitude"
+>): string {
+  const useFinalDestination = ride.status === "in_progress";
+  const latitude = Number(useFinalDestination ? ride.destination_latitude : ride.pickup_latitude);
+  const longitude = Number(useFinalDestination ? ride.destination_longitude : ride.pickup_longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    throw new Error("Las coordenadas de navegación no son válidas.");
+  }
+  return "google.navigation:q=" + encodeURIComponent(latitude + "," + longitude) + "&mode=d";
+}
+
+
 export type PendingDriverRating = {
   ride_id: string;
   driver_user_id: string;
