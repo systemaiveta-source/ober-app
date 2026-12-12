@@ -285,7 +285,7 @@ Deno.serve(async (req: Request) => {
       console.error("Quote insert failed", quoteError?.message);
       return json({ error: "Could not save the fare quote." }, 500);
     }
-    return json({ quote: { ...quote, rate_card_id: rate.id, rate_scope: rateScope, surge_zone_key: surgeData.zone_key ?? null, surge_demand: surgeData.demand ?? 0, surge_supply: surgeData.supply ?? 0, traffic_aware: trafficAware, routing_provider } });
+    return json({ quote: { ...quote, rate_card_id: rate.id, rate_scope: rateScope, surge_zone_key: surgeData.zone_key ?? null, surge_demand: surgeData.demand ?? 0, surge_supply: surgeData.supply ?? 0, traffic_aware: trafficAware, routing_provider: routingProvider } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Invalid request.";
     // Log validation details for diagnosis without exposing server internals to users.
