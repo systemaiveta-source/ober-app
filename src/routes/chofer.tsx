@@ -636,7 +636,7 @@ function DriverAppPage() {
         </div>}
       </header>
 
-      {!inspection && menuOpen && (dashboard?.approved || dashboardEverApproved.current) && <div className="driver-menu-panel driver-menu-panel-open" id="driver-control-panel">
+      {!inspection && menuOpen && <div className="driver-menu-panel driver-menu-panel-open" id="driver-control-panel">
         <div className="driver-menu-heading"><div><span className="driver-kicker">TU ESPACIO DE CONDUCTOR</span><h2>Panel del conductor</h2><p>Administra tu cuenta, documentos, vehículo y saldo desde aquí.</p></div><button type="button" onClick={() => setMenuOpen(false)}>Cerrar ✕</button></div>
         <DriverPanelErrorBoundary><DriverOperations mode="driver" session={session} /></DriverPanelErrorBoundary>
       </div>}
