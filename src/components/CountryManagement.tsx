@@ -76,7 +76,9 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
   const [cities, setCities] = useState<MarketCity[]>([]);
   useEffect(() => { loadMarketCatalog().then((c) => setCities(c.cities)).catch(() => setCities([])); }, []);
   useEffect(() => { setScopeCityId(""); }, [selectedCode]);
-  const [countryTab, setCountryTab] = useState<"configuration" | "pricing" | "dynamic" | "monitoring">(initialTab);\n  const [surgeSettings, setSurgeSettings] = useState<SurgeSetting[]>([]);\n  const [surgeForm, setSurgeForm] = useState({ enabled: true, cap: "2", window: "10", gps: "90", cell: "0.01" });
+  const [countryTab, setCountryTab] = useState<"configuration" | "pricing" | "dynamic" | "monitoring">(initialTab);
+  const [surgeSettings, setSurgeSettings] = useState<SurgeSetting[]>([]);
+  const [surgeForm, setSurgeForm] = useState({ enabled: true, cap: "2", window: "10", gps: "90", cell: "0.01" });
   const [fare, setFare] = useState<Record<string, string>>({ base: "70", booking: "0", km: "15", minute: "1", minimum: "100", rounding: "1", surge: "1" });
   const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot);
   const [loading, setLoading] = useState(true);
