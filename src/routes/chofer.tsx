@@ -530,9 +530,10 @@ function DriverAppPage() {
         // La navegación ocurre en la pestaña actual: no crear about:blank ni
         // una ventana temporal que Android Chrome pueda cerrar al cambiar de app.
         if (/Android/i.test(navigator.userAgent)) {
-          const fallback = encodeURIComponent(mapsUrl);
+          // Google Navigation URI starts turn-by-turn guidance immediately,
+          // without showing the route preview or requiring the driver to tap Start.
           window.location.assign(
-            `intent://maps.google.com/maps?daddr=${destination}&dirflg=d#Intent;scheme=https;package=com.google.android.apps.maps;S.browser_fallback_url=${fallback};end`
+            `intent://q=${destination}&mode=d#Intent;scheme=google.navigation;package=com.google.android.apps.maps;end`
           );
           return;
         }
