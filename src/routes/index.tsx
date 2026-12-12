@@ -831,18 +831,19 @@ function OberHome() {
       const refreshed = await loadDriverDashboard(session);
       setDriverDashboard(refreshed);
       const updatedRide = refreshed.active_ride?.id === rideId ? refreshed.active_ride : previousRide;
+      let navigationNotice = "";
       if (navigationWindow && updatedRide) {
         const navigationRide = { ...updatedRide, status: action === "start" ? "in_progress" : updatedRide.status };
         navigationWindow.location.replace(getGoogleMapsNavigationUrl(navigationRide));
       } else if (navigationWindow) {
         navigationWindow.close();
-        setNotice("El viaje se actualizó, pero no se pudieron obtener sus coordenadas para abrir Google Maps.");
+        navigationNotice = "El viaje se actualizó, pero no se pudieron obtener sus coordenadas para abrir Google Maps.";
       } else if (shouldNavigate) {
-        setNotice("Permite las ventanas emergentes para que Ober pueda abrir Google Maps automáticamente.");
+        navigationNotice = "Permite las ventanas emergentes para que Ober pueda abrir Google Maps automáticamente.";
       }
       setNotice(action === "decline"
         ? "Oferta rechazada. Ober continuará con el siguiente conductor disponible."
-        : "Viaje actualizado: " + (refreshed.active_ride?.status ?? "solicitud actualizada"));
+        : navigationNotice || "Viaje actualizado: " + (refreshed.active_ride?.status ?? "solicitud actualizada"));
     } catch (error) {
       navigationWindow?.close();
       setNotice(toSpanishMessage(error, "No se pudo actualizar el viaje."));
