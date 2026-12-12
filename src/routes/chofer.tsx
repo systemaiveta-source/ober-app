@@ -511,6 +511,11 @@ function DriverAppPage() {
 
   async function rideAction(ride: DriverRide, action: "accept" | "decline" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) return;
+    // Abrir una pestaña en blanco dentro del gesto del usuario para que Chrome
+    // no bloquee la navegación después de completar las llamadas asíncronas.
+    const navigationTab = action === "accept" || action === "start"
+      ? window.open("about:blank", "_blank")
+      : null;
     setRideBusy(true);
     setNotice("");
     try {
@@ -519,13 +524,26 @@ function DriverAppPage() {
         vehicleId: action === "accept" ? dashboard?.vehicles.find((vehicle) =>
           vehicle.service_code === ride.service_code && vehicle.is_active && vehicle.verification_status === "approved")?.id ?? null : null,
       });
+      const shouldNavigate = action === "accept" || action === "start";
+      if (shouldNavigate) {
+        const navigationRide = { ...ride, status: action === "start" ? "in_progress" : "accepted" };
+        const mapsUrl = getGoogleMapsNavigationUrl(navigationRide);
+        const destination = new URL(mapsUrl).searchParams.get("destination");
+        if (!destination) throw new Error("No se encontró el destino para Google Maps.");
+        const targetUrl = /Android/i.test(navigator.userAgent)
+          ? `intent://maps.google.com/maps?daddr=${destination}&dirflg=d#Intent;scheme=https;package=com.google.android.apps.maps;S.browser_fallback_url=${encodeURIComponent(mapsUrl)};end`
+          : mapsUrl;
+        if (navigationTab && !navigationTab.closed) navigationTab.location.href = targetUrl;
+        else window.location.assign(targetUrl);
+      }
       await refreshDashboard();
       setNotice(action === "accept"
-        ? "Viaje aceptado. Pulsa «Navegar a recogida» para abrir Google Maps."
+        ? "Viaje aceptado. Abriendo Google Maps hacia el punto de recogida."
         : action === "start"
-          ? "Viaje iniciado. Pulsa «Navegar al destino» para abrir Google Maps."
+          ? "Viaje iniciado. Abriendo Google Maps hacia el destino final."
           : "Estado del servicio actualizado.");
     } catch (error) {
+      if (navigationTab && !navigationTab.closed) navigationTab.close();
       setNotice(toSpanishMessage(error, "No se pudo actualizar el viaje."));
     } finally { setRideBusy(false); }
   }
