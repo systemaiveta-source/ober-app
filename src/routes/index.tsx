@@ -1018,6 +1018,7 @@ function OberHome() {
               {quoteLoading ? <p style={{ margin: "8px 0 0", color: "#b9c4d0", fontSize: 13 }}>Calculando distancia, duración y tarifa de tu ruta…</p> : fareQuote && <>
                 <div style={{ fontSize: 30, fontWeight: 750, letterSpacing: "-.04em", margin: "6px 0" }}>{new Intl.NumberFormat(locale, { style: "currency", currency: fareQuote.currency_code, maximumFractionDigits: fareQuote.currency_exponent }).format(fareQuote.amount_minor / (10 ** fareQuote.currency_exponent))}</div>
                 <p style={{ margin: 0, color: "#b9c4d0", fontSize: 12 }}>{(fareQuote.distance_meters / 1000).toFixed(1)} km · {Math.max(1, Math.round(fareQuote.duration_seconds / 60))} min estimados</p>
+                {fareQuote.traffic_aware && <small style={{ display: "block", marginTop: 5, color: "#86efac", fontSize: 11 }}>Tiempo estimado ajustado con tráfico en vivo.</small>}
                 {Number(fareQuote.surge_multiplier ?? 1) > 1 && <p style={{ margin: "8px 0 0", color: "#fbbf24", fontSize: 12, fontWeight: 750 }}>Demanda elevada en esta zona · tarifa dinámica ×{Number(fareQuote.surge_multiplier).toFixed(2)}</p>}
                 <small style={{ display: "block", marginTop: 8, color: "#b9c4d0" }}>Precio calculado para {selected.name}. La tarifa dinámica se ajusta según solicitudes y conductores disponibles en la zona; el precio queda fijado durante la vigencia de la cotización.</small>
               </>}
