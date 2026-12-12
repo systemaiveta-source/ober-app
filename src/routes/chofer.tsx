@@ -1,6 +1,6 @@
 import { AdminInspectionBanner } from "../components/AdminApplicationAccess";
 import { currentAdminStatus, fetchIsSuperAdmin, type AdminStatus } from "../lib/roles";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Component, useEffect, useRef, useState, type FormEvent, type ErrorInfo, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { DriverOperations } from "../components/DriverOperations";
@@ -9,6 +9,24 @@ import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode, actOnExternalDelivery, type ExternalDelivery } from "../lib/ride";
 
 type DriverCountry = { code: string; name: string; default_currency_code: string | null };
+class DriverPanelErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Ober driver panel render failed", error, info.componentStack);
+  }
+  render() {
+    if (this.state.failed) {
+      return <section className="driver-approval" role="alert" aria-live="assertive">
+        <h2>No se pudo abrir el panel del conductor</h2>
+        <p>La aplicación principal sigue activa. Vuelve a intentar cargar el panel.</p>
+        <button type="button" className="driver-primary" onClick={() => this.setState({ failed: false })}>Reintentar panel</button>
+      </section>;
+    }
+    return this.props.children;
+  }
+}
+
 type DriverCity = { id: string; country_code: string; name: string };
 
 export const Route = createFileRoute("/chofer")({
@@ -609,14 +627,14 @@ function DriverAppPage() {
 
       {!inspection && menuOpen && dashboard?.approved && <div className="driver-menu-panel driver-menu-panel-open" id="driver-control-panel">
         <div className="driver-menu-heading"><div><span className="driver-kicker">TU ESPACIO DE CONDUCTOR</span><h2>Panel del conductor</h2><p>Administra tu cuenta, documentos, vehículo y saldo desde aquí.</p></div><button type="button" onClick={() => setMenuOpen(false)}>Cerrar ✕</button></div>
-        <DriverOperations mode="driver" session={session} />
+        <DriverPanelErrorBoundary><DriverOperations mode="driver" session={session} /></DriverPanelErrorBoundary>
       </div>}
 
       {inspection ? <section className="driver-workspace">
         <AdminInspectionBanner application="chofer" />
         <h1>Aplicación de chofer</h1>
         <p>Revisas la interfaz existente con tu identidad administrativa, sin asumir una cuenta de conductor. No se consulta el despacho ni se reciben ofertas de viajes.</p>
-        <DriverOperations mode="driver" session={session} readOnly />
+        <DriverPanelErrorBoundary><DriverOperations mode="driver" session={session} readOnly /></DriverPanelErrorBoundary>
       </section> : session && adminStatus === "error" ? <section className="driver-workspace" role="alert">No se pudieron verificar los permisos. Las operaciones están bloqueadas; vuelve a iniciar sesión para reintentar.</section> : !session ? (
         <section className="driver-auth" id="registro">
           <div className="driver-auth-heading"><span className="driver-kicker">Ober Conductores</span>
@@ -757,7 +775,7 @@ function DriverAppPage() {
             </section>}
           </>}
 
-          {dashboard?.profile && !dashboard.approved && <DriverOperations mode="driver" session={session} />}
+          {dashboard?.profile && !dashboard.approved && <DriverPanelErrorBoundary><DriverOperations mode="driver" session={session} /></DriverPanelErrorBoundary>}
 
           {notice && <p className="driver-notice" role="status">{notice}</p>}
           </>}
