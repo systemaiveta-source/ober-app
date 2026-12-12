@@ -118,15 +118,27 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   async function refresh() {
     if (!session) return;
     if (mode === "driver") {
-      const [w, m, d, p, t, v, dp] = await Promise.all([
-        api(session, `/rest/v1/driver_wallets?select=*&driver_user_id=eq.${session.user.id}`),
-        api(session, `/rest/v1/platform_payment_methods?select=*&is_active=eq.true&order=sort_order.asc`),
-        api(session, `/rest/v1/driver_documents?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
-        api(session, `/rest/v1/driver_payment_methods?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
-        api(session, `/rest/v1/wallet_topup_requests?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
-        api(session, `/rest/v1/driver_vehicles?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
-        api(session, `/rest/v1/driver_profiles?select=*&user_id=eq.${session.user.id}`),
-      ]);
+      const driverQueries = [
+        ["billetera", `/rest/v1/driver_wallets?select=*&driver_user_id=eq.${session.user.id}`],
+        ["métodos de recarga", "/rest/v1/platform_payment_methods?select=*&is_active=eq.true&order=sort_order.asc"],
+        ["documentos", `/rest/v1/driver_documents?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`],
+        ["métodos de cobro", `/rest/v1/driver_payment_methods?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`],
+        ["historial de recargas", `/rest/v1/wallet_topup_requests?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`],
+        ["vehículos", `/rest/v1/driver_vehicles?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`],
+        ["perfil", `/rest/v1/driver_profiles?select=*&user_id=eq.${session.user.id}`],
+      ] as const;
+      const driverResults = await Promise.all(driverQueries.map(async ([label, path]) => {
+        try { return { label, rows: await api(session, path), error: "" }; }
+        catch (error) { return { label, rows: [], error: error instanceof Error ? error.message : "Error desconocido" }; }
+      }));
+      const [w, m, d, p, t, v, dp] = driverResults.map(result => result.rows);
+      const failedQueries = driverResults.filter(result => result.error);
+      if (failedQueries.length) {
+        console.error("Ober driver panel: partial data load", failedQueries);
+        setNotice("El panel abrió, pero no se pudieron cargar: " + failedQueries.map(result => result.label).join(", ") + ". Puedes reintentar actualizando el panel.");
+      } else {
+        setNotice("");
+      }
       const driverCountry = String(dp?.[0]?.country_code || w?.[0]?.country_code || "").toUpperCase();
       const walletCurrency = String(w?.[0]?.currency_code || "").toUpperCase();
       const walletConfig = await api(session, "/rest/v1/rpc/ober_get_country_wallet_settings", { method: "POST", body: JSON.stringify({ p_country_code: driverCountry }) }).catch(() => ({ enabled: false }));
