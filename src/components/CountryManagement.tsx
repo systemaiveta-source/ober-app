@@ -11,7 +11,7 @@ type ServiceCode = "taxi" | "moto_taxi" | "delivery" | "package";
 type Country = { code: string; name: string; default_currency_code: string | null; default_locale?: string; is_enabled?: boolean };
 type Currency = { code: string; name: string; symbol: string; minor_unit: number };
 type Market = { country_code: string; is_enabled: boolean; default_currency_code: string; settlement_currency_code: string; accepted_driver_currency_codes: string[]; default_locale: string; driver_dispatch_radius_km: number; enabled_service_codes?: ServiceCode[] };
-type Rate = { id: string; country_code: string; city_id: string | null; effective_from?: string | null; effective_until?: string | null; service_code: ServiceCode; currency_code: string; currency_exponent: number; base_fare_minor: number; booking_fee_minor: number; per_kilometer_minor: number; per_minute_minor: number; minimum_fare_minor: number; rounding_increment_minor: number; surge_multiplier: number; is_active: boolean };
+type SurgeSetting = { id?: string; country_code: string; city_id: string | null; service_code: ServiceCode; is_enabled: boolean; max_multiplier: number; demand_window_minutes: number; driver_location_fresh_seconds: number; zone_cell_degrees: number };\ntype Rate = { id: string; country_code: string; city_id: string | null; effective_from?: string | null; effective_until?: string | null; service_code: ServiceCode; currency_code: string; currency_exponent: number; base_fare_minor: number; booking_fee_minor: number; per_kilometer_minor: number; per_minute_minor: number; minimum_fare_minor: number; rounding_increment_minor: number; surge_multiplier: number; is_active: boolean };
 type Snapshot = { profiles: Row[]; drivers: Row[]; vehicles: Row[]; rides: Row[]; applications: Row[]; locations: Row[]; topups: Row[] };
 const serviceItems: { code: ServiceCode; title: string; subtitle: string; icon: string }[] = [
   { code: "taxi", title: "Taxi", subtitle: "Viajes en automóvil", icon: "🚕" },
@@ -75,7 +75,7 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
   const [cities, setCities] = useState<MarketCity[]>([]);
   useEffect(() => { loadMarketCatalog().then((c) => setCities(c.cities)).catch(() => setCities([])); }, []);
   useEffect(() => { setScopeCityId(""); }, [selectedCode]);
-  const [countryTab, setCountryTab] = useState<"configuration" | "pricing" | "monitoring">(initialTab);
+  const [countryTab, setCountryTab] = useState<"configuration" | "pricing" | "dynamic" | "monitoring">(initialTab);\n  const [surgeSettings, setSurgeSettings] = useState<SurgeSetting[]>([]);\n  const [surgeForm, setSurgeForm] = useState({ enabled: true, cap: "2", window: "10", gps: "90", cell: "0.01" });
   const [fare, setFare] = useState<Record<string, string>>({ base: "70", booking: "0", km: "15", minute: "1", minimum: "100", rounding: "1", surge: "1" });
   const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot);
   const [loading, setLoading] = useState(true);
@@ -184,6 +184,46 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
     finally { setBusy(""); }
   }
 
+  const surgeSetting = surgeSettings.find(s => s.country_code === selectedCode && s.service_code === selectedService && s.city_id === scopeCityIdOrNull) || surgeSettings.find(s => s.country_code === selectedCode && s.service_code === selectedService && s.city_id === null);
+  const loadSurgeSettings = useCallback(async () => {
+    if (!session) return;
+    const { url, key } = supabaseConfig();
+    const response = await fetch(url + "/functions/v1/manage-market-surge", { headers: { apikey: key, Authorization: "Bearer " + session.access_token }, cache: "no-store" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(toSpanishMessage(data.error, "No se pudo cargar la tarifa dinámica."));
+    setSurgeSettings(Array.isArray(data.settings) ? data.settings : []);
+  }, [session?.access_token, session?.user.id]);
+
+  useEffect(() => {
+    void loadSurgeSettings().catch(e => setError(toSpanishMessage(e, "No se pudo cargar la tarifa dinámica.")));
+  }, [loadSurgeSettings]);
+
+  useEffect(() => {
+    if (!surgeSetting) {
+      setSurgeForm({ enabled: true, cap: "2", window: "10", gps: "90", cell: "0.01" });
+      return;
+    }
+    setSurgeForm({ enabled: surgeSetting.is_enabled, cap: String(surgeSetting.max_multiplier), window: String(surgeSetting.demand_window_minutes), gps: String(surgeSetting.driver_location_fresh_seconds), cell: String(surgeSetting.zone_cell_degrees) });
+  }, [selectedCode, selectedService, scopeCityId, surgeSettings]);
+
+  async function saveSurge() {
+    if (!session || !selectedCountry) return;
+    setBusy("surge"); setError(""); setNotice("");
+    try {
+      const { url, key } = supabaseConfig();
+      const response = await fetch(url + "/functions/v1/manage-market-surge", {
+        method: "POST",
+        headers: { apikey: key, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
+        body: JSON.stringify({ country_code: selectedCode, city_id: scopeCityIdOrNull, service_code: selectedService, is_enabled: surgeForm.enabled, max_multiplier: Number(surgeForm.cap), demand_window_minutes: Number(surgeForm.window), driver_location_fresh_seconds: Number(surgeForm.gps), zone_cell_degrees: Number(surgeForm.cell) }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(toSpanishMessage(data.error, "No se pudo guardar la tarifa dinámica."));
+      await loadSurgeSettings();
+      setNotice("Tarifa dinámica guardada para " + selectedCountry.name + " · " + serviceItems.find(s => s.code === selectedService)?.title + " · " + scopeName + ".");
+    } catch (e) { setError(toSpanishMessage(e, "No se pudo guardar la tarifa dinámica.")); }
+    finally { setBusy(""); }
+  }
+
   async function saveFare() {
     if (!session || !selectedCountry) return;
     setBusy("fare"); setError(""); setNotice("");
@@ -239,7 +279,7 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
       <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
         {selectedCountry ? <>
           <nav aria-label="Secciones del país" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            {([{ id: "configuration", label: "Configuración" }, { id: "pricing", label: "Tarifas por servicio" }, { id: "monitoring", label: "Monitoreo del país" }] as const).map(tab => <button key={tab.id} onClick={() => setCountryTab(tab.id)} style={{ ...secondary, borderColor: countryTab === tab.id ? "#38bdf8" : "#34495e", background: countryTab === tab.id ? "#12314a" : "#17283a" }}>{tab.label}</button>)}
+            {([{ id: "configuration", label: "Configuración" }, { id: "pricing", label: "Tarifas por servicio" }, { id: "dynamic", label: "Tarifa dinámica" }, { id: "monitoring", label: "Monitoreo del país" }] as const).map(tab => <button key={tab.id} onClick={() => setCountryTab(tab.id)} style={{ ...secondary, borderColor: countryTab === tab.id ? "#38bdf8" : "#34495e", background: countryTab === tab.id ? "#12314a" : "#17283a" }}>{tab.label}</button>)}
           </nav>
           {countryTab === "configuration" && <article style={{ ...card, display: "grid", gap: 13 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
@@ -297,6 +337,20 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
             </div>
           </article>}
 
+          {countryTab === "dynamic" && <article style={{ ...card, display: "grid", gap: 13 }}>
+            <div><span style={{ color: "#38bdf8", fontSize: 10, fontWeight: 900, letterSpacing: 1.5 }}>PRECIO AUTOMÁTICO POR DEMANDA</span><h3 style={{ margin: "5px 0" }}>Tarifa dinámica · {selectedCountry.name}</h3><p style={{ margin: 0, color: "#94a3b8", fontSize: 12 }}>ober calcula cada cotización usando solicitudes recientes y conductores disponibles con GPS actualizado en la zona de recogida. No aplica un recargo solo por la hora del reloj.</p></div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 9, fontWeight: 800 }}><input type="checkbox" checked={surgeForm.enabled} onChange={e => setSurgeForm(v => ({ ...v, enabled: e.target.checked }))} style={{ width: 20, height: 20, accentColor: "#22c55e" }} /> Activar cálculo automático</label>
+              <label style={{ display: "grid", gap: 6, fontSize: 12, color: "#a9bbce" }}>Multiplicador máximo (x)<input style={field} type="number" min="1" max="5" step="0.05" value={surgeForm.cap} onChange={e => setSurgeForm(v => ({ ...v, cap: e.target.value }))} /></label>
+              <label style={{ display: "grid", gap: 6, fontSize: 12, color: "#a9bbce" }}>Ventana de demanda (minutos)<input style={field} type="number" min="3" max="30" step="1" value={surgeForm.window} onChange={e => setSurgeForm(v => ({ ...v, window: e.target.value }))} /></label>
+              <label style={{ display: "grid", gap: 6, fontSize: 12, color: "#a9bbce" }}>Antigüedad máxima del GPS (segundos)<input style={field} type="number" min="30" max="300" step="5" value={surgeForm.gps} onChange={e => setSurgeForm(v => ({ ...v, gps: e.target.value }))} /></label>
+              <label style={{ display: "grid", gap: 6, fontSize: 12, color: "#a9bbce" }}>Tamaño de zona (grados)<input style={field} type="number" min="0.0025" max="0.05" step="0.0025" value={surgeForm.cell} onChange={e => setSurgeForm(v => ({ ...v, cell: e.target.value }))} /></label>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+              <small style={{ color: "#94a3b8" }}>Ámbito: {scopeName} · {serviceItems.find(s => s.code === selectedService)?.title}. Se puede configurar de forma independiente por ciudad y servicio.</small>
+              <button style={primary} onClick={() => void saveSurge()} disabled={busy === "surge"}>{busy === "surge" ? "Guardando…" : "Guardar tarifa dinámica"}</button>
+            </div>
+          </article>}
           {countryTab === "monitoring" && <article style={{ ...card, display: "grid", gap: 12 }}>
             <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, alignItems: "center" }}><div><span style={{ color: "#38bdf8", fontSize: 10, fontWeight: 900, letterSpacing: 1.5 }}>MONITOREO DEL PAÍS</span><h3 style={{ margin: "5px 0" }}>Operaciones en {selectedCountry.name}</h3></div><button style={secondary} onClick={() => void loadMonitor(selectedCode)} disabled={monitorLoading}>↻ Actualizar monitoreo</button></div>
             {monitorLoading && <small style={{ color: "#94a3b8" }}>Actualizando indicadores…</small>}
