@@ -253,14 +253,18 @@ Deno.serve(async (req: Request) => {
     }
     // Recalculate demand for the pickup's hyperlocal grid on every quote.
     // The client cannot supply or override the multiplier.
-    const { data: surgeData, error: surgeError } = await admin.rpc("ober_calculate_market_surge", {
+    const { data: calculatedSurgeData, error: surgeError } = await admin.rpc("ober_calculate_market_surge", {
       p_country_code: countryCode, p_city_id: cityId, p_service_code: serviceCode,
       p_latitude: origin.latitude, p_longitude: origin.longitude,
     });
-    if (surgeError || !surgeData) {
-      console.error("Dynamic pricing calculation failed", surgeError?.message);
-      return json({ error: "No se pudo calcular la demanda actual. Intenta nuevamente." }, 503);
+    // Dynamic pricing must never make a normal fare quote unavailable. If the
+    // surge function is temporarily unavailable, quote the unchanged base fare.
+    if (surgeError || !calculatedSurgeData) {
+      console.error("Dynamic pricing unavailable; using standard fare", surgeError?.message);
     }
+    const surgeData = calculatedSurgeData ?? {
+      multiplier: 1, reason: "calculation_unavailable", zone_key: null, demand: 0, supply: 0,
+    };
     const surgeMultiplier = Number(surgeData.multiplier ?? 1);
     if (!Number.isFinite(surgeMultiplier) || surgeMultiplier < 1 || surgeMultiplier > 5) {
       console.error("Invalid dynamic pricing multiplier", surgeData);
