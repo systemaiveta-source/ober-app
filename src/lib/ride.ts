@@ -28,6 +28,9 @@ export async function loadOnlineDrivers(): Promise<OnlineDriverLocation[]> {
 
 export type FareQuote = {
   id: string;
+  surge_multiplier?: number;
+  surge_reason?: string;
+  surge_zone_key?: string | null;
   amount_minor: number;
   currency_code: string;
   currency_exponent: number;
