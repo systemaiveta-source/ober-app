@@ -6,7 +6,7 @@ import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, sup
 import { DriverOperations } from "../components/DriverOperations";
 import { enableOberPush } from "../lib/push";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
-import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, type DriverDashboard, type DriverRide, type OberServiceCode, actOnExternalDelivery, type ExternalDelivery } from "../lib/ride";
+import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, getGoogleMapsNavigationUri, type DriverDashboard, type DriverRide, type OberServiceCode, actOnExternalDelivery, type ExternalDelivery } from "../lib/ride";
 
 type DriverCountry = { code: string; name: string; default_currency_code: string | null };
 type DriverCity = { id: string; country_code: string; name: string };
@@ -533,7 +533,7 @@ function DriverAppPage() {
           // Google Navigation URI starts turn-by-turn guidance immediately,
           // without showing the route preview or requiring the driver to tap Start.
           window.location.assign(
-            `intent:q=${destination}&mode=d#Intent;scheme=google.navigation;package=com.google.android.apps.maps;end`
+            getGoogleMapsNavigationUri(navigationRide)
           );
           return;
         }
@@ -686,7 +686,7 @@ function DriverAppPage() {
               <p><b>Recogida:</b> {dashboard.active_ride.pickup_label}</p><p><b>Destino:</b> {dashboard.active_ride.destination_label}</p>
               {dashboard.active_ride.payment_method !== "cash" && dashboard.active_ride.payment_method_details && <div className="driver-notice" style={{ margin: "12px 0" }}><b>Método elegido por el pasajero: {dashboard.active_ride.payment_method_details.name}</b>{dashboard.active_ride.payment_method_details.account_name && <p style={{ margin: "5px 0 0" }}>Titular: {dashboard.active_ride.payment_method_details.account_name}</p>}{dashboard.active_ride.payment_method_details.account_number && <p style={{ margin: "5px 0 0" }}>Cuenta: {dashboard.active_ride.payment_method_details.account_number}</p>}{dashboard.active_ride.payment_method_details.instructions && <p style={{ margin: "5px 0 0" }}>{dashboard.active_ride.payment_method_details.instructions}</p>}</div>}
               <div className="driver-actions">
-                {["accepted", "driver_arriving", "in_progress"].includes(dashboard.active_ride.status) && <button className="driver-secondary" onClick={() => { try { const mapsUrl = getGoogleMapsNavigationUrl(dashboard.active_ride!); const destination = new URL(mapsUrl).searchParams.get("destination"); if (!destination) throw new Error("Destino no disponible"); if (/Android/i.test(navigator.userAgent)) { window.location.assign(`intent:q=${destination}&mode=d#Intent;scheme=google.navigation;package=com.google.android.apps.maps;end`); } else { window.open(mapsUrl, "_blank", "noopener,noreferrer"); } } catch { setNotice("No se pudo abrir Google Maps. Verifica que Google Maps esté instalado y vuelve a tocar Navegar."); } }}>{dashboard.active_ride.status === "in_progress" ? "Navegar al destino" : "Navegar a recogida"}</button>}
+                {["accepted", "driver_arriving", "in_progress"].includes(dashboard.active_ride.status) && <button className="driver-secondary" onClick={() => { try { const mapsUrl = getGoogleMapsNavigationUrl(dashboard.active_ride!); const destination = new URL(mapsUrl).searchParams.get("destination"); if (!destination) throw new Error("Destino no disponible"); if (/Android/i.test(navigator.userAgent)) { window.location.assign(getGoogleMapsNavigationUri(dashboard.active_ride!)); } else { window.open(mapsUrl, "_blank", "noopener,noreferrer"); } } catch { setNotice("No se pudo abrir Google Maps. Verifica que Google Maps esté instalado y vuelve a tocar Navegar."); } }}>{dashboard.active_ride.status === "in_progress" ? "Navegar al destino" : "Navegar a recogida"}</button>}
                 {dashboard.active_ride.status === "accepted" && <button onClick={() => void rideAction(dashboard.active_ride!, "arrive")} disabled={rideBusy}>Llegué al punto</button>}
                 {dashboard.active_ride.status === "driver_arriving" && <button onClick={() => void rideAction(dashboard.active_ride!, "start")} disabled={rideBusy}>Iniciar viaje</button>}
                 {dashboard.active_ride.status === "in_progress" && dashboard.active_ride.payment_method === "cash" && <button onClick={() => void rideAction(dashboard.active_ride!, "complete")} disabled={rideBusy}>FINALIZAR VIAJE · EFECTIVO RECIBIDO</button>}
