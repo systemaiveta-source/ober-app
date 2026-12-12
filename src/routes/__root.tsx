@@ -24,7 +24,7 @@ export const Route = createRootRoute({
       { name: "twitter:image", content: "https://oberr.app/ober-social-preview.svg" },
 
     ],
-    links: [{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" }, { rel: "apple-touch-icon", href: "/ober-icon-512.svg" }, { rel: "manifest", href: "/manifest.webmanifest" }, { rel: "stylesheet", href: appCss }],
+    links: [{ rel: "icon", href: "/ober-icon-192.png", type: "image/png", sizes: "192x192" }, { rel: "apple-touch-icon", href: "/ober-icon-512.png", sizes: "512x512" }, { rel: "manifest", href: "/manifest.webmanifest" }, { rel: "stylesheet", href: appCss }],
   }),
   shellComponent: RootShell,
   component: RootRouteContent,

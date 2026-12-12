@@ -649,7 +649,7 @@ function OberHome() {
       }
     };
     void refreshOnlineDrivers();
-    const timer = window.setInterval(() => void refreshOnlineDrivers(), 5000);
+    const timer = window.setInterval(() => void refreshOnlineDrivers(), 3000);
     return () => {
       active = false;
       window.clearInterval(timer);

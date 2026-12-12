@@ -165,8 +165,8 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
       }
       map.easeTo({
         center: [longitude, latitude],
-        zoom: Math.max(map.getZoom(), 16),
-        pitch: 48,
+        zoom: Math.max(map.getZoom(), 17),
+        pitch: 52,
         bearing: typeof heading === "number" && Number.isFinite(heading) && heading >= 0 ? heading : map.getBearing(),
         duration: firstFix ? 900 : 1000,
         essential: true,
