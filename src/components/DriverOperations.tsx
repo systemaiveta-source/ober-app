@@ -306,14 +306,14 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         p_amount_minor: value,
         p_currency_code: currency,
         p_proof_path: proofPath,
-        // PostgREST resolves RPC overloads by the complete argument signature.
-        // The SQL function requires this argument for bank transfers too; send null when no TXID applies.
-        p_transaction_hash: isCrypto ? transactionHash.trim() : null,
       };
+      // Local bank transfers use the four-argument RPC. Only USDT uses the
+      // five-argument overload, which requires the blockchain transaction hash.
+      const rpcArgs = isCrypto ? { ...topupArgs, p_transaction_hash: transactionHash.trim() } : topupArgs;
       const created = await api(session, "/rest/v1/rpc/ober_driver_submit_wallet_topup", {
         method: "POST",
         headers: { Prefer: "return=representation" },
-        body: JSON.stringify(topupArgs)
+        body: JSON.stringify(rpcArgs)
       });
       const requestId = typeof created === "string" ? created : created?.id;
       if (!requestId) throw new Error("El servidor no confirmó la solicitud. Tu comprobante sigue cargado; vuelve a intentar.");
