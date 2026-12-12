@@ -49,9 +49,11 @@ async def main():
             assert [manifest['id'], manifest['start_url'], manifest['scope']] == ['/', '/', '/']
             for size in [192, 512]:
                 icon = next(i for i in manifest['icons'] if i['sizes'] == f'{size}x{size}')
+                assert icon['src'] == '/favicon.svg' and icon['type'] == 'image/svg+xml'
                 response = await context.request.get(urljoin(base, icon['src']), max_redirects=0)
-                assert response.status == 200 and response.headers['content-type'].startswith('image/png')
-                validate_png(await response.body(), size)
+                assert response.status == 200 and response.headers['content-type'].startswith('image/svg+xml')
+                svg = (await response.text()).strip()
+                assert svg.startswith('<svg ') and 'viewBox="0 0 512 512"' in svg
             sw = await context.request.get(urljoin(base, '/sw.js'), max_redirects=0)
             assert sw.status == 200 and 'javascript' in sw.headers['content-type']
             assert '"fetch"' in await sw.text()
@@ -86,7 +88,7 @@ async def main():
             await page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
             await page.get_by_role('button', name='Descargar Ober', exact=True).wait_for(state='hidden')
             assert not errors, errors
-            print(json.dumps({'url': page.url, 'manifest': 'valid', 'png_crc_and_pixels': 'valid',
+            print(json.dumps({'url': page.url, 'manifest': 'valid', 'original_svg_icon': 'valid',
                               'sw': 'controlling', 'chrome_installability_errors': diagnostics['installabilityErrors'],
                               'gesture_and_lifecycle': 'passed', 'page_errors': errors}, ensure_ascii=False))
             await context.close()
