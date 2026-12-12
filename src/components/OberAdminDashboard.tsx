@@ -143,7 +143,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
     acc["USDT"] = (acc["USDT"] || 0) + Number(w["balance_usdt_micro"] || 0);
     return acc;
   }, {});
-  const walletTotals = Object.entries(balanceGroups).map(([code, amount]) => money(amount, code, 2)).join(" · ");
+  const walletTotals = Object.entries(balanceGroups).map(([code, amount]) => money(amount, code, exponentFor(code))).join(" · ");
   const ledger = data["ledger"] ?? [];
   const topups = data["topups"] ?? [];
   const pendingDocs = (data["documents"] ?? []).filter(d => d["status"] === "pending").length;
