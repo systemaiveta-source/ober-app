@@ -92,6 +92,15 @@ function DriverAppPage() {
   const [pushBusy, setPushBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const dashboardEverLoaded = useRef(false);
+  // Once this signed-in driver has been confirmed as approved, keep the
+  // account panel mounted through transient dashboard responses that omit
+  // approval data. Reset only when the authenticated driver changes.
+  const dashboardEverApproved = useRef(false);
+
+  useEffect(() => {
+    dashboardEverApproved.current = false;
+    setMenuOpen(false);
+  }, [session?.user.id]);
 
   useEffect(() => {
     let active = true;
@@ -243,6 +252,7 @@ function DriverAppPage() {
     if (!session || adminStatus !== "none") return;
     const result = await loadDriverDashboard(session);
     dashboardEverLoaded.current = true;
+    if (result.approved) dashboardEverApproved.current = true;
     setDashboard(result);
     setDashboardLoadFailed(false);
   }
@@ -279,6 +289,7 @@ function DriverAppPage() {
         const result = await loadDriverDashboard(session);
         if (active) {
           dashboardEverLoaded.current = true;
+          if (result.approved) dashboardEverApproved.current = true;
           setDashboard(result);
           setDashboardLoadFailed(false);
         }
@@ -620,12 +631,12 @@ function DriverAppPage() {
         <a href="/" className="driver-brand" aria-label="Ober, inicio"><img className="OBER-brand-logo" src="/over-logo-dark.svg" alt="Ober" /><small>CHOFER</small></a>
         {session && <div className="driver-header-actions">
           {inspection ? <Link to="/" search={{ view: "rider" }} className="driver-user-app-link">APP DE USUARIO</Link> : <button type="button" className="driver-user-app-link" onClick={() => void switchToUserApp()} disabled={adminStatus !== "none" || availabilityBusy || rideBusy}>APP DE USUARIO</button>}
-          <button className="driver-menu-trigger" type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>{menuOpen ? "✕ Cerrar panel" : "☰ Panel del conductor"}</button>
+          <button className="driver-menu-trigger" type="button" aria-expanded={menuOpen} aria-controls="driver-control-panel" onClick={() => setMenuOpen(true)}>{menuOpen ? "✓ Panel abierto" : "☰ Panel del conductor"}</button>
           <button className="driver-signout" type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>
         </div>}
       </header>
 
-      {!inspection && menuOpen && dashboard?.approved && <div className="driver-menu-panel driver-menu-panel-open" id="driver-control-panel">
+      {!inspection && menuOpen && (dashboard?.approved || dashboardEverApproved.current) && <div className="driver-menu-panel driver-menu-panel-open" id="driver-control-panel">
         <div className="driver-menu-heading"><div><span className="driver-kicker">TU ESPACIO DE CONDUCTOR</span><h2>Panel del conductor</h2><p>Administra tu cuenta, documentos, vehículo y saldo desde aquí.</p></div><button type="button" onClick={() => setMenuOpen(false)}>Cerrar ✕</button></div>
         <DriverPanelErrorBoundary><DriverOperations mode="driver" session={session} /></DriverPanelErrorBoundary>
       </div>}
