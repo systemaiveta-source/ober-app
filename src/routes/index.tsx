@@ -11,7 +11,7 @@ import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
 import { normalizePlaceName, resolveCityId } from "../lib/fare-scope";
 import { fareChangeAffectsQuote, subscribeFareRateChanges } from "../lib/fare-rate-events";
-import { createRideFromQuote, changeRidePaymentMethod, retryRideWithCash, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadPendingDriverRating, submitDriverRating, type PendingDriverRating, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, loadOnlineDrivers, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, changeRidePaymentMethod, retryRideWithCash, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadPendingDriverRating, submitDriverRating, type PendingDriverRating, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, getGoogleMapsNavigationUri, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, loadOnlineDrivers, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -842,7 +842,7 @@ function OberHome() {
           // Google Navigation URI starts turn-by-turn guidance immediately,
           // without showing the route preview or requiring the driver to tap Start.
           window.location.assign(
-            `intent:q=${destination}&mode=d#Intent;scheme=google.navigation;package=com.google.android.apps.maps;end`
+            getGoogleMapsNavigationUri(navigationRide)
           );
           return;
         }
