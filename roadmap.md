@@ -1,7 +1,7 @@
 # Current tasks
 
 - [x] PWA: reparar PNG corruptos, invitación no bloqueante, ciclo nativo de instalación y pruebas.
-- [ ] PWA: publicar y verificar los criterios de Chrome en oberr.app.
+- [x] PWA: publicada y verificada en oberr.app; Chrome sin errores de instalabilidad, pruebas de gesto/cierre/reintento en móvil y escritorio.
 
 - [x] Tarifas: ciudad detectada correctamente, regla ciudad→país única, panel con alcance país/ciudad, pruebas.
 - [ ] Desplegar la función create-fare-quote actualizada en el Supabase externo (necesita acceso del propietario; la app no tiene credenciales de despliegue).

@@ -84,7 +84,7 @@ async def main():
             assert await page.evaluate('window.__testInstallCalls === 1 && window.__testInstallActive === true')
             assert await page.evaluate('window.__oberInstall.installed === false')
             await page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
-            assert await page.get_by_role('button', name='Descargar Ober', exact=True).count() == 0
+            await page.get_by_role('button', name='Descargar Ober', exact=True).wait_for(state='hidden')
             assert not errors, errors
             print(json.dumps({'url': page.url, 'manifest': 'valid', 'png_crc_and_pixels': 'valid',
                               'sw': 'controlling', 'chrome_installability_errors': diagnostics['installabilityErrors'],
