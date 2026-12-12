@@ -129,6 +129,48 @@ function DriverAppPage() {
   const availableCities = cities.filter((city) => city.country_code === countryCode);
   const approvedVehicles = dashboard?.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved") ?? [];
   const online = dashboard?.profile?.availability_status === "available";
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
+
+  // Keep the driver's screen awake while available. Browsers may release the
+  // lock when the tab is hidden, so it is requested again when Ober is visible.
+  async function keepDriverScreenAwake() {
+    if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+    if (wakeLockRef.current && !wakeLockRef.current.released) return;
+    try {
+      wakeLockRef.current = await navigator.wakeLock.request("screen");
+      wakeLockRef.current.addEventListener("release", () => {
+        wakeLockRef.current = null;
+      }, { once: true });
+    } catch (error) {
+      // Unsupported devices, battery restrictions, or browser policy can deny it.
+      console.info("Ober screen wake lock unavailable", error);
+    }
+  }
+
+  function releaseDriverScreenWakeLock() {
+    const lock = wakeLockRef.current;
+    wakeLockRef.current = null;
+    if (lock && !lock.released) void lock.release().catch(() => undefined);
+  }
+
+  useEffect(() => {
+    if (!online || inspection || !session) {
+      releaseDriverScreenWakeLock();
+      return;
+    }
+    void keepDriverScreenAwake();
+    const resume = () => {
+      if (document.visibilityState === "visible") void keepDriverScreenAwake();
+    };
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("focus", resume);
+    return () => {
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("focus", resume);
+      releaseDriverScreenWakeLock();
+    };
+  }, [online, inspection, session?.user.id]);
+
   const driverDisplayName = dashboard?.driver_name?.trim() || String(session?.user.user_metadata?.full_name || session?.user.user_metadata?.name || "").trim() || "conductor";
   const walletBalance = Number(dashboard?.wallet_balance_minor ?? 0);
   const walletCurrency = dashboard?.wallet_currency_code ?? "NIO";
@@ -486,10 +528,14 @@ function DriverAppPage() {
   async function toggleAvailability() {
     if (!session || !dashboard?.approved) return;
     unlockDriverAlarm();
+    // Invoke the browser API directly from the driver's tap, before awaits,
+    // so Android Chrome can honor the user activation.
+    if (!online) void keepDriverScreenAwake();
     setAvailabilityBusy(true);
     setNotice("");
     try {
       if (online) {
+        releaseDriverScreenWakeLock();
         await setDriverAvailability(session, false);
         setNotice("Estás fuera de servicio. No recibirás nuevas solicitudes.");
       } else {
@@ -506,6 +552,7 @@ function DriverAppPage() {
       }
       await refreshDashboard();
     } catch (error) {
+      if (!online) releaseDriverScreenWakeLock();
       setNotice(toSpanishMessage(error, "No se pudo cambiar tu disponibilidad."));
     } finally { setAvailabilityBusy(false); }
   }
