@@ -73,6 +73,7 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 function OberHome() {
   const seenDriverOfferIds = useRef<Set<string>>(new Set());
   const autoLocationRequestedForUser = useRef("");
+  const marketResolutionRef = useRef(0);
   const [view, setView] = useState<View>("rider");
   const search = getRouteApi("/").useSearch();
   const [roleStatus, setAdminStatus] = useState<AdminStatus>("none");
@@ -166,6 +167,10 @@ function OberHome() {
   }, [activeView, session?.user.id, adminStatus]);
 
   async function detectMarketFromCoordinates(latitude: number, longitude: number) {
+    const resolutionId = ++marketResolutionRef.current;
+    // Never reuse a previous pickup city while the new pickup is being resolved.
+    // If reverse geocoding fails, the quote safely falls back to the country fare card.
+    setCityId("");
     setCityResolving(true);
     try {
       const url = new URL("https://photon.komoot.io/reverse");
@@ -175,6 +180,7 @@ function OberHome() {
       const response = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
       if (!response.ok) return;
       const data = await response.json();
+      if (resolutionId !== marketResolutionRef.current) return;
       const properties = data.features?.[0]?.properties as Record<string, string> | undefined;
       if (!properties) return;
       const countryName = normalizePlaceName(properties["country"]);
@@ -191,7 +197,7 @@ function OberHome() {
     } catch {
       // GPS and address selection remain usable even if reverse geocoding is unavailable.
     } finally {
-      setCityResolving(false);
+      if (resolutionId === marketResolutionRef.current) setCityResolving(false);
     }
   }
 
