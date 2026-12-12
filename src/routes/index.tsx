@@ -832,14 +832,18 @@ function OberHome() {
       setDriverDashboard(refreshed);
       const updatedRide = refreshed.active_ride?.id === rideId ? refreshed.active_ride : previousRide;
       let navigationNotice = "";
-      if (navigationWindow && updatedRide) {
+      if (updatedRide && shouldNavigate) {
         const navigationRide = { ...updatedRide, status: action === "start" ? "in_progress" : updatedRide.status };
-        navigationWindow.location.replace(getGoogleMapsNavigationUrl(navigationRide));
+        const mapsUrl = getGoogleMapsNavigationUrl(navigationRide);
+        if (navigationWindow && !navigationWindow.closed) {
+          navigationWindow.location.replace(mapsUrl);
+        } else {
+          // Popup blockers must not prevent navigation: continue in this tab.
+          window.location.assign(mapsUrl);
+        }
       } else if (navigationWindow) {
         navigationWindow.close();
         navigationNotice = "El viaje se actualizó, pero no se pudieron obtener sus coordenadas para abrir Google Maps.";
-      } else if (shouldNavigate) {
-        navigationNotice = "Permite las ventanas emergentes para que Ober pueda abrir Google Maps automáticamente.";
       }
       setNotice(action === "decline"
         ? "Oferta rechazada. Ober continuará con el siguiente conductor disponible."
