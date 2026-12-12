@@ -67,7 +67,7 @@ async def main():
                 await page.get_by_role('button', name='Ahora no', exact=True).click()
             await page.evaluate('window.__oberInstall.pending = null')
             await page.get_by_role('button', name='Descargar Ober', exact=True).first.click()
-            await page.locator('.ober-install-primary').click()
+            await page.get_by_role('button', name='Instalar ober', exact=True).click()
             assert await page.get_by_role('status').filter(has_text='La instalación nativa aún no está disponible').count() == 1
             assert await page.locator('[aria-modal="true"].ober-install-backdrop').count() == 0
             await page.get_by_role('button', name='Ahora no', exact=True).click()
@@ -80,7 +80,7 @@ async def main():
               event.userChoice = Promise.resolve({outcome:'accepted'});
               window.dispatchEvent(event);
             }''')
-            await page.locator('.ober-install-primary').click()
+            await page.get_by_role('button', name='Instalar ober', exact=True).click()
             assert await page.evaluate('window.__testInstallCalls === 1 && window.__testInstallActive === true')
             assert await page.evaluate('window.__oberInstall.installed === false')
             await page.evaluate("window.dispatchEvent(new Event('appinstalled'))")

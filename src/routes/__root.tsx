@@ -299,7 +299,7 @@ function RootRouteContent() {
         <p className="ober-install-eyebrow">APLICACIÓN OFICIAL</p>
         <h2 id="ober-install-title">Lleva Ober a tu pantalla de inicio</h2>
         <p>Accede más rápido, como una aplicación, sin tener que buscar Ober cada vez.</p>
-        <button className="ober-install-primary" type="button" disabled={installBusy} onClick={startInstall}>Descargar Ober</button>
+        <button className="ober-install-primary" type="button" disabled={installBusy} onClick={startInstall}>Instalar ober</button>
         <button className="ober-install-later" type="button" onClick={dismissInstall}>Ahora no</button>
         {installHelpOpen && <div className="ober-install-help">
           <strong>{isAppleMobile ? "Instalar en iPhone o iPad" : isMacDesktop ? "Instalar en Mac" : isAndroid ? "Instalar en Android" : "Instalar en tu computadora"}</strong>

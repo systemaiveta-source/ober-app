@@ -37,6 +37,17 @@ describe("native install lifecycle", () => {
     state.pending = { prompt: () => Promise.resolve(), userChoice: Promise.resolve({ outcome: 'dismissed' }) } as InstallPrompt;
     expect(await requestNativeInstall(state)).toBe('dismissed');
   });
+  test("retains a newer browser event while the previous choice settles", async () => {
+    let resolveChoice!: (value: { outcome: 'dismissed' }) => void;
+    const state: InstallState = { pending: { prompt: () => Promise.resolve(), userChoice: new Promise(resolve => { resolveChoice = resolve; }) } as InstallPrompt, installed: false, busy: false };
+    const result = requestNativeInstall(state);
+    const next = { prompt: () => Promise.resolve(), userChoice: Promise.resolve({ outcome: 'dismissed' }) } as InstallPrompt;
+    state.pending = next;
+    resolveChoice({ outcome: 'dismissed' });
+    expect(await result).toBe('dismissed');
+    expect(state.pending).toBe(next);
+    expect(state.busy).toBe(false);
+  });
   test("remembers Ahora no for seven days", () => {
     expect(mayOfferInstall(1000, 1001)).toBe(false);
     expect(mayOfferInstall(1000, 1000 + 7 * 86400000)).toBe(true);
