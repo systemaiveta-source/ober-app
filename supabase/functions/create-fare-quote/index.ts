@@ -45,7 +45,7 @@ function calculateFare(rate: Record<string, unknown>, distance: number, duration
   if (increment < 1) throw new Error("Invalid fare rounding increment.");
 
   const surgeText = String(rate.surge_multiplier ?? "1");
-  if (!/^\\d+(\\.\\d{1,3})?$/.test(surgeText)) throw new Error("Invalid surge multiplier.");
+  if (!/^\d+(\.\d{1,3})?$/.test(surgeText)) throw new Error("Invalid surge multiplier.");
   const [whole, fraction = ""] = surgeText.split(".");
   const surgeMilli = BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, "0"));
   if (surgeMilli < 1000n || surgeMilli > 10000n) throw new Error("Surge multiplier is outside allowed bounds.");
