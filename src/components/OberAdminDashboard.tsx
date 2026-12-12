@@ -185,7 +185,8 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
   };
   const reviewTopupFromDashboard = async (id: string, approve: boolean) => {
     if (!session || topupActionBusy) return;
-    setTopupActionBusy(id); setTopupNotice("");
+    setTopupActionBusy(id);
+    setTopupNotice("");
     try {
       const { url, key } = supabaseConfig();
       const response = await fetch(`${url}/rest/v1/rpc/ober_apply_wallet_topup`, {
@@ -194,11 +195,30 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
         body: JSON.stringify({ p_request_id: id, p_approve: approve, p_note: null }),
       });
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.message || body?.details || body?.hint || "No se pudo procesar la recarga.");
-      setTopupNotice(approve ? "Recarga aprobada y saldo acreditado al chofer asociado a esta solicitud." : "Comprobante rechazado.");
-      await load();
-    } catch (e) { setTopupNotice(toSpanishMessage(e, "No se pudo procesar la solicitud.")); }
-    finally { setTopupActionBusy(null); }
+      if (!response.ok) {
+        const message = body?.message || body?.details || body?.hint || body?.error || "No se pudo procesar la recarga.";
+        throw new Error(message);
+      }
+      if (approve && body?.status !== "approved") {
+        throw new Error("La base de datos no confirmó la aprobación. La recarga permanece pendiente.");
+      }
+      setTopupNotice(approve
+        ? (body?.legacy_balance_converted
+          ? "Recarga aprobada. El saldo anterior fue convertido y el nuevo crédito quedó acreditado en USDT."
+          : "Recarga aprobada y crédito acreditado correctamente en la billetera del chofer.")
+        : "Comprobante rechazado. No se acreditó saldo.");
+      try {
+        await load();
+      } catch {
+        setTopupNotice(approve
+          ? "La recarga sí fue aprobada y acreditada. Actualiza el panel para ver el saldo actualizado."
+          : "El comprobante fue rechazado. Actualiza el panel para ver el estado actualizado.");
+      }
+    } catch (e) {
+      setTopupNotice(toSpanishMessage(e, "No se pudo procesar la solicitud. No se acreditó saldo."));
+    } finally {
+      setTopupActionBusy(null);
+    }
   };
 
   if (!session) return <div className="ober-admin-shell"><div className="ober-admin-empty">Inicia sesión con una cuenta administradora para acceder al back office.</div></div>;
