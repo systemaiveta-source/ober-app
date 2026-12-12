@@ -129,6 +129,7 @@ function DriverAppPage() {
   const availableCities = cities.filter((city) => city.country_code === countryCode);
   const approvedVehicles = dashboard?.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved") ?? [];
   const online = dashboard?.profile?.availability_status === "available";
+  const driverDisplayName = dashboard?.driver_name?.trim() || String(session?.user.user_metadata?.full_name || session?.user.user_metadata?.name || "").trim() || "conductor";
   const walletBalance = Number(dashboard?.wallet_balance_minor ?? 0);
   const walletCurrency = dashboard?.wallet_currency_code ?? "NIO";
   const meetsWalletMinimum = walletCurrency !== "NIO" || walletBalance > 5000;
@@ -643,7 +644,7 @@ function DriverAppPage() {
         <section className="driver-workspace">
 
           {dashboardLoading || dashboardLoadFailed ? <div className="driver-quiet-loading" aria-busy="true" aria-label={dashboardLoadFailed ? "No se pudo sincronizar" : "Cargando"}>{dashboardLoadFailed && <button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button>}</div> : <>
-          <div className="driver-welcome"><div><span className="driver-kicker">CONDUCTOR Ober</span><h1>Hola, {session.user.email || "conductor"}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
+          <div className="driver-welcome"><div><span className="driver-kicker">CONDUCTOR Ober</span><h1>Hola, {driverDisplayName}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
 
           {!dashboard?.profile && !applicationSent && <div className="driver-approval">
             <h2>Completa tu solicitud</h2><p>Registra tus datos para que Ober pueda verificar tu cuenta.</p>
