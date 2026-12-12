@@ -411,6 +411,7 @@ export type ExternalDelivery = {
 
 export type DriverDashboard = {
   approved: boolean;
+  driver_name?: string;
   profile: DriverProfile | null;
   vehicles: DriverVehicle[];
   active_ride: DriverRide | null;
