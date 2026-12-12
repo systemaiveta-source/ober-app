@@ -530,11 +530,12 @@ function DriverAppPage() {
         const mapsUrl = getGoogleMapsNavigationUrl(navigationRide);
         const destination = new URL(mapsUrl).searchParams.get("destination");
         if (!destination) throw new Error("No se encontró el destino para Google Maps.");
-        const targetUrl = /Android/i.test(navigator.userAgent)
-          ? `intent://maps.google.com/maps?daddr=${destination}&dirflg=d#Intent;scheme=https;package=com.google.android.apps.maps;S.browser_fallback_url=${encodeURIComponent(mapsUrl)};end`
-          : mapsUrl;
-        if (navigationTab && !navigationTab.closed) navigationTab.location.href = targetUrl;
-        else window.location.assign(targetUrl);
+        // Use the HTTPS universal Maps URL in both browser and installed PWA.
+        // Android Chrome can hand it to the Maps app when available; otherwise
+        // it remains usable in the browser. Avoid intent:// from a blank popup,
+        // which can return Chrome to the driver screen on some devices.
+        if (navigationTab && !navigationTab.closed) navigationTab.location.replace(mapsUrl);
+        else window.location.assign(mapsUrl);
       }
       await refreshDashboard();
       setNotice(action === "accept"
