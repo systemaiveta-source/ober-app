@@ -673,9 +673,11 @@ function OberHome() {
     const refresh = async () => {
       try {
         const ride = await loadCustomerActiveRide(session);
-        const pendingRating = ride ? null : await loadPendingDriverRating(session);
+        // Always check for an unrated completed trip, even if an older no-driver
+        // request is still returned by the active-ride query.
+        const pendingRating = await loadPendingDriverRating(session);
         if (active) {
-          if (!ride && customerRide?.status === "in_progress") {
+          if (pendingRating && (!ride || ride.status === "no_driver")) {
             setPickup("");
             setDestination("");
             setPickupCoordinates(null);
@@ -687,10 +689,27 @@ function OberHome() {
             setPaymentProofSent(false);
             setCustomerDriverLocation(null);
             setCustomerRide(null);
+            if (pendingDriverRating?.ride_id !== pendingRating.ride_id) {
+              setRatingStars(0);
+              setRatingComment("");
+              setNotice("Viaje completado. Califica al conductor para ayudarnos a mejorar el servicio.");
+            }
             setPendingDriverRating(pendingRating);
+          } else if (!ride && customerRide?.status === "in_progress") {
+            setPickup("");
+            setDestination("");
+            setPickupCoordinates(null);
+            setDestinationCoordinates(null);
+            setPickupSearchBias(null);
+            setDestinationSearchBias(null);
+            setFareQuote(null);
+            setPaymentProofPath("");
+            setPaymentProofSent(false);
+            setCustomerDriverLocation(null);
+            setCustomerRide(null);
+            setPendingDriverRating(null);
             setRatingStars(0);
             setRatingComment("");
-            setNotice("Viaje completado. Califica al conductor para ayudarnos a mejorar el servicio.");
           } else {
             setCustomerRide(ride);
             setPendingDriverRating(pendingRating);
@@ -1205,7 +1224,7 @@ function OberHome() {
               </div>}
             </article>}
 
-            {session && pendingDriverRating && !customerRide && <section aria-label="Calificar conductor" style={{ marginTop: 16, padding: 18, borderRadius: 14, background: "linear-gradient(145deg,#14251a,#0b1420)", border: "1px solid rgba(217,255,84,.45)", color: "#f4f7f1" }}>
+            {session && pendingDriverRating && (!customerRide || customerRide.status === "no_driver") && <section aria-label="Calificar conductor" style={{ marginTop: 16, padding: 18, borderRadius: 14, background: "linear-gradient(145deg,#14251a,#0b1420)", border: "1px solid rgba(217,255,84,.45)", color: "#f4f7f1" }}>
               <span className="panel-eyebrow">SERVICIO COMPLETADO</span>
               <h3 style={{ margin: "7px 0 5px", fontSize: 20 }}>¿Cómo estuvo tu servicio?</h3>
               <p style={{ margin: "0 0 14px", fontSize: 13, color: "#cbd5c1" }}>Califica a {pendingDriverRating.driver_name}. Tu opinión ayuda a otros usuarios a elegir con confianza.</p>
