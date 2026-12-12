@@ -590,10 +590,15 @@ function DriverAppPage() {
         <a href="/" className="driver-brand" aria-label="Ober, inicio"><img className="OBER-brand-logo" src="/over-logo-dark.svg" alt="Ober" /><small>CHOFER</small></a>
         {session && <div className="driver-header-actions">
           {inspection ? <Link to="/" search={{ view: "rider" }} className="driver-user-app-link">APP DE USUARIO</Link> : <button type="button" className="driver-user-app-link" onClick={() => void switchToUserApp()} disabled={adminStatus !== "none" || availabilityBusy || rideBusy}>APP DE USUARIO</button>}
-          <button className="driver-menu-trigger" type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>☰ Menú</button>
+          <button className="driver-menu-trigger" type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>{menuOpen ? "✕ Cerrar panel" : "☰ Panel del conductor"}</button>
           <button className="driver-signout" type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>
         </div>}
       </header>
+
+      {!inspection && menuOpen && dashboard?.approved && <div className="driver-menu-panel driver-menu-panel-open" id="driver-control-panel">
+        <div className="driver-menu-heading"><div><span className="driver-kicker">TU ESPACIO DE CONDUCTOR</span><h2>Panel del conductor</h2><p>Administra tu cuenta, documentos, vehículo y saldo desde aquí.</p></div><button type="button" onClick={() => setMenuOpen(false)}>Cerrar ✕</button></div>
+        <DriverOperations mode="driver" session={session} />
+      </div>}
 
       {inspection ? <section className="driver-workspace">
         <AdminInspectionBanner application="chofer" />
@@ -741,10 +746,7 @@ function DriverAppPage() {
           </>}
 
           {dashboard?.profile && !dashboard.approved && <DriverOperations mode="driver" session={session} />}
-          {menuOpen && dashboard?.approved && <div className="driver-menu-panel">
-            <div className="driver-menu-heading"><div><span className="driver-kicker">CUENTA Y CONFIGURACIÓN</span><h2>Menú del conductor</h2></div><button type="button" onClick={() => setMenuOpen(false)}>Cerrar ✕</button></div>
-            <DriverOperations mode="driver" session={session}></DriverOperations>
-          </div>}
+
           {notice && <p className="driver-notice" role="status">{notice}</p>}
           </>}
         </section>
@@ -760,7 +762,7 @@ const driverStyles = `
 .driver-user-app-link{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 13px;border:1px solid #d9ff54;border-radius:9px;background:#d9ff54;color:#15180f;text-decoration:none;font-size:10px;font-weight:900;letter-spacing:.35px;white-space:nowrap}
 .driver-header{height:70px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff18;gap:12px}
 .driver-brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:900;letter-spacing:-.5px;min-width:0}.driver-brand picture{display:block;width:112px;flex:0 1 112px}.driver-brand img{display:block;width:100%;height:auto;max-height:42px;object-fit:contain;object-position:center center;margin:0 auto}.driver-brand small{font-size:9px;letter-spacing:1.5px;color:#d9ff54;margin-left:3px;white-space:nowrap}
-.driver-header-actions{display:flex;align-items:center;gap:8px}.driver-menu-trigger,.driver-signout{border:1px solid #ffffff24;background:#171e19;color:#edf2e9;border-radius:9px;padding:10px 13px;font-size:11px;font-weight:700}
+.driver-header-actions{display:flex;align-items:center;gap:8px}.driver-menu-trigger,.driver-signout{border:1px solid #ffffff24;background:#171e19;color:#edf2e9;border-radius:9px;padding:10px 13px;font-size:11px;font-weight:700}.driver-menu-trigger{background:#d9ff54;color:#17200d;border-color:#d9ff54;font-weight:900;box-shadow:0 3px 12px #d9ff5425}.driver-menu-trigger[aria-expanded="true"]{background:#f0ffc4;border-color:#f0ffc4}
 .driver-workspace{width:min(100%,760px);margin:0 auto;padding:30px 0 50px}.driver-welcome{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.driver-welcome h1{font-size:clamp(21px,4vw,29px);margin:7px 0 0;letter-spacing:-.8px}.driver-kicker{font-size:9px;letter-spacing:1.7px;color:#d9ff54;font-weight:850}.driver-sync{font-size:10px;color:#a6b09f}
 .driver-presence{position:relative;border-radius:20px;padding:clamp(20px,5vw,34px);margin:12px 0 24px;border:1px solid;display:grid;justify-items:center;text-align:center;gap:18px;transition:background .2s,border-color .2s}.driver-presence.is-online{background:linear-gradient(145deg,#12291c,#142019);border-color:#36c87980}.driver-presence.is-offline{background:linear-gradient(145deg,#2a1919,#1b1717);border-color:#e45b5b70}.driver-presence-copy h2{font-size:clamp(22px,5vw,32px);margin:9px 0 6px;letter-spacing:-1px}.is-online .driver-presence-copy h2{color:#69e69b}.is-offline .driver-presence-copy h2{color:#ff8585}.driver-presence-copy p{font-size:12px;color:#c0c9bd;margin:0;line-height:1.6}
 .driver-toggle{width:min(100%,330px);min-height:70px;border:0;border-radius:16px;font-size:16px;font-weight:950;letter-spacing:1.1px;display:flex;align-items:center;justify-content:center;gap:12px;box-shadow:0 8px 26px #0005;transition:transform .15s,opacity .15s}.driver-toggle:active{transform:scale(.98)}.driver-toggle.active{background:#1dba69;color:#062413}.driver-toggle.inactive{background:#d84a4a;color:#fff}.driver-toggle:disabled{opacity:.5;cursor:not-allowed}.driver-toggle-dot{width:11px;height:11px;border-radius:50%;background:currentColor;box-shadow:0 0 0 5px #ffffff22}.driver-block-reason{color:#ffb6b6;font-size:11px}.driver-notification{border:0;background:transparent;color:#c8d7bd;text-decoration:underline;font-size:11px}
@@ -778,9 +780,9 @@ html[data-theme="light"] .driver-refresh-splash::before{border-color:#79a83b35;b
 html[data-theme="light"] .driver-refresh-emblem{background:linear-gradient(145deg,#ffffffed,#f3f7efed);border-color:#9bbd6b66;box-shadow:0 24px 80px #26391b18,0 0 42px #79a83b12}
 html[data-theme="light"] .driver-refresh-emblem img{content:url("/over-logo-light.svg")}
 .driver-notice{border:1px solid #d9ff5450;background:#d9ff540d;color:#e4edcf;padding:12px;border-radius:9px;font-size:11px;line-height:1.6}
-.driver-menu-panel{margin:28px 0;padding:18px;border:1px solid #ffffff20;background:#141a16;border-radius:16px}.driver-menu-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.driver-menu-heading h2{font-size:19px;margin:6px 0 14px}.driver-menu-heading button{border:0;background:#29332b;color:#fff;padding:9px 12px;border-radius:8px;font-size:11px}
+.driver-menu-panel{width:min(100%,900px);margin:12px auto 22px;padding:clamp(14px,3vw,22px);border:1px solid #a8d83b80;background:linear-gradient(160deg,#18231a,#111713);border-radius:16px;box-shadow:0 16px 38px #0005;transform-origin:top center;animation:driver-panel-drop .28s cubic-bezier(.2,.8,.2,1) both;scroll-margin-top:12px}.driver-menu-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:14px;border-bottom:1px solid #ffffff18;margin-bottom:16px}.driver-menu-heading h2{font-size:clamp(19px,3vw,24px);margin:6px 0}.driver-menu-heading p{font-size:12px;line-height:1.55;color:#c0c9bd;margin:0}.driver-menu-heading button{flex:0 0 auto;border:1px solid #ffffff24;background:#29332b;color:#fff;padding:10px 13px;border-radius:9px;font-size:11px;font-weight:800;min-height:40px}@keyframes driver-panel-drop{from{opacity:0;transform:translateY(-14px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 .driver-footer{border-top:1px solid #ffffff17;padding:20px 0 26px;text-align:center;color:#778174;font-size:10px}
-@media(max-width:600px){.driver-header{height:auto;min-height:62px;padding:8px 0;flex-wrap:wrap}.driver-workspace{padding-top:22px}.driver-welcome{align-items:flex-start}.driver-form-grid{grid-template-columns:1fr}.driver-menu-panel{padding:13px}.driver-header-actions{gap:5px;flex-wrap:wrap;justify-content:flex-end}.driver-menu-trigger,.driver-signout,.driver-user-app-link{padding:9px 10px;font-size:10px}.driver-user-app-link{min-height:36px}}
+@media(max-width:600px){.driver-header{height:auto;min-height:62px;padding:8px 0;flex-wrap:wrap}.driver-workspace{padding-top:22px}.driver-menu-panel{margin:10px auto 18px;padding:13px}.driver-menu-heading{align-items:flex-start}.driver-menu-heading button{padding:9px 10px;font-size:10px}.driver-welcome{align-items:flex-start}.driver-form-grid{grid-template-columns:1fr}.driver-menu-panel{padding:13px}.driver-header-actions{gap:5px;flex-wrap:wrap;justify-content:flex-end}.driver-menu-trigger,.driver-signout,.driver-user-app-link{padding:9px 10px;font-size:10px}.driver-user-app-link{min-height:36px}}
 .ober-driver-app{width:100%;max-width:100%;min-width:0;overflow-x:clip;overscroll-behavior-x:none}
 .ober-driver-app *{box-sizing:border-box;min-width:0}
 .driver-header,.driver-workspace,.driver-rides,.driver-ride-card,.driver-approval,.driver-menu-panel,.driver-auth{max-width:100%}
