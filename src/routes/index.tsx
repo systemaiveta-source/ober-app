@@ -820,7 +820,6 @@ function OberHome() {
     // Open synchronously from the driver's tap so Chrome does not block the
     // navigation window while the server confirms the state transition.
     const shouldNavigate = action === "accept" || action === "start";
-    const navigationWindow = shouldNavigate ? window.open("about:blank", "_blank") : null;
     const previousRide = driverDashboard?.active_ride?.id === rideId
       ? driverDashboard.active_ride
       : driverDashboard?.available_rides.find((ride) => ride.id === rideId) ?? null;
@@ -835,21 +834,24 @@ function OberHome() {
       if (updatedRide && shouldNavigate) {
         const navigationRide = { ...updatedRide, status: action === "start" ? "in_progress" : updatedRide.status };
         const mapsUrl = getGoogleMapsNavigationUrl(navigationRide);
-        if (navigationWindow && !navigationWindow.closed) {
-          navigationWindow.location.replace(mapsUrl);
-        } else {
-          // Popup blockers must not prevent navigation: continue in this tab.
-          window.location.assign(mapsUrl);
+        const destination = new URL(mapsUrl).searchParams.get("destination");
+        if (!destination) throw new Error("No se encontraron las coordenadas para Google Maps.");
+        // Launch Android Maps directly from the current Chrome tab. A temporary
+        // about:blank popup can be closed by Android when switching applications.
+        if (/Android/i.test(navigator.userAgent)) {
+          const fallback = encodeURIComponent(mapsUrl);
+          window.location.assign(
+            `intent://maps.google.com/maps?daddr=${destination}&dirflg=d#Intent;scheme=https;package=com.google.android.apps.maps;S.browser_fallback_url=${fallback};end`
+          );
+          return;
         }
-      } else if (navigationWindow) {
-        navigationWindow.close();
-        navigationNotice = "El viaje se actualizó, pero no se pudieron obtener sus coordenadas para abrir Google Maps.";
+        window.location.assign(mapsUrl);
+        return;
       }
       setNotice(action === "decline"
         ? "Oferta rechazada. Ober continuará con el siguiente conductor disponible."
         : navigationNotice || "Viaje actualizado: " + (refreshed.active_ride?.status ?? "solicitud actualizada"));
     } catch (error) {
-      navigationWindow?.close();
       setNotice(toSpanishMessage(error, "No se pudo actualizar el viaje."));
     } finally {
       setDriverActionBusy(false);
