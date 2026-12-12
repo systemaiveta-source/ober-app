@@ -49,9 +49,9 @@ Deno.serve(async (req: Request) => {
       const { data: city, error: cityError } = await admin.from("cities").select("id").eq("id", cityId).eq("country_code", country).maybeSingle();
       if (cityError || !city) return json({ error: "The selected city does not belong to this country." }, 400);
     }
-    const { data: existing, error: lookupError } = await admin.from("market_surge_settings")
-      .select("id").eq("country_code", country).eq("service_code", service)
-      .is("city_id", cityId).maybeSingle();
+    const baseLookup = admin.from("market_surge_settings").select("id").eq("country_code", country).eq("service_code", service);
+    const scopedLookup = cityId ? baseLookup.eq("city_id", cityId) : baseLookup.is("city_id", null);
+    const { data: existing, error: lookupError } = await scopedLookup.maybeSingle();
     if (lookupError) return json({ error: "Could not locate dynamic pricing settings." }, 500);
     const values = {
       country_code: country, city_id: cityId, service_code: service, is_enabled: enabled,
