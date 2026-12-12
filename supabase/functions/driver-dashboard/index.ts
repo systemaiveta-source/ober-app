@@ -95,6 +95,7 @@ Deno.serve(async (req: Request) => {
 
   const approvedVehicles = (vehicles ?? []).filter((v) => v.verification_status === "approved" && v.is_active);
   const balance = wallet?.currency_code === "USDT" ? Number(wallet?.balance_usdt_micro ?? 0) : Number(wallet?.balance_minor ?? 0);
+  const hasWalletFunds = Number(wallet?.balance_minor ?? 0) > 0 || Number(wallet?.balance_usdt_micro ?? 0) > 0;
   const locationAgeMs = liveLocation?.recorded_at ? Date.now() - new Date(liveLocation.recorded_at).getTime() : Number.POSITIVE_INFINITY;
   const hasFreshLocation = Number.isFinite(locationAgeMs) && locationAgeMs >= -30000 && locationAgeMs <= 90000;
   const radius = Math.min(100, Math.max(1, Number(marketSettings?.driver_dispatch_radius_km ?? 25)));
@@ -108,7 +109,7 @@ Deno.serve(async (req: Request) => {
   let availableRides: Record<string, unknown>[] = [];
   let canReceiveRides = false;
   let walletMessage = "";
-  if (!wallet || balance <= 0) {
+  if (!wallet || !hasWalletFunds) {
     walletMessage = "Tu saldo OBER está agotado. Recarga para poder recibir solicitudes.";
   } else if (!approvedVehicles.length) {
     walletMessage = "Necesitas al menos un vehículo aprobado y activo para recibir solicitudes.";
