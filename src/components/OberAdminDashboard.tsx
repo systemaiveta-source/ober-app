@@ -68,7 +68,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       vehicles: "driver_vehicles?select=*&order=created_at.desc&limit=300",
       locations: "driver_live_locations?select=driver_user_id,latitude,longitude,heading_degrees,speed_mps,recorded_at,ride_id&order=recorded_at.desc&limit=300",
       rides: "ride_requests?select=*&order=requested_at.desc&limit=5000",
-      wallets: "driver_wallets?select=driver_user_id,currency_code,balance_minor,updated_at&order=updated_at.desc",
+      wallets: "driver_wallets?select=driver_user_id,currency_code,balance_minor,balance_usdt_micro,updated_at&order=updated_at.desc",
       ledger: "wallet_transactions?select=*&order=created_at.desc&limit=5000",
       topups: "wallet_topup_requests?select=*&order=created_at.desc",
       methods: "platform_payment_methods?select=id,country_code,name,payment_type,currency_code,is_active&order=sort_order.asc",
@@ -138,7 +138,9 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
   const currencies = data["currencies"] ?? [];
   const exponentFor = (code: string) => Number(currencies.find(c => c["code"] === code)?.["minor_unit"] ?? 2);
   const balanceGroups = wallets.reduce((acc: Record<string, number>, w) => {
-    acc[w["currency_code"]] = (acc[w["currency_code"]] || 0) + Number(w["balance_minor"] || 0);
+    const localCode = w["currency_code"] || "NIO";
+    acc[localCode] = (acc[localCode] || 0) + Number(w["balance_minor"] || 0);
+    acc["USDT"] = (acc["USDT"] || 0) + Number(w["balance_usdt_micro"] || 0);
     return acc;
   }, {});
   const walletTotals = Object.entries(balanceGroups).map(([code, amount]) => money(amount, code, 2)).join(" · ");
@@ -204,7 +206,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       }
       setTopupNotice(approve
         ? (body?.legacy_balance_converted
-          ? "Recarga aprobada. El saldo anterior fue convertido y el nuevo crédito quedó acreditado en USDT."
+          ? "Recarga aprobada y acreditada únicamente en la billetera de la moneda seleccionada."
           : "Recarga aprobada y crédito acreditado correctamente en la billetera del chofer.")
         : "Comprobante rechazado. No se acreditó saldo.");
       try {
