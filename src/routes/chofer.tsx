@@ -595,29 +595,57 @@ function DriverAppPage() {
     } finally { setRideBusy(false); }
   }
 
+  function openExternalDeliveryNavigation(order: ExternalDelivery, leg: "pickup" | "dropoff") {
+    const latitude = Number(leg === "pickup" ? order.pickup_latitude : order.delivery_latitude);
+    const longitude = Number(leg === "pickup" ? order.pickup_longitude : order.delivery_longitude);
+    const address = leg === "pickup" ? order.pickup_address : order.delivery_address;
+    const hasCoordinates = Number.isFinite(latitude) && Number.isFinite(longitude) &&
+      latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
+    const destination = hasCoordinates ? latitude + "," + longitude : address.trim();
+    if (!destination) throw new Error("El pedido no contiene una dirección ni coordenadas GPS para navegar.");
+    const mapsUrl = "https://www.google.com/maps/dir/?api=1&destination=" +
+      encodeURIComponent(destination) + "&travelmode=driving&dir_action=navigate";
+    if (/Android/i.test(navigator.userAgent) && hasCoordinates) {
+      window.location.assign("google.navigation:q=" + encodeURIComponent(destination) + "&mode=d");
+      return;
+    }
+    window.location.assign(mapsUrl);
+  }
+
   async function externalDeliveryAction(order: ExternalDelivery, action: "accept" | "decline" | "arrive" | "picked_up" | "start_delivery" | "delivered") {
     if (!session) return;
     setRideBusy(true);
     setNotice("");
     try {
       await actOnExternalDelivery({ session, orderId: order.id, action });
-      // Picking up the package also starts the customer leg; navigation is
-      // launched only by the driver's separate map-button tap.
+      if (action === "accept") {
+        setNotice("Entrega aceptada. Abriendo Google Maps hacia el comercio…");
+        openExternalDeliveryNavigation(order, "pickup");
+        return;
+      }
       if (action === "picked_up") {
+        // Register the pickup and immediately advance the delivery state before
+        // opening turn-by-turn navigation to the customer's saved GPS location.
         await actOnExternalDelivery({ session, orderId: order.id, action: "start_delivery" });
+        setNotice("Pedido recogido. Abriendo Google Maps hacia el cliente…");
+        openExternalDeliveryNavigation(order, "dropoff");
+        return;
+      }
+      if (action === "start_delivery") {
+        setNotice("Entrega iniciada. Abriendo Google Maps hacia el cliente…");
+        openExternalDeliveryNavigation(order, "dropoff");
+        return;
       }
       await refreshDashboard();
       const messages: Record<string, string> = {
-        accept: "Entrega aceptada. Pulsa «Navegar al comercio» para abrir Google Maps.",
         decline: "Solicitud rechazada. Ober buscará al siguiente conductor disponible.",
-        arrive: "Llegada al comercio registrada.",
-        picked_up: "Pedido recogido. Pulsa «Navegar al cliente» para abrir Google Maps.",
-        start_delivery: "Entrega iniciada. Pulsa «Navegar al cliente» para abrir Google Maps.",
+        arrive: "Llegada al comercio registrada. Cuando tengas el pedido, marca «PEDIDO RECOGIDO».",
         delivered: "Entrega finalizada. La tarifa corresponde al pago directo del cliente al conductor.",
       };
-      setNotice(messages[action] ?? "");
+      setNotice(messages[action] ?? "Estado de entrega actualizado.");
     } catch (error) {
       setNotice(toSpanishMessage(error, "No se pudo actualizar la entrega."));
+      try { await refreshDashboard(); } catch { /* preserve the original action error */ }
     } finally { setRideBusy(false); }
   }
 
