@@ -49,7 +49,18 @@ async function uploadPrivateFile(baseUrl: string, apiKey: string, accessToken: s
 
 function money(value: number, currency: string, exponent = 2) {
   const places = Math.max(0, Math.min(6, exponent));
-  return new Intl.NumberFormat("es-NI", { style: "currency", currency, minimumFractionDigits: places, maximumFractionDigits: places }).format(value / Math.pow(10, places));
+  const amount = value / Math.pow(10, places);
+  // USDT is a four-character token code, not an ISO-4217 currency code.
+  // Passing it to Intl.NumberFormat({ style: "currency" }) throws RangeError
+  // and crashes the entire driver menu when the wallet is denominated in USDT.
+  if (String(currency).toUpperCase() === "USDT") {
+    return `${new Intl.NumberFormat("es-NI", { minimumFractionDigits: places, maximumFractionDigits: places }).format(amount)} USDT`;
+  }
+  try {
+    return new Intl.NumberFormat("es-NI", { style: "currency", currency, minimumFractionDigits: places, maximumFractionDigits: places }).format(amount);
+  } catch {
+    return `${new Intl.NumberFormat("es-NI", { minimumFractionDigits: places, maximumFractionDigits: places }).format(amount)} ${currency || ""}`.trim();
+  }
 }
 
 export function DriverOperations({ mode, session, adminView = "all", readOnly = false }: { mode: Mode; session: OberSession | null; adminView?: "all" | "finance-config"; readOnly?: boolean }) {
