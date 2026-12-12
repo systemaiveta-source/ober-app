@@ -588,7 +588,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     const otherRequiredDocs = requiredDocs.filter(([type]) => !["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type));
     const approvedBalance = wallet ? (wallet["currency_code"] === "USDT" ? Number(wallet["balance_usdt_micro"] || 0) : Number(wallet["balance_minor"] || 0)) : 0;
     const walletExponent = wallet?.["currency_code"] === "USDT" ? 6 : 2;
-    const lowBalance = wallet?.["currency_code"] === "USDT" ? approvedBalance > 0 && approvedBalance <= 50000000 : wallet?.["currency_code"] === "NIO" && approvedBalance > 0 && approvedBalance <= 5000;
+    const lowBalance = wallet?.["currency_code"] === "USDT" ? approvedBalance > 0 && approvedBalance <= 50000000 : wallet?.["currency_code"] === "NIO" && approvedBalance <= 5000;
     const tabs = [
       ["dashboard","Dashboard"],["earnings","Ganancias e historial"],["profile","Mi información"],["documents","Documentos"],["category","Categoría"],["wallet","Saldo y recargas"]
     ] as const;
@@ -641,8 +641,8 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <article style={{padding:18,borderRadius:14,background:"#0b1420",border:"1px solid #334155",margin:"12px 0"}}>
             <small>Saldo disponible</small><h2 style={{fontSize:32,margin:"8px 0"}}>{wallet?money(approvedBalance,wallet["currency_code"],walletExponent):money(0,driverProfile?.["payout_currency_code"]||"NIO")}</h2>
             <small>Tu saldo se descuenta automáticamente según las comisiones de los viajes completados.</small>
-            {lowBalance && <p role="alert" style={{color:"#fbbf24",fontWeight:800,marginBottom:0}}>Tu saldo está llegando al mínimo de C$50. Recarga para evitar quedarte sin crédito.</p>}
-            {approvedBalance<=0 && <p role="alert" style={{color:"#fca5a5",fontWeight:800}}>Saldo agotado. No puedes recibir nuevos viajes hasta recargar.</p>}
+            {lowBalance && <p role="alert" style={{color:"#fbbf24",fontWeight:800,marginBottom:0}}>Saldo insuficiente: con C$50 o menos no recibirás nuevos viajes. Recarga para volver a recibir solicitudes.</p>}
+            {approvedBalance<=0 && !lowBalance && <p role="alert" style={{color:"#fca5a5",fontWeight:800}}>Saldo agotado. No puedes recibir nuevos viajes hasta recargar.</p>}
           </article>
           <p>Estado de aprobación: <b>{statusLabel(driverProfile?.["onboarding_status"])}</b> · Vehículo aprobado: <b>{approvedVehicle?"Sí":"No"}</b> · Documentos vigentes: <b>{allRequiredDocsApproved?"Sí":"No"}</b></p>
           <button className="main-cta" onClick={()=>setDriverTab("wallet")}>Recargar saldo</button>
