@@ -150,6 +150,8 @@ function RootRouteContent() {
   const [installVisible, setInstallVisible] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isAppleMobile, setIsAppleMobile] = useState(false);
+  const [isMacDesktop, setIsMacDesktop] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
   const [legalView, setLegalView] = useState<"terms" | "privacy" | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatRole, setChatRole] = useState<"pasajero" | "conductor">("pasajero");
@@ -177,8 +179,12 @@ function RootRouteContent() {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: minimal-ui)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
     const dismissed = window.sessionStorage.getItem("ober.install.dismissed") === "1";
     const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const macDesktop = /Macintosh|Mac OS X/i.test(navigator.userAgent) && !appleMobile;
+    const android = /Android/i.test(navigator.userAgent);
     setIsInstalled(standalone);
     setIsAppleMobile(appleMobile);
+    setIsMacDesktop(macDesktop);
+    setIsAndroid(android);
     const pendingPrompt = (window as Window & { __oberInstallPrompt?: Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } }).__oberInstallPrompt;
     if (!standalone && !dismissed) setInstallVisible(true);
     const onBeforeInstall = () => {
@@ -290,10 +296,14 @@ function RootRouteContent() {
         <button className="ober-install-primary" type="button" onClick={() => void startInstall()}>Descargar Ober</button>
         <button className="ober-install-later" type="button" onClick={dismissInstall}>Ahora no</button>
         {installHelpOpen && <div className="ober-install-help">
-          <strong>{isAppleMobile ? "Instalar en iPhone o iPad" : "Añadir Ober a tu dispositivo"}</strong>
+          <strong>{isAppleMobile ? "Instalar en iPhone o iPad" : isMacDesktop ? "Instalar en Mac" : isAndroid ? "Instalar en Android" : "Instalar en tu computadora"}</strong>
           {isAppleMobile
             ? <p>En Safari, toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. Confirma con <b>Añadir</b>. No necesitas buscar Ober en una tienda.</p>
-            : <p>En Android, abre esta página directamente en Chrome y toca ⋮ → <b>Instalar aplicación</b>. Si solo aparece “Añadir a pantalla de inicio”, no lo selecciones: esa opción puede crear un acceso directo del navegador. Primero actualiza Chrome y vuelve a cargar Ober. Si abriste Ober desde otra aplicación, usa “Abrir en Chrome”.</p>}
+            : isMacDesktop
+              ? <p>En Safari 17 o posterior, abre <b>Archivo → Añadir al Dock</b>. En Chrome o Edge, usa el icono de instalación de la barra de direcciones o el menú del navegador y elige <b>Instalar Ober</b>.</p>
+              : isAndroid
+                ? <p>En Chrome, abre oberr.app directamente y usa <b>⋮ → Instalar aplicación</b>. Si Chrome indica que no se puede instalar, actualiza la página y vuelve a intentarlo; no elijas solamente “Crear acceso directo”. También puedes instalar desde Samsung Internet en dispositivos Samsung.</p>
+                : <p>En Windows, Linux o ChromeOS, abre Ober en <b>Chrome o Edge</b> y selecciona <b>Instalar Ober</b> desde el icono de instalación de la barra de direcciones o desde el menú del navegador. En Firefox de escritorio, la instalación PWA no está integrada; utiliza Chrome o Edge. En macOS, Safari permite <b>Archivo → Añadir al Dock</b>.</p>}
           <button type="button" onClick={() => setInstallHelpOpen(false)}>Entendido</button>
         </div>}
       </section>
