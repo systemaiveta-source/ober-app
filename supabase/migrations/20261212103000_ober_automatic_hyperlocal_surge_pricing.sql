@@ -20,6 +20,7 @@ create index if not exists market_surge_settings_market_idx on public.market_sur
 insert into public.market_surge_settings(country_code,city_id,service_code)
 select m.country_code,null,s.code from public.market_settings m
 cross join public.service_types s where m.is_enabled and s.is_enabled
+  and s.code = any(m.enabled_service_codes)
 on conflict do nothing;
 
 alter table public.market_surge_settings enable row level security;
@@ -80,10 +81,11 @@ begin
     and v.verification_status='approved' and v.is_active
   where d.country_code=p_country_code and (p_city_id is null or d.city_id=p_city_id)
     and d.onboarding_status='approved' and d.availability_status='available'
+    and d.archived_at is null and d.suspended_at is null
     and l.ride_id is null and l.recorded_at>=now()-make_interval(secs=>v_setting.driver_location_fresh_seconds)
     and floor(l.latitude/v_cell)::bigint=v_lat_cell and floor(l.longitude/v_cell)::bigint=v_lon_cell;
 
-  v_ratio:=v_demand::numeric/greatest(v_supply,1);
+  v_ratio:=case when v_supply=0 then 999.000 else v_demand::numeric/v_supply end;
   if v_demand=0 or v_ratio<0.75 then v_multiplier:=1.000;
   elsif v_ratio<1.25 then v_multiplier:=1.100; v_reason:='moderate_demand';
   elsif v_ratio<2.00 then v_multiplier:=1.250; v_reason:='high_demand';
@@ -101,3 +103,46 @@ end;
 $$;
 revoke all on function public.ober_calculate_market_surge(text,uuid,text,numeric,numeric) from public,anon,authenticated;
 grant execute on function public.ober_calculate_market_surge(text,uuid,text,numeric,numeric) to service_role;
+
+
+-- Keep the dynamic-pricing configuration in sync as new markets and services
+-- are enabled. Only market-enabled service categories receive settings.
+create or replace function public.ober_seed_market_surge_settings()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_table_name = 'market_settings' then
+    if new.is_enabled then
+      insert into public.market_surge_settings(country_code, city_id, service_code)
+      select new.country_code, null, s.code
+      from public.service_types s
+      where s.is_enabled and s.code = any(new.enabled_service_codes)
+      on conflict do nothing;
+    end if;
+  elsif tg_table_name = 'service_types' then
+    if new.is_enabled then
+      insert into public.market_surge_settings(country_code, city_id, service_code)
+      select m.country_code, null, new.code
+      from public.market_settings m
+      where m.is_enabled and new.code = any(m.enabled_service_codes)
+      on conflict do nothing;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.ober_seed_market_surge_settings() from public, anon, authenticated;
+
+drop trigger if exists market_settings_seed_surge on public.market_settings;
+create trigger market_settings_seed_surge
+after insert or update on public.market_settings
+for each row execute function public.ober_seed_market_surge_settings();
+
+drop trigger if exists service_types_seed_surge on public.service_types;
+create trigger service_types_seed_surge
+after insert or update on public.service_types
+for each row execute function public.ober_seed_market_surge_settings();
