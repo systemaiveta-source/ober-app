@@ -817,16 +817,34 @@ function OberHome() {
 
   async function runDriverAction(rideId: string, action: "accept" | "decline" | "arrive" | "start" | "complete" | "cancel") {
     if (!session) { setAuthMode("signin"); setAuthOpen(true); return; }
+    // Open synchronously from the driver's tap so Chrome does not block the
+    // navigation window while the server confirms the state transition.
+    const shouldNavigate = action === "accept" || action === "start";
+    const navigationWindow = shouldNavigate ? window.open("about:blank", "_blank") : null;
+    const previousRide = driverDashboard?.active_ride?.id === rideId
+      ? driverDashboard.active_ride
+      : driverDashboard?.available_rides.find((ride) => ride.id === rideId) ?? null;
     setDriverActionBusy(true);
     setNotice("");
     try {
       await transitionRide({ session, rideId, action, vehicleId: action === "accept" ? selectedVehicleId : null });
       const refreshed = await loadDriverDashboard(session);
       setDriverDashboard(refreshed);
+      const updatedRide = refreshed.active_ride?.id === rideId ? refreshed.active_ride : previousRide;
+      if (navigationWindow && updatedRide) {
+        const navigationRide = { ...updatedRide, status: action === "start" ? "in_progress" : updatedRide.status };
+        navigationWindow.location.replace(getGoogleMapsNavigationUrl(navigationRide));
+      } else if (navigationWindow) {
+        navigationWindow.close();
+        setNotice("El viaje se actualizó, pero no se pudieron obtener sus coordenadas para abrir Google Maps.");
+      } else if (shouldNavigate) {
+        setNotice("Permite las ventanas emergentes para que Ober pueda abrir Google Maps automáticamente.");
+      }
       setNotice(action === "decline"
         ? "Oferta rechazada. Ober continuará con el siguiente conductor disponible."
         : "Viaje actualizado: " + (refreshed.active_ride?.status ?? "solicitud actualizada"));
     } catch (error) {
+      navigationWindow?.close();
       setNotice(toSpanishMessage(error, "No se pudo actualizar el viaje."));
     } finally {
       setDriverActionBusy(false);
@@ -1372,7 +1390,7 @@ function OberHome() {
 
         {activeView === "rider" && <div className="hero-map-column">
           <LiveMap
-            autoTrack={adminStatus === "none" && !customerRide?.driver_user_id}
+            autoTrack={adminStatus === "none"}
             onlineDrivers={onlineDrivers}
             origin={customerRide?.driver_user_id ? { label: customerRide.pickup_label, latitude: Number(customerRide.pickup_latitude), longitude: Number(customerRide.pickup_longitude) } : null}
             destination={customerRide?.driver_user_id ? { label: customerRide.destination_label, latitude: Number(customerRide.destination_latitude), longitude: Number(customerRide.destination_longitude) } : null}
