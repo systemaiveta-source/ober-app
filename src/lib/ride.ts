@@ -271,11 +271,11 @@ export function getGoogleMapsNavigationUrl(ride: Pick<DriverRide,
       latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
     throw new Error("Las coordenadas de navegación no son válidas.");
   }
-  // Android's native navigation URI starts turn-by-turn guidance directly,
-  // instead of opening a route preview that asks the driver to press "Start".
-  if (typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)) {
-    return "google.navigation:q=" + latitude + "," + longitude + "&mode=d";
-  }
+  // Keep a universal Google Maps URL with a "destination" parameter.
+  // The Android intent launcher consumes this parameter to open turn-by-turn
+  // navigation in the Maps app, while Chrome/Safari can use the same URL as
+  // a browser fallback. Returning google.navigation: here would break callers
+  // that read the "destination" query parameter and silently cancel navigation.
   const params = new URLSearchParams({
     api: "1",
     destination: latitude + "," + longitude,
