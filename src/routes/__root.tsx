@@ -154,12 +154,37 @@ function RootRouteContent() {
   const [isMacDesktop, setIsMacDesktop] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
   const [legalView, setLegalView] = useState<"terms" | "privacy" | null>(null);
+  const [shareFeedback, setShareFeedback] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
   const [chatRole, setChatRole] = useState<"pasajero" | "conductor">("pasajero");
   const [chatInput, setChatInput] = useState("");
   const [chatMessages, setChatMessages] = useState<{role:"user"|"ober";text:string}[]>([
     { role: "ober", text: "¡Hola! Soy OBER, el asistente de Ober. Puedo orientarte sobre viajes, entregas, solicitudes, pagos, cuenta y uso de la plataforma. ¿Qué necesitas saber?" }
   ]);
+  async function shareOber() {
+    const shareData = {
+      title: "Ober tu mundo en movimiento",
+      text: "Viaja, pide entregas y envía paquetes con Ober. ¡Descubre una forma más fácil de moverte!",
+      url: "https://oberr.app",
+    };
+    setShareFeedback("");
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share(shareData);
+        setShareFeedback("¡Gracias por compartir Ober!");
+        return;
+      }
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`);
+        setShareFeedback("Enlace de Ober copiado. ¡Compártelo!");
+        return;
+      }
+      setShareFeedback("Comparte este enlace: https://oberr.app");
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      setShareFeedback("No se pudo abrir compartir. Visita https://oberr.app");
+    }
+  }
   function askOber() {
     const q = chatInput.trim();
     if (!q) return;
@@ -237,7 +262,9 @@ function RootRouteContent() {
     <OberSupportCenter />
     <footer className="ober-global-footer" aria-label="Información legal de Ober">
       {!isInstalled && <button type="button" onClick={() => { setInstallVisible(true); setInstallHelpOpen(false); }}>Descargar Ober</button>}
+      <button type="button" onClick={shareOber} aria-label="Compartir Ober con tus contactos">Compartir Ober</button>
       <span>© {new Date().getFullYear()} Ober</span>
+      {shareFeedback && <span role="status" aria-live="polite">{shareFeedback}</span>}
       <button type="button" onClick={() => setLegalView("terms")}>Términos y Condiciones</button>
       <button type="button" onClick={() => setLegalView("privacy")}>Política de Privacidad</button>
       <a href="#soporte" onClick={e => { e.preventDefault(); window.dispatchEvent(new Event("ober-open-support")); }}>Soporte</a>
