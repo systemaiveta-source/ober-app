@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/ober-driver-realtime
+      - feat/global-fleet-command-center
   pull_request:
     branches:
       - main
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   validate:
     name: Install, test and build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout repository
