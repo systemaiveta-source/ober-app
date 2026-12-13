@@ -296,12 +296,10 @@ function DriverAppPage() {
   useEffect(() => {
     // Load the driver dashboard while the independent admin-role check runs.
     // This removes the serial network wait when Android restores the app after Maps.
-    if (!session || adminStatus === "admin" || adminStatus === "error") {
-      if (!session || adminStatus === "admin" || adminStatus === "error") {
-        setDashboard(null);
-        setDashboardLoading(false);
-        setDashboardLoadFailed(false);
-      }
+    if (!session || adminStatus === "admin") {
+      setDashboard(null);
+      setDashboardLoading(false);
+      setDashboardLoadFailed(false);
       return;
     }
     let active = true;
@@ -318,7 +316,7 @@ function DriverAppPage() {
         requestInFlight = false;
       }
     };
-    setDashboardLoading(true);
+    if (!dashboard) setDashboardLoading(true);
     void refresh().finally(() => { if (active) setDashboardLoading(false); });
     const onResume = () => {
       if (document.visibilityState === "visible") void refresh();
@@ -698,7 +696,7 @@ function DriverAppPage() {
   return (
     <main className="ober-driver-app">
       <style>{driverStyles}</style>
-      {sessionLoading || (Boolean(session) && adminStatus === "loading") || (Boolean(session) && adminStatus === "none" && dashboardLoading && !dashboardLoadFailed) ? (
+      {sessionLoading || (Boolean(session) && adminStatus !== "admin" && dashboardLoading && !dashboardLoadFailed) ? (
         <section className="driver-refresh-splash" aria-busy="true" aria-label="Cargando aplicación del conductor">
           <div className="driver-refresh-emblem"><span className="driver-refresh-glow"></span><img src="/over-logo-dark.svg" alt="Ober" /></div>
         </section>
@@ -717,7 +715,7 @@ function DriverAppPage() {
         <h1>Aplicación de chofer</h1>
         <p>Revisas la interfaz existente con tu identidad administrativa, sin asumir una cuenta de conductor. No se consulta el despacho ni se reciben ofertas de viajes.</p>
         <DriverOperations mode="driver" session={session} readOnly />
-      </section> : session && adminStatus === "error" ? <section className="driver-workspace" role="alert">No se pudieron verificar los permisos. Las operaciones están bloqueadas; vuelve a iniciar sesión para reintentar.</section> : !session ? (
+      </section> : !session ? (
         <section className="driver-auth" id="registro">
           <div className="driver-auth-heading"><span className="driver-kicker">Ober Conductores</span>
             <h1>{authMode === "register" ? "Crea tu cuenta de conductor" : "Bienvenido de nuevo"}</h1>
