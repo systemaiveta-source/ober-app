@@ -15,3 +15,4 @@
 - Fare rate changes propagate via the public Realtime broadcast topic `ober-fare-rates` (scope only, no prices; src/lib/fare-rate-events.ts): the admin panel announces after save and a DB trigger migration does it for any write; listeners refetch debounced, and passengers refresh only an open unconsumed quote in their scope (throttled 5 s). fare_rate_cards is not readable by clients, so postgres_changes cannot be used.
 - Keep native install events in the singleton bootstrap in src/lib/pwa-install.ts and invoke prompt synchronously on click; appinstalled alone confirms installation, avoiding stale events and false success.
 - Preserve manifest id/start_url/scope and the existing messaging worker; validate PNG CRCs and pixels because valid dimensions alone do not make an icon decodable by Chrome.
+- Use MapLibre's named or namespace exports, not a default import; the installed ESM package has no default export.

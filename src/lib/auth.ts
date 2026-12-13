@@ -1,6 +1,7 @@
 export type OberUser = {
   id: string;
   email?: string;
+  user_metadata?: { full_name?: string; name?: string };
 };
 
 export type OberSession = {

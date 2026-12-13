@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import maplibregl, { type Map as MapLibreMap, type Marker } from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
+import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { supabaseConfig, type OberSession } from "../lib/auth";
 import "./GlobalFleetMonitor.css";
@@ -98,10 +99,10 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
 
   useEffect(() => {
     if (!mapNode.current || mapRef.current) return;
-    const map = new maplibregl.Map({ container: mapNode.current, style: "https://tiles.openfreemap.org/styles/liberty", center: [0, 18], zoom: 1.35, projection: { type: "mercator" }, attributionControl: false });
+    const map = new maplibregl.Map({ container: mapNode.current, style: "https://tiles.openfreemap.org/styles/liberty", center: [0, 18], zoom: 1.35, attributionControl: false });
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
     mapRef.current = map;
-    map.once("load", () => setMapReady(true));
+    map.once("load", () => { map.setProjection({ type: "mercator" }); setMapReady(true); });
     return () => { markers.current.forEach(m => m.remove()); markers.current.clear(); map.remove(); mapRef.current = null; };
   }, []);
 
@@ -182,6 +183,7 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
       }).catch(() => addLine("gfm-active-route", [start, end], "#54d5a1", 5));
       return () => controller.abort();
     }
+    return undefined;
   }, [history, selectedRide, updated, mapReady]);
 
   const focus = (id: string) => { setSelected(id); setFollow(true); };

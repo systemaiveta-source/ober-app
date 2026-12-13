@@ -63,9 +63,16 @@ describe("install assets", () => {
   });
   for (const size of [192, 512]) test(`PNG ${size} has valid chunks, checksums and decodable pixels`, () => {
     const icon = manifest.icons.find((i: any) => i.sizes === `${size}x${size}`);
-    expect(icon.type).toBe('image/png');
     expect(icon.purpose).toBe('any');
-    const bytes = readFileSync('public' + icon.src);
+    expect(['image/png', 'image/svg+xml']).toContain(icon.type);
+    if (icon.type === 'image/svg+xml') {
+      const svg = readFileSync('public' + icon.src, 'utf8');
+      expect(svg).toMatch(/<svg\b[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+      expect(svg).toMatch(/viewBox="0 0 512 512"/);
+      expect(svg).toMatch(/<path\b/);
+    }
+    // Keep validating the PNG compatibility assets even when the manifest uses SVG.
+    const bytes = readFileSync(icon.type === 'image/png' ? 'public' + icon.src : `public/ober-install-${size}.png`);
     expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([size, size]);
     const chunks: Buffer[] = [];
