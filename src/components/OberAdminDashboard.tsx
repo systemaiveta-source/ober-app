@@ -8,16 +8,18 @@ import { AdminControlCenter } from "./AdminControlCenter";
 import { CountryManagement } from "./CountryManagement";
 import { ExternalDeliveryPricing } from "./ExternalDeliveryPricing";
 import { AdminFinanceDashboard } from "./AdminFinanceDashboard";
+import { GlobalFleetMonitor } from "./GlobalFleetMonitor";
 import "./OberAdminDashboard.css";
 
 type Row = Record<string, any>;
-type Section = "overview" | "markets" | "fares" | "drivers" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config" | "delivery-pricing";
+type Section = "overview" | "markets" | "fares" | "drivers" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config" | "delivery-pricing" | "global-monitor";
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "Resumen", icon: "▦" },
   { id: "markets", label: "Países y servicios", icon: "◎" },
   { id: "fares", label: "Tarifas por categoría", icon: "💲" },
   { id: "drivers", label: "Choferes y pagos", icon: "♙" },
   { id: "fleet", label: "Flota y vehículos", icon: "▱" },
+  { id: "global-monitor", label: "Monitoreo mundial en vivo", icon: "🌐" },
   { id: "trips", label: "Viajes y rutas", icon: "⌁" },
   { id: "users", label: "Usuarios", icon: "◎" },
   { id: "topups", label: "Comprobantes de pago", icon: "↥" },
@@ -340,6 +342,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
           {!visibleTopups.length && <Empty text={topupView==="pending" ? "No hay comprobantes pendientes de revisión." : topupView==="approved" ? "Todavía no hay comprobantes aprobados." : "No hay comprobantes rechazados."}></Empty>}
         </div>
       </>}
+      {section === "global-monitor" && session && <GlobalFleetMonitor session={session} />}
       {section === "finance" && <AdminFinanceDashboard wallets={wallets} ledger={ledger} rides={rides} profiles={profiles} accounts={directory} drivers={drivers} commissionRates={data["commissionRates"] ?? []} countries={(data["countries"] ?? []).filter(x => x["is_enabled"] !== false)} />}
       {section === "delivery-pricing" && <ExternalDeliveryPricing session={session} />}
       {section === "finance-config" && <>
