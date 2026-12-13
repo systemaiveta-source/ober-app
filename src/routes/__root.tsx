@@ -33,7 +33,7 @@ export const Route = createRootRoute({
       { name: "twitter:image:alt", content: "Ober tu mundo en movimiento — logo oficial con la O verde" },
 
     ],
-    links: [{ rel: "canonical", href: "https://oberr.app/" }, { rel: "icon", href: "/favicon.svg", type: "image/svg+xml", sizes: "any" }, { rel: "apple-touch-icon", href: "/favicon.svg" }, { rel: "manifest", href: "/manifest.webmanifest?v=ober-original-icon-20261212-2" }, { rel: "stylesheet", href: appCss }],
+    links: [{ rel: "canonical", href: "https://oberr.app/" }, { rel: "icon", href: "/favicon.svg", type: "image/svg+xml", sizes: "any" }, { rel: "manifest", href: "/manifest.webmanifest?v=ober-original-icon-20261212-2" }, { rel: "stylesheet", href: appCss }],
   }),
   shellComponent: RootShell,
   component: RootRouteContent,
