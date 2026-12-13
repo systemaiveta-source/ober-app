@@ -12,7 +12,6 @@ type City = { id: string; name: string; country_code: string; is_enabled: boolea
 type Vehicle = { driver_user_id: string; vehicle_type: string; make: string | null; model: string | null; registration_number: string | null; is_active: boolean; verification_status: string };
 type HistoryPoint = { latitude: number; longitude: number; recorded_at: string; ride_id: string | null };
 
-const ACTIVE = new Set(["accepted", "driver_arriving", "in_progress"]);
 const labelStatus: Record<string, string> = { available: "Disponible", on_trip: "En viaje", offline: "Desconectado", accepted: "Aceptado", driver_arriving: "En camino al origen", in_progress: "En servicio" };
 const dateTime = (value?: string | null) => value ? new Date(value).toLocaleString("es-NI", { dateStyle: "medium", timeStyle: "medium" }) : "—";
 const ageSeconds = (value: string) => Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
@@ -157,12 +156,17 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
       map.addLayer({ id, type: "line", source: id, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": color, "line-width": width, "line-opacity": .9 } });
       routeRef.current.push(id);
     };
-    if (history.length > 1) addLine("gfm-history", history.map(p => [Number(p.longitude), Number(p.latitude)]), "#f5c451", 4);
-    if (selectedRide) {
-      const coords: [number, number][] = [];
-      if (selectedRide.pickup_longitude != null && selectedRide.pickup_latitude != null) coords.push([Number(selectedRide.pickup_longitude), Number(selectedRide.pickup_latitude)]);
-      if (selectedRide.destination_longitude != null && selectedRide.destination_latitude != null) coords.push([Number(selectedRide.destination_longitude), Number(selectedRide.destination_latitude)]);
-      addLine("gfm-active-route", coords, "#54d5a1", 5);
+    if (history.length > 1) addLine("gfm-history", history.map(p => [Number(p.longitude), Number(p.latitude)] as [number, number]), "#f5c451", 4);
+    if (selectedRide && selectedRide.pickup_longitude != null && selectedRide.pickup_latitude != null && selectedRide.destination_longitude != null && selectedRide.destination_latitude != null) {
+      const start: [number, number] = [Number(selectedRide.pickup_longitude), Number(selectedRide.pickup_latitude)];
+      const end: [number, number] = [Number(selectedRide.destination_longitude), Number(selectedRide.destination_latitude)];
+      const controller = new AbortController();
+      const routeUrl = `https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson&steps=false`;
+      void fetch(routeUrl, { signal: controller.signal }).then(response => response.json()).then(data => {
+        if (data.code === "Ok" && data.routes?.[0]?.geometry?.coordinates) addLine("gfm-active-route", data.routes[0].geometry.coordinates as [number, number][], "#54d5a1", 5);
+        else addLine("gfm-active-route", [start, end], "#54d5a1", 5);
+      }).catch(() => addLine("gfm-active-route", [start, end], "#54d5a1", 5));
+      return () => controller.abort();
     }
   }, [history, selectedRide, updated, mapReady]);
 
