@@ -232,15 +232,16 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
         map.addLayer({ id: sourceId, type: "line", source: sourceId, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#1687f8", "line-width": 6, "line-opacity": 0.94 } });
         routeRef.current = [sourceId];
       };
-      activeController = new AbortController();
+      const controller = new AbortController();
+      activeController = controller;
       const routeUrl = "https://router.project-osrm.org/route/v1/driving/" + origin[0] + "," + origin[1] + ";" + target[0] + "," + target[1] + "?overview=full&geometries=geojson&steps=true";
-      void fetch(routeUrl, { signal: activeController.signal })
+      void fetch(routeUrl, { signal: controller.signal })
         .then(response => {
           if (!response.ok) throw new Error("No se pudo consultar la ruta.");
           return response.json();
         })
         .then(data => {
-          if (activeController?.signal.aborted) return;
+          if (controller.signal.aborted) return;
           const route = data.routes?.[0];
           if (data.code !== "Ok" || !route?.geometry?.coordinates) throw new Error("Ruta no disponible.");
           addRoute(route.geometry.coordinates as [number, number][]);
@@ -275,7 +276,7 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
     if (map.getLayer(historyId)) map.removeLayer(historyId);
     if (map.getSource(historyId)) map.removeSource(historyId);
     if (selected && history.length > 1) {
-      map.addSource(historyId, { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: history.map(point => [Number(point.longitude), Number(point.latitude)]) } } });
+      map.addSource(historyId, { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: history.map(point => [Number(point.longitude), Number(point.latitude)] as [number, number]) } } });
       map.addLayer({ id: historyId, type: "line", source: historyId, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#e7b34d", "line-width": 4, "line-opacity": 0.82 } });
     }
     return () => {
