@@ -7,10 +7,14 @@ import "./GlobalFleetMonitor.css";
 
 type Driver = { user_id: string; country_code: string; city_id: string | null; availability_status: string; onboarding_status: string; archived_at?: string | null };
 type Location = { driver_user_id: string; latitude: number; longitude: number; heading_degrees: number | null; speed_mps: number | null; recorded_at: string; ride_id: string | null };
-type Ride = { id: string; driver_user_id: string; country_code: string; city_id: string | null; status: string; pickup_label: string; pickup_latitude: number | null; pickup_longitude: number | null; destination_label: string; destination_latitude: number | null; destination_longitude: number | null; requested_at: string; accepted_at: string | null };
+type Ride = { id: string; driver_user_id: string; customer_user_id: string; vehicle_id: string | null; service_code: string; passenger_count: number; country_code: string; city_id: string | null; status: string; pickup_label: string; pickup_latitude: number | null; pickup_longitude: number | null; destination_label: string; destination_latitude: number | null; destination_longitude: number | null; requested_at: string; accepted_at: string | null };
 type Country = { code: string; name: string; is_enabled: boolean };
 type City = { id: string; name: string; country_code: string; is_enabled: boolean };
-type Vehicle = { driver_user_id: string; vehicle_type: string; make: string | null; model: string | null; registration_number: string | null; is_active: boolean; verification_status: string };
+type Vehicle = { id: string; driver_user_id: string; service_code: string; vehicle_type: string; make: string | null; model: string | null; model_year: number | null; color: string | null; registration_country: string | null; registration_number: string | null; is_active: boolean; verification_status: string };
+type DriverApplication = { user_id: string; legal_name: string | null; submitted_at: string };
+type UserProfile = { id: string; display_name: string | null; phone_e164: string | null; country_code: string | null; created_at: string | null };
+type FleetPerson = { user_id: string; email: string | null; display_name: string | null; phone_e164: string | null; username: string | null; country_code: string | null; created_at: string | null };
+type FleetDetail = { driver: FleetPerson | null; vehicle: Vehicle | null; ride: Ride | null; passenger: FleetPerson | null };
 type HistoryPoint = { latitude: number; longitude: number; recorded_at: string; ride_id: string | null };
 
 type NavigationInfo = { distance: string; duration: string; instruction: string; targetLabel: string; phase: string; };
@@ -46,6 +50,11 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
   const [countries, setCountries] = useState<Country[]>([]);
   const [cities, setCities] = useState<City[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [driverApplications, setDriverApplications] = useState<DriverApplication[]>([]);
+  const [profiles, setProfiles] = useState<UserProfile[]>([]);
+  const [fleetDetail, setFleetDetail] = useState<FleetDetail | null>(null);
+  const [detailError, setDetailError] = useState("");
+  const [driverSearch, setDriverSearch] = useState("");
   const [history, setHistory] = useState<HistoryPoint[]>([]);
   const [navigationInfo, setNavigationInfo] = useState<NavigationInfo | null>(null);
   const [selected, setSelected] = useState<string>("");
@@ -80,15 +89,17 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [d, l, r, c, ci, v] = await Promise.all([
+      const [d, l, r, c, ci, v, apps, p] = await Promise.all([
         apiAll("driver_profiles?select=user_id,country_code,city_id,availability_status,onboarding_status,archived_at&onboarding_status=eq.approved&archived_at=is.null"),
         apiAll("driver_live_locations?select=driver_user_id,latitude,longitude,heading_degrees,speed_mps,recorded_at,ride_id&order=recorded_at.desc"),
-        apiAll("ride_requests?select=id,driver_user_id,country_code,city_id,status,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,requested_at,accepted_at&status=in.(accepted,driver_arriving,in_progress)&limit=3000"),
+        apiAll("ride_requests?select=id,driver_user_id,customer_user_id,vehicle_id,service_code,passenger_count,country_code,city_id,status,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,requested_at,accepted_at&status=in.(accepted,driver_arriving,in_progress)&limit=3000"),
         apiAll("countries?select=code,name,is_enabled&is_enabled=eq.true&order=name.asc"),
         apiAll("cities?select=id,name,country_code,is_enabled&is_enabled=eq.true&order=name.asc"),
-        apiAll("driver_vehicles?select=driver_user_id,vehicle_type,make,model,registration_number,is_active,verification_status&verification_status=eq.approved&is_active=eq.true"),
+        apiAll("driver_vehicles?select=id,driver_user_id,service_code,vehicle_type,make,model,model_year,color,registration_country,registration_number,is_active,verification_status&verification_status=eq.approved&is_active=eq.true"),
+        apiAll("driver_applications?select=user_id,legal_name,submitted_at&order=submitted_at.desc"),
+        apiAll("profiles?select=id,display_name,phone_e164,country_code,created_at"),
       ]);
-      setDrivers(d); setLocations(l); setRides(r); setCountries(c); setCities(ci); setVehicles(v);
+      setDrivers(d); setLocations(l); setRides(r); setCountries(c); setCities(ci); setVehicles(v); setDriverApplications(apps); setProfiles(p);
       setUpdated(new Date()); setError(""); setLoading(false);
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo actualizar el monitoreo."); setLoading(false); }
   }, [apiAll]);
@@ -102,6 +113,9 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
   const locationById = useMemo(() => new Map(locations.map(l => [l.driver_user_id, l])), [locations]);
   const rideByDriver = useMemo(() => new Map(rides.map(r => [r.driver_user_id, r])), [rides]);
   const vehicleByDriver = useMemo(() => new Map(vehicles.map(v => [v.driver_user_id, v])), [vehicles]);
+  const profileById = useMemo(() => new Map(profiles.map(p => [p.id, p])), [profiles]);
+  const applicationByDriver = useMemo(() => { const map = new Map<string, DriverApplication>(); for (const app of driverApplications) if (!map.has(app.user_id)) map.set(app.user_id, app); return map; }, [driverApplications]);
+  const driverDisplayName = useCallback((id: string) => applicationByDriver.get(id)?.legal_name?.trim() || profileById.get(id)?.display_name?.trim() || "Chofer " + id.slice(0, 8), [applicationByDriver, profileById]);
   const monitored = useMemo(() => locations.filter(l => {
     const d = driverById.get(l.driver_user_id);
     return !!d && enabledCodes.has(d.country_code.trim()) && ageSeconds(l.recorded_at) < 86400 &&
@@ -111,6 +125,7 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
   const onlineCount = monitored.filter(l => fresh(l.recorded_at)).length;
   const activeCount = monitored.filter(l => !!rideByDriver.get(l.driver_user_id)).length;
   const countriesWithVehicles = new Set(monitored.map(l => driverById.get(l.driver_user_id)?.country_code.trim()).filter(Boolean)).size;
+  const searchedVehicles = useMemo(() => { const term = driverSearch.trim().toLocaleLowerCase("es"); if (!term) return monitored; return monitored.filter(loc => { const vehicle = vehicleByDriver.get(loc.driver_user_id); const profile = profileById.get(loc.driver_user_id); const haystack = [driverDisplayName(loc.driver_user_id), loc.driver_user_id, profile?.phone_e164, vehicle?.make, vehicle?.model, vehicle?.registration_number, vehicle?.color, vehicle?.vehicle_type].filter(Boolean).join(" ").toLocaleLowerCase("es"); return haystack.includes(term); }); }, [monitored, driverSearch, vehicleByDriver, profileById, driverDisplayName]);
   const currentLocation = selected ? locationById.get(selected) : null;
   const selectedDriver = selected ? driverById.get(selected) : null;
   const selectedRide = selected ? rideByDriver.get(selected) : null;
@@ -171,6 +186,29 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
       duration: 700,
     });
   }, [selected, currentLocation?.latitude, currentLocation?.longitude, currentLocation?.heading_degrees, follow, mapReady]);
+
+  useEffect(() => {
+    if (!selected) { setFleetDetail(null); setDetailError(""); return; }
+    let cancelled = false;
+    let timer: number | undefined;
+    const loadDetails = async () => {
+      try {
+        const { url, key } = supabaseConfig();
+        const response = await fetch(url + "/functions/v1/admin-fleet-monitor-details?driver_user_id=" + encodeURIComponent(selected), {
+          headers: { apikey: key, Authorization: "Bearer " + session.access_token, Accept: "application/json" },
+          cache: "no-store",
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(payload?.error || "No se pudo consultar la ficha privada del vehículo.");
+        if (!cancelled) { setFleetDetail(payload as FleetDetail); setDetailError(""); }
+      } catch (error) {
+        if (!cancelled) setDetailError(error instanceof Error ? error.message : "No se pudo actualizar la ficha privada.");
+      }
+    };
+    void loadDetails();
+    timer = window.setInterval(() => void loadDetails(), 5000);
+    return () => { cancelled = true; if (timer !== undefined) window.clearInterval(timer); };
+  }, [selected, session.access_token]);
 
   useEffect(() => {
     let cancelled = false;
@@ -296,9 +334,24 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
     {error && <div className="gfm-error">{error}</div>}
     <div className="gfm-workspace"><div className="gfm-map-wrap"><div ref={mapNode} className="gfm-map"/><div className="gfm-map-overlay"><b>{selected ? "Navegación del vehículo" : countryFilter === "ALL" ? "Mapa mundial de flota" : countryByCode.get(countryFilter) || countryFilter}</b><button onClick={mapAll}>Vista global</button></div><small className="gfm-attribution">© OpenStreetMap · OpenMapTiles</small></div>
       <aside className="gfm-side"><div className="gfm-side-head"><div><b>Flota monitoreada</b><span>{monitored.length} vehículos</span></div><span className="gfm-live"><i/> EN VIVO</span></div>
-        <div className="gfm-driver-list">{monitored.map(loc=>{const d=driverById.get(loc.driver_user_id)!;const ride=rideByDriver.get(loc.driver_user_id);const v=vehicleByDriver.get(loc.driver_user_id);const isFresh=fresh(loc.recorded_at);return <button key={loc.driver_user_id} className={"gfm-driver-row"+(selected===loc.driver_user_id?" selected":"")} onClick={()=>focus(loc.driver_user_id)}><span className={"gfm-signal"+(isFresh?" fresh":"")}/><span className="gfm-driver-info"><b>{v ? `${v.make||""} ${v.model||v.vehicle_type}`.trim() : "Vehículo Ober"}</b><small>{countryByCode.get(d.country_code.trim()) || d.country_code} · {d.city_id ? cityById.get(d.city_id) || "Ciudad" : "Región no indicada"}</small><small>{ride ? labelStatus[ride.status] || ride.status : labelStatus[d.availability_status] || d.availability_status} · {dateTime(loc.recorded_at)}</small></span><span>›</span></button>})}{!monitored.length && <div className="gfm-empty">{loading?"Cargando flota…":"No hay vehículos con GPS reciente en los mercados seleccionados."}</div>}</div>
-        {selectedDriver && currentLocation && <div className="gfm-detail"><div className="gfm-detail-title"><b>Seguimiento individual</b><button onClick={()=>setSelected("")}>Cerrar</button></div><strong>{selectedVehicle ? `${selectedVehicle.make||""} ${selectedVehicle.model||""}` : "Conductor Ober"}</strong><small>{countryByCode.get(selectedDriver.country_code.trim())} · {selectedDriver.city_id ? cityById.get(selectedDriver.city_id) : "Ubicación regional"}</small><p>Estado: <b>{selectedRide ? labelStatus[selectedRide.status] || selectedRide.status : labelStatus[selectedDriver.availability_status] || selectedDriver.availability_status}</b></p><p>Última posición: {dateTime(currentLocation.recorded_at)} {fresh(currentLocation.recorded_at)?"· GPS reciente":"· Señal antigua"}</p><p>Coordenadas: {Number(currentLocation.latitude).toFixed(5)}, {Number(currentLocation.longitude).toFixed(5)}</p>{selectedRide && <div className="gfm-route-detail"><b>Servicio activo · {selectedRide.id.slice(0,8)}</b><p>Origen: {selectedRide.pickup_label}</p><p>Destino: {selectedRide.destination_label}</p><p>Activado: {dateTime(selectedRide.accepted_at || selectedRide.requested_at)}</p></div>}{navigationInfo && <div className="gfm-navigation-card"><span className="gfm-navigation-kicker">NAVEGACIÓN EN VIVO</span><b>{navigationInfo.phase}</b><strong>{navigationInfo.distance} <small>· {navigationInfo.duration}</small></strong><p>{navigationInfo.instruction}</p><small>Próximo punto: {navigationInfo.targetLabel}</small></div>}<label className="gfm-follow-toggle"><input type="checkbox" checked={follow} onChange={e=>setFollow(e.target.checked)}/> Seguir vehículo automáticamente</label><div className="gfm-history-control"><label>Historial del día<input type="date" value={day} onChange={e=>setDay(e.target.value)}/></label><span>{history.length} puntos GPS</span></div></div>}
+        <label className="gfm-search"><span>Buscar chofer o vehículo</span><input type="search" value={driverSearch} onChange={e=>setDriverSearch(e.target.value)} placeholder="Nombre, usuario, teléfono, placa, marca o modelo"/></label><div className="gfm-driver-list">{searchedVehicles.map(loc=>{const d=driverById.get(loc.driver_user_id)!;const ride=rideByDriver.get(loc.driver_user_id);const v=vehicleByDriver.get(loc.driver_user_id);const isFresh=fresh(loc.recorded_at);const passengerOnboard=ride?.status==="in_progress"&&["taxi","moto_taxi"].includes(ride.service_code);return <button key={loc.driver_user_id} className={"gfm-driver-row"+(selected===loc.driver_user_id?" selected":"")} onClick={()=>focus(loc.driver_user_id)}><span className={"gfm-signal"+(isFresh?" fresh":"")}/><span className="gfm-driver-info"><b>{driverDisplayName(loc.driver_user_id)}</b><small>{v ? `${v.make||""} ${v.model||v.vehicle_type}`.trim() : "Vehículo Ober"} · {v?.registration_number || "Sin placa"}</small><small>{passengerOnboard ? "CON PASAJERO" : ride ? "SIN PASAJERO · " + (labelStatus[ride.status] || ride.status) : "VACÍO · SIN SERVICIO"} · {dateTime(loc.recorded_at)}</small><small>{countryByCode.get(d.country_code.trim()) || d.country_code} · {d.city_id ? cityById.get(d.city_id) || "Ciudad" : "Región no indicada"}</small></span><span>›</span></button>})}{!searchedVehicles.length && <div className="gfm-empty">{loading?"Cargando flota…":driverSearch.trim()?"No hay choferes o vehículos que coincidan con la búsqueda.":"No hay vehículos con GPS reciente en los mercados seleccionados."}</div>}</div>
+        {selectedDriver && currentLocation && <div className="gfm-detail"><div className="gfm-detail-title"><b>Seguimiento individual</b><button onClick={()=>setSelected("")}>Cerrar</button></div><strong>{fleetDetail?.driver?.display_name || driverDisplayName(selected)}</strong><small>{countryByCode.get(selectedDriver.country_code.trim())} · {selectedDriver.city_id ? cityById.get(selectedDriver.city_id) : "Ubicación regional"}</small>
+          <div className="gfm-detail-grid">
+            <div><small>Correo del chofer</small><b>{fleetDetail?.driver?.email || "No registrado"}</b></div>
+            <div><small>Teléfono</small><b>{fleetDetail?.driver?.phone_e164 || profileById.get(selected)?.phone_e164 || "No registrado"}</b></div>
+            <div><small>Usuario / registro</small><b>{selected}</b></div>
+            <div><small>Cuenta creada</small><b>{dateTime(fleetDetail?.driver?.created_at)}</b></div>
+          </div>
+          <div className="gfm-vehicle-card"><b>Vehículo y características</b>
+            <p>Tipo: {selectedVehicle?.vehicle_type || fleetDetail?.vehicle?.vehicle_type || "No registrado"} · Servicio: {selectedVehicle?.service_code || fleetDetail?.vehicle?.service_code || "—"}</p>
+            <p>Marca / modelo: {[selectedVehicle?.make || fleetDetail?.vehicle?.make, selectedVehicle?.model || fleetDetail?.vehicle?.model].filter(Boolean).join(" ") || "No registrado"}</p>
+            <p>Año: {selectedVehicle?.model_year || fleetDetail?.vehicle?.model_year || "—"} · Color: {selectedVehicle?.color || fleetDetail?.vehicle?.color || "—"}</p>
+            <p>Placa: <b>{selectedVehicle?.registration_number || fleetDetail?.vehicle?.registration_number || "No registrada"}</b> · País: {selectedVehicle?.registration_country || fleetDetail?.vehicle?.registration_country || "—"}</p>
+            <p>Verificación: {selectedVehicle?.verification_status || fleetDetail?.vehicle?.verification_status || "—"}</p>
+          </div>
+          <p className="gfm-occupancy">{selectedRide?.status === "in_progress" && ["taxi","moto_taxi"].includes(selectedRide.service_code) ? "ESTADO: CON PASAJERO ABORDO" : selectedRide ? "ESTADO: SIN PASAJERO · EN RECOGIDA / SERVICIO" : "ESTADO: VACÍO · SIN SERVICIO ACTIVO"}</p><p>Última posición: {dateTime(currentLocation.recorded_at)} {fresh(currentLocation.recorded_at)?"· GPS reciente":"· Señal antigua"}</p><p>Coordenadas: {Number(currentLocation.latitude).toFixed(5)}, {Number(currentLocation.longitude).toFixed(5)}</p>{selectedRide && <div className="gfm-route-detail"><b>Servicio activo · {selectedRide.id.slice(0,8)}</b><p>Origen: {selectedRide.pickup_label}</p><p>Destino actual: <b>{selectedRide.status === "in_progress" ? selectedRide.destination_label : "Aún se dirige al punto de recogida"}</b></p><p>Pasajeros declarados: {selectedRide.passenger_count || 1}</p><p>Activado: {dateTime(selectedRide.accepted_at || selectedRide.requested_at)}</p></div>}
+          {selectedRide?.status === "in_progress" && ["taxi","moto_taxi"].includes(selectedRide.service_code) && <div className="gfm-passenger-card"><span>PASAJERO ABORDO · INFORMACIÓN PRIVADA</span>{detailError && <p>{detailError}</p>}{fleetDetail?.passenger ? <><b>{fleetDetail.passenger.display_name || "Pasajero sin nombre registrado"}</b><p>Correo: {fleetDetail.passenger.email || "No registrado"}</p><p>Teléfono: {fleetDetail.passenger.phone_e164 || "No registrado"}</p><p>Usuario / registro: {fleetDetail.passenger.user_id}</p><p>Cuenta creada: {dateTime(fleetDetail.passenger.created_at)}</p><p>País: {fleetDetail.passenger.country_code || "—"}</p></> : <p>{detailError ? "No se pudo cargar la identidad del pasajero." : "Consultando la identidad del pasajero…"}</p>}</div>}{navigationInfo && <div className="gfm-navigation-card"><span className="gfm-navigation-kicker">NAVEGACIÓN EN VIVO</span><b>{navigationInfo.phase}</b><strong>{navigationInfo.distance} <small>· {navigationInfo.duration}</small></strong><p>{navigationInfo.instruction}</p><small>Próximo punto: {navigationInfo.targetLabel}</small></div>}<label className="gfm-follow-toggle"><input type="checkbox" checked={follow} onChange={e=>setFollow(e.target.checked)}/> Seguir vehículo automáticamente</label><div className="gfm-history-control"><label>Historial del día<input type="date" value={day} onChange={e=>setDay(e.target.value)}/></label><span>{history.length} puntos GPS</span></div></div>}
       </aside></div>
-    <footer className="gfm-foot">La ubicación se muestra mientras el conductor comparte GPS. Una señal con más de 90 segundos se marca como desactualizada; los recorridos se conservan para consulta histórica.</footer>
+    <footer className="gfm-foot">Panel privado de superadministración. Los datos de pasajero y chofer solo se consultan para el monitoreo interno; nunca se publican en las aplicaciones de usuarios ni conductores. La ubicación se marca como desactualizada después de 90 segundos.</footer>
   </section>;
 }
