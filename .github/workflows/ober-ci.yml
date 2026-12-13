@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/ober-driver-realtime
+      - feat/global-fleet-command-center
   pull_request:
     branches:
       - main
