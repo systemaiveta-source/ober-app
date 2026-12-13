@@ -580,7 +580,11 @@ function DriverAppPage() {
   }
 
   async function rideAction(ride: DriverRide, action: "accept" | "decline" | "arrive" | "start" | "complete" | "cancel") {
-    if (!session) return;
+    if (!session || rideBusy) return;
+    // Open a separate browsing context while the tap still has user activation.
+    // Ober stays loaded in its original PWA tab when Android launches Maps.
+    const shouldNavigate = action === "accept" || action === "start";
+    const mapsWindow = shouldNavigate ? window.open("about:blank", "_blank") : null;
     setRideBusy(true);
     setNotice("");
     try {
@@ -589,35 +593,44 @@ function DriverAppPage() {
         vehicleId: action === "accept" ? dashboard?.vehicles.find((vehicle) =>
           vehicle.service_code === ride.service_code && vehicle.is_active && vehicle.verification_status === "approved")?.id ?? null : null,
       });
-      const shouldNavigate = action === "accept" || action === "start";
       if (shouldNavigate) {
         const navigationRide = { ...ride, status: action === "start" ? "in_progress" : "accepted" };
-        const mapsUrl = getGoogleMapsNavigationUrl(navigationRide);
-        const destination = new URL(mapsUrl).searchParams.get("destination");
-        if (!destination) throw new Error("No se encontró el destino para Google Maps.");
-        // En Android Chrome abrir Maps mediante el intent explícito de la app.
-        // La URL HTTPS queda como respaldo si Google Maps no está instalado.
-        // La navegación ocurre en la pestaña actual: no crear about:blank ni
-        // una ventana temporal que Android Chrome pueda cerrar al cambiar de app.
-        if (/Android/i.test(navigator.userAgent)) {
-          // Google Navigation URI starts turn-by-turn guidance immediately,
-          // without showing the route preview or requiring the driver to tap Start.
-          window.location.assign(
-            getGoogleMapsNavigationUri(navigationRide)
-          );
-          return;
+        const mapsUrl = /Android/i.test(navigator.userAgent)
+          ? getGoogleMapsNavigationUri(navigationRide)
+          : getGoogleMapsNavigationUrl(navigationRide);
+        if (mapsWindow && !mapsWindow.closed) {
+          mapsWindow.location.replace(mapsUrl);
+        } else {
+          setNotice("Ober conservó tu pantalla. Si Google Maps no se abrió, pulsa «Navegar» en el viaje activo.");
         }
-        window.location.assign(mapsUrl);
+        setDashboard(current => current ? {
+          ...current,
+          available_rides: current.available_rides.filter(item => item.id !== ride.id),
+          active_ride: action === "accept" ? { ...ride, status: "accepted" } : current.active_ride?.id === ride.id
+            ? { ...current.active_ride, status: "in_progress" }
+            : current.active_ride,
+        } : current);
         return;
       }
-      await refreshDashboard();
+      // Reflect the confirmed transition immediately; refresh the full dashboard
+      // in the background so the driver does not wait for a second round trip.
+      setDashboard(current => {
+        if (!current) return current;
+        if (action === "decline") return { ...current, available_rides: current.available_rides.filter(item => item.id !== ride.id) };
+        if (current.active_ride?.id !== ride.id) return current;
+        if (action === "arrive") return { ...current, active_ride: { ...current.active_ride, status: "driver_arriving" } };
+        if (action === "complete" || action === "cancel") return { ...current, active_ride: null };
+        return current;
+      });
       setNotice("Estado del servicio actualizado.");
+      void refreshDashboard().catch(() => undefined);
     } catch (error) {
+      if (mapsWindow && !mapsWindow.closed) mapsWindow.close();
       setNotice(toSpanishMessage(error, "No se pudo actualizar el viaje."));
     } finally { setRideBusy(false); }
   }
 
-  function openExternalDeliveryNavigation(order: ExternalDelivery, leg: "pickup" | "dropoff") {
+  function openExternalDeliveryNavigation(order: ExternalDelivery, leg: "pickup" | "dropoff", targetWindow: Window | null) {
     const latitude = Number(leg === "pickup" ? order.pickup_latitude : order.delivery_latitude);
     const longitude = Number(leg === "pickup" ? order.pickup_longitude : order.delivery_longitude);
     const address = leg === "pickup" ? order.pickup_address : order.delivery_address;
@@ -625,49 +638,59 @@ function DriverAppPage() {
       latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
     const destination = hasCoordinates ? latitude + "," + longitude : address.trim();
     if (!destination) throw new Error("El pedido no contiene una dirección ni coordenadas GPS para navegar.");
-    const mapsUrl = "https://www.google.com/maps/dir/?api=1&destination=" +
-      encodeURIComponent(destination) + "&travelmode=driving&dir_action=navigate";
-    if (/Android/i.test(navigator.userAgent) && hasCoordinates) {
-      window.location.assign("google.navigation:q=" + encodeURIComponent(destination) + "&mode=d");
-      return;
-    }
-    window.location.assign(mapsUrl);
+    const mapsUrl = /Android/i.test(navigator.userAgent) && hasCoordinates
+      ? "google.navigation:q=" + encodeURIComponent(destination) + "&mode=d"
+      : "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(destination) + "&travelmode=driving&dir_action=navigate";
+    if (targetWindow && !targetWindow.closed) targetWindow.location.replace(mapsUrl);
+    else setNotice("Ober permanece abierto. Si Google Maps no se abrió, pulsa el botón de navegación de la entrega.");
   }
 
   async function externalDeliveryAction(order: ExternalDelivery, action: "accept" | "decline" | "arrive" | "picked_up" | "start_delivery" | "delivered") {
-    if (!session) return;
+    if (!session || rideBusy) return;
+    const shouldNavigate = action === "accept" || action === "picked_up" || action === "start_delivery";
+    const mapsWindow = shouldNavigate ? window.open("about:blank", "_blank") : null;
     setRideBusy(true);
     setNotice("");
     try {
       await actOnExternalDelivery({ session, orderId: order.id, action });
       if (action === "accept") {
         setNotice("Entrega aceptada. Abriendo Google Maps hacia el comercio…");
-        openExternalDeliveryNavigation(order, "pickup");
+        openExternalDeliveryNavigation(order, "pickup", mapsWindow);
+        setDashboard(current => current ? { ...current, available_deliveries: current.available_deliveries.filter(item => item.id !== order.id), active_delivery: { ...order, status: "accepted" } } : current);
         return;
       }
       if (action === "picked_up") {
-        // Register the pickup and immediately advance the delivery state before
-        // opening turn-by-turn navigation to the customer's saved GPS location.
+        // Keep both server transitions authoritative, but preserve Ober in its
+        // original tab while the separate Maps context opens the destination.
         await actOnExternalDelivery({ session, orderId: order.id, action: "start_delivery" });
         setNotice("Pedido recogido. Abriendo Google Maps hacia el cliente…");
-        openExternalDeliveryNavigation(order, "dropoff");
+        openExternalDeliveryNavigation(order, "dropoff", mapsWindow);
+        setDashboard(current => current ? { ...current, active_delivery: { ...order, status: "in_transit" } } : current);
         return;
       }
       if (action === "start_delivery") {
         setNotice("Entrega iniciada. Abriendo Google Maps hacia el cliente…");
-        openExternalDeliveryNavigation(order, "dropoff");
+        openExternalDeliveryNavigation(order, "dropoff", mapsWindow);
+        setDashboard(current => current ? { ...current, active_delivery: { ...order, status: "in_transit" } } : current);
         return;
       }
-      await refreshDashboard();
+      setDashboard(current => {
+        if (!current) return current;
+        if (action === "decline" || action === "delivered") return { ...current, active_delivery: action === "delivered" ? null : current.active_delivery, available_deliveries: current.available_deliveries.filter(item => item.id !== order.id) };
+        if (action === "arrive" && current.active_delivery?.id === order.id) return { ...current, active_delivery: { ...current.active_delivery, status: "at_pickup" } };
+        return current;
+      });
       const messages: Record<string, string> = {
         decline: "Solicitud rechazada. Ober buscará al siguiente conductor disponible.",
         arrive: "Llegada al comercio registrada. Cuando tengas el pedido, marca «PEDIDO RECOGIDO».",
         delivered: "Entrega finalizada. La tarifa corresponde al pago directo del cliente al conductor.",
       };
       setNotice(messages[action] ?? "Estado de entrega actualizado.");
+      void refreshDashboard().catch(() => undefined);
     } catch (error) {
+      if (mapsWindow && !mapsWindow.closed) mapsWindow.close();
       setNotice(toSpanishMessage(error, "No se pudo actualizar la entrega."));
-      try { await refreshDashboard(); } catch { /* preserve the original action error */ }
+      void refreshDashboard().catch(() => undefined);
     } finally { setRideBusy(false); }
   }
 
