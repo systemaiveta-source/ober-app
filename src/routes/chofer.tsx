@@ -294,20 +294,44 @@ function DriverAppPage() {
   }
 
   useEffect(() => {
-    if (!session || adminStatus !== "none") { setDashboard(null); setDashboardLoading(false); setDashboardLoadFailed(false); return; }
+    // Load the driver dashboard while the independent admin-role check runs.
+    // This removes the serial network wait when Android restores the app after Maps.
+    if (!session || adminStatus === "admin" || adminStatus === "error") {
+      if (!session || adminStatus === "admin" || adminStatus === "error") {
+        setDashboard(null);
+        setDashboardLoading(false);
+        setDashboardLoadFailed(false);
+      }
+      return;
+    }
     let active = true;
+    let requestInFlight = false;
     const refresh = async () => {
+      if (requestInFlight || document.visibilityState !== "visible") return;
+      requestInFlight = true;
       try {
         const result = await loadDriverDashboard(session);
         if (active) { setDashboard(result); setDashboardLoadFailed(false); }
       } catch (error) {
         if (active) { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }
+      } finally {
+        requestInFlight = false;
       }
     };
     setDashboardLoading(true);
     void refresh().finally(() => { if (active) setDashboardLoading(false); });
+    const onResume = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onResume);
+    window.addEventListener("focus", onResume);
     const timer = window.setInterval(() => void refresh(), 3000);
-    return () => { active = false; window.clearInterval(timer); };
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onResume);
+      window.removeEventListener("focus", onResume);
+    };
   }, [session?.user.id, session?.access_token, adminStatus]);
 
   useEffect(() => {
