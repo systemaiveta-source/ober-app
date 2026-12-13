@@ -55,15 +55,26 @@ function saveSession(session: OberSession | null) {
 
 async function request(path: string, body: Record<string, unknown>, token?: string) {
   const { url, key } = supabaseConfig();
-  const response = await fetch(`${url}/auth/v1/${path}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: key,
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 10000);
+  let response: Response;
+  try {
+    response = await fetch(`${url}/auth/v1/${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: key,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error("El servidor de acceso está tardando demasiado. Inténtalo de nuevo.");
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
   const data = (await response.json().catch(() => ({}))) as AuthResponse;
   if (!response.ok) {
     const error = new Error(data.message || data.msg || data.error_description || data.error || "No se pudo completar la operación.");
