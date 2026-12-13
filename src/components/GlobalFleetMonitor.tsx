@@ -50,6 +50,16 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
     return response.json();
   }, [session.access_token]);
 
+  const apiAll = useCallback(async (path: string) => {
+    const all: any[] = [];
+    for (let offset = 0; offset < 100000; offset += 1000) {
+      const page = await api(path, `${offset}-${offset + 999}`);
+      all.push(...page);
+      if (page.length < 1000) break;
+    }
+    return all;
+  }, [api]);
+
   const refresh = useCallback(async () => {
     try {
       const [d, l, r, c, ci, v] = await Promise.all([
@@ -63,7 +73,7 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
       setDrivers(d); setLocations(l); setRides(r); setCountries(c); setCities(ci); setVehicles(v);
       setUpdated(new Date()); setError(""); setLoading(false);
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo actualizar el monitoreo."); setLoading(false); }
-  }, [api]);
+  }, [apiAll]);
 
   useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 5000); return () => window.clearInterval(timer); }, [refresh]);
 
@@ -92,6 +102,7 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
     const map = new maplibregl.Map({ container: mapNode.current, style: "https://tiles.openfreemap.org/styles/liberty", center: [0, 18], zoom: 1.35, projection: { type: "mercator" }, attributionControl: false });
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
     mapRef.current = map;
+    map.once("load", () => setMapReady(true));
     return () => { markers.current.forEach(m => m.remove()); markers.current.clear(); map.remove(); mapRef.current = null; };
   }, []);
 
@@ -153,7 +164,7 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
       if (selectedRide.destination_longitude != null && selectedRide.destination_latitude != null) coords.push([Number(selectedRide.destination_longitude), Number(selectedRide.destination_latitude)]);
       addLine("gfm-active-route", coords, "#54d5a1", 5);
     }
-  }, [history, selectedRide, updated]);
+  }, [history, selectedRide, updated, mapReady]);
 
   const focus = (id: string) => { setSelected(id); setFollow(true); };
   const selectedCityOptions = countryFilter === "ALL" ? cities : cities.filter(c => c.country_code.trim() === countryFilter);
