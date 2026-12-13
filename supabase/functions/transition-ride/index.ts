@@ -33,8 +33,10 @@ Deno.serve(async (req: Request) => {
   // Verify the signed access token locally through the project's cached JWKS.
   // This avoids a second network round trip to Auth on every ride-state button.
   const { data: claimsData, error: authError } = await userClient.auth.getClaims(authorization.slice(7));
-  const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
-  if (authError || !userId) return json({ error: "Invalid or expired session." }, 401);
+  const claims = claimsData?.claims;
+  const userId = typeof claims?.sub === "string" ? claims.sub : null;
+  const sessionId = typeof claims?.session_id === "string" ? claims.session_id : null;
+  if (authError || !userId || !sessionId) return json({ error: "Invalid or expired session." }, 401);
 
   try {
     const body = await req.json();
@@ -52,6 +54,11 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    const { data: validSession, error: sessionError } = await admin.rpc("ober_validate_driver_session", {
+      p_user_id: userId,
+      p_session_id: sessionId,
+    });
+    if (sessionError || validSession !== true) return json({ error: "Invalid or expired session." }, 401);
     if (action === "accept") {
       const [{ data: ride, error: rideError }, { data: driver, error: driverError }] = await Promise.all([
         admin.from("ride_requests").select("country_code,service_code,status").eq("id", rideId).maybeSingle(),
