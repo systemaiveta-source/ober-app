@@ -38,7 +38,8 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
   const markers = useRef<Map<string, Marker>>(new Map());
   const routeRef = useRef<string[]>([]);
   const targetMarkerRef = useRef<Marker | null>(null);
-  const routeRequestRef = useRef<{ key: string; origin: [number, number]; at: number } | null>(null);
+  const currentLocationRef = useRef<Location | null>(null);
+  const selectedRideRef = useRef<Ride | null>(null);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [rides, setRides] = useState<Ride[]>([]);
@@ -114,6 +115,8 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
   const selectedDriver = selected ? driverById.get(selected) : null;
   const selectedRide = selected ? rideByDriver.get(selected) : null;
   const selectedVehicle = selected ? vehicleByDriver.get(selected) : null;
+  currentLocationRef.current = currentLocation;
+  selectedRideRef.current = selectedRide;
 
   useEffect(() => {
     if (!mapNode.current || mapRef.current) return;
@@ -187,80 +190,99 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !map.isStyleLoaded()) return;
-    routeRef.current.forEach(id => {
-      if (map.getLayer(id)) map.removeLayer(id);
-      if (map.getSource(id)) map.removeSource(id);
-    });
-    routeRef.current = [];
-    targetMarkerRef.current?.remove();
-    targetMarkerRef.current = null;
-    if (!selected || !currentLocation || !selectedRide) {
-      setNavigationInfo(null);
-      return;
-    }
-
-    const headingToDestination = selectedRide.status === "in_progress";
-    const targetLatitude = headingToDestination ? selectedRide.destination_latitude : selectedRide.pickup_latitude;
-    const targetLongitude = headingToDestination ? selectedRide.destination_longitude : selectedRide.pickup_longitude;
-    const targetLabel = headingToDestination ? selectedRide.destination_label : selectedRide.pickup_label;
-    const phase = headingToDestination ? "En camino al cliente" : "En camino al punto de recogida";
-    if (targetLatitude == null || targetLongitude == null) {
-      setNavigationInfo({ distance: "—", duration: "—", instruction: "El servicio no tiene coordenadas de destino.", targetLabel, phase });
-      return;
-    }
-
-    const origin: [number, number] = [Number(currentLocation.longitude), Number(currentLocation.latitude)];
-    const target: [number, number] = [Number(targetLongitude), Number(targetLatitude)];
-    const requestKey = selected + ":" + selectedRide.id + ":" + (headingToDestination ? "destination" : "pickup");
-    const previous = routeRequestRef.current;
-    const movedMeters = previous ? Math.hypot((origin[0] - previous.origin[0]) * 111320 * Math.cos(origin[1] * Math.PI / 180), (origin[1] - previous.origin[1]) * 110540) : Infinity;
-    if (previous && previous.key === requestKey && Date.now() - previous.at < 15000 && movedMeters < 40) return;
-    routeRequestRef.current = { key: requestKey, origin, at: Date.now() };
-
-    const targetElement = document.createElement("div");
-    targetElement.className = "gfm-target-pin";
-    targetElement.textContent = headingToDestination ? "D" : "P";
-    targetElement.title = targetLabel;
-    targetMarkerRef.current = new maplibregl.Marker({ element: targetElement, anchor: "bottom" }).setLngLat(target).addTo(map);
-
     const sourceId = "gfm-navigation-route";
-    const addRoute = (coordinates: [number, number][]) => {
-      if (coordinates.length < 2 || !map.isStyleLoaded()) return;
+    let activeController: AbortController | null = null;
+    const clearNavigation = () => {
       if (map.getLayer(sourceId)) map.removeLayer(sourceId);
       if (map.getSource(sourceId)) map.removeSource(sourceId);
-      map.addSource(sourceId, { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } } });
-      map.addLayer({ id: sourceId, type: "line", source: sourceId, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#1687f8", "line-width": 6, "line-opacity": 0.94 } });
-      routeRef.current = [sourceId];
+      targetMarkerRef.current?.remove();
+      targetMarkerRef.current = null;
+      routeRef.current = [];
     };
-
-    const controller = new AbortController();
-    const routeUrl = "https://router.project-osrm.org/route/v1/driving/" + origin[0] + "," + origin[1] + ";" + target[0] + "," + target[1] + "?overview=full&geometries=geojson&steps=true";
-    void fetch(routeUrl, { signal: controller.signal })
-      .then(response => {
-        if (!response.ok) throw new Error("No se pudo consultar la ruta.");
-        return response.json();
-      })
-      .then(data => {
-        if (controller.signal.aborted) return;
-        const route = data.routes?.[0];
-        if (data.code !== "Ok" || !route?.geometry?.coordinates) throw new Error("Ruta no disponible.");
-        addRoute(route.geometry.coordinates as [number, number][]);
-        const firstStep = route.legs?.[0]?.steps?.find((step: any) => Number(step.distance) > 5);
-        setNavigationInfo({
-          distance: formatMeters(Number(route.distance || 0)),
-          duration: Math.max(1, Math.round(Number(route.duration || 0) / 60)) + " min",
-          instruction: firstStep ? maneuverLabel(firstStep) : "Continúa hacia el destino",
-          targetLabel,
-          phase,
+    const updateNavigation = () => {
+      const location = currentLocationRef.current;
+      const ride = selectedRideRef.current;
+      activeController?.abort();
+      clearNavigation();
+      if (!selected || !location || !ride) {
+        setNavigationInfo(null);
+        return;
+      }
+      const headingToDestination = ride.status === "in_progress";
+      const targetLatitude = headingToDestination ? ride.destination_latitude : ride.pickup_latitude;
+      const targetLongitude = headingToDestination ? ride.destination_longitude : ride.pickup_longitude;
+      const targetLabel = headingToDestination ? ride.destination_label : ride.pickup_label;
+      const phase = headingToDestination ? "En camino al cliente" : "En camino al punto de recogida";
+      if (targetLatitude == null || targetLongitude == null) {
+        setNavigationInfo({ distance: "—", duration: "—", instruction: "El servicio no tiene coordenadas de destino.", targetLabel, phase });
+        return;
+      }
+      const origin: [number, number] = [Number(location.longitude), Number(location.latitude)];
+      const target: [number, number] = [Number(targetLongitude), Number(targetLatitude)];
+      const targetElement = document.createElement("div");
+      targetElement.className = "gfm-target-pin";
+      targetElement.textContent = headingToDestination ? "D" : "P";
+      targetElement.title = targetLabel;
+      targetMarkerRef.current = new maplibregl.Marker({ element: targetElement, anchor: "bottom" }).setLngLat(target).addTo(map);
+      const addRoute = (coordinates: [number, number][]) => {
+        if (coordinates.length < 2 || !map.isStyleLoaded()) return;
+        if (map.getLayer(sourceId)) map.removeLayer(sourceId);
+        if (map.getSource(sourceId)) map.removeSource(sourceId);
+        map.addSource(sourceId, { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } } });
+        map.addLayer({ id: sourceId, type: "line", source: sourceId, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#1687f8", "line-width": 6, "line-opacity": 0.94 } });
+        routeRef.current = [sourceId];
+      };
+      activeController = new AbortController();
+      const routeUrl = "https://router.project-osrm.org/route/v1/driving/" + origin[0] + "," + origin[1] + ";" + target[0] + "," + target[1] + "?overview=full&geometries=geojson&steps=true";
+      void fetch(routeUrl, { signal: activeController.signal })
+        .then(response => {
+          if (!response.ok) throw new Error("No se pudo consultar la ruta.");
+          return response.json();
+        })
+        .then(data => {
+          if (activeController?.signal.aborted) return;
+          const route = data.routes?.[0];
+          if (data.code !== "Ok" || !route?.geometry?.coordinates) throw new Error("Ruta no disponible.");
+          addRoute(route.geometry.coordinates as [number, number][]);
+          const firstStep = route.legs?.[0]?.steps?.find((step: any) => Number(step.distance) > 5);
+          setNavigationInfo({
+            distance: formatMeters(Number(route.distance || 0)),
+            duration: Math.max(1, Math.round(Number(route.duration || 0) / 60)) + " min",
+            instruction: firstStep ? maneuverLabel(firstStep) : "Continúa hacia el destino",
+            targetLabel,
+            phase,
+          });
+        })
+        .catch(() => {
+          if (activeController?.signal.aborted) return;
+          addRoute([origin, target]);
+          setNavigationInfo({ distance: "Ruta directa", duration: "—", instruction: "No se pudo calcular la ruta por calles. Se muestra la dirección al destino.", targetLabel, phase });
         });
-      })
-      .catch(() => {
-        if (controller.signal.aborted) return;
-        addRoute([origin, target]);
-        setNavigationInfo({ distance: "Ruta directa", duration: "—", instruction: "No se pudo calcular la ruta por calles. Se muestra la dirección al destino.", targetLabel, phase });
-      });
-    return () => controller.abort();
-  }, [selected, currentLocation?.latitude, currentLocation?.longitude, selectedRide, mapReady]);
+    };
+    updateNavigation();
+    const timer = window.setInterval(updateNavigation, 15000);
+    return () => {
+      window.clearInterval(timer);
+      activeController?.abort();
+      clearNavigation();
+    };
+  }, [selected, selectedRide?.id, selectedRide?.status, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const historyId = "gfm-history-route";
+    if (!map || !mapReady || !map.isStyleLoaded()) return;
+    if (map.getLayer(historyId)) map.removeLayer(historyId);
+    if (map.getSource(historyId)) map.removeSource(historyId);
+    if (selected && history.length > 1) {
+      map.addSource(historyId, { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: history.map(point => [Number(point.longitude), Number(point.latitude)]) } } });
+      map.addLayer({ id: historyId, type: "line", source: historyId, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#e7b34d", "line-width": 4, "line-opacity": 0.82 } });
+    }
+    return () => {
+      if (map.getLayer(historyId)) map.removeLayer(historyId);
+      if (map.getSource(historyId)) map.removeSource(historyId);
+    };
+  }, [history, selected, mapReady]);
 
   const focus = (id: string) => { setSelected(id); setFollow(true); };
   const selectedCityOptions = countryFilter === "ALL" ? cities : cities.filter(c => c.country_code.trim() === countryFilter);
