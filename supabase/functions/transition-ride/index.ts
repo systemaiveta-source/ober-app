@@ -30,8 +30,11 @@ Deno.serve(async (req: Request) => {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: { user }, error: authError } = await userClient.auth.getUser();
-  if (authError || !user) return json({ error: "Invalid or expired session." }, 401);
+  // Verify the signed access token locally through the project's cached JWKS.
+  // This avoids a second network round trip to Auth on every ride-state button.
+  const { data: claimsData, error: authError } = await userClient.auth.getClaims(authorization.slice(7));
+  const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
+  if (authError || !userId) return json({ error: "Invalid or expired session." }, 401);
 
   try {
     const body = await req.json();
@@ -52,7 +55,7 @@ Deno.serve(async (req: Request) => {
     if (action === "accept") {
       const [{ data: ride, error: rideError }, { data: driver, error: driverError }] = await Promise.all([
         admin.from("ride_requests").select("country_code,service_code,status").eq("id", rideId).maybeSingle(),
-        admin.from("driver_profiles").select("country_code").eq("user_id", user.id).maybeSingle(),
+        admin.from("driver_profiles").select("country_code").eq("user_id", userId).maybeSingle(),
       ]);
       if (rideError || driverError) return json({ error: "Unable to validate the requested service." }, 500);
       if (!ride || !driver) return json({ error: "Ride or driver profile not found." }, 404);
@@ -68,7 +71,7 @@ Deno.serve(async (req: Request) => {
       }
     }
     const { data, error } = await admin.rpc("transition_ober_ride", {
-      p_actor_user_id: user.id,
+      p_actor_user_id: userId,
       p_ride_id: rideId,
       p_action: action,
       p_vehicle_id: vehicleId,
