@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build:
     name: Install dependencies and build production bundle
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout repository
@@ -26,7 +26,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.2.15"
 
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
