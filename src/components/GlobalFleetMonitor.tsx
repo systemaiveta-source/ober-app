@@ -126,6 +126,20 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
 
   useEffect(() => {
     const map = mapRef.current;
+    if (!map || !mapReady || selected) return;
+    if (countryFilter === "ALL" && cityFilter === "ALL") {
+      map.flyTo({ center: [0, 18], zoom: 1.35, duration: 700 });
+      return;
+    }
+    const points = monitored;
+    if (!points.length) return;
+    const latitude = points.reduce((sum, point) => sum + Number(point.latitude), 0) / points.length;
+    const longitude = points.reduce((sum, point) => sum + Number(point.longitude), 0) / points.length;
+    map.flyTo({ center: [longitude, latitude], zoom: cityFilter !== "ALL" ? 12 : 5, duration: 850 });
+  }, [countryFilter, cityFilter, monitored, mapReady, selected]);
+
+  useEffect(() => {
+    const map = mapRef.current;
     if (!map || !selected || !currentLocation) return;
     if (follow) map.easeTo({ center: [Number(currentLocation.longitude), Number(currentLocation.latitude)], zoom: Math.max(map.getZoom(), 15), duration: 700 });
   }, [selected, currentLocation?.latitude, currentLocation?.longitude, follow]);
