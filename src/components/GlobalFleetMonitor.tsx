@@ -130,8 +130,8 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
   const selectedDriver = selected ? driverById.get(selected) : null;
   const selectedRide = selected ? rideByDriver.get(selected) : null;
   const selectedVehicle = selected ? vehicleByDriver.get(selected) : null;
-  currentLocationRef.current = currentLocation;
-  selectedRideRef.current = selectedRide;
+  currentLocationRef.current = currentLocation ?? null;
+  selectedRideRef.current = selectedRide ?? null;
 
   useEffect(() => {
     if (!mapNode.current || mapRef.current) return;

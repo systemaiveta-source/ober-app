@@ -8,7 +8,7 @@ const cors = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
-  headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "public, max-age=5" },
 });
 
 Deno.serve(async (req: Request) => {
@@ -25,9 +25,19 @@ Deno.serve(async (req: Request) => {
     });
     const freshAfter = new Date(Date.now() - 90_000).toISOString();
 
+    const { data: fresh, error: freshError } = await admin
+      .from("driver_live_locations")
+      .select("driver_user_id")
+      .gte("recorded_at", freshAfter)
+      .limit(300);
+    if (freshError) throw freshError;
+    const freshIds = [...new Set((fresh ?? []).map((row) => row.driver_user_id as string))];
+    if (!freshIds.length) return json({ drivers: [] });
+
     const { data: profiles, error: profileError } = await admin
       .from("driver_profiles")
       .select("user_id")
+      .in("user_id", freshIds)
       .eq("onboarding_status", "approved")
       .in("availability_status", ["available", "on_trip"])
       .is("archived_at", null)

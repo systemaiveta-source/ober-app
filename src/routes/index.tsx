@@ -635,24 +635,26 @@ function OberHome() {
       return;
     }
     let active = true;
-    let loading = false;
+    let timer: number | undefined;
+    let delay = 10000;
     const refreshOnlineDrivers = async () => {
-      if (loading) return;
-      loading = true;
-      try {
-        const drivers = await loadOnlineDrivers();
-        if (active) setOnlineDrivers(drivers);
-      } catch (error) {
-        console.warn("Ober: no se pudo actualizar la flota conectada", error);
-      } finally {
-        loading = false;
+      if (!active) return;
+      if (document.visibilityState === "visible") {
+        try {
+          const drivers = await loadOnlineDrivers();
+          if (active) setOnlineDrivers(drivers);
+          delay = 10000;
+        } catch (error) {
+          delay = Math.min(delay * 2, 120000);
+          console.warn("Ober: no se pudo actualizar la flota conectada", error);
+        }
       }
+      if (active) timer = window.setTimeout(() => void refreshOnlineDrivers(), delay);
     };
     void refreshOnlineDrivers();
-    const timer = window.setInterval(() => void refreshOnlineDrivers(), 3000);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
     };
   }, [activeView]);
 
