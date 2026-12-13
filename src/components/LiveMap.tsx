@@ -71,6 +71,39 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
   const routeMetricsRef = useRef<{ coordinates: [number, number][]; cumulativeMeters: number[]; totalMeters: number; totalSeconds: number } | null>(null);
   const lastCameraFixRef = useRef<{ longitude: number; latitude: number; at: number } | null>(null);
 
+  // Keep the WebGL canvas in sync with the actual rendered box on every
+  // OS/browser, including orientation changes and mobile browser chrome resize.
+  useEffect(() => {
+    const map = mapRef.current;
+    const container = containerRef.current;
+    if (!map || !container) return;
+    let frame = 0;
+    const resize = () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        if (mapRef.current === map && container.clientWidth > 0 && container.clientHeight > 0) {
+          map.resize();
+        }
+      });
+    };
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
+    observer?.observe(container);
+    window.addEventListener("resize", resize, { passive: true });
+    window.addEventListener("orientationchange", resize, { passive: true });
+    window.visualViewport?.addEventListener("resize", resize, { passive: true });
+    window.visualViewport?.addEventListener("scroll", resize, { passive: true });
+    resize();
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("orientationchange", resize);
+      window.visualViewport?.removeEventListener("resize", resize);
+      window.visualViewport?.removeEventListener("scroll", resize);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [mapReady]);
+
   useEffect(() => {
     let cancelled = false;
     let map: MapLibreMap | null = null;
@@ -103,7 +136,12 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
         }), "top-right");
         map.addControl(new maplibre.ScaleControl({ maxWidth: 100, unit: "metric" }), "bottom-left");
         map.once("load", () => {
-          if (!cancelled) setMapReady(true);
+          if (cancelled) return;
+          // Force the first layout pass after fonts, responsive panels and
+          // mobile browser chrome have settled. MapLibre otherwise may keep
+          // the dimensions measured during initial mount on some browsers.
+          map?.resize();
+          setMapReady(true);
         });
         map.on("error", (event) => {
           if (event.error && !cancelled) setMapError("No se pudo cargar una parte del mapa. Comprueba tu conexión.");
