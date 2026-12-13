@@ -44,6 +44,9 @@ create trigger archive_driver_live_location_after_write
 after insert or update on public.driver_live_locations
 for each row execute function public.archive_driver_live_location();
 
+-- The function is only callable by its trigger, not directly through the Data API.
+revoke all on function public.archive_driver_live_location() from public, anon, authenticated;
+
 -- Preserve the last known position when enabling the new history feature.
 insert into public.driver_route_history(driver_user_id,ride_id,country_code,city_id,latitude,longitude,heading_degrees,speed_mps,recorded_at)
 select l.driver_user_id,l.ride_id,d.country_code,d.city_id,l.latitude,l.longitude,l.heading_degrees,l.speed_mps,l.recorded_at
