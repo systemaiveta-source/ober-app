@@ -28,8 +28,10 @@ Deno.serve(async (req: Request) => {
   // Verify the signed access token locally through the project's cached JWKS.
   // Avoid an Auth network lookup before each driver delivery action.
   const { data: claimsData, error: authError } = await userClient.auth.getClaims(authorization.slice(7));
-  const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
-  if (authError || !userId) return json({ error: "Invalid or expired session." }, 401);
+  const claims = claimsData?.claims;
+  const userId = typeof claims?.sub === "string" ? claims.sub : null;
+  const sessionId = typeof claims?.session_id === "string" ? claims.session_id : null;
+  if (authError || !userId || !sessionId) return json({ error: "Invalid or expired session." }, 401);
 
   try {
     const body = await req.json();
@@ -44,6 +46,11 @@ Deno.serve(async (req: Request) => {
       delivered: "delivered",
     };
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: validSession, error: sessionError } = await admin.rpc("ober_validate_driver_session", {
+      p_user_id: userId,
+      p_session_id: sessionId,
+    });
+    if (sessionError || validSession !== true) return json({ error: "Invalid or expired session." }, 401);
     if (action === "accept" || action === "decline") {
       const { data, error } = await admin.rpc("ober_respond_external_delivery_offer", {
         p_delivery_id: orderId,
