@@ -38,11 +38,12 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
   const [error, setError] = useState("");
   const [updated, setUpdated] = useState<Date | null>(null);
   const [follow, setFollow] = useState(true);
+  const [mapReady, setMapReady] = useState(false);
 
-  const api = useCallback(async (path: string) => {
+  const api = useCallback(async (path: string, range?: string) => {
     const { url, key } = supabaseConfig();
     const response = await fetch(`${url}/rest/v1/${path}`, {
-      headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, Accept: "application/json" },
+      headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, Accept: "application/json", ...(range ? { Range: range } : {}) },
       cache: "no-store",
     });
     if (!response.ok) throw new Error(`Error ${response.status} al consultar el centro de monitoreo.`);
@@ -52,12 +53,12 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
   const refresh = useCallback(async () => {
     try {
       const [d, l, r, c, ci, v] = await Promise.all([
-        api("driver_profiles?select=user_id,country_code,city_id,availability_status,onboarding_status,archived_at&onboarding_status=eq.approved&archived_at=is.null"),
-        api("driver_live_locations?select=driver_user_id,latitude,longitude,heading_degrees,speed_mps,recorded_at,ride_id&order=recorded_at.desc"),
-        api("ride_requests?select=id,driver_user_id,country_code,city_id,status,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,requested_at,accepted_at&status=in.(accepted,driver_arriving,in_progress)&limit=3000"),
-        api("countries?select=code,name,is_enabled&is_enabled=eq.true&order=name.asc"),
-        api("cities?select=id,name,country_code,is_enabled&is_enabled=eq.true&order=name.asc"),
-        api("driver_vehicles?select=driver_user_id,vehicle_type,make,model,registration_number,is_active,verification_status&verification_status=eq.approved&is_active=eq.true"),
+        apiAll("driver_profiles?select=user_id,country_code,city_id,availability_status,onboarding_status,archived_at&onboarding_status=eq.approved&archived_at=is.null"),
+        apiAll("driver_live_locations?select=driver_user_id,latitude,longitude,heading_degrees,speed_mps,recorded_at,ride_id&order=recorded_at.desc"),
+        apiAll("ride_requests?select=id,driver_user_id,country_code,city_id,status,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,requested_at,accepted_at&status=in.(accepted,driver_arriving,in_progress)&limit=3000"),
+        apiAll("countries?select=code,name,is_enabled&is_enabled=eq.true&order=name.asc"),
+        apiAll("cities?select=id,name,country_code,is_enabled&is_enabled=eq.true&order=name.asc"),
+        apiAll("driver_vehicles?select=driver_user_id,vehicle_type,make,model,registration_number,is_active,verification_status&verification_status=eq.approved&is_active=eq.true"),
       ]);
       setDrivers(d); setLocations(l); setRides(r); setCountries(c); setCities(ci); setVehicles(v);
       setUpdated(new Date()); setError(""); setLoading(false);
@@ -126,17 +127,17 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
       try {
         const start = new Date(`${day}T00:00:00`).toISOString();
         const end = new Date(new Date(start).getTime() + 86400000).toISOString();
-        const points = await api(`driver_route_history?select=latitude,longitude,recorded_at,ride_id&driver_user_id=eq.${selected}&recorded_at=gte.${start}&recorded_at=lt.${end}&order=recorded_at.asc&limit=20000`);
+        const points = await apiAll(`driver_route_history?select=latitude,longitude,recorded_at,ride_id&driver_user_id=eq.${selected}&recorded_at=gte.${start}&recorded_at=lt.${end}&order=recorded_at.asc`);
         if (!cancelled) setHistory(points);
       } catch (e) { if (!cancelled) setError(e instanceof Error ? e.message : "No se pudo cargar el historial."); }
     };
     void loadHistory();
     return () => { cancelled = true; };
-  }, [selected, day, api]);
+  }, [selected, day, apiAll]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map || !mapReady || !map.isStyleLoaded()) return;
     routeRef.current.forEach(id => { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); });
     routeRef.current = [];
     const addLine = (id: string, coords: [number, number][], color: string, width: number) => {
