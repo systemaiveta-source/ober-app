@@ -431,10 +431,22 @@ export type RideAction = "accept" | "decline" | "arrive" | "start" | "complete" 
 
 export async function loadDriverDashboard(session: OberSession): Promise<DriverDashboard> {
   const { url, key } = supabaseConfig();
-  const response = await fetch(`${url}/functions/v1/driver-dashboard`, {
-    method: "GET",
-    headers: { apikey: key, Authorization: `Bearer ${session.access_token}` },
-  });
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 12000);
+  let response: Response;
+  try {
+    response = await fetch(`${url}/functions/v1/driver-dashboard`, {
+      method: "GET",
+      headers: { apikey: key, Authorization: `Bearer ${session.access_token}` },
+      signal: controller.signal,
+      cache: "no-store",
+    });
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error("La conexión está tardando demasiado. Comprueba tu internet e inténtalo de nuevo.");
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
   const data = await response.json().catch(() => ({})) as Partial<DriverDashboard> & { error?: string };
   if (!response.ok) throw new Error(toSpanishMessage(data.error, "No se pudo cargar tu panel de conductor."));
   const dashboard: DriverDashboard = {
