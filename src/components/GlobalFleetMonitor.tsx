@@ -13,6 +13,20 @@ type City = { id: string; name: string; country_code: string; is_enabled: boolea
 type Vehicle = { driver_user_id: string; vehicle_type: string; make: string | null; model: string | null; registration_number: string | null; is_active: boolean; verification_status: string };
 type HistoryPoint = { latitude: number; longitude: number; recorded_at: string; ride_id: string | null };
 
+type NavigationInfo = { distance: string; duration: string; instruction: string; targetLabel: string; phase: string; };
+const formatMeters = (meters: number) => meters >= 1000 ? (meters / 1000).toFixed(1) + " km" : Math.round(meters) + " m";
+const maneuverLabel = (step: any) => {
+  const type = step?.maneuver?.type;
+  const modifier = step?.maneuver?.modifier;
+  if (type === "arrive") return "Has llegado al destino";
+  if (type === "depart") return "Continúa por la vía";
+  if (type === "roundabout" || type === "rotary") return "Entra en la rotonda";
+  const direction: Record<string, string> = { left: "a la izquierda", "slight left": "ligeramente a la izquierda", "sharp left": "cerrado a la izquierda", right: "a la derecha", "slight right": "ligeramente a la derecha", "sharp right": "cerrado a la derecha", straight: "de frente", uturn: "haz un retorno" };
+  if (type === "turn" || type === "end of road" || type === "fork" || type === "merge" || type === "on ramp" || type === "off ramp") return "Gira " + (direction[modifier] || "siguiendo la vía");
+  if (type === "new name" || type === "continue") return "Continúa por la vía";
+  return "Sigue la ruta indicada";
+};
+
 const labelStatus: Record<string, string> = { available: "Disponible", on_trip: "En viaje", offline: "Desconectado", accepted: "Aceptado", driver_arriving: "En camino al origen", in_progress: "En servicio" };
 const dateTime = (value?: string | null) => value ? new Date(value).toLocaleString("es-NI", { dateStyle: "medium", timeStyle: "medium" }) : "—";
 const ageSeconds = (value: string) => Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
@@ -23,6 +37,8 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
   const mapRef = useRef<MapLibreMap | null>(null);
   const markers = useRef<Map<string, Marker>>(new Map());
   const routeRef = useRef<string[]>([]);
+  const targetMarkerRef = useRef<Marker | null>(null);
+  const routeRequestRef = useRef<{ key: string; origin: [number, number]; at: number } | null>(null);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [rides, setRides] = useState<Ride[]>([]);
@@ -30,6 +46,7 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
   const [cities, setCities] = useState<City[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [history, setHistory] = useState<HistoryPoint[]>([]);
+  const [navigationInfo, setNavigationInfo] = useState<NavigationInfo | null>(null);
   const [selected, setSelected] = useState<string>("");
   const [countryFilter, setCountryFilter] = useState("ALL");
   const [cityFilter, setCityFilter] = useState("ALL");
@@ -92,6 +109,7 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
   }), [locations, driverById, enabledCodes, countryFilter, cityFilter]);
   const onlineCount = monitored.filter(l => fresh(l.recorded_at)).length;
   const activeCount = monitored.filter(l => !!rideByDriver.get(l.driver_user_id)).length;
+  const countriesWithVehicles = new Set(monitored.map(l => driverById.get(l.driver_user_id)?.country_code.trim()).filter(Boolean)).size;
   const currentLocation = selected ? locationById.get(selected) : null;
   const selectedDriver = selected ? driverById.get(selected) : null;
   const selectedRide = selected ? rideByDriver.get(selected) : null;
@@ -141,9 +159,15 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !selected || !currentLocation) return;
-    if (follow) map.easeTo({ center: [Number(currentLocation.longitude), Number(currentLocation.latitude)], zoom: Math.max(map.getZoom(), 15), duration: 700 });
-  }, [selected, currentLocation?.latitude, currentLocation?.longitude, follow]);
+    if (!map || !selected || !currentLocation || !mapReady) return;
+    if (follow) map.easeTo({
+      center: [Number(currentLocation.longitude), Number(currentLocation.latitude)],
+      zoom: Math.max(map.getZoom(), 16),
+      pitch: 48,
+      bearing: currentLocation.heading_degrees == null ? map.getBearing() : Number(currentLocation.heading_degrees),
+      duration: 700,
+    });
+  }, [selected, currentLocation?.latitude, currentLocation?.longitude, currentLocation?.heading_degrees, follow, mapReady]);
 
   useEffect(() => {
     let cancelled = false;
@@ -163,42 +187,94 @@ export function GlobalFleetMonitor({ session }: { session: OberSession }) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !map.isStyleLoaded()) return;
-    routeRef.current.forEach(id => { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); });
+    routeRef.current.forEach(id => {
+      if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(id)) map.removeSource(id);
+    });
     routeRef.current = [];
-    const addLine = (id: string, coords: [number, number][], color: string, width: number) => {
-      if (coords.length < 2) return;
-      map.addSource(id, { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } } });
-      map.addLayer({ id, type: "line", source: id, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": color, "line-width": width, "line-opacity": .9 } });
-      routeRef.current.push(id);
-    };
-    if (history.length > 1) addLine("gfm-history", history.map(p => [Number(p.longitude), Number(p.latitude)] as [number, number]), "#f5c451", 4);
-    if (selectedRide && selectedRide.pickup_longitude != null && selectedRide.pickup_latitude != null && selectedRide.destination_longitude != null && selectedRide.destination_latitude != null) {
-      const start: [number, number] = [Number(selectedRide.pickup_longitude), Number(selectedRide.pickup_latitude)];
-      const end: [number, number] = [Number(selectedRide.destination_longitude), Number(selectedRide.destination_latitude)];
-      const controller = new AbortController();
-      const routeUrl = `https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson&steps=false`;
-      void fetch(routeUrl, { signal: controller.signal }).then(response => response.json()).then(data => {
-        if (data.code === "Ok" && data.routes?.[0]?.geometry?.coordinates) addLine("gfm-active-route", data.routes[0].geometry.coordinates as [number, number][], "#54d5a1", 5);
-        else addLine("gfm-active-route", [start, end], "#54d5a1", 5);
-      }).catch(() => addLine("gfm-active-route", [start, end], "#54d5a1", 5));
-      return () => controller.abort();
+    targetMarkerRef.current?.remove();
+    targetMarkerRef.current = null;
+    if (!selected || !currentLocation || !selectedRide) {
+      setNavigationInfo(null);
+      return;
     }
-    return undefined;
-  }, [history, selectedRide, updated, mapReady]);
+
+    const headingToDestination = selectedRide.status === "in_progress";
+    const targetLatitude = headingToDestination ? selectedRide.destination_latitude : selectedRide.pickup_latitude;
+    const targetLongitude = headingToDestination ? selectedRide.destination_longitude : selectedRide.pickup_longitude;
+    const targetLabel = headingToDestination ? selectedRide.destination_label : selectedRide.pickup_label;
+    const phase = headingToDestination ? "En camino al cliente" : "En camino al punto de recogida";
+    if (targetLatitude == null || targetLongitude == null) {
+      setNavigationInfo({ distance: "—", duration: "—", instruction: "El servicio no tiene coordenadas de destino.", targetLabel, phase });
+      return;
+    }
+
+    const origin: [number, number] = [Number(currentLocation.longitude), Number(currentLocation.latitude)];
+    const target: [number, number] = [Number(targetLongitude), Number(targetLatitude)];
+    const requestKey = selected + ":" + selectedRide.id + ":" + (headingToDestination ? "destination" : "pickup");
+    const previous = routeRequestRef.current;
+    const movedMeters = previous ? Math.hypot((origin[0] - previous.origin[0]) * 111320 * Math.cos(origin[1] * Math.PI / 180), (origin[1] - previous.origin[1]) * 110540) : Infinity;
+    if (previous && previous.key === requestKey && Date.now() - previous.at < 15000 && movedMeters < 40) return;
+    routeRequestRef.current = { key: requestKey, origin, at: Date.now() };
+
+    const targetElement = document.createElement("div");
+    targetElement.className = "gfm-target-pin";
+    targetElement.textContent = headingToDestination ? "D" : "P";
+    targetElement.title = targetLabel;
+    targetMarkerRef.current = new maplibregl.Marker({ element: targetElement, anchor: "bottom" }).setLngLat(target).addTo(map);
+
+    const sourceId = "gfm-navigation-route";
+    const addRoute = (coordinates: [number, number][]) => {
+      if (coordinates.length < 2 || !map.isStyleLoaded()) return;
+      if (map.getLayer(sourceId)) map.removeLayer(sourceId);
+      if (map.getSource(sourceId)) map.removeSource(sourceId);
+      map.addSource(sourceId, { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } } });
+      map.addLayer({ id: sourceId, type: "line", source: sourceId, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#1687f8", "line-width": 6, "line-opacity": 0.94 } });
+      routeRef.current = [sourceId];
+    };
+
+    const controller = new AbortController();
+    const routeUrl = "https://router.project-osrm.org/route/v1/driving/" + origin[0] + "," + origin[1] + ";" + target[0] + "," + target[1] + "?overview=full&geometries=geojson&steps=true";
+    void fetch(routeUrl, { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error("No se pudo consultar la ruta.");
+        return response.json();
+      })
+      .then(data => {
+        if (controller.signal.aborted) return;
+        const route = data.routes?.[0];
+        if (data.code !== "Ok" || !route?.geometry?.coordinates) throw new Error("Ruta no disponible.");
+        addRoute(route.geometry.coordinates as [number, number][]);
+        const firstStep = route.legs?.[0]?.steps?.find((step: any) => Number(step.distance) > 5);
+        setNavigationInfo({
+          distance: formatMeters(Number(route.distance || 0)),
+          duration: Math.max(1, Math.round(Number(route.duration || 0) / 60)) + " min",
+          instruction: firstStep ? maneuverLabel(firstStep) : "Continúa hacia el destino",
+          targetLabel,
+          phase,
+        });
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        addRoute([origin, target]);
+        setNavigationInfo({ distance: "Ruta directa", duration: "—", instruction: "No se pudo calcular la ruta por calles. Se muestra la dirección al destino.", targetLabel, phase });
+      });
+    return () => controller.abort();
+  }, [selected, currentLocation?.latitude, currentLocation?.longitude, selectedRide, mapReady]);
 
   const focus = (id: string) => { setSelected(id); setFollow(true); };
   const selectedCityOptions = countryFilter === "ALL" ? cities : cities.filter(c => c.country_code.trim() === countryFilter);
-  const mapAll = () => { setSelected(""); setFollow(false); mapRef.current?.flyTo({ center: [0, 18], zoom: 1.35, duration: 800 }); };
+  const mapAll = () => { setSelected(""); setFollow(false); setNavigationInfo(null); mapRef.current?.flyTo({ center: [0, 18], zoom: 1.35, pitch: 0, bearing: 0, duration: 800 }); };
 
   return <section className="gfm-shell">
     <header className="gfm-header"><div><span className="gfm-kicker">OBER GLOBAL OPERATIONS</span><h2>Centro mundial de monitoreo</h2><p>Seguimiento de flota en mercados habilitados · posiciones actualizadas cada 5 segundos</p></div><button onClick={() => void refresh()}>↻ Actualizar ahora</button></header>
-    <div className="gfm-metrics"><article><b>{countries.length}</b><span>Países habilitados</span></article><article><b>{monitored.length}</b><span>Vehículos con ubicación reciente</span></article><article><b>{onlineCount}</b><span>Señal reciente · 90 s</span></article><article><b>{activeCount}</b><span>Servicios activos</span></article></div>
+    <div className="gfm-metrics"><article><b>{countriesWithVehicles}</b><span>Países con vehículos</span></article><article><b>{onlineCount}</b><span>Vehículos conectados · GPS en 90 s</span></article><article><b>{monitored.length}</b><span>Vehículos detectados · últimas 24 h</span></article><article><b>{activeCount}</b><span>Servicios activos</span></article></div>
     <div className="gfm-filters"><label>País<select value={countryFilter} onChange={e => {setCountryFilter(e.target.value);setCityFilter("ALL");}}><option value="ALL">Todos los países habilitados</option>{countries.map(c=><option key={c.code} value={c.code.trim()}>{c.name}</option>)}</select></label><label>Ciudad / región<select value={cityFilter} onChange={e=>setCityFilter(e.target.value)}><option value="ALL">Todas las ciudades</option>{selectedCityOptions.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><span>{updated ? `Actualizado ${updated.toLocaleTimeString("es-NI")}` : "Conectando…"}</span></div>
     {error && <div className="gfm-error">{error}</div>}
-    <div className="gfm-workspace"><div className="gfm-map-wrap"><div ref={mapNode} className="gfm-map"/><div className="gfm-map-overlay"><b>{countryFilter === "ALL" ? "Mapa mundial" : countryByCode.get(countryFilter) || countryFilter}</b><button onClick={mapAll}>Vista global</button></div><small className="gfm-attribution">© OpenStreetMap · OpenMapTiles</small></div>
+    <div className="gfm-workspace"><div className="gfm-map-wrap"><div ref={mapNode} className="gfm-map"/><div className="gfm-map-overlay"><b>{selected ? "Navegación del vehículo" : countryFilter === "ALL" ? "Mapa mundial de flota" : countryByCode.get(countryFilter) || countryFilter}</b><button onClick={mapAll}>Vista global</button></div><small className="gfm-attribution">© OpenStreetMap · OpenMapTiles</small></div>
       <aside className="gfm-side"><div className="gfm-side-head"><div><b>Flota monitoreada</b><span>{monitored.length} vehículos</span></div><span className="gfm-live"><i/> EN VIVO</span></div>
         <div className="gfm-driver-list">{monitored.map(loc=>{const d=driverById.get(loc.driver_user_id)!;const ride=rideByDriver.get(loc.driver_user_id);const v=vehicleByDriver.get(loc.driver_user_id);const isFresh=fresh(loc.recorded_at);return <button key={loc.driver_user_id} className={"gfm-driver-row"+(selected===loc.driver_user_id?" selected":"")} onClick={()=>focus(loc.driver_user_id)}><span className={"gfm-signal"+(isFresh?" fresh":"")}/><span className="gfm-driver-info"><b>{v ? `${v.make||""} ${v.model||v.vehicle_type}`.trim() : "Vehículo Ober"}</b><small>{countryByCode.get(d.country_code.trim()) || d.country_code} · {d.city_id ? cityById.get(d.city_id) || "Ciudad" : "Región no indicada"}</small><small>{ride ? labelStatus[ride.status] || ride.status : labelStatus[d.availability_status] || d.availability_status} · {dateTime(loc.recorded_at)}</small></span><span>›</span></button>})}{!monitored.length && <div className="gfm-empty">{loading?"Cargando flota…":"No hay vehículos con GPS reciente en los mercados seleccionados."}</div>}</div>
-        {selectedDriver && currentLocation && <div className="gfm-detail"><div className="gfm-detail-title"><b>Seguimiento individual</b><button onClick={()=>setSelected("")}>Cerrar</button></div><strong>{selectedVehicle ? `${selectedVehicle.make||""} ${selectedVehicle.model||""}` : "Conductor Ober"}</strong><small>{countryByCode.get(selectedDriver.country_code.trim())} · {selectedDriver.city_id ? cityById.get(selectedDriver.city_id) : "Ubicación regional"}</small><p>Estado: <b>{selectedRide ? labelStatus[selectedRide.status] || selectedRide.status : labelStatus[selectedDriver.availability_status] || selectedDriver.availability_status}</b></p><p>Última posición: {dateTime(currentLocation.recorded_at)} {fresh(currentLocation.recorded_at)?"· GPS reciente":"· Señal antigua"}</p><p>Coordenadas: {Number(currentLocation.latitude).toFixed(5)}, {Number(currentLocation.longitude).toFixed(5)}</p>{selectedRide && <div className="gfm-route-detail"><b>Servicio activo · {selectedRide.id.slice(0,8)}</b><p>Origen: {selectedRide.pickup_label}</p><p>Destino: {selectedRide.destination_label}</p><p>Activado: {dateTime(selectedRide.accepted_at || selectedRide.requested_at)}</p></div>}<label className="gfm-follow-toggle"><input type="checkbox" checked={follow} onChange={e=>setFollow(e.target.checked)}/> Seguir vehículo automáticamente</label><div className="gfm-history-control"><label>Historial del día<input type="date" value={day} onChange={e=>setDay(e.target.value)}/></label><span>{history.length} puntos GPS</span></div></div>}
+        {selectedDriver && currentLocation && <div className="gfm-detail"><div className="gfm-detail-title"><b>Seguimiento individual</b><button onClick={()=>setSelected("")}>Cerrar</button></div><strong>{selectedVehicle ? `${selectedVehicle.make||""} ${selectedVehicle.model||""}` : "Conductor Ober"}</strong><small>{countryByCode.get(selectedDriver.country_code.trim())} · {selectedDriver.city_id ? cityById.get(selectedDriver.city_id) : "Ubicación regional"}</small><p>Estado: <b>{selectedRide ? labelStatus[selectedRide.status] || selectedRide.status : labelStatus[selectedDriver.availability_status] || selectedDriver.availability_status}</b></p><p>Última posición: {dateTime(currentLocation.recorded_at)} {fresh(currentLocation.recorded_at)?"· GPS reciente":"· Señal antigua"}</p><p>Coordenadas: {Number(currentLocation.latitude).toFixed(5)}, {Number(currentLocation.longitude).toFixed(5)}</p>{selectedRide && <div className="gfm-route-detail"><b>Servicio activo · {selectedRide.id.slice(0,8)}</b><p>Origen: {selectedRide.pickup_label}</p><p>Destino: {selectedRide.destination_label}</p><p>Activado: {dateTime(selectedRide.accepted_at || selectedRide.requested_at)}</p></div>}{navigationInfo && <div className="gfm-navigation-card"><span className="gfm-navigation-kicker">NAVEGACIÓN EN VIVO</span><b>{navigationInfo.phase}</b><strong>{navigationInfo.distance} <small>· {navigationInfo.duration}</small></strong><p>{navigationInfo.instruction}</p><small>Próximo punto: {navigationInfo.targetLabel}</small></div>}<label className="gfm-follow-toggle"><input type="checkbox" checked={follow} onChange={e=>setFollow(e.target.checked)}/> Seguir vehículo automáticamente</label><div className="gfm-history-control"><label>Historial del día<input type="date" value={day} onChange={e=>setDay(e.target.value)}/></label><span>{history.length} puntos GPS</span></div></div>}
       </aside></div>
     <footer className="gfm-foot">La ubicación se muestra mientras el conductor comparte GPS. Una señal con más de 90 segundos se marca como desactualizada; los recorridos se conservan para consulta histórica.</footer>
   </section>;
