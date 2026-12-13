@@ -38,17 +38,31 @@ Deno.serve(async (req: Request) => {
   if (authError || !user) return json({ error: "Invalid or expired session." }, 401);
 
   const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { error: dispatchError } = await admin.rpc("ober_dispatch_expired_ride_offers");
-  if (dispatchError) {
-    console.error("Sequential ride dispatch refresh failed", dispatchError.message);
-    return json({ error: "Unable to refresh nearby ride offers." }, 500);
-  }
-  const { data: profile, error: profileError } = await admin.from("driver_profiles")
-    .select("user_id,country_code,city_id,onboarding_status,availability_status,completed_trips,rating,payout_currency_code,accepted_currency_codes,archived_at")
-    .eq("user_id", user.id).maybeSingle();
+
+  // Expired-offer dispatch is global work and must not delay every driver's
+  // dashboard poll (the app refreshes this endpoint every few seconds).
+  // Keep dispatch running reliably in the Edge Function background instead.
+  EdgeRuntime.waitUntil((async () => {
+    try {
+      const { error } = await admin.rpc("ober_dispatch_expired_ride_offers");
+      if (error) console.error("Background expired-ride dispatch failed", error.message);
+    } catch (error) {
+      console.error("Background expired-ride dispatch crashed", error);
+    }
+  })());
+
+  // Load the two independent driver identity records concurrently.
+  const [
+    { data: profile, error: profileError },
+    { data: driverApplication, error: applicationError },
+  ] = await Promise.all([
+    admin.from("driver_profiles")
+      .select("user_id,country_code,city_id,onboarding_status,availability_status,completed_trips,rating,payout_currency_code,accepted_currency_codes,archived_at")
+      .eq("user_id", user.id).maybeSingle(),
+    admin.from("driver_applications")
+      .select("legal_name").eq("user_id", user.id).order("submitted_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
   if (profileError) return json({ error: "Unable to load driver profile." }, 500);
-  const { data: driverApplication, error: applicationError } = await admin.from("driver_applications")
-    .select("legal_name").eq("user_id", user.id).order("submitted_at", { ascending: false }).limit(1).maybeSingle();
   if (applicationError) return json({ error: "Unable to load driver name." }, 500);
   const driverName = String(driverApplication?.legal_name ?? user.user_metadata?.full_name ?? user.user_metadata?.name ?? "").trim();
   if (!profile || profile.onboarding_status !== "approved" || profile.archived_at) {
