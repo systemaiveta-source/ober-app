@@ -34,8 +34,14 @@ Deno.serve(async (req: Request) => {
   if (!authorization.startsWith("Bearer ")) return json({ error: "Authentication required." }, 401);
 
   const userClient = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: { user }, error: authError } = await userClient.auth.getUser();
-  if (authError || !user) return json({ error: "Invalid or expired session." }, 401);
+  // Verify the signed access token locally through the project's cached JWKS.
+  // The dashboard is polled frequently; avoid a network Auth lookup each time.
+  const { data: claimsData, error: authError } = await userClient.auth.getClaims(authorization.slice(7));
+  const claims = claimsData?.claims;
+  const userId = typeof claims?.sub === "string" ? claims.sub : null;
+  const userMetadata = (claims?.user_metadata && typeof claims.user_metadata === "object"
+    ? claims.user_metadata : {}) as Record<string, unknown>;
+  if (authError || !userId) return json({ error: "Invalid or expired session." }, 401);
 
   const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
 
@@ -58,13 +64,13 @@ Deno.serve(async (req: Request) => {
   ] = await Promise.all([
     admin.from("driver_profiles")
       .select("user_id,country_code,city_id,onboarding_status,availability_status,completed_trips,rating,payout_currency_code,accepted_currency_codes,archived_at")
-      .eq("user_id", user.id).maybeSingle(),
+      .eq("user_id", userId).maybeSingle(),
     admin.from("driver_applications")
-      .select("legal_name").eq("user_id", user.id).order("submitted_at", { ascending: false }).limit(1).maybeSingle(),
+      .select("legal_name").eq("user_id", userId).order("submitted_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (profileError) return json({ error: "Unable to load driver profile." }, 500);
   if (applicationError) return json({ error: "Unable to load driver name." }, 500);
-  const driverName = String(driverApplication?.legal_name ?? user.user_metadata?.full_name ?? user.user_metadata?.name ?? "").trim();
+  const driverName = String(driverApplication?.legal_name ?? userMetadata?.full_name ?? userMetadata?.name ?? "").trim();
   if (!profile || profile.onboarding_status !== "approved" || profile.archived_at) {
     return json({ approved: false, profile: profile ?? null, driver_name: driverName, vehicles: [], active_ride: null, available_rides: [], can_receive_rides: false });
   }
@@ -79,10 +85,10 @@ Deno.serve(async (req: Request) => {
   ];
   const [{ data: complianceDocs, error: complianceDocsError }, { data: complianceVehicles, error: complianceVehiclesError }] = await Promise.all([
     admin.from("driver_documents").select("document_type,status,expires_at,created_at,id")
-      .eq("driver_user_id", user.id).in("document_type", requiredDocumentTypes)
+      .eq("driver_user_id", userId).in("document_type", requiredDocumentTypes)
       .order("created_at", { ascending: false }).order("id", { ascending: false }),
     admin.from("driver_vehicles").select("id,service_code,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active")
-      .eq("driver_user_id", user.id).order("created_at", { ascending: false }),
+      .eq("driver_user_id", userId).order("created_at", { ascending: false }),
   ]);
   if (complianceDocsError || complianceVehiclesError) return json({ error: "Unable to verify driver approval requirements." }, 500);
   const latestByType = new Map<string, Record<string, unknown>>();
@@ -103,10 +109,10 @@ Deno.serve(async (req: Request) => {
   }
 
   const [{ data: wallet, error: walletError }, { data: vehicles, error: vehicleError }, { data: activeRide, error: activeError }, { data: liveLocation, error: locationError }, { data: marketSettings }] = await Promise.all([
-    admin.from("driver_wallets").select("balance_minor,balance_usdt_micro,currency_code").eq("driver_user_id", user.id).maybeSingle(),
-    admin.from("driver_vehicles").select("id,service_code,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active").eq("driver_user_id", user.id).order("created_at", { ascending: false }),
-    admin.from("ride_requests").select("id,status,service_code,payment_method,payment_method_id,payment_status,payment_proof_path,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at").eq("driver_user_id", user.id).in("status", ["accepted", "driver_arriving", "in_progress"]).order("requested_at", { ascending: false }).limit(1).maybeSingle(),
-    admin.from("driver_live_locations").select("latitude,longitude,recorded_at").eq("driver_user_id", user.id).maybeSingle(),
+    admin.from("driver_wallets").select("balance_minor,balance_usdt_micro,currency_code").eq("driver_user_id", userId).maybeSingle(),
+    admin.from("driver_vehicles").select("id,service_code,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active").eq("driver_user_id", userId).order("created_at", { ascending: false }),
+    admin.from("ride_requests").select("id,status,service_code,payment_method,payment_method_id,payment_status,payment_proof_path,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at").eq("driver_user_id", userId).in("status", ["accepted", "driver_arriving", "in_progress"]).order("requested_at", { ascending: false }).limit(1).maybeSingle(),
+    admin.from("driver_live_locations").select("latitude,longitude,recorded_at").eq("driver_user_id", userId).maybeSingle(),
     admin.from("market_settings").select("is_enabled,enabled_service_codes,driver_dispatch_radius_km").eq("country_code", profile.country_code).maybeSingle(),
   ]);
   if (walletError || vehicleError || activeError || locationError) return json({ error: "Unable to load the driver workspace." }, 500);
@@ -146,7 +152,7 @@ Deno.serve(async (req: Request) => {
     canReceiveRides = true;
     const { data: offers, error: offerError } = await admin.from("ride_dispatch_offers")
       .select("ride_id,expires_at,offered_at,distance_km")
-      .eq("driver_user_id", user.id)
+      .eq("driver_user_id", userId)
       .eq("status", "pending")
       .gt("expires_at", new Date().toISOString())
       .order("offered_at", { ascending: true })
@@ -186,7 +192,7 @@ Deno.serve(async (req: Request) => {
   // vehicle category or market configuration changed after acceptance.
   const { data: assignedDelivery, error: assignedDeliveryError } = await admin.from("external_delivery_orders")
     .select("id,external_order_id,store_name,customer_name,customer_phone,pickup_address,pickup_latitude,pickup_longitude,delivery_address,delivery_latitude,delivery_longitude,items,currency_code,delivery_fee_minor,driver_payout_minor,platform_fee_minor,quoted_distance_meters,currency_exponent,driver_payment_method,driver_payment_status,status,created_at,assigned_vehicle_id")
-    .eq("assigned_driver_user_id", user.id)
+    .eq("assigned_driver_user_id", userId)
     .in("status", ["accepted", "at_pickup", "picked_up", "in_transit"])
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (assignedDeliveryError) return json({ error: "Unable to load your active delivery." }, 500);
@@ -198,7 +204,7 @@ Deno.serve(async (req: Request) => {
   if (!activeDelivery && canReceiveRides && !activeRide && hasFreshLocation && (hasDeliveryVehicle || hasFallbackVehicle)) {
     const { data: offers, error: offersError } = await admin.from("external_delivery_dispatch_offers")
       .select("delivery_order_id,expires_at,offered_at,distance_km,service_code,offer_number")
-      .eq("driver_user_id", user.id)
+      .eq("driver_user_id", userId)
       .eq("status", "pending")
       .gt("expires_at", new Date().toISOString())
       .order("offered_at", { ascending: true })
@@ -232,7 +238,7 @@ Deno.serve(async (req: Request) => {
   if (activeRidePayload?.payment_method_id) {
     const { data: selectedPaymentMethod } = await admin.from("driver_payment_methods")
       .select("id,name,payment_type,account_name,account_number,instructions")
-      .eq("id", activeRidePayload.payment_method_id).eq("driver_user_id", user.id).maybeSingle();
+      .eq("id", activeRidePayload.payment_method_id).eq("driver_user_id", userId).maybeSingle();
     activeRidePayload = { ...activeRidePayload, payment_method_details: selectedPaymentMethod ?? null };
   }
   if (activeRidePayload?.payment_proof_path) {
