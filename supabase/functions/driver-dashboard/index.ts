@@ -39,11 +39,17 @@ Deno.serve(async (req: Request) => {
   const { data: claimsData, error: authError } = await userClient.auth.getClaims(authorization.slice(7));
   const claims = claimsData?.claims;
   const userId = typeof claims?.sub === "string" ? claims.sub : null;
+  const sessionId = typeof claims?.session_id === "string" ? claims.session_id : null;
   const userMetadata = (claims?.user_metadata && typeof claims.user_metadata === "object"
     ? claims.user_metadata : {}) as Record<string, unknown>;
-  if (authError || !userId) return json({ error: "Invalid or expired session." }, 401);
+  if (authError || !userId || !sessionId) return json({ error: "Invalid or expired session." }, 401);
 
   const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: validSession, error: sessionError } = await admin.rpc("ober_validate_driver_session", {
+    p_user_id: userId,
+    p_session_id: sessionId,
+  });
+  if (sessionError || validSession !== true) return json({ error: "Invalid or expired session." }, 401);
 
   // Expired-offer dispatch is global work and must not delay every driver's
   // dashboard poll (the app refreshes this endpoint every few seconds).
