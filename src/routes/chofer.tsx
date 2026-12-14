@@ -909,7 +909,7 @@ const driverStyles = `
 .driver-refresh-splash{position:relative;isolation:isolate;display:grid;place-items:center;min-height:100svh;width:100%;margin:0 auto;background:radial-gradient(ellipse at 50% 48%,#1d281b 0%,#111711 42%,#0b100d 78%);overflow:hidden}
 .driver-refresh-splash::before{content:"";position:absolute;width:min(72vw,360px);aspect-ratio:1;border:1px solid #d9ff5428;border-radius:50%;box-shadow:0 0 0 18px #d9ff5408,0 0 0 38px #d9ff5405,0 0 75px #d9ff5410}
 .driver-refresh-emblem{position:relative;display:grid;place-items:center;justify-self:center;width:min(88vw,300px);min-height:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;margin:0 auto;overflow:visible}
-.driver-refresh-emblem img{position:relative;z-index:1;display:block;width:100%;height:auto;max-height:220px;object-fit:contain;object-position:50% 50%;margin:0 auto;filter:drop-shadow(0 8px 22px #0008)}
+.driver-refresh-emblem img{position:relative;z-index:1;display:block;width:100%;height:auto;max-height:220px;object-fit:contain;object-position:50% 50%;margin:0 auto;transform:translateX(11.5%);filter:drop-shadow(0 8px 22px #0008)}
 .driver-refresh-glow{position:absolute;width:110px;height:110px;border-radius:50%;background:#d9ff5420;filter:blur(34px)}
 html[data-theme="light"] .driver-refresh-splash{background:radial-gradient(ellipse at 50% 48%,#eef5e8 0%,#e4eddd 45%,#f7f9f5 82%)}
 html[data-theme="light"] .driver-refresh-splash::before{border-color:#79a83b35;box-shadow:0 0 0 18px #79a83b0c,0 0 0 38px #79a83b08,0 0 75px #79a83b14}
