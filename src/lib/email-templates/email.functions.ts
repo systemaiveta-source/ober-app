@@ -41,11 +41,25 @@ export const sendWelcomeEmail = createServerFn({ method: "POST" })
       user.user_metadata?.name ||
       user.email.split("@")[0];
 
-    return await sendTemplateEmail("welcome", user.email, {
-      templateData: {
-        firstName,
-        dashboardUrl: "https://oberr.app",
-      },
-      idempotencyKey: `ober:welcome:${user.id}`,
-    });
+    try {
+      return await sendTemplateEmail("welcome", user.email, {
+        templateData: {
+          firstName,
+          dashboardUrl: "https://oberr.app",
+        },
+        // A stable key makes retries safe: an accepted welcome message is not
+        // delivered twice, while a failed request can be attempted again.
+        idempotencyKey: `ober:welcome:${user.id}`,
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      const providerError = error as { code?: unknown; status?: unknown };
+      // Keep recipient addresses and access tokens out of server logs.
+      console.error("[Ober email] welcome delivery failed", {
+        code: typeof providerError?.code === "string" ? providerError.code : undefined,
+        status: typeof providerError?.status === "number" ? providerError.status : undefined,
+        message: detail.slice(0, 500),
+      });
+      throw error;
+    }
   });
