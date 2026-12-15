@@ -72,16 +72,23 @@ export function OberAdminEmailCenter({ session }: Props) {
   async function sendCampaign() {
     if (!subject.trim() || !body.trim()) { setError("Escribe el asunto y el mensaje antes de enviar."); return; }
     if (audience === "single" && !recipientId) { setError("Selecciona el destinatario."); return; }
-    const count = audience === "single" ? 1 : filteredUsers.length;
-    if (!count) { setError("No hay destinatarios con correo para este grupo."); return; }
-    if (!window.confirm(`Vas a enviar “${subject.trim()}” a ${count} destinatario(s). ¿Deseas continuar?`)) return;
+    const recipientIds = audience === "single" ? [recipientId] : filteredUsers.map(user => user.id);
+    if (!recipientIds.length) { setError("No hay destinatarios con correo para este grupo."); return; }
+    if (recipientIds.length > 500) { setError("El límite de esta campaña es de 500 destinatarios por día, según las restricciones de Gmail."); return; }
+    if (!window.confirm(`Vas a enviar “${subject.trim()}” a ${recipientIds.length} destinatario(s). Se procesarán en lotes de hasta 50. ¿Deseas continuar?`)) return;
     setBusy(true); setError(""); setNotice(""); setResult(null);
     try {
-      const data = await call({ action: "send", audience, recipientId: audience === "single" ? recipientId : undefined, subject: subject.trim(), body: body.trim(), imageUrl: imageUrl.trim() || undefined, template });
-      setResult({ sent: Number(data.sent || 0), failed: Number(data.failed || 0) });
-      setNotice("Proceso de envío finalizado. Consulta el historial para ver el resultado.");
+      let sent = 0, failed = 0;
+      for (let offset = 0; offset < recipientIds.length; offset += 50) {
+        const batch = recipientIds.slice(offset, offset + 50);
+        const data = await call({ action: "send", audience, recipientIds: batch, subject: subject.trim(), body: body.trim(), imageUrl: imageUrl.trim() || undefined, template });
+        sent += Number(data.sent || 0);
+        failed += Number(data.failed || 0);
+      }
+      setResult({ sent, failed });
+      setNotice("Proceso de envío finalizado. Consulta el historial para ver los resultados de cada lote.");
       await refresh();
-    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo enviar la campaña."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo enviar la campaña. Revisa el historial para verificar los lotes anteriores."); await refresh(); }
     finally { setBusy(false); }
   }
 
