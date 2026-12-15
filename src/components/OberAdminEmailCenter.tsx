@@ -61,15 +61,6 @@ export function OberAdminEmailCenter({ session }: Props) {
   const filteredUsers = useMemo(() => users.filter(user => !!user.email && (audience !== "drivers" || user.roles?.includes("driver") || user.driver) && (audience !== "customers" || !(user.roles || []).includes("driver")) && (audience !== "incomplete_drivers" || ((user.roles || []).includes("driver") || user.driver) && user.driver?.onboarding_status !== "approved")), [users, audience]);
   const changeTemplate = (value: keyof typeof templates) => { setTemplate(value); setSubject(templates[value].subject); setBody(templates[value].body); };
 
-  async function connectGmail() {
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const data = await call({ action: "auth-url" });
-      if (!data.url) throw new Error("Google no devolvió la dirección de autorización.");
-      window.location.assign(data.url);
-    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo iniciar la conexión con Google."); setBusy(false); }
-  }
-
   async function sendCampaign() {
     if (!consentConfirmed) { setError("Confirma que los destinatarios aceptaron recibir comunicaciones por correo."); return; }
     if (!subject.trim() || !body.trim()) { setError("Escribe el asunto y el mensaje antes de enviar."); return; }
@@ -97,10 +88,9 @@ export function OberAdminEmailCenter({ session }: Props) {
   return <div className="ober-email-center">
     <div className="ober-admin-section-intro"><h2>Centro de correos de Ober</h2><p>Envía mensajes de bienvenida, avisos y recordatorios a usuarios y conductores desde el panel administrativo.</p></div>
     <div className="ober-email-connection">
-      <div><b>Cuenta remitente</b><strong>jysolution@gmail.com</strong><small>{status?.connected ? `Conectada: ${status.connectedEmail || status.sender}` : status?.configured ? "Pendiente de autorización de Google" : "Falta configurar las credenciales OAuth de Google en Supabase."}</small></div>
-      <button onClick={() => void connectGmail()} disabled={busy || !status?.configured}>{status?.connected ? "Volver a conectar Gmail" : "Conectar Gmail"}</button>
+      <div><b>Cuenta remitente</b><strong>jysolution@gmail.com</strong><small>{status?.configured ? "Servidor Gmail SMTP configurado" : "Pendiente: configurar la contraseña de aplicación de Gmail en el servidor."}</small></div>
     </div>
-    {status && !status.configured && <div className="ober-email-help">Para activar Gmail se deben registrar en Supabase Secrets las variables GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y OBER_GOOGLE_OAUTH_STATE_SECRET. El remitente no enviará nada hasta completar la autorización de Google.</div>}
+    {status && !status.configured && <div className="ober-email-help">Para activar el envío, agrega GMAIL_APP_PASSWORD en los secretos de la función de Supabase. No se necesita Google Cloud ni autorización OAuth. La contraseña permanece protegida en el servidor.</div>}
     {error && <div className="ober-admin-alert" role="alert">{error}</div>}
     {notice && <div className="ober-email-success" role="status">{notice}{result && <b> Enviados: {result.sent} · Errores: {result.failed}</b>}</div>}
     <div className="ober-email-compose">
@@ -114,7 +104,7 @@ export function OberAdminEmailCenter({ session }: Props) {
         <label className="ober-email-message">Mensaje<textarea value={body} onChange={e => setBody(e.target.value)} rows={8} maxLength={10000} /><small>Puedes usar {"{{nombre}}"} para insertar el nombre del destinatario.</small></label>
       </div>
       <label className="ober-email-consent"><input type="checkbox" checked={consentConfirmed} onChange={e => setConsentConfirmed(e.target.checked)} /> Confirmo que los destinatarios aceptaron recibir comunicaciones por correo electrónico.</label>
-      <div className="ober-email-actions"><span>{audience === "single" ? "1 destinatario" : `${filteredUsers.length} destinatarios con correo`}</span><button onClick={() => void sendCampaign()} disabled={busy || !status?.connected || !consentConfirmed}>{busy ? "Procesando…" : "Enviar correo"}</button></div>
+      <div className="ober-email-actions"><span>{audience === "single" ? "1 destinatario" : `${filteredUsers.length} destinatarios con correo`}</span><button onClick={() => void sendCampaign()} disabled={busy || !status?.configured || !consentConfirmed}>{busy ? "Procesando…" : "Enviar correo"}</button></div>
     </div>
     <div className="ober-admin-section-intro"><h3>Historial de campañas</h3><p>Registro de destinatarios procesados, entregas confirmadas y errores reportados por Gmail.</p></div>
     <div className="ober-admin-table-wrap"><table><thead><tr><th>Fecha</th><th>Asunto</th><th>Grupo</th><th>Destinatarios</th><th>Enviados</th><th>Errores</th><th>Estado</th></tr></thead><tbody>{history.map(item => <tr key={item.id}><td>{new Date(item.created_at).toLocaleString("es-NI")}</td><td>{item.subject}</td><td>{item.audience}</td><td>{item.total_recipients}</td><td>{item.sent_count}</td><td>{item.failed_count}</td><td>{item.status}</td></tr>)}</tbody></table>{!history.length && <div className="ober-admin-empty">Todavía no hay campañas registradas.</div>}</div>
