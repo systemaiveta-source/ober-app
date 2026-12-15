@@ -1,5 +1,7 @@
 # Current tasks
 
+- [x] Correo: configuración para oberr.app completada; compilación correcta y vista previa autorizada validada.
+
 - [x] PWA: reparar PNG corruptos, invitación no bloqueante, ciclo nativo de instalación y pruebas.
 - [x] PWA: publicada y verificada en oberr.app; Chrome sin errores de instalabilidad, pruebas de gesto/cierre/reintento en móvil y escritorio.
 

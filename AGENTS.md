@@ -16,3 +16,5 @@
 - Keep native install events in the singleton bootstrap in src/lib/pwa-install.ts and invoke prompt synchronously on click; appinstalled alone confirms installation, avoiding stale events and false success.
 - Preserve manifest id/start_url/scope and the existing messaging worker; validate PNG CRCs and pixels because valid dimensions alone do not make an icon decodable by Chrome.
 - Use MapLibre's named or namespace exports, not a default import; the installed ESM package has no default export.
+
+- App email uses Lovable-managed sending through the server-only template helper in src/lib/email-templates; keep delivery, retries, suppression and unsubscribe handling there, with no email queue, email tables or browser-accessible send endpoint.
