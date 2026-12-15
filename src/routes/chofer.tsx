@@ -282,6 +282,14 @@ function DriverAppPage() {
         setDashboardLoadFailed(false);
         setSession(next);
         setApplicationSent(false);
+        // Retry the one-time welcome on an explicit driver sign-in. The
+        // stable idempotency key prevents duplicate messages after signup.
+        void sendWelcomeEmail({
+          data: {
+            accessToken: next.access_token,
+            firstName: String(next.user.user_metadata?.display_name || next.user.user_metadata?.full_name || next.user.user_metadata?.name || email.split("@")[0]),
+          },
+        }).catch((emailError) => console.error("Ober driver welcome email sign-in retry failed:", emailError));
         setNotice("Sesión iniciada.");
       }
       setPassword("");
