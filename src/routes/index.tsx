@@ -6,6 +6,7 @@ import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
 import { LiveMap, type MapLocation } from "../components/LiveMap";
 import { PassengerPermissionOnboarding } from "../components/PassengerPermissionOnboarding";
 import { getPreferredLocale, statusLabel, toSpanishMessage } from "../lib/locale";
+import { sendWelcomeEmail } from "../lib/email-templates/email.functions";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
@@ -947,6 +948,20 @@ function OberHome() {
           setAuthPassword("");
           setAuthMessage("");
           setNotice("¡Registro completado! Conservamos tu recogida y destino. Espera a que Ober calcule el precio para continuar con tu viaje.");
+          try {
+            const emailResult = await sendWelcomeEmail({
+              data: {
+                accessToken: nextSession.access_token,
+                firstName: authName.trim(),
+              },
+            });
+            if (emailResult.sent === false) {
+              setNotice("Tu cuenta fue creada, pero el correo de bienvenida no se pudo enviar porque el destinatario está suprimido o el envío quedó programado.");
+            }
+          } catch (emailError) {
+            console.error("Ober welcome email failed:", emailError);
+            setNotice("Tu cuenta fue creada correctamente. No pudimos enviar el correo de bienvenida en este momento; puedes continuar usando Ober.");
+          }
           window.setTimeout(() => document.getElementById("services")?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
         } else {
           setAuthMessage("Tu cuenta fue registrada, pero no se pudo iniciar sesión. Inténtalo nuevamente o contacta al soporte.");
