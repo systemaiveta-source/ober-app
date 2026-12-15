@@ -73,6 +73,7 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 
 function OberHome() {
   const seenDriverOfferIds = useRef<Set<string>>(new Set());
+  const welcomeEmailAttemptedForUser = useRef<Set<string>>(new Set());
   const autoLocationRequestedForUser = useRef("");
   const marketResolutionRef = useRef(0);
   const [view, setView] = useState<View>("rider");
@@ -370,7 +371,20 @@ function OberHome() {
         const value = await getCurrentSession();
         if (!active) return;
         setSession(value);
-        if (value) void loadMarketContext(value).then(setMarketContext).catch(() => undefined);
+        if (value) {
+          void loadMarketContext(value).then(setMarketContext).catch(() => undefined);
+          // Recover welcome emails for existing accounts when their original
+          // signup send failed or happened before this hook was deployed.
+          if (!welcomeEmailAttemptedForUser.current.has(value.user.id)) {
+            welcomeEmailAttemptedForUser.current.add(value.user.id);
+            void sendWelcomeEmail({
+              data: {
+                accessToken: value.access_token,
+                firstName: String(value.user.user_metadata?.display_name || value.user.user_metadata?.full_name || value.user.user_metadata?.name || ""),
+              },
+            }).catch((emailError) => console.error("Ober welcome email retry failed:", emailError));
+          }
+        }
       } catch {
         // Keep the last known UI state during temporary network failures.
       } finally {
