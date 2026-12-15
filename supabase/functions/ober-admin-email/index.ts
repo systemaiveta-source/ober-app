@@ -77,8 +77,6 @@ Deno.serve(async (req: Request) => {
   const action = String(input.action || "");
   const clientId = Deno.env.get("GOOGLE_CLIENT_ID"), clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET"), stateSecret = Deno.env.get("OBER_GOOGLE_OAUTH_STATE_SECRET");
   if (action === "welcome") {
-    const { data: prior } = await admin.from("ober_email_delivery_log").select("id").eq("user_id", user.id).eq("template", "welcome").maybeSingle();
-    if (prior) return json({ sent: false, duplicate: true });
     const { data: authUser, error: authUserError } = await admin.auth.admin.getUserById(user.id);
     if (authUserError || !authUser?.user?.email) return json({ error: "No se pudo validar el correo de la cuenta." }, 400);
     const { data: connection } = await admin.from("ober_gmail_connections").select("refresh_token,connected_email").eq("id", 1).maybeSingle();
@@ -89,12 +87,14 @@ Deno.serve(async (req: Request) => {
     const firstName = typeof input.firstName === "string" ? input.firstName.trim().slice(0, 80) : "";
     const name = firstName || String(authUser.user.user_metadata?.full_name || authUser.user.user_metadata?.name || authUser.user.email.split("@")[0]);
     const welcomeBody = `Gracias por registrarte en Ober. Ya puedes ingresar a tu cuenta y comenzar a utilizar nuestros servicios.\\n\\nhttps://oberr.app`;
+    const { error: reservationError } = await admin.from("ober_email_delivery_log").insert({ user_id: user.id, template: "welcome", recipient_email: authUser.user.email });
+    if (reservationError?.code === "23505") return json({ sent: false, duplicate: true });
+    if (reservationError) return json({ error: "No se pudo reservar el envío de bienvenida." }, 500);
     try {
       await gmailSend(tokenData.access_token, authUser.user.email, "¡Te damos la bienvenida a Ober!", makeHtml("¡Te damos la bienvenida a Ober!", welcomeBody, name));
-      const { error: logError } = await admin.from("ober_email_delivery_log").insert({ user_id: user.id, template: "welcome", recipient_email: authUser.user.email });
-      if (logError) console.error("Ober welcome log insert failed", logError.message);
       return json({ sent: true });
     } catch (e) {
+      await admin.from("ober_email_delivery_log").delete().eq("user_id", user.id).eq("template", "welcome");
       console.error("Ober welcome email failed", e instanceof Error ? e.message : "unknown");
       return json({ error: "No se pudo enviar el correo de bienvenida." }, 502);
     }
