@@ -27,3 +27,15 @@ alter table public.ober_email_campaigns enable row level security;
 revoke all on public.ober_email_campaigns from anon, authenticated;
 grant all on public.ober_email_campaigns to service_role;
 create index if not exists ober_email_campaigns_created_at_idx on public.ober_email_campaigns(created_at desc);
+
+create table if not exists public.ober_email_delivery_log (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  template text not null,
+  recipient_email text not null,
+  sent_at timestamptz not null default now(),
+  unique (user_id, template)
+);
+alter table public.ober_email_delivery_log enable row level security;
+revoke all on public.ober_email_delivery_log from anon, authenticated;
+grant all on public.ober_email_delivery_log to service_role;
