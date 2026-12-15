@@ -6,6 +6,7 @@ import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, sup
 import { DriverOperations } from "../components/DriverOperations";
 import { enableOberPush } from "../lib/push";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
+import { sendWelcomeEmail } from "../lib/email-templates/email.functions";
 import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, getGoogleMapsNavigationUri, type DriverDashboard, type DriverRide, type OberServiceCode, actOnExternalDelivery, type ExternalDelivery } from "../lib/ride";
 
 type DriverCountry = { code: string; name: string; default_currency_code: string | null };
@@ -251,6 +252,17 @@ function DriverAppPage() {
         setDashboardLoading(true);
         setDashboardLoadFailed(false);
         setSession(result.session);
+        try {
+          await sendWelcomeEmail({
+            data: {
+              accessToken: result.session.access_token,
+              firstName: legalName.trim(),
+            },
+          });
+        } catch (emailError) {
+          console.error("Ober driver welcome email failed:", emailError);
+          setNotice("Tu cuenta fue creada y tu solicitud continúa. No pudimos enviar el correo de bienvenida en este momento.");
+        }
         await submitApplication(result.session);
       } else {
         const next = await signInWithPassword(email, password);
