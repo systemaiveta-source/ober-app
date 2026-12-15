@@ -34,10 +34,12 @@ Deno.serve(async (req: Request) => {
     const cityId = body.city_id ? String(body.city_id) : null;
     const serviceCode = String(body.service_code ?? "").trim();
     const legalName = String(body.legal_name ?? "").trim();
+    const phoneNumber = String(body.phone_number ?? "").trim();
     if (!/^[A-Z]{2}$/.test(countryCode) || !["taxi", "moto_taxi", "delivery", "package"].includes(serviceCode)) {
       return json({ error: "Select a valid country and service." }, 400);
     }
     if (legalName.length < 2 || legalName.length > 120) return json({ error: "Enter your legal name (2–120 characters)." }, 400);
+    if (!/^\+?[0-9\s().-]{7,20}$/.test(phoneNumber) || phoneNumber.replace(/\D/g, "").length < 7 || phoneNumber.replace(/\D/g, "").length > 15) return json({ error: "Enter a valid phone number including country code." }, 400);
 
     const { data: country } = await client.from("countries").select("code").eq("code", countryCode).eq("is_enabled", true).maybeSingle();
     if (!country) return json({ error: "This country is not yet an active OBER market." }, 409);
@@ -56,7 +58,7 @@ Deno.serve(async (req: Request) => {
     }
     if (existingProfile) {
       const { error: profileUpdateError } = await client.from("driver_profiles")
-        .update({ country_code: countryCode, city_id: cityId })
+        .update({ country_code: countryCode, city_id: cityId, phone_number: phoneNumber })
         .eq("user_id", user.id);
       if (profileUpdateError) {
         console.error("Driver profile update failed", profileUpdateError.message);
@@ -67,6 +69,7 @@ Deno.serve(async (req: Request) => {
         user_id: user.id,
         country_code: countryCode,
         city_id: cityId,
+        phone_number: phoneNumber,
         onboarding_status: "pending",
         availability_status: "offline",
       });

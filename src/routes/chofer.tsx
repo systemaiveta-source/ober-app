@@ -55,6 +55,7 @@ function DriverAppPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [legalName, setLegalName] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [countryCode, setCountryCode] = useState("NI");
   const [cityId, setCityId] = useState("");
   const [serviceCode, setServiceCode] = useState<OberServiceCode>("taxi");
@@ -209,12 +210,14 @@ function DriverAppPage() {
 
   async function submitApplication(activeSession: OberSession) {
     if (legalName.trim().length < 2) throw new Error("Escribe tu nombre legal completo.");
+    const normalizedPhone = phoneNumber.trim();
+    if (!/^\+?[0-9\s().-]{7,20}$/.test(normalizedPhone) || normalizedPhone.replace(/\D/g, "").length < 7 || normalizedPhone.replace(/\D/g, "").length > 15) throw new Error("Escribe un número de teléfono válido con código de país.");
     if (!countryCode) throw new Error("Selecciona un país habilitado.");
     const { url, key } = supabaseConfig();
     const response = await fetch(`${url}/functions/v1/submit-driver-application`, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${activeSession.access_token}` },
-      body: JSON.stringify({ legal_name: legalName.trim(), country_code: countryCode, city_id: cityId || null, service_code: serviceCode }),
+      body: JSON.stringify({ legal_name: legalName.trim(), phone_number: normalizedPhone, country_code: countryCode, city_id: cityId || null, service_code: serviceCode }),
     });
     const result = await response.json().catch(() => ({})) as { error?: string };
     if (!response.ok && !(response.status === 409 && /already have a driver application/i.test(result.error || ""))) {
@@ -231,6 +234,8 @@ function DriverAppPage() {
     try {
       if (authMode === "register") {
         if (legalName.trim().length < 2) throw new Error("Escribe tu nombre legal completo.");
+        const normalizedPhone = phoneNumber.trim();
+        if (!/^\+?[0-9\s().-]{7,20}$/.test(normalizedPhone) || normalizedPhone.replace(/\D/g, "").length < 7 || normalizedPhone.replace(/\D/g, "").length > 15) throw new Error("Escribe un número de teléfono válido con código de país.");
         const selectedCountry = countries.find((country) => country.code === countryCode);
         const defaultCurrency = selectedCountry?.default_currency_code;
         const result = await signUpWithPassword(email, password, {
@@ -748,6 +753,7 @@ function DriverAppPage() {
           <form onSubmit={handleAuth} className="driver-form">
             {authMode === "register" && <>
               <label>Nombre legal completo<input required minLength={2} maxLength={120} autoComplete="name" value={legalName} onChange={(event) => setLegalName(event.target.value)} /></label>
+              <label>Número de teléfono<input required type="tel" inputMode="tel" autoComplete="tel" placeholder="+505 8888 8888" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} /></label>
               <div className="driver-form-grid">
                 <label>País<select required value={countryCode} onChange={(event) => { setCountryCode(event.target.value); setCityId(""); }} disabled={marketLoading || countries.length === 0}>{countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}</select></label>
                 <label>Ciudad (opcional)<select value={cityId} onChange={(event) => setCityId(event.target.value)}><option value="">Selecciona tu ciudad</option>{availableCities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
@@ -771,6 +777,7 @@ function DriverAppPage() {
             {countryCode === "NI" && <aside className="driver-promo-banner"><strong>{signupPromotion?.banner_title || "¡Recibe C$300 de saldo promocional!"}</strong><p>{signupPromotion?.banner_body || "Cuando administración apruebe tu registro como chofer, recibirás C$300 una sola vez en tu back office para pagar comisiones. Al agotarse, deberás realizar una recarga para seguir operando."}</p></aside>}
             <form className="driver-form" onSubmit={async (event) => { event.preventDefault(); setBusy(true); try { await submitApplication(session); await refreshDashboard(); } catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar la solicitud.")); } finally { setBusy(false); } }}>
               <label>Nombre legal completo<input required minLength={2} value={legalName} onChange={(event) => setLegalName(event.target.value)} /></label>
+              <label>Número de teléfono<input required type="tel" inputMode="tel" autoComplete="tel" placeholder="+505 8888 8888" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} /></label>
               <label>País<select value={countryCode} onChange={(event) => setCountryCode(event.target.value)}>{countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}</select></label>
               <label>Ciudad<select value={cityId} onChange={(event) => setCityId(event.target.value)}><option value="">Selecciona tu ciudad</option>{availableCities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
               <label>Servicio principal<select value={serviceCode} onChange={(event) => setServiceCode(event.target.value as OberServiceCode)}>{services.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
