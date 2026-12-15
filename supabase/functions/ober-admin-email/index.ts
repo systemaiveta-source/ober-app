@@ -75,6 +75,7 @@ Deno.serve(async (req: Request) => {
   let input: Record<string, unknown>;
   try { input = await req.json(); } catch { return json({ error: "Solicitud inválida." }, 400); }
   const action = String(input.action || "");
+  const clientId = Deno.env.get("GOOGLE_CLIENT_ID"), clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET"), stateSecret = Deno.env.get("OBER_GOOGLE_OAUTH_STATE_SECRET");
   if (action === "welcome") {
     const { data: prior } = await admin.from("ober_email_delivery_log").select("id").eq("user_id", user.id).eq("template", "welcome").maybeSingle();
     if (prior) return json({ sent: false, duplicate: true });
@@ -100,7 +101,6 @@ Deno.serve(async (req: Request) => {
   }
   const { data: roles, error: roleError } = await admin.from("user_roles").select("role").eq("user_id", user.id);
   if (roleError || !(roles || []).some((r: { role: string }) => r.role === "super_admin")) return json({ error: "Solo el superadministrador puede gestionar los correos." }, 403);
-  const clientId = Deno.env.get("GOOGLE_CLIENT_ID"), clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET"), stateSecret = Deno.env.get("OBER_GOOGLE_OAUTH_STATE_SECRET");
   if (action === "status") {
     const { data } = await admin.from("ober_gmail_connections").select("connected_email,sender_email,updated_at").eq("id", 1).maybeSingle();
     return json({ configured: !!(clientId && clientSecret && stateSecret), connected: !!data, sender, connectedEmail: data?.connected_email || null });
