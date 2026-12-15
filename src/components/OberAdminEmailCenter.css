@@ -14,3 +14,5 @@
 .ober-email-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:15px;color:#a8bad0;font-size:11px}
 .ober-email-footnote{color:#8fa3ba;font-size:10px;line-height:1.6}
 @media(max-width:700px){.ober-email-fields{grid-template-columns:1fr}.ober-email-fields .ober-email-message{grid-column:auto}.ober-email-connection{align-items:flex-start;flex-direction:column}.ober-email-actions{align-items:flex-start;flex-direction:column}}
+
+.ober-email-consent{display:flex;align-items:flex-start;gap:9px;margin-top:14px;color:#c4d3e2;font-size:11px;line-height:1.5}.ober-email-consent input{flex:0 0 auto;margin-top:2px;accent-color:#45c5e8}
