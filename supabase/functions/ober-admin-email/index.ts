@@ -72,11 +72,34 @@ Deno.serve(async (req: Request) => {
   const { data: { user }, error: authError } = await userClient.auth.getUser();
   if (authError || !user) return json({ error: "Sesión inválida." }, 401);
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: roles, error: roleError } = await admin.from("user_roles").select("role").eq("user_id", user.id);
-  if (roleError || !(roles || []).some((r: { role: string }) => r.role === "super_admin")) return json({ error: "Solo el superadministrador puede gestionar los correos." }, 403);
   let input: Record<string, unknown>;
   try { input = await req.json(); } catch { return json({ error: "Solicitud inválida." }, 400); }
   const action = String(input.action || "");
+  if (action === "welcome") {
+    const { data: prior } = await admin.from("ober_email_delivery_log").select("id").eq("user_id", user.id).eq("template", "welcome").maybeSingle();
+    if (prior) return json({ sent: false, duplicate: true });
+    const { data: authUser, error: authUserError } = await admin.auth.admin.getUserById(user.id);
+    if (authUserError || !authUser?.user?.email) return json({ error: "No se pudo validar el correo de la cuenta." }, 400);
+    const { data: connection } = await admin.from("ober_gmail_connections").select("refresh_token,connected_email").eq("id", 1).maybeSingle();
+    if (!connection || connection.connected_email?.toLowerCase() !== sender || !clientId || !clientSecret) return json({ error: "El servicio de correo todavía no está conectado." }, 503);
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: connection.refresh_token, grant_type: "refresh_token" }) });
+    const tokenData = await tokenResponse.json();
+    if (!tokenResponse.ok || !tokenData.access_token) return json({ error: "No se pudo renovar el acceso de Gmail." }, 502);
+    const firstName = typeof input.firstName === "string" ? input.firstName.trim().slice(0, 80) : "";
+    const name = firstName || String(authUser.user.user_metadata?.full_name || authUser.user.user_metadata?.name || authUser.user.email.split("@")[0]);
+    const welcomeBody = `Gracias por registrarte en Ober. Ya puedes ingresar a tu cuenta y comenzar a utilizar nuestros servicios.\\n\\nhttps://oberr.app`;
+    try {
+      await gmailSend(tokenData.access_token, authUser.user.email, "¡Te damos la bienvenida a Ober!", makeHtml("¡Te damos la bienvenida a Ober!", welcomeBody, name));
+      const { error: logError } = await admin.from("ober_email_delivery_log").insert({ user_id: user.id, template: "welcome", recipient_email: authUser.user.email });
+      if (logError) console.error("Ober welcome log insert failed", logError.message);
+      return json({ sent: true });
+    } catch (e) {
+      console.error("Ober welcome email failed", e instanceof Error ? e.message : "unknown");
+      return json({ error: "No se pudo enviar el correo de bienvenida." }, 502);
+    }
+  }
+  const { data: roles, error: roleError } = await admin.from("user_roles").select("role").eq("user_id", user.id);
+  if (roleError || !(roles || []).some((r: { role: string }) => r.role === "super_admin")) return json({ error: "Solo el superadministrador puede gestionar los correos." }, 403);
   const clientId = Deno.env.get("GOOGLE_CLIENT_ID"), clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET"), stateSecret = Deno.env.get("OBER_GOOGLE_OAUTH_STATE_SECRET");
   if (action === "status") {
     const { data } = await admin.from("ober_gmail_connections").select("connected_email,sender_email,updated_at").eq("id", 1).maybeSingle();
