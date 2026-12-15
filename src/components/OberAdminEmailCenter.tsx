@@ -83,7 +83,7 @@ export function OberAdminEmailCenter({ session }: Props) {
       let sent = 0, failed = 0;
       for (let offset = 0; offset < recipientIds.length; offset += 50) {
         const batch = recipientIds.slice(offset, offset + 50);
-        const data = await call({ action: "send", audience, recipientIds: batch, subject: subject.trim(), body: body.trim(), imageUrl: imageUrl.trim() || undefined, template });
+        const data = await call({ action: "send", audience, recipientIds: batch, subject: subject.trim(), body: body.trim(), imageUrl: imageUrl.trim() || undefined, template, consentConfirmed: true });
         sent += Number(data.sent || 0);
         failed += Number(data.failed || 0);
       }
