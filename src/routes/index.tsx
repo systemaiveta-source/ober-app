@@ -7,6 +7,7 @@ import { LiveMap, type MapLocation } from "../components/LiveMap";
 import { PassengerPermissionOnboarding } from "../components/PassengerPermissionOnboarding";
 import { getPreferredLocale, statusLabel, toSpanishMessage } from "../lib/locale";
 import { sendWelcomeEmail } from "../lib/email-templates/email.functions";
+import { useDriverOfferEmails, useRideStatusEmails } from "../lib/email-events";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
@@ -144,6 +145,8 @@ function OberHome() {
   const [driverAvailabilityBusy, setDriverAvailabilityBusy] = useState(false);
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [customerRide, setCustomerRide] = useState<import("../lib/ride").DriverRide | null>(null);
+  useRideStatusEmails(session, customerRide);
+  useDriverOfferEmails(session, driverDashboard?.available_rides.map((ride) => ride.id) ?? []);
   const [pendingDriverRating, setPendingDriverRating] = useState<PendingDriverRating | null>(null);
   const [ratingStars, setRatingStars] = useState(0);
   const [ratingComment, setRatingComment] = useState("");

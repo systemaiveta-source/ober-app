@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { supabaseConfig, type OberSession } from "../lib/auth";
+import { notifyAdminDecision } from "../lib/email-events";
 
 type Row = Record<string, any>;
 type Section = "overview" | "drivers" | "vehicles" | "dispatch" | "payments";
@@ -115,6 +116,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
     setBusy(name); setNotice(""); setError("");
     try {
       await request(session, "/rest/v1/rpc/" + name, { method: "POST", body: JSON.stringify(body) });
+      notifyAdminDecision(session, name, body);
       setNotice(success);
       await refresh();
     } catch (e) {

@@ -56,7 +56,7 @@ function EmailLayout({ preview, children }: { preview: string; children: React.R
   )
 }
 
-function Greeting({ firstName }: { firstName?: string }) {
+function Greeting({ firstName }: { firstName?: string | undefined }) {
   return <Heading style={{ color: dark, fontSize: '23px', lineHeight: '30px', margin: '0 0 14px' }}>Hola{firstName ? ` ${firstName}` : ''},</Heading>
 }
 
@@ -64,12 +64,12 @@ function Copy({ children }: { children: React.ReactNode }) {
   return <Text style={{ color: '#354130', fontSize: '15px', lineHeight: '24px', margin: '0 0 16px' }}>{children}</Text>
 }
 
-function Action({ href, label }: { href?: string; label?: string }) {
+function Action({ href, label }: { href?: string | undefined; label?: string | undefined }) {
   if (!href) return null
   return <Button href={href} style={{ backgroundColor: green, borderRadius: '8px', color: dark, display: 'inline-block', fontSize: '14px', fontWeight: 700, padding: '13px 20px', textDecoration: 'none' }}>{label || 'Abrir Ober'}</Button>
 }
 
-function Detail({ label, value }: { label: string; value?: string }) {
+function Detail({ label, value }: { label: string; value?: string | undefined }) {
   if (!value) return null
   return <Text style={{ color: '#354130', fontSize: '14px', lineHeight: '22px', margin: '5px 0' }}><strong>{label}:</strong> {value}</Text>
 }

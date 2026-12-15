@@ -7,6 +7,7 @@ import { DriverOperations } from "../components/DriverOperations";
 import { enableOberPush } from "../lib/push";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { sendWelcomeEmail } from "../lib/email-templates/email.functions";
+import { useDriverOfferEmails } from "../lib/email-events";
 import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, getGoogleMapsNavigationUri, type DriverDashboard, type DriverRide, type OberServiceCode, actOnExternalDelivery, type ExternalDelivery } from "../lib/ride";
 
 type DriverCountry = { code: string; name: string; default_currency_code: string | null };
@@ -69,6 +70,7 @@ function DriverAppPage() {
   const [notice, setNotice] = useState("");
   const [dashboard, setDashboard] = useState<DriverDashboard | null>(null);
   const offerAlarmKey = [...(dashboard?.available_rides.map((ride) => "ride:" + ride.id) ?? []), ...(dashboard?.available_deliveries.map((order) => "delivery:" + order.id) ?? [])].sort().join("|");
+  useDriverOfferEmails(session, dashboard?.available_rides.map((ride) => ride.id) ?? []);
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardLoadFailed, setDashboardLoadFailed] = useState(false);
   const [applicationSent, setApplicationSent] = useState(false);

@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { supabaseConfig } from "../auth";
 import { sendTemplateEmail } from "./send-email";
+import { ADMIN_DECISION_TABLES, UUID_PATTERN, type AdminDecisionKind } from "./event-rules";
+import { sendAdminDecisionEmailFor, sendDriverOfferEmailFor, sendRideStatusEmailFor } from "./events.server";
 
 type AuthUser = {
   id?: string;
@@ -51,3 +53,28 @@ export const sendWelcomeEmail = createServerFn({ method: "POST" })
 
     return result;
   });
+
+function tokenAndId(data: { accessToken: string; id: string }) {
+  if (!data || typeof data.accessToken !== "string" || data.accessToken.length < 20 || typeof data.id !== "string" || !UUID_PATTERN.test(data.id)) {
+    throw new Error("Solicitud de correo inválida.");
+  }
+  return { accessToken: data.accessToken, id: data.id };
+}
+
+/** Passenger: email for the current saved status of their own ride. */
+export const sendRideStatusEmail = createServerFn({ method: "POST" })
+  .validator(tokenAndId)
+  .handler(async ({ data }) => sendRideStatusEmailFor(data.accessToken, data.id));
+
+/** Driver: email for a ride currently offered to them. */
+export const sendDriverOfferEmail = createServerFn({ method: "POST" })
+  .validator(tokenAndId)
+  .handler(async ({ data }) => sendDriverOfferEmailFor(data.accessToken, data.id));
+
+/** Administrator: email to the driver whose application, document, vehicle or top-up was just reviewed. */
+export const sendAdminDecisionEmail = createServerFn({ method: "POST" })
+  .validator((data: { accessToken: string; id: string; kind: AdminDecisionKind }) => {
+    if (!data || !(data.kind in ADMIN_DECISION_TABLES)) throw new Error("Solicitud de correo inválida.");
+    return { ...tokenAndId(data), kind: data.kind };
+  })
+  .handler(async ({ data }) => sendAdminDecisionEmailFor(data.accessToken, data.kind, data.id));

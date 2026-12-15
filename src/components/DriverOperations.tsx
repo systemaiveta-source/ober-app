@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { supabaseConfig, type OberSession } from "../lib/auth";
+import { notifyAdminDecision } from "../lib/email-events";
 import { DriverEarningsDashboard } from "./DriverEarningsDashboard";
 
 type Mode = "driver" | "admin";
@@ -379,7 +380,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     if (readOnly) return;
     if (!session) return;
     setBusy(true);
-    try { const result = await api(session, `/rest/v1/rpc/${fn}`, { method: "POST", body: JSON.stringify(body) }); setNotice("Cambio guardado correctamente."); await refresh(); return result; }
+    try { const result = await api(session, `/rest/v1/rpc/${fn}`, { method: "POST", body: JSON.stringify(body) }); notifyAdminDecision(session, fn, body); setNotice("Cambio guardado correctamente."); await refresh(); return result; }
     catch (e) { setNotice(toSpanishMessage(e, "No se pudo guardar.")); }
     finally { setBusy(false); }
   }

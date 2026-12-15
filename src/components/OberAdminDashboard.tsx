@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OberSession } from "../lib/auth";
 import { supabaseConfig } from "../lib/auth";
 import { toSpanishMessage } from "../lib/locale";
+import { notifyAdminDecision } from "../lib/email-events";
 import { DriverOperations } from "./DriverOperations";
 import { AdminControlCenter } from "./AdminControlCenter";
 import { CountryManagement } from "./CountryManagement";
@@ -208,6 +209,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       if (approve && body?.status !== "approved") {
         throw new Error("La base de datos no confirmó la aprobación. La recarga permanece pendiente.");
       }
+      notifyAdminDecision(session, "ober_apply_wallet_topup", { p_request_id: id });
       setTopupNotice(approve
         ? (body?.legacy_balance_converted
           ? "Recarga aprobada y acreditada únicamente en la billetera de la moneda seleccionada."
