@@ -28,6 +28,7 @@ export function OberAdminEmailCenter({ session }: Props) {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ sent: number; failed: number } | null>(null);
+  const [consentConfirmed, setConsentConfirmed] = useState(false);
 
   const call = useCallback(async (payload: Record<string, unknown>) => {
     const { url, key } = supabaseConfig();
@@ -70,6 +71,7 @@ export function OberAdminEmailCenter({ session }: Props) {
   }
 
   async function sendCampaign() {
+    if (!consentConfirmed) { setError("Confirma que los destinatarios aceptaron recibir comunicaciones por correo."); return; }
     if (!subject.trim() || !body.trim()) { setError("Escribe el asunto y el mensaje antes de enviar."); return; }
     if (audience === "single" && !recipientId) { setError("Selecciona el destinatario."); return; }
     const recipientIds = audience === "single" ? [recipientId] : filteredUsers.map(user => user.id);
@@ -111,7 +113,8 @@ export function OberAdminEmailCenter({ session }: Props) {
         <label>Imagen o banner (URL HTTPS, opcional)<input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." /></label>
         <label className="ober-email-message">Mensaje<textarea value={body} onChange={e => setBody(e.target.value)} rows={8} maxLength={10000} /><small>Puedes usar {"{{nombre}}"} para insertar el nombre del destinatario.</small></label>
       </div>
-      <div className="ober-email-actions"><span>{audience === "single" ? "1 destinatario" : `${filteredUsers.length} destinatarios con correo`}</span><button onClick={() => void sendCampaign()} disabled={busy || !status?.connected}>{busy ? "Procesando…" : "Enviar correo"}</button></div>
+      <label className="ober-email-consent"><input type="checkbox" checked={consentConfirmed} onChange={e => setConsentConfirmed(e.target.checked)} /> Confirmo que los destinatarios aceptaron recibir comunicaciones por correo electrónico.</label>
+      <div className="ober-email-actions"><span>{audience === "single" ? "1 destinatario" : `${filteredUsers.length} destinatarios con correo`}</span><button onClick={() => void sendCampaign()} disabled={busy || !status?.connected || !consentConfirmed}>{busy ? "Procesando…" : "Enviar correo"}</button></div>
     </div>
     <div className="ober-admin-section-intro"><h3>Historial de campañas</h3><p>Registro de destinatarios procesados, entregas confirmadas y errores reportados por Gmail.</p></div>
     <div className="ober-admin-table-wrap"><table><thead><tr><th>Fecha</th><th>Asunto</th><th>Grupo</th><th>Destinatarios</th><th>Enviados</th><th>Errores</th><th>Estado</th></tr></thead><tbody>{history.map(item => <tr key={item.id}><td>{new Date(item.created_at).toLocaleString("es-NI")}</td><td>{item.subject}</td><td>{item.audience}</td><td>{item.total_recipients}</td><td>{item.sent_count}</td><td>{item.failed_count}</td><td>{item.status}</td></tr>)}</tbody></table>{!history.length && <div className="ober-admin-empty">Todavía no hay campañas registradas.</div>}</div>
