@@ -106,20 +106,26 @@ Deno.serve(async (req: Request) => {
   const refreshResponse = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: clientId!, client_secret: clientSecret!, refresh_token: connection.refresh_token, grant_type: "refresh_token" }) });
   const refreshData = await refreshResponse.json();
   if (!refreshResponse.ok || !refreshData.access_token) return json({ error: "No se pudo renovar el acceso de Gmail. Vuelve a conectar la cuenta." }, 502);
-  const { data: authUsers, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  if (usersError) return json({ error: "No se pudo obtener el directorio." }, 500);
+  const authUsers: { id: string; email?: string; user_metadata?: Record<string, unknown> }[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) return json({ error: "No se pudo obtener el directorio." }, 500);
+    authUsers.push(...(data.users || []));
+    if ((data.users || []).length < 1000) break;
+  }
   const roleRowsResult = await admin.from("user_roles").select("user_id,role");
   const driverRowsResult = await admin.from("driver_profiles").select("user_id,onboarding_status");
   if (roleRowsResult.error || driverRowsResult.error) return json({ error: "No se pudieron consultar los grupos de destinatarios." }, 500);
   const rolesById = new Map<string, string[]>();
   for (const row of roleRowsResult.data || []) rolesById.set(row.user_id, [...(rolesById.get(row.user_id) || []), row.role]);
   const driversById = new Map((driverRowsResult.data || []).map((row: { user_id: string; onboarding_status: string }) => [row.user_id, row]));
-  let recipients = (authUsers.users || []).filter(u => !!u.email);
-  if (audience === "single") recipients = recipients.filter(u => u.id === input.recipientId);
+  const recipientIds = Array.isArray(input.recipientIds) ? input.recipientIds.filter((id): id is string => typeof id === "string").slice(0, 50) : [];
+  if (!recipientIds.length || recipientIds.length > 50) return json({ error: "Cada lote debe incluir entre 1 y 50 destinatarios." }, 400);
+  let recipients = authUsers.filter(u => !!u.email && recipientIds.includes(u.id));
+  if (audience === "single" && recipients.length !== 1) return json({ error: "No se encontró el destinatario seleccionado." }, 404);
   if (audience === "drivers") recipients = recipients.filter(u => rolesById.get(u.id)?.includes("driver") || driversById.has(u.id));
   if (audience === "customers") recipients = recipients.filter(u => !rolesById.get(u.id)?.includes("driver") && !driversById.has(u.id));
   if (audience === "incomplete_drivers") recipients = recipients.filter(u => (rolesById.get(u.id)?.includes("driver") || driversById.has(u.id)) && driversById.get(u.id)?.onboarding_status !== "approved");
-  if (recipients.length > 50) return json({ error: "Esta primera entrega permite hasta 50 destinatarios por envío para respetar los límites de Gmail. Divide el grupo en envíos más pequeños." }, 400);
   if (!recipients.length) return json({ error: "No hay destinatarios válidos para este grupo." }, 400);
   const { data: campaign, error: campaignError } = await admin.from("ober_email_campaigns").insert({ created_by: user.id, subject, audience, template, total_recipients: recipients.length, status: "processing" }).select("id").single();
   if (campaignError || !campaign) return json({ error: "No se pudo registrar la campaña." }, 500);
