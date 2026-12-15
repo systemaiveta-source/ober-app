@@ -211,7 +211,7 @@ function DriverAppPage() {
   async function submitApplication(activeSession: OberSession) {
     if (legalName.trim().length < 2) throw new Error("Escribe tu nombre legal completo.");
     const normalizedPhone = phoneNumber.trim();
-    if (!/^\\+?[0-9\\s().-]{7,20}$/.test(normalizedPhone) || normalizedPhone.replace(/\\D/g, "").length < 7 || normalizedPhone.replace(/\\D/g, "").length > 15) throw new Error("Escribe un número de teléfono válido con código de país.");
+    if (!/^\+?[0-9\s().-]{7,20}$/.test(normalizedPhone) || normalizedPhone.replace(/\D/g, "").length < 7 || normalizedPhone.replace(/\D/g, "").length > 15) throw new Error("Escribe un número de teléfono válido con código de país.");
     if (!countryCode) throw new Error("Selecciona un país habilitado.");
     const { url, key } = supabaseConfig();
     const response = await fetch(`${url}/functions/v1/submit-driver-application`, {
@@ -235,7 +235,7 @@ function DriverAppPage() {
       if (authMode === "register") {
         if (legalName.trim().length < 2) throw new Error("Escribe tu nombre legal completo.");
         const normalizedPhone = phoneNumber.trim();
-        if (!/^\\+?[0-9\\s().-]{7,20}$/.test(normalizedPhone) || normalizedPhone.replace(/\\D/g, "").length < 7 || normalizedPhone.replace(/\\D/g, "").length > 15) throw new Error("Escribe un número de teléfono válido con código de país.");
+        if (!/^\+?[0-9\s().-]{7,20}$/.test(normalizedPhone) || normalizedPhone.replace(/\D/g, "").length < 7 || normalizedPhone.replace(/\D/g, "").length > 15) throw new Error("Escribe un número de teléfono válido con código de país.");
         const selectedCountry = countries.find((country) => country.code === countryCode);
         const defaultCurrency = selectedCountry?.default_currency_code;
         const result = await signUpWithPassword(email, password, {
