@@ -8,7 +8,7 @@ const redirectUri = () => `${Deno.env.get("SUPABASE_URL")}/functions/v1/ober-adm
 const b64url = (value: string) => btoa(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 const encodeUtf8 = (value: string) => b64url(String.fromCharCode(...new TextEncoder().encode(value)));
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]!));
-const decodeBase64 = (value: string) => Uint8Array.from(atob(value), c => c.charCodeAt(0));
+const decodeBase64 = (value: string) => { const normalized = value.replace(/-/g, "+").replace(/_/g, "/"); return Uint8Array.from(atob(normalized + "=".repeat((4 - normalized.length % 4) % 4)), c => c.charCodeAt(0)); };
 
 async function signState(value: string, secret: string) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
