@@ -25,6 +25,7 @@ export function OberAdminEmailCenter({ session }: Props) {
   const [body, setBody] = useState(templates.general.body);
   const [imageUrl, setImageUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  const [backfillBusy, setBackfillBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ sent: number; failed: number } | null>(null);
@@ -85,9 +86,30 @@ export function OberAdminEmailCenter({ session }: Props) {
     finally { setBusy(false); }
   }
 
+  async function sendMissingWelcomeEmails() {
+    if (!status?.configured) { setError("Primero configura GMAIL_APP_PASSWORD en los secretos de Supabase."); return; }
+    if (!window.confirm("Ober buscará todas las cuentas con correo confirmado que todavía no tengan una bienvenida registrada y enviará el mensaje una sola vez a cada una. ¿Deseas continuar?")) return;
+    setBackfillBusy(true); setError(""); setNotice(""); setResult(null);
+    try {
+      const data = await call({ action: "welcome_backfill" });
+      const sent = Number(data.sent || 0);
+      const failed = Number(data.failed || 0);
+      const skipped = Number(data.skipped || 0);
+      setResult({ sent, failed });
+      setNotice(`Envío retroactivo terminado. Enviados: ${sent} · Omitidos por duplicado: ${skipped} · Pendientes con error: ${failed}.`);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo completar el envío retroactivo.");
+      await refresh();
+    } finally {
+      setBackfillBusy(false);
+    }
+  }
+
   return <div className="ober-email-center">
     <div className="ober-admin-section-intro"><h2>Centro de correos de Ober</h2><p>Envía mensajes de bienvenida, avisos y recordatorios a usuarios y conductores desde el panel administrativo.</p></div>
     <div className="ober-email-connection">
+      <button type="button" onClick={() => void sendMissingWelcomeEmails()} disabled={busy || backfillBusy || !status?.configured}>{backfillBusy ? "Enviando bienvenidas…" : "Enviar bienvenidas pendientes"}</button>
       <div><b>Cuenta remitente</b><strong>jysolution@gmail.com</strong><small>{status?.configured ? "Servidor Gmail SMTP configurado" : "Pendiente: configurar la contraseña de aplicación de Gmail en el servidor."}</small></div>
     </div>
     {status && !status.configured && <div className="ober-email-help">Para activar el envío, agrega GMAIL_APP_PASSWORD en los secretos de la función de Supabase. No se necesita Google Cloud ni autorización OAuth. La contraseña permanece protegida en el servidor.</div>}
