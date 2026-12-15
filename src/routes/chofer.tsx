@@ -33,6 +33,7 @@ const services: { value: OberServiceCode; label: string }[] = [
 
 function DriverAppPage() {
   const seenOfferIds = useRef<Set<string>>(new Set());
+  const welcomeEmailAttemptedForUser = useRef<Set<string>>(new Set());
   const alarmAudioRef = useRef<AudioContext | null>(null);
   const [alarmAudioReady, setAlarmAudioReady] = useState(false);
   const lowWalletNotified = useRef(false);
@@ -110,7 +111,18 @@ function DriverAppPage() {
     const sync = async () => {
       try {
         const value = await getCurrentSession();
-        if (active) setSession(value);
+        if (active) {
+          setSession(value);
+          if (value && !welcomeEmailAttemptedForUser.current.has(value.user.id)) {
+            welcomeEmailAttemptedForUser.current.add(value.user.id);
+            void sendWelcomeEmail({
+              data: {
+                accessToken: value.access_token,
+                firstName: String(value.user.user_metadata?.display_name || value.user.user_metadata?.full_name || value.user.user_metadata?.name || ""),
+              },
+            }).catch((emailError) => console.error("Ober driver welcome email retry failed:", emailError));
+          }
+        }
       } catch {
         // A temporary connection problem must not clear the locally stored session.
       } finally {
