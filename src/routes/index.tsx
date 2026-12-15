@@ -947,6 +947,14 @@ function OberHome() {
         const next = await signInWithPassword(authEmail, authPassword);
         setSession(next);
         void loadMarketContext(next).then(setMarketContext).catch(() => undefined);
+        // Retry the one-time welcome on an explicit sign-in. The stable
+        // idempotency key prevents sending a duplicate if signup already sent it.
+        void sendWelcomeEmail({
+          data: {
+            accessToken: next.access_token,
+            firstName: String(next.user.user_metadata?.display_name || next.user.user_metadata?.full_name || next.user.user_metadata?.name || authEmail.split("@")[0]),
+          },
+        }).catch((emailError) => console.error("Ober welcome email sign-in retry failed:", emailError));
         setAuthOpen(false);
         setAuthPassword("");
       } else {
