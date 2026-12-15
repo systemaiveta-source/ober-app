@@ -99,6 +99,7 @@ Deno.serve(async (req: Request) => {
   const subject = String(input.subject || "").trim().slice(0, 180), body = String(input.body || "").trim().slice(0, 10000);
   const audience = String(input.audience || "all"), template = String(input.template || "general");
   const imageUrl = typeof input.imageUrl === "string" ? input.imageUrl.trim() : "";
+  if (input.consentConfirmed !== true) return json({ error: "Debes confirmar que los destinatarios aceptaron recibir comunicaciones." }, 400);
   if (!subject || !body || !["all","customers","drivers","incomplete_drivers","single"].includes(audience)) return json({ error: "Asunto, mensaje o grupo inválido." }, 400);
   if (imageUrl && (!imageUrl.startsWith("https://") || imageUrl.length > 2048)) return json({ error: "La imagen debe tener una URL HTTPS válida." }, 400);
   const { data: connection } = await admin.from("ober_gmail_connections").select("refresh_token,connected_email").eq("id", 1).maybeSingle();
