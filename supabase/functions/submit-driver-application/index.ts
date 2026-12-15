@@ -39,7 +39,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Select a valid country and service." }, 400);
     }
     if (legalName.length < 2 || legalName.length > 120) return json({ error: "Enter your legal name (2–120 characters)." }, 400);
-    if (!/^\\+?[0-9\\s().-]{7,20}$/.test(phoneNumber) || phoneNumber.replace(/\\D/g, "").length < 7 || phoneNumber.replace(/\\D/g, "").length > 15) return json({ error: "Enter a valid phone number including country code." }, 400);
+    if (!/^\+?[0-9\s().-]{7,20}$/.test(phoneNumber) || phoneNumber.replace(/\D/g, "").length < 7 || phoneNumber.replace(/\D/g, "").length > 15) return json({ error: "Enter a valid phone number including country code." }, 400);
 
     const { data: country } = await client.from("countries").select("code").eq("code", countryCode).eq("is_enabled", true).maybeSingle();
     if (!country) return json({ error: "This country is not yet an active OBER market." }, 409);
