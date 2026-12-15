@@ -109,6 +109,14 @@ Deno.serve(async (req: Request) => {
     const nameById = new Map((profiles || []).map((profile: { id: string; display_name: string | null }) => [profile.id, profile.display_name]));
     const outcomes: { email: string; status: string; error?: string }[] = [];
     const transport = smtpTransport();
+    try {
+      await transport.verify();
+    } catch (verificationError) {
+      transport.close();
+      await admin.from("ober_email_campaigns").update({ status: "failed", failed_count: pendingUsers.length }).eq("id", campaign.id);
+      console.error("Ober welcome backfill SMTP verification failed", verificationError instanceof Error ? verificationError.message : "unknown");
+      return json({ error: "Gmail SMTP no pudo autenticarse. Revisa GMAIL_APP_PASSWORD antes de enviar las bienvenidas." }, 502);
+    }
 
     try {
       for (const recipient of pendingUsers) {
