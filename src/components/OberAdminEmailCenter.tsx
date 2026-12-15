@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OberSession } from "../lib/auth";
+import "./OberAdminEmailCenter.css";
 import { supabaseConfig } from "../lib/auth";
 
 type DirectoryUser = { id: string; email: string | null; display_name: string | null; roles: string[]; driver?: { onboarding_status?: string } | null };
@@ -101,7 +102,7 @@ export function OberAdminEmailCenter({ session }: Props) {
         {audience === "single" && <label>Seleccionar usuario<select value={recipientId} onChange={e => setRecipientId(e.target.value)}><option value="">Selecciona un correo</option>{users.filter(u => u.email).map(u => <option key={u.id} value={u.id}>{u.display_name || u.email} · {u.email}</option>)}</select></label>}
         <label>Asunto<input value={subject} onChange={e => setSubject(e.target.value)} maxLength={180} /></label>
         <label>Imagen o banner (URL HTTPS, opcional)<input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." /></label>
-        <label className="ober-email-message">Mensaje<textarea value={body} onChange={e => setBody(e.target.value)} rows={8} maxLength={10000} /><small>Puedes usar {{nombre}} para insertar el nombre del destinatario.</small></label>
+        <label className="ober-email-message">Mensaje<textarea value={body} onChange={e => setBody(e.target.value)} rows={8} maxLength={10000} /><small>Puedes usar {"{{nombre}}"} para insertar el nombre del destinatario.</small></label>
       </div>
       <div className="ober-email-actions"><span>{audience === "single" ? "1 destinatario" : `${filteredUsers.length} destinatarios con correo`}</span><button onClick={() => void sendCampaign()} disabled={busy || !status?.connected}>{busy ? "Procesando…" : "Enviar correo"}</button></div>
     </div>
