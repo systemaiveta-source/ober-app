@@ -70,6 +70,96 @@ Deno.serve(async (req: Request) => {
   }
   const { data: roles, error: roleError } = await admin.from("user_roles").select("role").eq("user_id", user.id);
   if (roleError || !(roles || []).some((r: { role: string }) => r.role === "super_admin")) return json({ error: "Solo el superadministrador puede gestionar los correos." }, 403);
+  if (action === "welcome_backfill") {
+    if (!smtpConfigured) return json({ error: "Falta configurar GMAIL_APP_PASSWORD en los secretos de Supabase." }, 503);
+
+    const registeredUsers: { id: string; email?: string; email_confirmed_at?: string | null; user_metadata?: Record<string, unknown> }[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) return json({ error: "No se pudo consultar la lista de usuarios registrados." }, 500);
+      registeredUsers.push(...(data.users || []));
+      if ((data.users || []).length < 1000) break;
+    }
+
+    const eligibleUsers = registeredUsers.filter((item) => !!item.email && !!item.email_confirmed_at);
+    const { data: deliveredRows, error: deliveredError } = await admin
+      .from("ober_email_delivery_log")
+      .select("user_id")
+      .eq("template", "welcome");
+    if (deliveredError) return json({ error: "No se pudo comprobar el historial de bienvenidas." }, 500);
+
+    const deliveredIds = new Set((deliveredRows || []).map((row: { user_id: string }) => row.user_id));
+    const pendingUsers = eligibleUsers.filter((item) => !deliveredIds.has(item.id));
+    if (!pendingUsers.length) {
+      return json({ total: eligibleUsers.length, sent: 0, failed: 0, skipped: eligibleUsers.length, message: "Todos los usuarios confirmados ya tienen un envío registrado." });
+    }
+
+    const { data: campaign, error: campaignError } = await admin.from("ober_email_campaigns").insert({
+      created_by: user.id,
+      subject: "Te damos la bienvenida a Ober",
+      audience: "welcome_backfill",
+      template: "welcome",
+      total_recipients: pendingUsers.length,
+      status: "processing",
+    }).select("id").single();
+    if (campaignError || !campaign) return json({ error: "No se pudo registrar el envío retroactivo." }, 500);
+
+    const profileIds = pendingUsers.map((item) => item.id);
+    const { data: profiles } = await admin.from("profiles").select("id,display_name").in("id", profileIds);
+    const nameById = new Map((profiles || []).map((profile: { id: string; display_name: string | null }) => [profile.id, profile.display_name]));
+    const outcomes: { email: string; status: string; error?: string }[] = [];
+    const transport = smtpTransport();
+
+    try {
+      for (const recipient of pendingUsers) {
+        const email = recipient.email!;
+        const { error: reservationError } = await admin.from("ober_email_delivery_log").insert({
+          user_id: recipient.id,
+          template: "welcome",
+          recipient_email: email,
+        });
+
+        if (reservationError?.code === "23505") {
+          outcomes.push({ email, status: "skipped" });
+          continue;
+        }
+        if (reservationError) {
+          outcomes.push({ email, status: "failed", error: "No se pudo reservar el envío." });
+          continue;
+        }
+
+        const name = nameById.get(recipient.id) ||
+          recipient.user_metadata?.display_name ||
+          recipient.user_metadata?.full_name ||
+          recipient.user_metadata?.name ||
+          email.split("@")[0];
+        const welcomeBody = "Gracias por registrarte en Ober. Ya puedes ingresar a tu cuenta y comenzar a utilizar nuestros servicios.\\n\\nhttps://oberr.app";
+
+        try {
+          await sendMail(transport, email, "Te damos la bienvenida a Ober", makeHtml(welcomeBody, String(name)));
+          outcomes.push({ email, status: "sent" });
+        } catch (sendError) {
+          await admin.from("ober_email_delivery_log").delete().eq("user_id", recipient.id).eq("template", "welcome");
+          outcomes.push({ email, status: "failed", error: sendError instanceof Error ? sendError.message.slice(0, 160) : "Error SMTP" });
+        }
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    } finally {
+      transport.close();
+    }
+
+    const sent = outcomes.filter((item) => item.status === "sent").length;
+    const failed = outcomes.filter((item) => item.status === "failed").length;
+    const skipped = outcomes.filter((item) => item.status === "skipped").length;
+    await admin.from("ober_email_campaigns").update({
+      sent_count: sent,
+      failed_count: failed,
+      status: failed === 0 ? "completed" : sent === 0 ? "failed" : "partial",
+      results: outcomes,
+    }).eq("id", campaign.id);
+
+    return json({ campaignId: campaign.id, total: pendingUsers.length, sent, failed, skipped });
+  }
   if (action === "status") {
     return json({ configured: smtpConfigured, connected: smtpConfigured, sender, connectedEmail: smtpConfigured ? sender : null, transport: "Gmail SMTP" });
   }
