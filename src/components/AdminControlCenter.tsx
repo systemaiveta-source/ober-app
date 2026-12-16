@@ -148,7 +148,10 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
   const pendingApplications = data.applications.filter((x) => ["pending", "under_review"].includes(x["status"]));
   const pendingTopups = data.topups.filter((x) => x["status"] === "pending");
   const pendingVehicles = data.vehicles.filter((x) => x["verification_status"] === "pending");
-  const pendingDocuments = data.documents.filter((x) => x["status"] === "pending");\n  const confirmedPwaInstalls = data.pwaInstalls.filter((x) => x["install_confirmed"] === true);\n  const activePwaInstalls = confirmedPwaInstalls.filter((x) => Date.now() - new Date(x["last_seen_at"]).getTime() <= 30 * 24 * 60 * 60 * 1000);\n  const pwaPlatformCount = (platform: string) => confirmedPwaInstalls.filter((x) => x["platform"] === platform).length;
+  const pendingDocuments = data.documents.filter((x) => x["status"] === "pending");
+  const confirmedPwaInstalls = data.pwaInstalls.filter((x) => x["install_confirmed"] === true);
+  const activePwaInstalls = confirmedPwaInstalls.filter((x) => Date.now() - new Date(x["last_seen_at"]).getTime() <= 30 * 24 * 60 * 60 * 1000);
+  const pwaPlatformCount = (platform: string) => confirmedPwaInstalls.filter((x) => x["platform"] === platform).length;
   const activeLocations = data.locations.filter((x) => Date.now() - new Date(x["recorded_at"]).getTime() < 120000 && data.drivers.some((driver) => driver["user_id"] === x["driver_user_id"] && !driver["archived_at"] && ["available", "on_trip"].includes(driver["availability_status"])));
   // Show every application even if an earlier failed registration left no driver_profiles row.
   const driverRows = [
