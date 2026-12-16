@@ -245,6 +245,7 @@ export type DriverRide = {
   estimated_fare_minor: number | null;
   currency_exponent: number | null;
   passenger_count: number | null;
+  customer_details?: { display_name: string; profile_photo_url: string | null; gender: string | null } | null;
   requested_at: string;
   offer_expires_at?: string | null;
   offer_distance_km?: number | null;
