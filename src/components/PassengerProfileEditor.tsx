@@ -11,12 +11,21 @@ type PassengerProfile = {
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-function publicPhotoUrl(path: string | null) {
-  if (!path) return "";
-  if (/^https:\/\//i.test(path)) return path;
-  const { url } = supabaseConfig();
-  return url + "/storage/v1/object/public/ober-passenger-avatars/" +
-    path.split("/").map(encodeURIComponent).join("/");
+async function createPhotoUrl(path: string | null, accessToken: string) {
+  if (!path || path.startsWith("http") || path.includes("..")) return "";
+  const { url, key } = supabaseConfig();
+  const response = await fetch(
+    url + "/storage/v1/object/sign/ober-passenger-avatars/" + path.split("/").map(encodeURIComponent).join("/"),
+    {
+      method: "POST",
+      headers: { apikey: key, Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ expiresIn: 3600 }),
+    },
+  );
+  if (!response.ok) return "";
+  const data = await response.json() as { signedURL?: string; signedUrl?: string };
+  const signed = data.signedURL || data.signedUrl || "";
+  return signed.startsWith("http") ? signed : signed ? url + "/storage/v1" + signed : "";
 }
 
 export function PassengerProfileEditor({ session }: { session: OberSession }) {
@@ -27,6 +36,7 @@ export function PassengerProfileEditor({ session }: { session: OberSession }) {
   const [displayName, setDisplayName] = useState("");
   const [gender, setGender] = useState<PassengerProfile["gender"]>("unspecified");
   const [avatarPath, setAvatarPath] = useState<string | null>(null);
+  const [photoUrl, setPhotoUrl] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [notice, setNotice] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
@@ -53,6 +63,7 @@ export function PassengerProfileEditor({ session }: { session: OberSession }) {
       setProfileExists(Boolean(profile));
       setDisplayName(profile?.display_name || String(session.user.user_metadata?.full_name || session.user.user_metadata?.display_name || ""));
       setAvatarPath(profile?.avatar_path ?? null);
+      setPhotoUrl(await createPhotoUrl(profile?.avatar_path ?? null, session.access_token));
       setGender(profile?.gender ?? "unspecified");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "No se pudo cargar tu perfil.");
@@ -113,6 +124,7 @@ export function PassengerProfileEditor({ session }: { session: OberSession }) {
       });
       if (!response.ok) throw new Error("La foto se subió, pero no se pudieron guardar los datos del perfil. Vuelve a guardar.");
       setAvatarPath(nextAvatarPath);
+      setPhotoUrl(await createPhotoUrl(nextAvatarPath, session.access_token));
       setPhoto(null);
       setProfileExists(true);
       setNotice("Tu perfil se actualizó correctamente.");
@@ -138,8 +150,8 @@ export function PassengerProfileEditor({ session }: { session: OberSession }) {
           </div>
           {loading ? <p role="status">Cargando perfil…</p> : <form onSubmit={saveProfile} style={{ display: "grid", gap: 13, marginTop: 18 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-              {previewUrl || publicPhotoUrl(avatarPath)
-                ? <img src={previewUrl || publicPhotoUrl(avatarPath)} alt="Foto de perfil" style={{ width: 76, height: 76, borderRadius: "50%", objectFit: "cover", border: "2px solid rgba(255,255,255,.2)" }} />
+              {previewUrl || photoUrl
+                ? <img src={previewUrl || photoUrl} alt="Foto de perfil" style={{ width: 76, height: 76, borderRadius: "50%", objectFit: "cover", border: "2px solid rgba(255,255,255,.2)" }} />
                 : <div aria-hidden="true" style={{ width: 76, height: 76, borderRadius: "50%", display: "grid", placeItems: "center", background: "rgba(255,255,255,.12)", fontSize: 34 }}>{gender === "male" ? "👨" : gender === "female" ? "👩" : "👤"}</div>}
               <label style={{ display: "grid", gap: 5, fontSize: 13, fontWeight: 650 }}>
                 Fotografía (opcional)
