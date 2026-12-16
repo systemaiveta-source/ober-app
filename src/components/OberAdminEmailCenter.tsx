@@ -15,7 +15,7 @@ const templates = {
 };
 
 export function OberAdminEmailCenter({ session }: Props) {
-  const [status, setStatus] = useState<{ configured: boolean; connected: boolean; sender: string; connectedEmail?: string; error?: string } | null>(null);
+  const [status, setStatus] = useState<{ configured: boolean; connected: boolean; sender: string; connectedEmail?: string; transport?: string; error?: string } | null>(null);
   const [users, setUsers] = useState<DirectoryUser[]>([]);
   const [history, setHistory] = useState<Campaign[]>([]);
   const [audience, setAudience] = useState("all");
@@ -136,7 +136,7 @@ export function OberAdminEmailCenter({ session }: Props) {
   }
 
   async function sendMissingWelcomeEmails() {
-    if (!status?.configured) { setError("Primero configura GMAIL_APP_PASSWORD en los secretos de Supabase."); return; }
+    if (!status?.connected) { setError(status?.error || "Gmail SMTP no está autenticado. Actualiza GMAIL_APP_PASSWORD en Supabase."); return; }
     if (!window.confirm("Ober buscará todas las cuentas con correo confirmado que todavía no tengan una bienvenida registrada y enviará el mensaje una sola vez a cada una. ¿Deseas continuar?")) return;
     setBackfillBusy(true); setError(""); setNotice(""); setResult(null);
     try {
@@ -158,10 +158,10 @@ export function OberAdminEmailCenter({ session }: Props) {
   return <div className="ober-email-center">
     <div className="ober-admin-section-intro"><h2>Centro de correos de Ober</h2><p>Envía mensajes de bienvenida, avisos y recordatorios a usuarios y conductores desde el panel administrativo.</p></div>
     <div className="ober-email-connection">
-      <button type="button" onClick={() => void sendMissingWelcomeEmails()} disabled={busy || backfillBusy || !status?.configured}>{backfillBusy ? "Enviando bienvenidas…" : "Enviar bienvenidas pendientes"}</button>
-      <div><b>Cuenta remitente</b><strong>jysolution@gmail.com</strong><small>{status?.configured ? "Servidor Gmail SMTP configurado" : "Pendiente: configurar la contraseña de aplicación de Gmail en el servidor."}</small></div>
+      <button type="button" onClick={() => void sendMissingWelcomeEmails()} disabled={busy || backfillBusy || !status?.connected}>{backfillBusy ? "Enviando bienvenidas…" : "Enviar bienvenidas pendientes"}</button>
+      <div><b>Cuenta remitente</b><strong>jysolution@gmail.com</strong><small>{status?.connected ? "Conexión Gmail SMTP verificada y autenticada" : status?.error || (status?.configured ? "No se ha podido autenticar Gmail SMTP." : "Pendiente: configurar la contraseña de aplicación de Gmail en el servidor.")}</small></div>
     </div>
-    {status && !status.configured && <div className="ober-email-help">Para activar el envío, agrega GMAIL_APP_PASSWORD en los secretos de la función de Supabase. No se necesita Google Cloud ni autorización OAuth. La contraseña permanece protegida en el servidor.</div>}
+    {status && !status.connected && <div className="ober-email-help" role="alert"><b>Envío bloqueado: Gmail no está autenticando.</b><br />{status.error || "Verifica la contraseña de aplicación de Gmail."}<br />En Supabase abre Edge Functions → Secrets y actualiza GMAIL_APP_PASSWORD con una contraseña de aplicación nueva de jysolution@gmail.com. No pegues esa contraseña en Ober ni en el chat. El Centro de Correos volverá a habilitar el envío cuando la conexión se verifique correctamente.</div>}
     {error && <div className="ober-admin-alert" role="alert">{error}</div>}
     {notice && <div className="ober-email-success" role="status">{notice}{result && <b> Enviados: {result.sent} · Errores: {result.failed}</b>}</div>}
     <div className="ober-email-compose">
@@ -193,7 +193,7 @@ export function OberAdminEmailCenter({ session }: Props) {
         <label className="ober-email-message">Mensaje<div className="ober-email-greeting-preview"><b>Saludo personalizado:</b> {greetingPreview}</div><textarea value={body} onChange={e => setBody(e.target.value)} rows={8} maxLength={10000} /><small>Al enviar, Ober insertará automáticamente el nombre registrado de cada destinatario. Si eliges una cuenta individual, aquí verás su saludo personalizado.</small></label>
       </div>
       <label className="ober-email-consent"><input type="checkbox" checked={consentConfirmed} onChange={e => setConsentConfirmed(e.target.checked)} /> Confirmo que los destinatarios aceptaron recibir comunicaciones por correo electrónico.</label>
-      <div className="ober-email-actions"><span>{(audience === "single" || audience === "single_customer" || audience === "single_driver") ? (recipientId ? "1 destinatario seleccionado" : "Selecciona un destinatario") : `${filteredUsers.length} destinatarios con correo`}</span><button onClick={() => void sendCampaign()} disabled={busy || imageBusy || !status?.configured || !consentConfirmed}>{busy ? "Procesando…" : imageBusy ? "Subiendo imagen…" : "Enviar correo"}</button></div>
+      <div className="ober-email-actions"><span>{(audience === "single" || audience === "single_customer" || audience === "single_driver") ? (recipientId ? "1 destinatario seleccionado" : "Selecciona un destinatario") : `${filteredUsers.length} destinatarios con correo`}</span><button onClick={() => void sendCampaign()} disabled={busy || imageBusy || !status?.connected || !consentConfirmed}>{busy ? "Procesando…" : imageBusy ? "Subiendo imagen…" : "Enviar correo"}</button></div>
     </div>
     <div className="ober-admin-section-intro"><h3>Historial de campañas</h3><p>Registro de destinatarios procesados, entregas confirmadas y errores reportados por Gmail.</p></div>
     <div className="ober-admin-table-wrap"><table><thead><tr><th>Fecha</th><th>Asunto</th><th>Grupo</th><th>Destinatarios</th><th>Enviados</th><th>Errores</th><th>Estado</th></tr></thead><tbody>{history.map(item => <tr key={item.id}><td>{new Date(item.created_at).toLocaleString("es-NI")}</td><td>{item.subject}</td><td>{item.audience}</td><td>{item.total_recipients}</td><td>{item.sent_count}</td><td>{item.failed_count}</td><td>{item.status}</td></tr>)}</tbody></table>{!history.length && <div className="ober-admin-empty">Todavía no hay campañas registradas.</div>}</div>
