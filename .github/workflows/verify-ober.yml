@@ -2,7 +2,7 @@ name: Verify OBER
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/driver-passenger-identity-card]
   pull_request:
     branches: [main]
   workflow_dispatch:
