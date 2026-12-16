@@ -84,11 +84,13 @@ export function OberAdminEmailCenter({ session }: Props) {
     setImageBusy(true); setError(""); setNotice("");
     try {
       const { url, key } = supabaseConfig();
+      const activeSession = await getCurrentSession();
+      const accessToken = activeSession?.access_token || session.access_token;
       const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
       const objectPath = `${crypto.randomUUID()}.${extension}`;
       const response = await fetch(`${url}/storage/v1/object/ober-email-assets/${objectPath}`, {
         method: "POST",
-        headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": file.type, "x-upsert": "false" },
+        headers: { apikey: key, Authorization: `Bearer ${accessToken}`, "Content-Type": file.type, "x-upsert": "false" },
         body: file,
       });
       const data = await response.json().catch(() => ({}));
