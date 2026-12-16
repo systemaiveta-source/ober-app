@@ -4,7 +4,7 @@ import nodemailer from "npm:nodemailer@7.0.3";
 
 const cors = { "Access-Control-Allow-Origin": "https://oberr.app", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-const sender = "jysolution@gmail.com";
+const sender = "jzysolutions@gmail.com";
 
 function smtpTransport() {
   const password = Deno.env.get("GMAIL_APP_PASSWORD")?.replace(/\s/g, "");
