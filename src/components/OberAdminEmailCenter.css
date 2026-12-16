@@ -22,3 +22,10 @@
 .ober-email-image-preview{grid-column:1/-1;display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid #344961;border-radius:10px;background:#142238}
 .ober-email-image-preview img{display:block;max-width:min(100%,420px);max-height:220px;object-fit:contain;border-radius:8px}
 @media(max-width:700px){.ober-email-directory-status{grid-column:auto}.ober-email-image-preview{grid-column:auto}}
+
+.ober-email-upload-label{grid-column:1/-1;padding:14px;border:1px dashed #5a7894;border-radius:12px;background:#142238}
+.ober-email-upload-help{color:#b6c9dc;font-size:12px;font-weight:400;line-height:1.5}
+.ober-email-fields input.ober-email-file-input{min-height:52px;padding:10px;background:#0e1a2b;border:1px solid #53718d;color:#edf4ff;cursor:pointer}
+.ober-email-file-input::file-selector-button{margin-right:12px;padding:9px 14px;border:0;border-radius:8px;background:#217a5a;color:white;font-weight:800;cursor:pointer}
+.ober-email-file-input:disabled{opacity:.65;cursor:wait}
+@media(max-width:700px){.ober-email-upload-label{grid-column:auto}.ober-email-fields input.ober-email-file-input{font-size:12px}}
