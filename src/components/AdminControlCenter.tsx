@@ -18,7 +18,7 @@ type Snapshot = {
   currencies: Row[];
   paymentMethods: Row[];
 };
-const emptySnapshot: Snapshot = { drivers: [], applications: [], vehicles: [], documents: [], profiles: [], rides: [], locations: [], topups: [], wallets: [], currencies: [], paymentMethods: [] };
+const emptySnapshot: Snapshot = { drivers: [], applications: [], vehicles: [], documents: [], profiles: [], rides: [], locations: [], topups: [], wallets: [], currencies: [], paymentMethods: [], pwaInstalls: [] };
 const labels: Record<Section, string> = { overview: "Resumen", drivers: "Choferes", vehicles: "Vehículos", dispatch: "Viajes y rutas", payments: "Finanzas" };
 const services: Record<string, string> = { taxi: "Taxi", moto_taxi: "Mototaxi", delivery: "Entregas", package: "Envíos" };
 const requiredDriverDocuments = ["identity_front","identity_back","driver_license","vehicle_registration","vehicle_insurance","vehicle_inspection","vehicle_front","vehicle_back","vehicle_side","vehicle_interior","driver_profile_photo","driver_cover_photo"] as const;
@@ -95,7 +95,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
         "/rest/v1/platform_payment_methods?select=id,name,payment_type,currency_code,account_name,account_number,instructions,country_code&order=sort_order.asc"
       ];
       const rows = await Promise.all(paths.map((path) => request(session, path)));
-      setData({ drivers: rows[0] || [], applications: rows[1] || [], vehicles: rows[2] || [], documents: rows[3] || [], profiles: rows[4] || [], rides: rows[5] || [], locations: rows[6] || [], topups: rows[7] || [], wallets: rows[8] || [], currencies: rows[9] || [], paymentMethods: rows[10] || [] });
+      setData({ drivers: rows[0] || [], applications: rows[1] || [], vehicles: rows[2] || [], documents: rows[3] || [], profiles: rows[4] || [], rides: rows[5] || [], locations: rows[6] || [], topups: rows[7] || [], wallets: rows[8] || [], currencies: rows[9] || [], paymentMethods: rows[10] || [], pwaInstalls: rows[11] || [] });
       setUpdatedAt(new Date());
       setError("");
     } catch (e) {
@@ -148,7 +148,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
   const pendingApplications = data.applications.filter((x) => ["pending", "under_review"].includes(x["status"]));
   const pendingTopups = data.topups.filter((x) => x["status"] === "pending");
   const pendingVehicles = data.vehicles.filter((x) => x["verification_status"] === "pending");
-  const pendingDocuments = data.documents.filter((x) => x["status"] === "pending");
+  const pendingDocuments = data.documents.filter((x) => x["status"] === "pending");\n  const confirmedPwaInstalls = data.pwaInstalls.filter((x) => x["install_confirmed"] === true);\n  const activePwaInstalls = confirmedPwaInstalls.filter((x) => Date.now() - new Date(x["last_seen_at"]).getTime() <= 30 * 24 * 60 * 60 * 1000);\n  const pwaPlatformCount = (platform: string) => confirmedPwaInstalls.filter((x) => x["platform"] === platform).length;
   const activeLocations = data.locations.filter((x) => Date.now() - new Date(x["recorded_at"]).getTime() < 120000 && data.drivers.some((driver) => driver["user_id"] === x["driver_user_id"] && !driver["archived_at"] && ["available", "on_trip"].includes(driver["availability_status"])));
   // Show every application even if an earlier failed registration left no driver_profiles row.
   const driverRows = [
