@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OberSession } from "../lib/auth";
 import "./OberAdminEmailCenter.css";
-import { supabaseConfig } from "../lib/auth";
+import { getCurrentSession, supabaseConfig } from "../lib/auth";
 
 type DirectoryUser = { id: string; email: string | null; display_name: string | null; roles: string[]; driver?: { onboarding_status?: string } | null };
 type Campaign = { id: string; subject: string; audience: string; total_recipients: number; sent_count: number; failed_count: number; created_at: string; status: string };
@@ -36,9 +36,11 @@ export function OberAdminEmailCenter({ session }: Props) {
 
   const call = useCallback(async (payload: Record<string, unknown>) => {
     const { url, key } = supabaseConfig();
+    const activeSession = await getCurrentSession();
+    const accessToken = activeSession?.access_token || session.access_token;
     const response = await fetch(`${url}/functions/v1/ober-admin-email`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${session.access_token}` },
+      headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify(payload),
     });
     const data = await response.json().catch(() => ({}));
@@ -53,7 +55,9 @@ export function OberAdminEmailCenter({ session }: Props) {
       setStatus(state);
       setHistory(historyResult.campaigns || []);
       const { url, key } = supabaseConfig();
-      const directoryResponse = await fetch(`${url}/functions/v1/admin-user-directory`, { headers: { apikey: key, Authorization: `Bearer ${session.access_token}` }, cache: "no-store" });
+      const activeSession = await getCurrentSession();
+      const accessToken = activeSession?.access_token || session.access_token;
+      const directoryResponse = await fetch(`${url}/functions/v1/admin-user-directory`, { headers: { apikey: key, Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
       const directoryData = await directoryResponse.json().catch(() => ({}));
       if (!directoryResponse.ok) throw new Error(directoryData.error || "No se pudo cargar el directorio.");
       setUsers(directoryData.users || []);
