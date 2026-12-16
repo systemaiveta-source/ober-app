@@ -190,6 +190,17 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
         <Metric title="Vehículos pendientes" value={pendingVehicles.length} hint="Documentación y validación"></Metric>
         <Metric title="Recargas pendientes" value={pendingTopups.length} hint="Comprobantes por verificar"></Metric>
       </div>
+      <article style={panel}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}><div><h3 style={{ margin: 0 }}>Instalaciones de Ober</h3><small style={{ color: "#91a4b8" }}>Instalaciones PWA confirmadas y actividad de los últimos 30 días</small></div><Status value="pwa_analytics_active"></Status></div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 10, marginTop: 14 }}>
+          <Metric title="Instalaciones confirmadas" value={confirmedPwaInstalls.length} hint="Dispositivos con Ober instalada"></Metric>
+          <Metric title="Activas · 30 días" value={activePwaInstalls.length} hint="Abrieron Ober instalada recientemente"></Metric>
+          <Metric title="Android" value={pwaPlatformCount("android")} hint="Instalaciones confirmadas"></Metric>
+          <Metric title="iPhone / iPad" value={pwaPlatformCount("ios")} hint="Instalaciones confirmadas"></Metric>
+          <Metric title="Computadora" value={pwaPlatformCount("desktop")} hint="Instalaciones confirmadas"></Metric>
+        </div>
+        <small style={{ display: "block", color: "#71869c", marginTop: 10 }}>El conteo comienza cuando se publique esta actualización; no es posible recuperar instalaciones anteriores que nunca se registraron.</small>
+      </article>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 12 }}>
         <article style={panel}><h3 style={{ marginTop: 0 }}>Cola de trabajo</h3>{[
           ["Solicitudes de chofer", pendingApplications.length, "drivers"],
