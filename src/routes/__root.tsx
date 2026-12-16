@@ -2,7 +2,7 @@ import { createRootRoute, HeadContent, Link, Outlet, Scripts, useRouter, type Er
 import { useEffect, useState, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { OberSupportCenter } from "../components/OberSupportCenter";
-import { INSTALL_CAPTURE_SCRIPT, mayOfferInstall, requestNativeInstall, type InstallWindow } from "../lib/pwa-install";
+import { INSTALL_CAPTURE_SCRIPT, mayOfferInstall, requestNativeInstall, recordPwaInstallEvent, type InstallWindow } from "../lib/pwa-install";
 
 export const Route = createRootRoute({
   head: () => ({
