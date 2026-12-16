@@ -2,7 +2,7 @@ import { createRootRoute, HeadContent, Link, Outlet, Scripts, useRouter, type Er
 import { useEffect, useState, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { OberSupportCenter } from "../components/OberSupportCenter";
-import { INSTALL_CAPTURE_SCRIPT, mayOfferInstall, requestNativeInstall, type InstallWindow } from "../lib/pwa-install";
+import { INSTALL_CAPTURE_SCRIPT, mayOfferInstall, requestNativeInstall, recordPwaInstallEvent, type InstallWindow } from "../lib/pwa-install";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -209,6 +209,18 @@ function RootRouteContent() {
     setChatMessages(prev => [...prev, {role:"user",text:q}, {role:"ober",text:answer}]);
     setChatInput("");
   }
+  useEffect(() => {
+    const state = (window as InstallWindow).__oberInstall;
+    const standalone = window.matchMedia("(display-mode: standalone)").matches
+      || window.matchMedia("(display-mode: minimal-ui)").matches
+      || (navigator as Navigator & { standalone?: boolean }).standalone === true
+      || state?.installed === true;
+    if (standalone) void recordPwaInstallEvent("standalone_open");
+    const onInstalled = () => { void recordPwaInstallEvent("appinstalled"); };
+    window.addEventListener("appinstalled", onInstalled);
+    return () => window.removeEventListener("appinstalled", onInstalled);
+  }, []);
+
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: minimal-ui)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
     const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

@@ -17,8 +17,9 @@ type Snapshot = {
   wallets: Row[];
   currencies: Row[];
   paymentMethods: Row[];
+  pwaInstalls: Row[];
 };
-const emptySnapshot: Snapshot = { drivers: [], applications: [], vehicles: [], documents: [], profiles: [], rides: [], locations: [], topups: [], wallets: [], currencies: [], paymentMethods: [] };
+const emptySnapshot: Snapshot = { drivers: [], applications: [], vehicles: [], documents: [], profiles: [], rides: [], locations: [], topups: [], wallets: [], currencies: [], paymentMethods: [], pwaInstalls: [] };
 const labels: Record<Section, string> = { overview: "Resumen", drivers: "Choferes", vehicles: "Vehículos", dispatch: "Viajes y rutas", payments: "Finanzas" };
 const services: Record<string, string> = { taxi: "Taxi", moto_taxi: "Mototaxi", delivery: "Entregas", package: "Envíos" };
 const requiredDriverDocuments = ["identity_front","identity_back","driver_license","vehicle_registration","vehicle_insurance","vehicle_inspection","vehicle_front","vehicle_back","vehicle_side","vehicle_interior","driver_profile_photo","driver_cover_photo"] as const;
@@ -92,10 +93,11 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
         "/rest/v1/wallet_topup_requests?select=*&order=created_at.desc",
         "/rest/v1/driver_wallets?select=*",
         "/rest/v1/currencies?select=code,minor_unit&is_enabled=eq.true",
-        "/rest/v1/platform_payment_methods?select=id,name,payment_type,currency_code,account_name,account_number,instructions,country_code&order=sort_order.asc"
+        "/rest/v1/platform_payment_methods?select=id,name,payment_type,currency_code,account_name,account_number,instructions,country_code&order=sort_order.asc",
+        "/rest/v1/ober_pwa_installations?select=install_id,platform,install_confirmed,first_installed_at,last_seen_at&order=first_installed_at.desc&limit=10000"
       ];
       const rows = await Promise.all(paths.map((path) => request(session, path)));
-      setData({ drivers: rows[0] || [], applications: rows[1] || [], vehicles: rows[2] || [], documents: rows[3] || [], profiles: rows[4] || [], rides: rows[5] || [], locations: rows[6] || [], topups: rows[7] || [], wallets: rows[8] || [], currencies: rows[9] || [], paymentMethods: rows[10] || [] });
+      setData({ drivers: rows[0] || [], applications: rows[1] || [], vehicles: rows[2] || [], documents: rows[3] || [], profiles: rows[4] || [], rides: rows[5] || [], locations: rows[6] || [], topups: rows[7] || [], wallets: rows[8] || [], currencies: rows[9] || [], paymentMethods: rows[10] || [], pwaInstalls: rows[11] || [] });
       setUpdatedAt(new Date());
       setError("");
     } catch (e) {
@@ -149,6 +151,9 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
   const pendingTopups = data.topups.filter((x) => x["status"] === "pending");
   const pendingVehicles = data.vehicles.filter((x) => x["verification_status"] === "pending");
   const pendingDocuments = data.documents.filter((x) => x["status"] === "pending");
+  const confirmedPwaInstalls = data.pwaInstalls.filter((x) => x["install_confirmed"] === true);
+  const activePwaInstalls = confirmedPwaInstalls.filter((x) => Date.now() - new Date(x["last_seen_at"]).getTime() <= 30 * 24 * 60 * 60 * 1000);
+  const pwaPlatformCount = (platform: string) => confirmedPwaInstalls.filter((x) => x["platform"] === platform).length;
   const activeLocations = data.locations.filter((x) => Date.now() - new Date(x["recorded_at"]).getTime() < 120000 && data.drivers.some((driver) => driver["user_id"] === x["driver_user_id"] && !driver["archived_at"] && ["available", "on_trip"].includes(driver["availability_status"])));
   // Show every application even if an earlier failed registration left no driver_profiles row.
   const driverRows = [
@@ -190,6 +195,17 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
         <Metric title="Vehículos pendientes" value={pendingVehicles.length} hint="Documentación y validación"></Metric>
         <Metric title="Recargas pendientes" value={pendingTopups.length} hint="Comprobantes por verificar"></Metric>
       </div>
+      <article style={panel}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}><div><h3 style={{ margin: 0 }}>Instalaciones de Ober</h3><small style={{ color: "#91a4b8" }}>Instalaciones PWA confirmadas y actividad de los últimos 30 días</small></div><Status value="pwa_analytics_active"></Status></div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 10, marginTop: 14 }}>
+          <Metric title="Instalaciones confirmadas" value={confirmedPwaInstalls.length} hint="Dispositivos con Ober instalada"></Metric>
+          <Metric title="Activas · 30 días" value={activePwaInstalls.length} hint="Abrieron Ober instalada recientemente"></Metric>
+          <Metric title="Android" value={pwaPlatformCount("android")} hint="Instalaciones confirmadas"></Metric>
+          <Metric title="iPhone / iPad" value={pwaPlatformCount("ios")} hint="Instalaciones confirmadas"></Metric>
+          <Metric title="Computadora" value={pwaPlatformCount("desktop")} hint="Instalaciones confirmadas"></Metric>
+        </div>
+        <small style={{ display: "block", color: "#71869c", marginTop: 10 }}>El conteo comienza cuando se publique esta actualización; no es posible recuperar instalaciones anteriores que nunca se registraron.</small>
+      </article>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 12 }}>
         <article style={panel}><h3 style={{ marginTop: 0 }}>Cola de trabajo</h3>{[
           ["Solicitudes de chofer", pendingApplications.length, "drivers"],
