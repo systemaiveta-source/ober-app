@@ -176,18 +176,25 @@ Deno.serve(async (req: Request) => {
       if (rideError) return json({ error: "Unable to load your assigned ride details." }, 500);
       const passengerIds = [...new Set((offeredRides ?? []).map((ride) => String(ride.customer_user_id ?? "")).filter(Boolean))];
       const { data: passengerProfiles } = passengerIds.length
-        ? await admin.from("profiles").select("id,display_name,avatar_path").in("id", passengerIds)
+        ? await admin.from("profiles").select("id,display_name,avatar_path,gender").in("id", passengerIds)
         : { data: [] };
       const passengerById = new Map((passengerProfiles ?? []).map((passenger) => [passenger.id, passenger]));
       const offerByRide = new Map(offerRows.map((offer) => [offer.ride_id, offer]));
       availableRides = (offeredRides ?? []).filter((ride) => enabledServices.has(String(ride.service_code))).map((ride) => {
         const passenger = passengerById.get(ride.customer_user_id);
-        const avatarPath = String(passenger?.avatar_path ?? "");
-        const safePhotoUrl = /^https:\/\//i.test(avatarPath) ? avatarPath : null;
+        const avatarPath = String(passenger?.avatar_path ?? "").trim();
+        const safePhotoUrl = /^https:\/\//i.test(avatarPath)
+          ? avatarPath
+          : avatarPath && avatarPath.startsWith(String(passenger?.id ?? "") + "/") && !avatarPath.includes("..")
+            ? admin.storage.from("ober-passenger-avatars").getPublicUrl(avatarPath).data.publicUrl
+            : null;
+        const passengerGender = ["male", "female", "unspecified"].includes(String(passenger?.gender))
+          ? String(passenger?.gender)
+          : "unspecified";
         const offer = offerByRide.get(ride.id);
         return {
           ...ride,
-          customer_details: { display_name: String(passenger?.display_name ?? "").trim() || "Usuario de Ober", profile_photo_url: safePhotoUrl, gender: null },
+          customer_details: { display_name: String(passenger?.display_name ?? "").trim() || "Usuario de Ober", profile_photo_url: safePhotoUrl, gender: passengerGender },
           offer_expires_at: offer?.expires_at ?? null,
           offer_distance_km: offer?.distance_km ?? null,
         };
