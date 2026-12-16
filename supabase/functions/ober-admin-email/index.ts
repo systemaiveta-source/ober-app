@@ -74,7 +74,7 @@ Deno.serve(async (req: Request) => {
     if (!smtpConfigured) return json({ error: "Falta configurar GMAIL_APP_PASSWORD en los secretos de Supabase." }, 503);
 
     const registeredUsers: { id: string; email?: string; email_confirmed_at?: string | null; user_metadata?: Record<string, unknown> }[] = [];
-    for (let page = 1; page <= 10; page++) {
+    for (let page = 1; page <= 100; page++) {
       const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
       if (error) return json({ error: "No se pudo consultar la lista de usuarios registrados." }, 500);
       registeredUsers.push(...(data.users || []));
@@ -182,7 +182,7 @@ Deno.serve(async (req: Request) => {
   const audience = String(input.audience || "all"), template = String(input.template || "general");
   const imageUrl = typeof input.imageUrl === "string" ? input.imageUrl.trim() : "";
   if (input.consentConfirmed !== true) return json({ error: "Debes confirmar que los destinatarios aceptaron recibir comunicaciones." }, 400);
-  if (!subject || !body || !["all","customers","drivers","incomplete_drivers","single"].includes(audience)) return json({ error: "Asunto, mensaje o grupo inválido." }, 400);
+  if (!subject || !body || !["all","customers","drivers","incomplete_drivers","single","single_customer","single_driver"].includes(audience)) return json({ error: "Asunto, mensaje o grupo inválido." }, 400);
   if (imageUrl && (!imageUrl.startsWith("https://") || imageUrl.length > 2048)) return json({ error: "La imagen debe tener una URL HTTPS válida." }, 400);
   const authUsers: { id: string; email?: string; user_metadata?: Record<string, unknown> }[] = [];
   for (let page = 1; page <= 10; page++) {
@@ -200,9 +200,10 @@ Deno.serve(async (req: Request) => {
   const recipientIds = Array.isArray(input.recipientIds) ? input.recipientIds.filter((id): id is string => typeof id === "string").slice(0, 50) : [];
   if (!recipientIds.length || recipientIds.length > 50) return json({ error: "Cada lote debe incluir entre 1 y 50 destinatarios." }, 400);
   let recipients = authUsers.filter(u => !!u.email && recipientIds.includes(u.id));
-  if (audience === "single" && recipients.length !== 1) return json({ error: "No se encontró el destinatario seleccionado." }, 404);
-  if (audience === "drivers") recipients = recipients.filter(u => rolesById.get(u.id)?.includes("driver") || driversById.has(u.id));
-  if (audience === "customers") recipients = recipients.filter(u => !rolesById.get(u.id)?.includes("driver") && !driversById.has(u.id));
+  if (["single","single_customer","single_driver"].includes(audience) && recipients.length !== 1) return json({ error: "No se encontró el destinatario seleccionado." }, 404);
+  if (audience === "drivers" || audience === "single_driver") recipients = recipients.filter(u => rolesById.get(u.id)?.includes("driver") || driversById.has(u.id));
+  if (audience === "customers" || audience === "single_customer") recipients = recipients.filter(u => !rolesById.get(u.id)?.includes("driver") && !driversById.has(u.id));
+  if (["single_customer","single_driver"].includes(audience) && recipients.length !== 1) return json({ error: "La cuenta seleccionada no pertenece al grupo indicado o no tiene correo." }, 400);
   if (audience === "incomplete_drivers") recipients = recipients.filter(u => (rolesById.get(u.id)?.includes("driver") || driversById.has(u.id)) && driversById.get(u.id)?.onboarding_status !== "approved");
   if (!recipients.length) return json({ error: "No hay destinatarios válidos para este grupo." }, 400);
   const { data: campaign, error: campaignError } = await admin.from("ober_email_campaigns").insert({ created_by: user.id, subject, audience, template, total_recipients: recipients.length, status: "processing" }).select("id").single();
