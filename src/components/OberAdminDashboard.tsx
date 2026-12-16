@@ -78,6 +78,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       topups: "wallet_topup_requests?select=*&order=created_at.desc",
       methods: "platform_payment_methods?select=id,country_code,name,payment_type,currency_code,is_active&order=sort_order.asc",
       commissionRates: "platform_commissions?select=country_code,service_code,commission_bps,minimum_commission_minor,is_active",
+      pwaInstalls: "ober_pwa_installations?select=install_id,platform,install_confirmed,first_installed_at,last_seen_at&order=first_installed_at.desc&limit=10000",
     };
     const entries = await Promise.all(Object.entries(tables).map(async ([name, path]) => {
       const paged = ["profiles", "drivers", "rides", "wallets", "ledger", "topups"].includes(name);
@@ -161,6 +162,9 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
   const pendingTopups = topups.filter(t => !["approved", "rejected"].includes(t["status"]));
   const approvedTopups = topups.filter(t => t["status"] === "approved");
   const rejectedTopups = topups.filter(t => t["status"] === "rejected");
+  const confirmedPwaInstalls = (data["pwaInstalls"] ?? []).filter(x => x["install_confirmed"] === true);
+  const activePwaInstalls = confirmedPwaInstalls.filter(x => Date.now() - new Date(x["last_seen_at"]).getTime() <= 30 * 24 * 60 * 60 * 1000);
+  const pwaPlatformCount = (platform: string) => confirmedPwaInstalls.filter(x => x["platform"] === platform).length;
   const visibleTopups = topupView === "pending" ? pendingTopups : topupView === "approved" ? approvedTopups : rejectedTopups;
   const directory = data["directory"] ?? [];
   const filteredDirectory = useMemo(() => directory.filter(p => !query || [p["email"],p["display_name"],p["phone_e164"],p["id"],p["country_code"],...(p["roles"] ?? [])].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())), [directory, query]);
@@ -258,6 +262,17 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
           <Metric label="Documentos pendientes" value={pendingDocs} detail="Expedientes por revisar" icon="▤"></Metric>
           
         </div>
+        <article className="ober-admin-card" style={{ marginBottom: 18 }}>
+          <div className="ober-admin-card-head"><div><span className="ober-admin-kicker">ANALÍTICA PWA</span><h3>Instalaciones de Ober</h3><p className="ober-admin-muted">Instalaciones confirmadas y actividad de los últimos 30 días.</p></div></div>
+          <div className="ober-admin-status-grid">
+            <div><b>{confirmedPwaInstalls.length}</b><small>Instalaciones confirmadas</small></div>
+            <div><b>{activePwaInstalls.length}</b><small>Activas · 30 días</small></div>
+            <div><b>{pwaPlatformCount("android")}</b><small>Android</small></div>
+            <div><b>{pwaPlatformCount("ios")}</b><small>iPhone / iPad</small></div>
+            <div><b>{pwaPlatformCount("desktop")}</b><small>Computadora</small></div>
+          </div>
+          <small className="ober-admin-muted">El conteo comienza con esta actualización; no se pueden recuperar instalaciones anteriores que nunca se registraron.</small>
+        </article>
         <div className="ober-admin-grid">
           <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">CENTRO DE DESPACHO</span><h3>Actividad de viajes</h3></div><button onClick={() => setSection("trips")}>Ver todos ↗</button></div>
             <div className="ober-admin-status-grid"><div><b>{rides.length}</b><small>Viajes totales</small></div><div><b>{activeRides.length}</b><small>Activos</small></div><div><b>{rides.filter(r=>r["status"]==="completed").length}</b><small>Completados</small></div><div><b>{rides.filter(r=>r["status"]==="cancelled").length}</b><small>Cancelados</small></div></div>
