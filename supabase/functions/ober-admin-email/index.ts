@@ -169,7 +169,28 @@ Deno.serve(async (req: Request) => {
     return json({ campaignId: campaign.id, total: pendingUsers.length, sent, failed, skipped });
   }
   if (action === "status") {
-    return json({ configured: smtpConfigured, connected: smtpConfigured, sender, connectedEmail: smtpConfigured ? sender : null, transport: "Gmail SMTP" });
+    if (!smtpConfigured) return json({ configured: false, connected: false, sender, connectedEmail: null, transport: "Gmail SMTP", error: "Falta configurar GMAIL_APP_PASSWORD en los secretos de Supabase." });
+    const transport = smtpTransport();
+    try {
+      await transport.verify();
+      transport.close();
+      return json({ configured: true, connected: true, sender, connectedEmail: sender, transport: "Gmail SMTP" });
+    } catch (verificationError) {
+      transport.close();
+      const raw = verificationError instanceof Error ? verificationError.message : "Error SMTP desconocido";
+      const invalidCredentials = /535|BadCredentials|Username and Password not accepted|Invalid login/i.test(raw);
+      console.error("Ober SMTP status verification failed", raw);
+      return json({
+        configured: true,
+        connected: false,
+        sender,
+        connectedEmail: null,
+        transport: "Gmail SMTP",
+        error: invalidCredentials
+          ? "Gmail rechazó la contraseña de aplicación (535-5.7.8 BadCredentials). Actualiza GMAIL_APP_PASSWORD en los secretos de Supabase."
+          : "No se pudo verificar la conexión con Gmail SMTP. " + raw.slice(0, 180),
+      });
+    }
   }
   if (action === "history") {
     const { data, error } = await admin.from("ober_email_campaigns").select("id,subject,audience,total_recipients,sent_count,failed_count,status,created_at").order("created_at", { ascending: false }).limit(30);
