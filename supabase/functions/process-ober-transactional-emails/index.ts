@@ -58,7 +58,7 @@ async function main() {
   const {count:pendingCount,error:pendingError}=await admin.from("ober_transactional_email_outbox").select("id",{count:"exact",head:true}).is("sent_at",null).is("dead_lettered_at",null).lte("available_at",new Date().toISOString());
   if(pendingError) throw pendingError;
   if(!pendingCount) return {claimed:0,sent:0,failed:0};
-  const password=Deno.env.get("GMAIL_APP_PASSWORD")?.replace(/\\s/g,"");
+  const password=Deno.env.get("GMAIL_APP_PASSWORD")?.replace(/\s/g,"");
   if(!password) return {claimed:0,sent:0,failed:0,blockedByMissingGmailSecret:true,pending:pendingCount};
   const transport=nodemailer.createTransport({host:"smtp.gmail.com",port:465,secure:true,auth:{user:"jysolution@gmail.com",pass:password},connectionTimeout:15000,greetingTimeout:15000,socketTimeout:30000,tls:{minVersion:"TLSv1.2"}});
   await transport.verify();
