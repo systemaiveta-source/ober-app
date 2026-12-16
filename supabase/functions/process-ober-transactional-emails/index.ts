@@ -60,7 +60,7 @@ async function main() {
   if(!pendingCount) return {claimed:0,sent:0,failed:0};
   const password=Deno.env.get("GMAIL_APP_PASSWORD")?.replace(/\s/g,"");
   if(!password) return {claimed:0,sent:0,failed:0,blockedByMissingGmailSecret:true,pending:pendingCount};
-  const transport=nodemailer.createTransport({host:"smtp.gmail.com",port:465,secure:true,auth:{user:"jysolution@gmail.com",pass:password},connectionTimeout:15000,greetingTimeout:15000,socketTimeout:30000,tls:{minVersion:"TLSv1.2"}});
+  const transport=nodemailer.createTransport({host:"smtp.gmail.com",port:465,secure:true,auth:{user:"jzysolutions@gmail.com",pass:password},connectionTimeout:15000,greetingTimeout:15000,socketTimeout:30000,tls:{minVersion:"TLSv1.2"}});
   await transport.verify();
   const {data:jobs,error}=await admin.rpc("ober_claim_transactional_email_batch",{p_limit:10});
   if(error) throw error;
@@ -100,7 +100,7 @@ async function main() {
         else { templateData._email_title=r.status==="approved"?"Tu recarga fue aprobada":"Tu recarga no fue aprobada"; templateData._email_message=r.status==="approved"?"Verificamos tu pago y el saldo ya está disponible en tu billetera Ober.":"No pudimos verificar el comprobante de tu recarga. "+String(r.admin_note ?? ""); }
       }
       const mail=content(job.event_type,templateData,name);
-      await transport.sendMail({from:{name:"Ober",address:"jysolution@gmail.com"},to:email,subject:mail.subject,html:mail.html,text:mail.html.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim()});
+      await transport.sendMail({from:{name:"Ober",address:"jzysolutions@gmail.com"},to:email,subject:mail.subject,html:mail.html,text:mail.html.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim()});
       await admin.rpc("ober_finish_transactional_email",{p_id:job.id,p_success:true,p_error:null});
       sent++;
     } catch(e) {
