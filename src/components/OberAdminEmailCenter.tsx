@@ -8,10 +8,10 @@ type Campaign = { id: string; subject: string; audience: string; total_recipient
 type Props = { session: OberSession };
 
 const templates = {
-  general: { subject: "Una actualización de Ober", body: "Hola {{nombre}},\n\nTenemos información importante para compartir contigo.\n\nGracias por confiar en Ober." },
-  welcome: { subject: "¡Te damos la bienvenida a Ober!", body: "Hola {{nombre}},\n\nGracias por registrarte en Ober. Ya puedes ingresar a tu cuenta y comenzar a utilizar nuestros servicios.\n\nhttps://oberr.app" },
-  driver_reminder: { subject: "Completa tu registro de conductor en Ober", body: "Hola {{nombre}},\n\nTu registro de conductor todavía está incompleto. Ingresa a Ober, abre la sección de conductor y completa los datos y documentos pendientes para que administración pueda revisar tu solicitud.\n\nContinuar registro: https://oberr.app/chofer" },
-  promotion: { subject: "Novedades y promociones de Ober", body: "Hola {{nombre}},\n\nTenemos novedades para ti. Ingresa a Ober para conocer más.\n\nhttps://oberr.app" },
+  general: { subject: "Una actualización de Ober", body: "Tenemos información importante para compartir contigo.\n\nGracias por confiar en Ober." },
+  welcome: { subject: "¡Te damos la bienvenida a Ober!", body: "Gracias por registrarte en Ober. Ya puedes ingresar a tu cuenta y comenzar a utilizar nuestros servicios.\n\nhttps://oberr.app" },
+  driver_reminder: { subject: "Completa tu registro de conductor en Ober", body: "Tu registro de conductor todavía está incompleto. Ingresa a Ober, abre la sección de conductor y completa los datos y documentos pendientes para que administración pueda revisar tu solicitud.\n\nContinuar registro: https://oberr.app/chofer" },
+  promotion: { subject: "Novedades y promociones de Ober", body: "Tenemos novedades para ti. Ingresa a Ober para conocer más.\n\nhttps://oberr.app" },
 };
 
 export function OberAdminEmailCenter({ session }: Props) {
@@ -78,6 +78,14 @@ export function OberAdminEmailCenter({ session }: Props) {
     return !q || [user.display_name, user.email].some(value => String(value || "").toLocaleLowerCase().includes(q));
   }), [users, audience, directoryQuery]);
   const changeTemplate = (value: keyof typeof templates) => { setTemplate(value); setSubject(templates[value].subject); setBody(templates[value].body); };
+  const selectedRecipient = useMemo(() => users.find(user => user.id === recipientId) || null, [users, recipientId]);
+  const selectedRecipientName = selectedRecipient?.display_name?.trim() || selectedRecipient?.email?.split("@")[0] || "usuario";
+  const greetingPreview = recipientId
+    ? `Hola ${selectedRecipientName},`
+    : (audience === "single" || audience === "single_customer" || audience === "single_driver")
+      ? "Hola [nombre del destinatario],"
+      : "Hola {{nombre}}, (se personalizará automáticamente para cada destinatario)";
+
 
   async function uploadImage(file: File) {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setError("Selecciona una imagen JPG, PNG o WebP."); return; }
@@ -182,7 +190,7 @@ export function OberAdminEmailCenter({ session }: Props) {
           <small>{imageBusy ? "Subiendo imagen a Supabase Storage…" : "JPG, PNG o WebP · máximo 5 MB."}</small>
         </div>
         {imageUrl && <div className="ober-email-image-preview"><img src={imageUrl} alt="Vista previa del banner del correo" /><button type="button" onClick={() => setImageUrl("")}>Quitar imagen</button></div>}
-        <label className="ober-email-message">Mensaje<textarea value={body} onChange={e => setBody(e.target.value)} rows={8} maxLength={10000} /><small>Puedes usar {"{{nombre}}"} para insertar el nombre del destinatario.</small></label>
+        <label className="ober-email-message">Mensaje<div className="ober-email-greeting-preview"><b>Saludo personalizado:</b> {greetingPreview}</div><textarea value={body} onChange={e => setBody(e.target.value)} rows={8} maxLength={10000} /><small>Al enviar, Ober insertará automáticamente el nombre registrado de cada destinatario. Si eliges una cuenta individual, aquí verás su saludo personalizado.</small></label>
       </div>
       <label className="ober-email-consent"><input type="checkbox" checked={consentConfirmed} onChange={e => setConsentConfirmed(e.target.checked)} /> Confirmo que los destinatarios aceptaron recibir comunicaciones por correo electrónico.</label>
       <div className="ober-email-actions"><span>{(audience === "single" || audience === "single_customer" || audience === "single_driver") ? (recipientId ? "1 destinatario seleccionado" : "Selecciona un destinatario") : `${filteredUsers.length} destinatarios con correo`}</span><button onClick={() => void sendCampaign()} disabled={busy || imageBusy || !status?.configured || !consentConfirmed}>{busy ? "Procesando…" : imageBusy ? "Subiendo imagen…" : "Enviar correo"}</button></div>
