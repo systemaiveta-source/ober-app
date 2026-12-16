@@ -17,6 +17,7 @@ type Snapshot = {
   wallets: Row[];
   currencies: Row[];
   paymentMethods: Row[];
+  pwaInstalls: Row[];
 };
 const emptySnapshot: Snapshot = { drivers: [], applications: [], vehicles: [], documents: [], profiles: [], rides: [], locations: [], topups: [], wallets: [], currencies: [], paymentMethods: [], pwaInstalls: [] };
 const labels: Record<Section, string> = { overview: "Resumen", drivers: "Choferes", vehicles: "Vehículos", dispatch: "Viajes y rutas", payments: "Finanzas" };
@@ -92,7 +93,8 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
         "/rest/v1/wallet_topup_requests?select=*&order=created_at.desc",
         "/rest/v1/driver_wallets?select=*",
         "/rest/v1/currencies?select=code,minor_unit&is_enabled=eq.true",
-        "/rest/v1/platform_payment_methods?select=id,name,payment_type,currency_code,account_name,account_number,instructions,country_code&order=sort_order.asc"
+        "/rest/v1/platform_payment_methods?select=id,name,payment_type,currency_code,account_name,account_number,instructions,country_code&order=sort_order.asc",
+        "/rest/v1/ober_pwa_installations?select=install_id,platform,install_confirmed,first_installed_at,last_seen_at&order=first_installed_at.desc&limit=10000"
       ];
       const rows = await Promise.all(paths.map((path) => request(session, path)));
       setData({ drivers: rows[0] || [], applications: rows[1] || [], vehicles: rows[2] || [], documents: rows[3] || [], profiles: rows[4] || [], rides: rows[5] || [], locations: rows[6] || [], topups: rows[7] || [], wallets: rows[8] || [], currencies: rows[9] || [], paymentMethods: rows[10] || [], pwaInstalls: rows[11] || [] });
