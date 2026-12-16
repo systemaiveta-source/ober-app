@@ -878,7 +878,7 @@ function DriverAppPage() {
                 <div className="driver-passenger-identity" style={{ display: "flex", alignItems: "center", gap: 12, margin: "12px 0", padding: 12, borderRadius: 12, background: "var(--surface-secondary, rgba(128,128,128,.10))" }}>
                   {ride.customer_details?.profile_photo_url
                     ? <img src={ride.customer_details.profile_photo_url} alt={"Foto de " + (ride.customer_details.display_name || "usuario")} style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover" }} />
-                    : <div aria-label="Avatar predeterminado del usuario" style={{ width: 52, height: 52, borderRadius: "50%", display: "grid", placeItems: "center", background: "rgba(128,128,128,.18)", fontSize: 25 }}>👤</div>}
+                    : <div aria-label={ride.customer_details?.gender === "male" ? "Avatar masculino del pasajero" : ride.customer_details?.gender === "female" ? "Avatar femenino del pasajero" : "Avatar predeterminado del pasajero"} style={{ width: 52, height: 52, borderRadius: "50%", display: "grid", placeItems: "center", background: "rgba(128,128,128,.18)", fontSize: 25 }}>{ride.customer_details?.gender === "male" ? "👨" : ride.customer_details?.gender === "female" ? "👩" : "👤"}</div>}
                   <div><b>{ride.customer_details?.display_name || "Usuario de Ober"}</b><small style={{ display: "block", opacity: .72 }}>Pasajero</small></div>
                 </div>
                 {ride.estimated_fare_minor != null && <p><b>Tarifa:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: ride.currency_code || "NIO" }).format(ride.estimated_fare_minor / Math.pow(10, ride.currency_exponent ?? 2))}</p>}
