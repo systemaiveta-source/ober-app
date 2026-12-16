@@ -169,20 +169,47 @@ Deno.serve(async (req: Request) => {
     const rideIds = offerRows.map((offer) => offer.ride_id);
     if (rideIds.length) {
       const { data: offeredRides, error: rideError } = await admin.from("ride_requests")
-        .select("id,status,service_code,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at,city_id")
+        .select("id,status,service_code,customer_user_id,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at,city_id")
         .in("id", rideIds)
         .eq("status", "searching")
         .is("driver_user_id", null);
       if (rideError) return json({ error: "Unable to load your assigned ride details." }, 500);
+      const passengerIds = [...new Set((offeredRides ?? []).map((ride) => String(ride.customer_user_id ?? "")).filter(Boolean))];
+      const { data: passengerProfiles } = passengerIds.length
+        ? await admin.from("profiles").select("id,display_name,avatar_path,gender").in("id", passengerIds)
+        : { data: [] };
+      const passengerById = new Map((passengerProfiles ?? []).map((passenger) => [passenger.id, passenger]));
       const offerByRide = new Map(offerRows.map((offer) => [offer.ride_id, offer]));
-      availableRides = (offeredRides ?? []).filter((ride) => enabledServices.has(String(ride.service_code))).map((ride) => {
-        const offer = offerByRide.get(ride.id);
-        return {
-          ...ride,
-          offer_expires_at: offer?.expires_at ?? null,
-          offer_distance_km: offer?.distance_km ?? null,
-        };
-      });
+      availableRides = await Promise.all((offeredRides ?? [])
+        .filter((ride) => enabledServices.has(String(ride.service_code)))
+        .map(async (ride) => {
+          const passenger = passengerById.get(ride.customer_user_id);
+          const avatarPath = String(passenger?.avatar_path ?? "").trim();
+          const isOwnPassengerPath = Boolean(
+            avatarPath &&
+            passenger?.id &&
+            avatarPath.startsWith(String(passenger.id) + "/") &&
+            !avatarPath.includes("..") &&
+            !avatarPath.startsWith("/")
+          );
+          const { data: signedPhoto } = isOwnPassengerPath
+            ? await admin.storage.from("ober-passenger-avatars").createSignedUrl(avatarPath, 3600)
+            : { data: null };
+          const passengerGender = ["male", "female", "unspecified"].includes(String(passenger?.gender))
+            ? String(passenger?.gender)
+            : "unspecified";
+          const offer = offerByRide.get(ride.id);
+          return {
+            ...ride,
+            customer_details: {
+              display_name: String(passenger?.display_name ?? "").trim() || "Usuario de Ober",
+              profile_photo_url: signedPhoto?.signedUrl ?? null,
+              gender: passengerGender,
+            },
+            offer_expires_at: offer?.expires_at ?? null,
+            offer_distance_km: offer?.distance_km ?? null,
+          };
+        }));
     }
   }
 

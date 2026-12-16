@@ -875,6 +875,12 @@ function DriverAppPage() {
               {!dashboard.available_rides.length && <div className="driver-empty"><span>⌖</span><b>Esperando solicitudes</b><p>Cuando haya un viaje cercano, aparecerá aquí automáticamente.</p></div>}
               {dashboard.available_rides.map((ride) => <article className="driver-ride-card" key={ride.id}>
                 <span className="driver-kicker">NUEVA SOLICITUD · {statusLabel(ride.service_code).toUpperCase()}</span>
+                <div className="driver-passenger-identity" style={{ display: "flex", alignItems: "center", gap: 12, margin: "12px 0", padding: 12, borderRadius: 12, background: "var(--surface-secondary, rgba(128,128,128,.10))" }}>
+                  {ride.customer_details?.profile_photo_url
+                    ? <img src={ride.customer_details.profile_photo_url} alt={"Foto de " + (ride.customer_details.display_name || "usuario")} style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover" }} />
+                    : <div aria-label={ride.customer_details?.gender === "male" ? "Avatar masculino del pasajero" : ride.customer_details?.gender === "female" ? "Avatar femenino del pasajero" : "Avatar predeterminado del pasajero"} style={{ width: 52, height: 52, borderRadius: "50%", display: "grid", placeItems: "center", background: "rgba(128,128,128,.18)", fontSize: 25 }}>{ride.customer_details?.gender === "male" ? "👨" : ride.customer_details?.gender === "female" ? "👩" : "👤"}</div>}
+                  <div><b>{ride.customer_details?.display_name || "Usuario de Ober"}</b><small style={{ display: "block", opacity: .72 }}>Pasajero</small></div>
+                </div>
                 {ride.estimated_fare_minor != null && <p><b>Tarifa:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: ride.currency_code || "NIO" }).format(ride.estimated_fare_minor / Math.pow(10, ride.currency_exponent ?? 2))}</p>}
                 {ride.offer_distance_km != null && <p><b>A recogida:</b> {Number(ride.offer_distance_km).toFixed(1)} km</p>}
                 {ride.offer_expires_at && <p><b>Responder antes de:</b> {new Date(ride.offer_expires_at).toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>}
