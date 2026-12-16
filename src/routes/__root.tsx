@@ -210,6 +210,18 @@ function RootRouteContent() {
     setChatInput("");
   }
   useEffect(() => {
+    const state = (window as InstallWindow).__oberInstall;
+    const standalone = window.matchMedia("(display-mode: standalone)").matches
+      || window.matchMedia("(display-mode: minimal-ui)").matches
+      || (navigator as Navigator & { standalone?: boolean }).standalone === true
+      || state?.installed === true;
+    if (standalone) void recordPwaInstallEvent("standalone_open");
+    const onInstalled = () => { void recordPwaInstallEvent("appinstalled"); };
+    window.addEventListener("appinstalled", onInstalled);
+    return () => window.removeEventListener("appinstalled", onInstalled);
+  }, []);
+
+  useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: minimal-ui)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
     const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     setIsAppleMobile(appleMobile);
