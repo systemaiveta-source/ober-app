@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { OberSession } from "../lib/auth";
 import "./OberAdminEmailCenter.css";
 import { getCurrentSession, supabaseConfig } from "../lib/auth";
@@ -24,6 +24,7 @@ export function OberAdminEmailCenter({ session }: Props) {
   const [subject, setSubject] = useState(templates.general.subject);
   const [body, setBody] = useState(templates.general.body);
   const [imageUrl, setImageUrl] = useState("");
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
   const [directoryQuery, setDirectoryQuery] = useState("");
   const [directoryTotal, setDirectoryTotal] = useState(0);
@@ -171,11 +172,15 @@ export function OberAdminEmailCenter({ session }: Props) {
         </>}
         <div className="ober-email-directory-status">Directorio cargado: {directoryTotal} cuentas · Con correo en este grupo: {filteredUsers.length} {users.length === 0 && <button type="button" onClick={() => void refresh()}>Volver a cargar usuarios</button>}</div>
         <label>Asunto<input value={subject} onChange={e => setSubject(e.target.value)} maxLength={180} /></label>
-        <label className="ober-email-upload-label">Imagen del correo
-          <span className="ober-email-upload-help">Selecciona el archivo directamente desde tu teléfono o computadora. No necesitas pegar ningún enlace.</span>
-          <input className="ober-email-file-input" type="file" accept="image/jpeg,image/png,image/webp" disabled={imageBusy || busy} onChange={e => { const selected = e.target.files?.[0]; if (selected) void uploadImage(selected); e.currentTarget.value = ""; }} />
-          <small>{imageBusy ? "Subiendo imagen a Supabase Storage…" : "Formatos JPG, PNG o WebP · máximo 5 MB."}</small>
-        </label>
+        <div className="ober-email-upload-label">
+          <strong className="ober-email-upload-title">Imagen o banner del correo</strong>
+          <span className="ober-email-upload-help">Carga una imagen desde la galería, fotos o archivos de tu teléfono o computadora. No necesitas escribir ni pegar una URL.</span>
+          <input ref={imageInputRef} className="ober-email-file-input-hidden" type="file" accept="image/jpeg,image/png,image/webp" disabled={imageBusy || busy} onChange={e => { const selected = e.target.files?.[0]; if (selected) void uploadImage(selected); e.currentTarget.value = ""; }} />
+          <button className="ober-email-choose-file" type="button" onClick={() => imageInputRef.current?.click()} disabled={imageBusy || busy}>
+            {imageBusy ? "Subiendo imagen…" : "＋ Seleccionar imagen o banner"}
+          </button>
+          <small>{imageBusy ? "Subiendo imagen a Supabase Storage…" : "JPG, PNG o WebP · máximo 5 MB."}</small>
+        </div>
         {imageUrl && <div className="ober-email-image-preview"><img src={imageUrl} alt="Vista previa del banner del correo" /><button type="button" onClick={() => setImageUrl("")}>Quitar imagen</button></div>}
         <label className="ober-email-message">Mensaje<textarea value={body} onChange={e => setBody(e.target.value)} rows={8} maxLength={10000} /><small>Puedes usar {"{{nombre}}"} para insertar el nombre del destinatario.</small></label>
       </div>
