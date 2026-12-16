@@ -171,11 +171,11 @@ export function OberAdminEmailCenter({ session }: Props) {
         </>}
         <div className="ober-email-directory-status">Directorio cargado: {directoryTotal} cuentas · Con correo en este grupo: {filteredUsers.length} {users.length === 0 && <button type="button" onClick={() => void refresh()}>Volver a cargar usuarios</button>}</div>
         <label>Asunto<input value={subject} onChange={e => setSubject(e.target.value)} maxLength={180} /></label>
-        <label>Subir imagen desde tu dispositivo (JPG, PNG o WebP · máximo 5 MB)
-          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={imageBusy || busy} onChange={e => { const selected = e.target.files?.[0]; if (selected) void uploadImage(selected); }} />
-          <small>{imageBusy ? "Subiendo imagen a Supabase Storage…" : "Selecciona una imagen desde la galería del teléfono o los archivos de tu computadora."}</small>
+        <label className="ober-email-upload-label">Imagen del correo
+          <span className="ober-email-upload-help">Selecciona el archivo directamente desde tu teléfono o computadora. No necesitas pegar ningún enlace.</span>
+          <input className="ober-email-file-input" type="file" accept="image/jpeg,image/png,image/webp" disabled={imageBusy || busy} onChange={e => { const selected = e.target.files?.[0]; if (selected) void uploadImage(selected); e.currentTarget.value = ""; }} />
+          <small>{imageBusy ? "Subiendo imagen a Supabase Storage…" : "Formatos JPG, PNG o WebP · máximo 5 MB."}</small>
         </label>
-        <label>O pegar URL pública HTTPS (opcional)<input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." /></label>
         {imageUrl && <div className="ober-email-image-preview"><img src={imageUrl} alt="Vista previa del banner del correo" /><button type="button" onClick={() => setImageUrl("")}>Quitar imagen</button></div>}
         <label className="ober-email-message">Mensaje<textarea value={body} onChange={e => setBody(e.target.value)} rows={8} maxLength={10000} /><small>Puedes usar {"{{nombre}}"} para insertar el nombre del destinatario.</small></label>
       </div>
