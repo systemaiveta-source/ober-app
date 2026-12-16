@@ -41,3 +41,44 @@ export function requestNativeInstall(state: InstallState): Promise<"accepted" | 
 export function mayOfferInstall(dismissedAt: number, now: number): boolean {
   return !Number.isFinite(dismissedAt) || dismissedAt <= 0 || now - dismissedAt >= 7 * 24 * 60 * 60 * 1000;
 }
+
+// Record only confirmed PWA installations/launches. A stable per-browser ID
+// prevents duplicate installation rows across subsequent app launches.
+export async function recordPwaInstallEvent(event: "appinstalled" | "standalone_open") {
+  if (typeof window === "undefined") return;
+  try {
+    const storageKey = "ober.pwa.installationId";
+    let installId = window.localStorage.getItem(storageKey);
+    if (!installId) {
+      installId = typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+            const r = Math.random() * 16 | 0;
+            return (c === "x" ? r : (r & 3 | 8)).toString(16);
+          });
+      window.localStorage.setItem(storageKey, installId);
+    }
+    const { url, key } = await import("./auth").then(module => module.supabaseConfig());
+    let accessToken = key;
+    try {
+      const session = JSON.parse(window.localStorage.getItem("ober.auth.session") || "null");
+      if (session?.access_token) accessToken = session.access_token;
+    } catch { /* Anonymous installation telemetry remains available. */ }
+    const ua = navigator.userAgent;
+    const platform = /Android/i.test(ua) ? "android"
+      : /iPhone|iPad|iPod/i.test(ua) ? "ios"
+      : /Windows|Macintosh|Linux/i.test(ua) ? "desktop" : "other";
+    await fetch(url + "/rest/v1/rpc/ober_record_pwa_install", {
+      method: "POST",
+      headers: {
+        apikey: key,
+        Authorization: "Bearer " + accessToken,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_install_id: installId, p_event: event, p_platform: platform }),
+      keepalive: true,
+    });
+  } catch {
+    // Analytics must never interrupt app startup or installation.
+  }
+}
