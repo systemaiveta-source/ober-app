@@ -180,25 +180,36 @@ Deno.serve(async (req: Request) => {
         : { data: [] };
       const passengerById = new Map((passengerProfiles ?? []).map((passenger) => [passenger.id, passenger]));
       const offerByRide = new Map(offerRows.map((offer) => [offer.ride_id, offer]));
-      availableRides = (offeredRides ?? []).filter((ride) => enabledServices.has(String(ride.service_code))).map((ride) => {
-        const passenger = passengerById.get(ride.customer_user_id);
-        const avatarPath = String(passenger?.avatar_path ?? "").trim();
-        const safePhotoUrl = /^https:\/\//i.test(avatarPath)
-          ? avatarPath
-          : avatarPath && avatarPath.startsWith(String(passenger?.id ?? "") + "/") && !avatarPath.includes("..")
-            ? admin.storage.from("ober-passenger-avatars").getPublicUrl(avatarPath).data.publicUrl
-            : null;
-        const passengerGender = ["male", "female", "unspecified"].includes(String(passenger?.gender))
-          ? String(passenger?.gender)
-          : "unspecified";
-        const offer = offerByRide.get(ride.id);
-        return {
-          ...ride,
-          customer_details: { display_name: String(passenger?.display_name ?? "").trim() || "Usuario de Ober", profile_photo_url: safePhotoUrl, gender: passengerGender },
-          offer_expires_at: offer?.expires_at ?? null,
-          offer_distance_km: offer?.distance_km ?? null,
-        };
-      });
+      availableRides = await Promise.all((offeredRides ?? [])
+        .filter((ride) => enabledServices.has(String(ride.service_code)))
+        .map(async (ride) => {
+          const passenger = passengerById.get(ride.customer_user_id);
+          const avatarPath = String(passenger?.avatar_path ?? "").trim();
+          const isOwnPassengerPath = Boolean(
+            avatarPath &&
+            passenger?.id &&
+            avatarPath.startsWith(String(passenger.id) + "/") &&
+            !avatarPath.includes("..") &&
+            !avatarPath.startsWith("/")
+          );
+          const { data: signedPhoto } = isOwnPassengerPath
+            ? await admin.storage.from("ober-passenger-avatars").createSignedUrl(avatarPath, 3600)
+            : { data: null };
+          const passengerGender = ["male", "female", "unspecified"].includes(String(passenger?.gender))
+            ? String(passenger?.gender)
+            : "unspecified";
+          const offer = offerByRide.get(ride.id);
+          return {
+            ...ride,
+            customer_details: {
+              display_name: String(passenger?.display_name ?? "").trim() || "Usuario de Ober",
+              profile_photo_url: signedPhoto?.signedUrl ?? null,
+              gender: passengerGender,
+            },
+            offer_expires_at: offer?.expires_at ?? null,
+            offer_distance_km: offer?.distance_km ?? null,
+          };
+        }));
     }
   }
 
