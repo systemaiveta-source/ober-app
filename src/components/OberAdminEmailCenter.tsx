@@ -24,6 +24,9 @@ export function OberAdminEmailCenter({ session }: Props) {
   const [subject, setSubject] = useState(templates.general.subject);
   const [body, setBody] = useState(templates.general.body);
   const [imageUrl, setImageUrl] = useState("");
+  const [imageBusy, setImageBusy] = useState(false);
+  const [directoryQuery, setDirectoryQuery] = useState("");
+  const [directoryTotal, setDirectoryTotal] = useState(0);
   const [busy, setBusy] = useState(false);
   const [backfillBusy, setBackfillBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -54,19 +57,50 @@ export function OberAdminEmailCenter({ session }: Props) {
       const directoryData = await directoryResponse.json().catch(() => ({}));
       if (!directoryResponse.ok) throw new Error(directoryData.error || "No se pudo cargar el directorio.");
       setUsers(directoryData.users || []);
+      setDirectoryTotal(Number(directoryData.total ?? directoryData.users?.length ?? 0));
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cargar el centro de correos."); }
   }, [call, session.access_token]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const filteredUsers = useMemo(() => users.filter(user => !!user.email && (audience !== "drivers" || user.roles?.includes("driver") || user.driver) && (audience !== "customers" || !(user.roles || []).includes("driver")) && (audience !== "incomplete_drivers" || ((user.roles || []).includes("driver") || user.driver) && user.driver?.onboarding_status !== "approved")), [users, audience]);
+  const isDriver = (user: DirectoryUser) => user.roles?.includes("driver") || !!user.driver;
+  const filteredUsers = useMemo(() => users.filter(user => {
+    if (!user.email) return false;
+    if ((audience === "drivers" || audience === "single_driver" || audience === "incomplete_drivers") && !isDriver(user)) return false;
+    if ((audience === "customers" || audience === "single_customer") && isDriver(user)) return false;
+    if (audience === "incomplete_drivers" && user.driver?.onboarding_status === "approved") return false;
+    const q = directoryQuery.trim().toLocaleLowerCase();
+    return !q || [user.display_name, user.email].some(value => String(value || "").toLocaleLowerCase().includes(q));
+  }), [users, audience, directoryQuery]);
   const changeTemplate = (value: keyof typeof templates) => { setTemplate(value); setSubject(templates[value].subject); setBody(templates[value].body); };
+
+  async function uploadImage(file: File) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setError("Selecciona una imagen JPG, PNG o WebP."); return; }
+    if (file.size > 5 * 1024 * 1024) { setError("La imagen supera el límite de 5 MB."); return; }
+    setImageBusy(true); setError(""); setNotice("");
+    try {
+      const { url, key } = supabaseConfig();
+      const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
+      const objectPath = `${crypto.randomUUID()}.${extension}`;
+      const response = await fetch(`${url}/storage/v1/object/ober-email-assets/${objectPath}`, {
+        method: "POST",
+        headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": file.type, "x-upsert": "false" },
+        body: file,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || "No se pudo subir la imagen a Supabase Storage.");
+      setImageUrl(`${url}/storage/v1/object/public/ober-email-assets/${objectPath}`);
+      setNotice("Imagen subida correctamente. Se incluirá en el correo.");
+    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo subir la imagen."); }
+    finally { setImageBusy(false); }
+  }
 
   async function sendCampaign() {
     if (!consentConfirmed) { setError("Confirma que los destinatarios aceptaron recibir comunicaciones por correo."); return; }
     if (!subject.trim() || !body.trim()) { setError("Escribe el asunto y el mensaje antes de enviar."); return; }
-    if (audience === "single" && !recipientId) { setError("Selecciona el destinatario."); return; }
-    const recipientIds = audience === "single" ? [recipientId] : filteredUsers.map(user => user.id);
+    const isSingle = audience === "single" || audience === "single_customer" || audience === "single_driver";
+    if (isSingle && !recipientId) { setError("Selecciona el destinatario."); return; }
+    const recipientIds = isSingle ? [recipientId] : filteredUsers.map(user => user.id);
     if (!recipientIds.length) { setError("No hay destinatarios con correo para este grupo."); return; }
     if (recipientIds.length > 500) { setError("El límite de esta campaña es de 500 destinatarios por día, según las restricciones de Gmail."); return; }
     if (!window.confirm(`Vas a enviar “${subject.trim()}” a ${recipientIds.length} destinatario(s). Se procesarán en lotes de hasta 50. ¿Deseas continuar?`)) return;
@@ -116,17 +150,31 @@ export function OberAdminEmailCenter({ session }: Props) {
     {error && <div className="ober-admin-alert" role="alert">{error}</div>}
     {notice && <div className="ober-email-success" role="status">{notice}{result && <b> Enviados: {result.sent} · Errores: {result.failed}</b>}</div>}
     <div className="ober-email-compose">
-      <div className="ober-admin-section-intro"><h3>Preparar correo</h3><p>El diseño incluye la identidad de Ober. Puedes agregar una imagen pública mediante su URL HTTPS.</p></div>
+      <div className="ober-admin-section-intro"><h3>Preparar correo</h3><p>Elige destinatarios por grupo o por cuenta individual y carga un banner desde tu dispositivo.</p></div>
       <div className="ober-email-fields">
         <label>Tipo de plantilla<select value={template} onChange={e => changeTemplate(e.target.value as keyof typeof templates)}><option value="general">Aviso general</option><option value="welcome">Bienvenida</option><option value="driver_reminder">Recordatorio de registro de chofer</option><option value="promotion">Promoción</option></select></label>
-        <label>Destinatarios<select value={audience} onChange={e => { setAudience(e.target.value); setRecipientId(""); }}><option value="all">Todos los usuarios y choferes</option><option value="customers">Clientes / usuarios</option><option value="drivers">Todos los choferes</option><option value="incomplete_drivers">Choferes con registro incompleto</option><option value="single">Un destinatario específico</option></select></label>
-        {audience === "single" && <label>Seleccionar usuario<select value={recipientId} onChange={e => setRecipientId(e.target.value)}><option value="">Selecciona un correo</option>{users.filter(u => u.email).map(u => <option key={u.id} value={u.id}>{u.display_name || u.email} · {u.email}</option>)}</select></label>}
+        <label>Destinatarios<select value={audience} onChange={e => { setAudience(e.target.value); setRecipientId(""); setDirectoryQuery(""); }}><option value="all">Todos: clientes y choferes</option><option value="customers">Todos los clientes / usuarios</option><option value="drivers">Todos los choferes</option><option value="incomplete_drivers">Choferes con registro incompleto</option><option value="single_customer">Un cliente específico</option><option value="single_driver">Un chofer específico</option><option value="single">Un usuario específico (cualquier tipo)</option></select></label>
+        {(audience === "single" || audience === "single_customer" || audience === "single_driver") && <>
+          <label>Buscar por nombre o correo<input value={directoryQuery} onChange={e => setDirectoryQuery(e.target.value)} placeholder="Escribe nombre o correo electrónico" /></label>
+          <label>Seleccionar {audience === "single_driver" ? "chofer" : audience === "single_customer" ? "cliente" : "usuario"} · {filteredUsers.length} disponibles
+            <select value={recipientId} onChange={e => setRecipientId(e.target.value)}>
+              <option value="">Selecciona una cuenta y su correo</option>
+              {filteredUsers.map(u => <option key={u.id} value={u.id}>{u.display_name || "Sin nombre"} · {u.email}</option>)}
+            </select>
+          </label>
+        </>}
+        <div className="ober-email-directory-status">Directorio cargado: {directoryTotal} cuentas · Con correo en este grupo: {filteredUsers.length} {users.length === 0 && <button type="button" onClick={() => void refresh()}>Volver a cargar usuarios</button>}</div>
         <label>Asunto<input value={subject} onChange={e => setSubject(e.target.value)} maxLength={180} /></label>
-        <label>Imagen o banner (URL HTTPS, opcional)<input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." /></label>
+        <label>Subir imagen desde tu dispositivo (JPG, PNG o WebP · máximo 5 MB)
+          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={imageBusy || busy} onChange={e => { const selected = e.target.files?.[0]; if (selected) void uploadImage(selected); }} />
+          <small>{imageBusy ? "Subiendo imagen a Supabase Storage…" : "Selecciona una imagen desde la galería del teléfono o los archivos de tu computadora."}</small>
+        </label>
+        <label>O pegar URL pública HTTPS (opcional)<input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." /></label>
+        {imageUrl && <div className="ober-email-image-preview"><img src={imageUrl} alt="Vista previa del banner del correo" /><button type="button" onClick={() => setImageUrl("")}>Quitar imagen</button></div>}
         <label className="ober-email-message">Mensaje<textarea value={body} onChange={e => setBody(e.target.value)} rows={8} maxLength={10000} /><small>Puedes usar {"{{nombre}}"} para insertar el nombre del destinatario.</small></label>
       </div>
       <label className="ober-email-consent"><input type="checkbox" checked={consentConfirmed} onChange={e => setConsentConfirmed(e.target.checked)} /> Confirmo que los destinatarios aceptaron recibir comunicaciones por correo electrónico.</label>
-      <div className="ober-email-actions"><span>{audience === "single" ? "1 destinatario" : `${filteredUsers.length} destinatarios con correo`}</span><button onClick={() => void sendCampaign()} disabled={busy || !status?.configured || !consentConfirmed}>{busy ? "Procesando…" : "Enviar correo"}</button></div>
+      <div className="ober-email-actions"><span>{(audience === "single" || audience === "single_customer" || audience === "single_driver") ? (recipientId ? "1 destinatario seleccionado" : "Selecciona un destinatario") : `${filteredUsers.length} destinatarios con correo`}</span><button onClick={() => void sendCampaign()} disabled={busy || imageBusy || !status?.configured || !consentConfirmed}>{busy ? "Procesando…" : imageBusy ? "Subiendo imagen…" : "Enviar correo"}</button></div>
     </div>
     <div className="ober-admin-section-intro"><h3>Historial de campañas</h3><p>Registro de destinatarios procesados, entregas confirmadas y errores reportados por Gmail.</p></div>
     <div className="ober-admin-table-wrap"><table><thead><tr><th>Fecha</th><th>Asunto</th><th>Grupo</th><th>Destinatarios</th><th>Enviados</th><th>Errores</th><th>Estado</th></tr></thead><tbody>{history.map(item => <tr key={item.id}><td>{new Date(item.created_at).toLocaleString("es-NI")}</td><td>{item.subject}</td><td>{item.audience}</td><td>{item.total_recipients}</td><td>{item.sent_count}</td><td>{item.failed_count}</td><td>{item.status}</td></tr>)}</tbody></table>{!history.length && <div className="ober-admin-empty">Todavía no hay campañas registradas.</div>}</div>
