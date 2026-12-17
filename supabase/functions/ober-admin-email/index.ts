@@ -32,6 +32,36 @@ async function sendMail(transport: ReturnType<typeof nodemailer.createTransport>
   await transport.sendMail({ from: { name: "Ober", address: sender }, to, subject, html, text: html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() });
 }
 
+async function isEmailSuppressed(admin: any, email: string) {
+  const normalized = email.trim().toLowerCase();
+  const { data, error } = await admin.from("ober_email_suppressions").select("email").eq("email", normalized).maybeSingle();
+  if (error) throw new Error("No se pudo consultar la lista de exclusión de correos.");
+  return !!data;
+}
+async function getSuppressedEmails(admin: any, emails: string[]) {
+  const normalized = [...new Set(emails.map(email => email.trim().toLowerCase()).filter(Boolean))];
+  if (!normalized.length) return new Set<string>();
+  const { data, error } = await admin.from("ober_email_suppressions").select("email");
+  if (error) throw new Error("No se pudo consultar la lista de exclusión de correos.");
+  return new Set((data || []).map((row: { email: string }) => row.email));
+}
+function isPermanentRecipientBounce(error: unknown) {
+  const raw = error instanceof Error ? error.message : String(error ?? "");
+  const response = String((error as { response?: string; responseCode?: number })?.response ?? "") + " " + String((error as { responseCode?: number })?.responseCode ?? "");
+  return /(?:550[\s-]*5\.1\.[12]|550[\s-]*5\.4\.3|5\.1\.[12]|5\.4\.3)/i.test(raw + " " + response);
+}
+async function recordPermanentBounce(admin: any, email: string, error: unknown, source: string) {
+  if (!isPermanentRecipientBounce(error)) return false;
+  const normalized = email.trim().toLowerCase();
+  const diagnostic = (error instanceof Error ? error.message : String(error ?? "Permanent recipient rejection")).slice(0, 500);
+  const { error: insertError } = await admin.from("ober_email_suppressions").upsert({
+    email: normalized, reason: "permanent_bounce", source, diagnostic,
+  }, { onConflict: "email" });
+  if (insertError) throw insertError;
+  return true;
+}
+
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -50,6 +80,7 @@ Deno.serve(async (req: Request) => {
   if (action === "welcome") {
     const { data: authUser, error: authUserError } = await admin.auth.admin.getUserById(user.id);
     if (authUserError || !authUser?.user?.email) return json({ error: "No se pudo validar el correo de la cuenta." }, 400);
+    if (await isEmailSuppressed(admin, authUser.user.email)) return json({ sent: false, suppressed: true, reason: "recipient_suppressed" });
     if (!smtpConfigured) return json({ error: "El servicio de correo todavía no está configurado." }, 503);
     const firstName = typeof input.firstName === "string" ? input.firstName.trim().slice(0, 80) : "";
     const name = firstName || String(authUser.user.user_metadata?.full_name || authUser.user.user_metadata?.name || authUser.user.email.split("@")[0]);
@@ -63,6 +94,7 @@ Deno.serve(async (req: Request) => {
       transport.close();
       return json({ sent: true });
     } catch (e) {
+      try { await recordPermanentBounce(admin, authUser.user.email, e, "welcome"); } catch (suppressionError) { console.error("Ober suppression write failed", suppressionError instanceof Error ? suppressionError.message : "unknown"); }
       await admin.from("ober_email_delivery_log").delete().eq("user_id", user.id).eq("template", "welcome");
       console.error("Ober welcome SMTP failed", e instanceof Error ? e.message : "unknown");
       return json({ error: "No se pudo enviar el correo de bienvenida. Verifica la contraseña de aplicación de Gmail." }, 502);
@@ -89,9 +121,11 @@ Deno.serve(async (req: Request) => {
     if (deliveredError) return json({ error: "No se pudo comprobar el historial de bienvenidas." }, 500);
 
     const deliveredIds = new Set((deliveredRows || []).map((row: { user_id: string }) => row.user_id));
-    const pendingUsers = eligibleUsers.filter((item) => !deliveredIds.has(item.id));
+    const suppressedEmails = await getSuppressedEmails(admin, eligibleUsers.map(item => item.email!));
+    const suppressedCount = eligibleUsers.filter(item => suppressedEmails.has(item.email!.trim().toLowerCase())).length;
+    const pendingUsers = eligibleUsers.filter((item) => !deliveredIds.has(item.id) && !suppressedEmails.has(item.email!.trim().toLowerCase()));
     if (!pendingUsers.length) {
-      return json({ total: eligibleUsers.length, sent: 0, failed: 0, skipped: eligibleUsers.length, message: "Todos los usuarios confirmados ya tienen un envío registrado." });
+      return json({ total: eligibleUsers.length, sent: 0, failed: 0, skipped: eligibleUsers.length - suppressedCount, suppressed: suppressedCount, message: "No hay correos pendientes; las direcciones suprimidas se omitieron." });
     }
 
     const { data: campaign, error: campaignError } = await admin.from("ober_email_campaigns").insert({
@@ -147,6 +181,7 @@ Deno.serve(async (req: Request) => {
           await sendMail(transport, email, "Te damos la bienvenida a Ober", makeHtml(welcomeBody, String(name)));
           outcomes.push({ email, status: "sent" });
         } catch (sendError) {
+          try { await recordPermanentBounce(admin, email, sendError, "welcome_backfill"); } catch (suppressionError) { console.error("Ober suppression write failed", suppressionError instanceof Error ? suppressionError.message : "unknown"); }
           await admin.from("ober_email_delivery_log").delete().eq("user_id", recipient.id).eq("template", "welcome");
           outcomes.push({ email, status: "failed", error: sendError instanceof Error ? sendError.message.slice(0, 160) : "Error SMTP" });
         }
@@ -166,7 +201,7 @@ Deno.serve(async (req: Request) => {
       results: outcomes,
     }).eq("id", campaign.id);
 
-    return json({ campaignId: campaign.id, total: pendingUsers.length, sent, failed, skipped });
+    return json({ campaignId: campaign.id, total: pendingUsers.length, sent, failed, skipped, suppressed: suppressedCount });
   }
   if (action === "status") {
     if (!smtpConfigured) return json({ configured: false, connected: false, sender, connectedEmail: null, transport: "Gmail SMTP", error: "Falta configurar GMAIL_APP_PASSWORD en los secretos de Supabase." });
@@ -227,6 +262,10 @@ Deno.serve(async (req: Request) => {
   if (["single_customer","single_driver"].includes(audience) && recipients.length !== 1) return json({ error: "La cuenta seleccionada no pertenece al grupo indicado o no tiene correo." }, 400);
   if (audience === "incomplete_drivers") recipients = recipients.filter(u => (rolesById.get(u.id)?.includes("driver") || driversById.has(u.id)) && driversById.get(u.id)?.onboarding_status !== "approved");
   if (!recipients.length) return json({ error: "No hay destinatarios válidos para este grupo." }, 400);
+  const suppressedEmails = await getSuppressedEmails(admin, recipients.map(u => u.email!));
+  const suppressedCount = recipients.filter(u => suppressedEmails.has(u.email!.trim().toLowerCase())).length;
+  recipients = recipients.filter(u => !suppressedEmails.has(u.email!.trim().toLowerCase()));
+  if (!recipients.length) return json({ sent: 0, failed: 0, total: 0, suppressed: suppressedCount, message: "Todos los destinatarios seleccionados están excluidos por rebotes permanentes." });
   const { data: campaign, error: campaignError } = await admin.from("ober_email_campaigns").insert({ created_by: user.id, subject, audience, template, total_recipients: recipients.length, status: "processing" }).select("id").single();
   if (campaignError || !campaign) return json({ error: "No se pudo registrar la campaña." }, 500);
   const profileIds = recipients.map(u => u.id);
@@ -242,6 +281,7 @@ Deno.serve(async (req: Request) => {
         await sendMail(transport, recipient.email!, subject, makeHtml(personalized, String(name), imageUrl || undefined));
         outcomes.push({ email: recipient.email!, status: "sent" });
       } catch (e) {
+        try { await recordPermanentBounce(admin, recipient.email!, e, "admin_campaign"); } catch (suppressionError) { console.error("Ober suppression write failed", suppressionError instanceof Error ? suppressionError.message : "unknown"); }
         outcomes.push({ email: recipient.email!, status: "failed", error: e instanceof Error ? e.message.slice(0, 160) : "Error de SMTP" });
       }
       await new Promise(resolve => setTimeout(resolve, 250));
@@ -249,5 +289,5 @@ Deno.serve(async (req: Request) => {
   } finally { transport.close(); }
   const sent = outcomes.filter(o => o.status === "sent").length, failed = outcomes.length - sent;
   await admin.from("ober_email_campaigns").update({ sent_count: sent, failed_count: failed, status: failed === 0 ? "completed" : sent === 0 ? "failed" : "partial", results: outcomes }).eq("id", campaign.id);
-  return json({ campaignId: campaign.id, sent, failed, total: recipients.length });
+  return json({ campaignId: campaign.id, sent, failed, total: recipients.length, suppressed: suppressedCount });
 });
