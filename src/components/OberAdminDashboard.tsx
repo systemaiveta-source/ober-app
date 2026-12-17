@@ -1,7 +1,7 @@
 import { AdminApplicationAccess } from "./AdminApplicationAccess";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OberSession } from "../lib/auth";
-import { supabaseConfig } from "../lib/auth";
+import { getCurrentSession, supabaseConfig } from "../lib/auth";
 import { toSpanishMessage } from "../lib/locale";
 import { notifyAdminDecision } from "../lib/email-events";
 import { DriverOperations } from "./DriverOperations";
@@ -62,6 +62,25 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
     if (!session) return;
     setError("");
     const { url, key } = supabaseConfig();
+    const currentSession = await getCurrentSession();
+    if (!currentSession) throw new Error("La sesión administrativa necesita reconectarse. Conservamos los datos mientras se recupera.");
+    const authorizedFetch = async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const send = (token: string) => {
+        const headers = new Headers(init.headers);
+        headers.set("apikey", key);
+        headers.set("Authorization", "Bearer " + token);
+        return fetch(input, { ...init, headers, cache: "no-store" });
+      };
+      let token = currentSession.access_token;
+      let response = await send(token);
+      if (response.status === 401) {
+        const renewed = await getCurrentSession(true, token);
+        if (!renewed) return response;
+        token = renewed.access_token;
+        response = await send(token);
+      }
+      return response;
+    };
     const tables: Record<string, string> = {
       profiles: "profiles?select=id,display_name,phone_e164,country_code,preferred_currency_code,created_at&order=created_at.desc",
       currencies: "currencies?select=code,minor_unit&is_enabled=eq.true",
@@ -85,9 +104,8 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       if (paged) {
         const all: Row[] = [];
         for (let offset = 0; offset < 100000; offset += 1000) {
-          const response = await fetch(`${url}/rest/v1/${path}`, {
-            headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, Accept: "application/json", Range: `${offset}-${offset + 999}` },
-            cache: "no-store",
+          const response = await authorizedFetch(`${url}/rest/v1/${path}`, {
+            headers: { Accept: "application/json", Range: `${offset}-${offset + 999}` },
           });
           if (!response.ok) {
             const body = await response.json().catch(() => ({}));
@@ -99,9 +117,8 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
         }
         return [name, all] as const;
       }
-      const response = await fetch(`${url}/rest/v1/${path}`, {
-        headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, Accept: "application/json" },
-        cache: "no-store",
+      const response = await authorizedFetch(`${url}/rest/v1/${path}`, {
+        headers: { Accept: "application/json" },
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
@@ -109,9 +126,8 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       }
       return [name, await response.json()] as const;
     }));
-    const directoryResponse = await fetch(`${url}/functions/v1/admin-user-directory`, {
-      headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, Accept: "application/json" },
-      cache: "no-store",
+    const directoryResponse = await authorizedFetch(`${url}/functions/v1/admin-user-directory`, {
+      headers: { Accept: "application/json" },
     });
     const directoryBody = await directoryResponse.json().catch(() => ({}));
     if (!directoryResponse.ok) throw new Error(toSpanishMessage(directoryBody?.error, "No se pudo cargar el directorio de correos."));
@@ -124,14 +140,26 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
   useEffect(() => {
     if (!session) { setLoading(false); return; }
     let active = true;
+    let inFlight = false;
+    let timer: number | undefined;
     const run = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
       try { await load(); }
-      catch (e) { if (active) setError(toSpanishMessage(e, "No se pudo cargar el back office.")); }
-      finally { if (active) setLoading(false); }
+      catch (e) { if (active) setError(toSpanishMessage(e, "No se pudo actualizar el back office. Se conservan los últimos datos válidos y se reintentará automáticamente.")); }
+      finally { if (active) { setLoading(false); inFlight = false; } }
     };
+    const resume = () => { if (document.visibilityState === "visible" && navigator.onLine) void run(); };
     void run();
-    const timer = window.setInterval(() => { if (active) void run(); }, 20000);
-    return () => { active = false; window.clearInterval(timer); };
+    timer = window.setInterval(() => { if (active && document.visibilityState === "visible" && navigator.onLine) void run(); }, 20000);
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearInterval(timer);
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
   }, [load, session?.user.id]);
 
   const profiles = data["profiles"] ?? [];
