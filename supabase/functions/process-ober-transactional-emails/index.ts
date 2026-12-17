@@ -71,6 +71,7 @@ async function main() {
   if(error) throw error;
   let sent=0,failed=0;
   for(const job of (jobs ?? []) as Job[]) {
+    let recipientEmail = "";
     try {
       const {data:row,error:rowError}=await admin.from(job.source_table).select("*").eq("id",job.row_id).maybeSingle();
       if(rowError || !row) throw new Error("source_row_missing");
@@ -96,6 +97,7 @@ async function main() {
       const {data:userResult,error:userError}=await admin.auth.admin.getUserById(recipientId);
       const email=userResult?.user?.email;
       if(userError || !email) throw new Error("recipient_email_missing");
+      recipientEmail = email.trim().toLowerCase();
       const {data:profile}=await admin.from("profiles").select("display_name").eq("id",recipientId).maybeSingle();
       const name=first(profile?.display_name ?? userResult.user.user_metadata?.full_name ?? userResult.user.user_metadata?.name,email);
       if(job.event_type==="admin_notice") {
@@ -116,12 +118,12 @@ async function main() {
       await admin.rpc("ober_finish_transactional_email",{p_id:job.id,p_success:true,p_error:null});
       sent++;
     } catch(e) {
-      if (isPermanentRecipientBounce(e)) {
-        const rejected = (e as { recipient?: string })?.recipient;
-        if (typeof rejected === "string" && rejected.includes("@")) {
-          const { error: suppressionWriteError } = await admin.from("ober_email_suppressions").upsert({ email: rejected.trim().toLowerCase(), reason: "permanent_bounce", source: "transactional_email", diagnostic: (e instanceof Error ? e.message : String(e)).slice(0,500) }, { onConflict: "email" });
-          if (suppressionWriteError) console.error("Ober transactional suppression write failed", suppressionWriteError.message);
-        }
+      if (isPermanentRecipientBounce(e) && recipientEmail) {
+        const { error: suppressionWriteError } = await admin.from("ober_email_suppressions").upsert({ email: recipientEmail, reason: "permanent_bounce", source: "transactional_email", diagnostic: (e instanceof Error ? e.message : String(e)).slice(0,500) }, { onConflict: "email" });
+        if (suppressionWriteError) console.error("Ober transactional suppression write failed", suppressionWriteError.message);
+        await admin.from("ober_transactional_email_outbox").update({ dead_lettered_at: new Date().toISOString(), last_error: "recipient_permanent_bounce" }).eq("id", job.id);
+        failed++;
+        continue;
       }
       await admin.rpc("ober_finish_transactional_email",{p_id:job.id,p_success:false,p_error:e instanceof Error?e.message:"send_failed"});
       console.error("Ober transactional email failed",job.event_type,e instanceof Error?e.message:"unknown");
