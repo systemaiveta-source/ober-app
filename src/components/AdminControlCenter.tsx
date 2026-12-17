@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { statusLabel, toSpanishMessage } from "../lib/locale";
-import { supabaseConfig, type OberSession } from "../lib/auth";
+import { getCurrentSession, supabaseConfig, type OberSession } from "../lib/auth";
 import { notifyAdminDecision } from "../lib/email-events";
 
 type Row = Record<string, any>;
@@ -30,11 +30,23 @@ const secondary: CSSProperties = { border: "1px solid #33475b", borderRadius: 9,
 
 async function request(session: OberSession, path: string, init: RequestInit = {}) {
   const { url, key } = supabaseConfig();
-  const headers = new Headers(init.headers);
-  headers.set("apikey", key);
-  headers.set("Authorization", "Bearer " + session.access_token);
-  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const response = await fetch(url + path, { ...init, headers, cache: "no-store" });
+  const current = await getCurrentSession();
+  let activeSession = current || session;
+  const send = (token: string) => {
+    const headers = new Headers(init.headers);
+    headers.set("apikey", key);
+    headers.set("Authorization", "Bearer " + token);
+    if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    return fetch(url + path, { ...init, headers, cache: "no-store" });
+  };
+  let response = await send(activeSession.access_token);
+  if (response.status === 401) {
+    const renewed = await getCurrentSession(true, activeSession.access_token);
+    if (renewed) {
+      activeSession = renewed;
+      response = await send(activeSession.access_token);
+    }
+  }
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(toSpanishMessage(data?.message || data?.error, "No se pudo completar la operación."));
   return data;
