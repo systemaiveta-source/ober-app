@@ -51,7 +51,7 @@ Deno.serve(async (req: Request) => {
     const [profilesResult, rolesResult, driversResult] = await Promise.all([
       admin.from("profiles").select("id,display_name,phone_e164,country_code,preferred_currency_code,created_at").in("id", ids),
       admin.from("user_roles").select("user_id,role,country_code,city_id").in("user_id", ids),
-      admin.from("driver_profiles").select("user_id,onboarding_status,availability_status,created_at").in("user_id", ids),
+      admin.from("driver_profiles").select("user_id,phone_number,onboarding_status,availability_status,created_at").in("user_id", ids),
     ]);
     if (profilesResult.error || rolesResult.error || driversResult.error) {
       throw profilesResult.error || rolesResult.error || driversResult.error;
@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
         created_at: authUser.created_at ?? profile?.created_at ?? null,
         last_sign_in_at: authUser.last_sign_in_at ?? null,
         display_name: profile?.display_name ?? authUser.user_metadata?.full_name ?? authUser.user_metadata?.name ?? null,
-        phone_e164: profile?.phone_e164 ?? authUser.phone ?? null,
+        phone_e164: profile?.phone_e164 ?? driverById.get(id)?.phone_number ?? authUser.phone ?? null,
         country_code: profile?.country_code ?? null,
         preferred_currency_code: profile?.preferred_currency_code ?? null,
         roles: assignedRoles.map((item) => item.role),

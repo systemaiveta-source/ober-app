@@ -177,7 +177,8 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
   ];
   const filteredDrivers = driverRows.filter((driver) => {
     const name = profileName(driver["user_id"], data.profiles, data.applications).toLowerCase();
-    const matchesSearch = !search || name.includes(search.toLowerCase()) || driver["user_id"].includes(search);
+    const phone = String(driver["phone_number"] || data.profiles.find((x) => x["id"] === driver["user_id"])?.["phone_e164"] || "");
+    const matchesSearch = !search || name.includes(search.toLowerCase()) || phone.toLowerCase().includes(search.toLowerCase()) || driver["user_id"].includes(search);
     const matchesFilter = filter === "all" || driver["onboarding_status"] === filter;
     return matchesSearch && matchesFilter;
   });
@@ -247,7 +248,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
         const canActivateAccount = Boolean(app && app["status"] !== "approved" && !driver["archived_at"] && documentsApproved && vehicleApproved);
         const wallet = data.wallets.find((x) => x["driver_user_id"] === driver["user_id"]);
         return <article key={driver["user_id"]} style={panel}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><div><b>{profileName(driver["user_id"], data.profiles, data.applications)}</b><small style={{ display: "block", color: "#91a4b8", marginTop: 4 }}>{profile?.["phone_e164"] || "Sin teléfono"} · {driver["country_code"]} · {services[app?.["requested_service"]] || app?.["requested_service"] || "Servicio pendiente"}</small><small style={{ color: "#647b91" }}>{driver["user_id"]}</small></div><Status value={driver["archived_at"] ? "archived" : driver["onboarding_status"]}></Status></div>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><div><b>{profileName(driver["user_id"], data.profiles, data.applications)}</b><small style={{ display: "block", color: "#91a4b8", marginTop: 4 }}>{driver["phone_number"] || profile?.["phone_e164"] || "Sin teléfono"} · {driver["country_code"]} · {services[app?.["requested_service"]] || app?.["requested_service"] || "Servicio pendiente"}</small><small style={{ color: "#647b91" }}>{driver["user_id"]}</small></div><Status value={driver["archived_at"] ? "archived" : driver["onboarding_status"]}></Status></div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}><span style={{ color: "#9fb2c5", fontSize: 12 }}>Vehículos: {data.vehicles.filter((v) => v["driver_user_id"] === driver["user_id"]).length}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Documentos aprobados: {docs.filter((d) => d["status"] === "approved").length}/{docs.length}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Saldo: {wallet ? amount(wallet["balance_minor"], wallet["currency_code"], minorUnit(wallet["currency_code"], data.currencies)) : "Sin billetera"}</span><span style={{ color: "#9fb2c5", fontSize: 12 }}>Viajes: {driver["completed_trips"] || 0}</span></div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
             <button style={primary} onClick={() => { setSelectedDriverId(selectedDriverId === driver["user_id"] ? null : driver["user_id"]); setReviewNote(""); }}>{selectedDriverId === driver["user_id"] ? "Cerrar expediente único" : "Abrir expediente completo"}</button>
@@ -262,7 +263,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
             <header><b style={{ fontSize: 17 }}>Expediente integral del conductor</b><p style={{ color: "#91a4b8", margin: "5px 0", fontSize: 12 }}>Toda la validación de identidad, vehículo y pagos en esta misma vista. ID: {driver["user_id"]}</p></header>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 10 }}>
               <div><small style={{ color: "#91a4b8" }}>Nombre legal</small><b style={{ display: "block" }}>{app?.["legal_name"] || profile?.["display_name"] || "No registrado"}</b></div>
-              <div><small style={{ color: "#91a4b8" }}>Teléfono</small><b style={{ display: "block" }}>{profile?.["phone_e164"] || "No registrado"}</b></div>
+              <div><small style={{ color: "#91a4b8" }}>Teléfono</small><b style={{ display: "block" }}>{driver["phone_number"] || profile?.["phone_e164"] || "No registrado"}</b></div>
               <div><small style={{ color: "#91a4b8" }}>País / ciudad</small><b style={{ display: "block" }}>{driver["country_code"]} · {app?.["city_id"] || "Ciudad no indicada"}</b></div>
               <div><small style={{ color: "#91a4b8" }}>Servicio solicitado</small><b style={{ display: "block" }}>{services[app?.["requested_service"]] || app?.["requested_service"] || "—"}</b></div>
               <div><small style={{ color: "#91a4b8" }}>Solicitud</small><Status value={app?.["status"] || driver["onboarding_status"]}></Status></div>
