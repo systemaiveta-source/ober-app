@@ -52,7 +52,7 @@ function content(type: string, row: Record<string, any>, person: string) {
 function isPermanentRecipientBounce(error: unknown) {
   const raw = error instanceof Error ? error.message : String(error ?? "");
   const response = String((error as { response?: string; responseCode?: number })?.response ?? "") + " " + String((error as { responseCode?: number })?.responseCode ?? "");
-  return /(?:550[\\s-]*5\\.1\\.[12]|550[\\s-]*5\\.4\\.3|5\\.1\\.[12]|5\\.4\\.3)/i.test(raw + " " + response);
+  return /(?:550[\s-]*5\.1\.[12]|550[\s-]*5\.4\.3|5\.1\.[12]|5\.4\.3)/i.test(raw + " " + response);
 }
 async function main() {
   const url=Deno.env.get("SUPABASE_URL"), key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
