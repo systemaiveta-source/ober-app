@@ -154,7 +154,17 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
     if (usdtBalance > 0) acc["USDT"] = (acc["USDT"] || 0) + usdtBalance;
     return acc;
   }, {});
-  const walletTotals = Object.entries(balanceGroups).map(([code, amount]) => money(amount, code, exponentFor(code))).join(" · ");
+  const walletTotals = Object.entries(balanceGroups).map(([code, amount]) => {
+    const places = Math.max(0, Math.min(6, exponentFor(code)));
+    const formattedAmount = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: places,
+      maximumFractionDigits: places,
+      useGrouping: true,
+    }).format(amount / (10 ** places));
+    const currencyLabel = code === "NIO" ? "C$" : code === "USDT" ? "" : `${code} `;
+    const currencySuffix = code === "USDT" ? " USDT" : "";
+    return `${currencyLabel}${formattedAmount}${currencySuffix}`;
+  }).join(" · ");
   const ledger = data["ledger"] ?? [];
   const topups = data["topups"] ?? [];
   const pendingDocs = (data["documents"] ?? []).filter(d => d["status"] === "pending").length;
