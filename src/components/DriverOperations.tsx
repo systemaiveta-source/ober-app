@@ -758,7 +758,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
      </article>)}
     <h3>Choferes registrados · {drivers.length}</h3>
     {drivers.map(d=><article key={d["user_id"]} style={{ padding: 12, border: "1px solid #334155", borderRadius: 10, marginTop: 8 }}>
-      <b>{d["user_id"]}</b><p style={{ margin: "4px 0" }}>Estado: {statusLabel(d["onboarding_status"])} · Disponibilidad: {statusLabel(d["availability_status"])}</p>
+      <b>{d["user_id"]}</b><p style={{ margin: "4px 0" }}>Teléfono: {d["phone_number"] || "No registrado"} · Estado: {statusLabel(d["onboarding_status"])} · Disponibilidad: {statusLabel(d["availability_status"])}</p>
       {d["moderation_reason"] && <small>{d["moderation_reason"]}</small>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
         <button className="main-cta" disabled={readOnly || busy} onClick={()=>void adminRpc("ober_admin_set_driver_status",{p_driver_user_id:d["user_id"],p_status:"approved",p_reason:null})}>Aprobar chofer</button>
