@@ -143,10 +143,15 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
   const wallets = data["wallets"] ?? [];
   const currencies = data["currencies"] ?? [];
   const exponentFor = (code: string) => Number(currencies.find(c => c["code"] === code)?.["minor_unit"] ?? 2);
+  // "Crédito en circulación" representa fondos disponibles de los choferes.
+  // Los saldos negativos son deuda individual y no deben restarse del dinero
+  // positivo que otros conductores mantienen en sus billeteras.
   const balanceGroups = wallets.reduce((acc: Record<string, number>, w) => {
     const localCode = w["currency_code"] || "NIO";
-    acc[localCode] = (acc[localCode] || 0) + Number(w["balance_minor"] || 0);
-    acc["USDT"] = (acc["USDT"] || 0) + Number(w["balance_usdt_micro"] || 0);
+    const localBalance = Number(w["balance_minor"] || 0);
+    const usdtBalance = Number(w["balance_usdt_micro"] || 0);
+    if (localBalance > 0) acc[localCode] = (acc[localCode] || 0) + localBalance;
+    if (usdtBalance > 0) acc["USDT"] = (acc["USDT"] || 0) + usdtBalance;
     return acc;
   }, {});
   const walletTotals = Object.entries(balanceGroups).map(([code, amount]) => money(amount, code, exponentFor(code))).join(" · ");
@@ -285,7 +290,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
           </article>
         </div>
         <div className="ober-admin-grid">
-          <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">SALDOS DE CONDUCTORES</span><h3>Crédito en circulación</h3></div><button onClick={() => setSection("finance")}>Ver finanzas ↗</button></div><div className="ober-admin-balance"><b>{walletTotals || "—"}</b><small>Saldos agrupados por moneda · Sin conversiones</small></div><p className="ober-admin-muted">{wallets.length} billeteras registradas</p></article>
+          <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">SALDOS DE CONDUCTORES</span><h3>Crédito en circulación</h3></div><button onClick={() => setSection("finance")}>Ver finanzas ↗</button></div><div className="ober-admin-balance"><b>{walletTotals || "—"}</b><small>Saldos positivos disponibles por moneda · Sin compensar deudas</small></div><p className="ober-admin-muted">{wallets.length} billeteras registradas</p></article>
           <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">FLOTA</span><h3>Disponibilidad actual</h3></div><button onClick={() => setSection("fleet")}>Abrir flota ↗</button></div><div className="ober-admin-status-grid"><div><b>{onlineDrivers}</b><small>Choferes en línea</small></div><div><b>{availableVehicles}</b><small>Unidades habilitadas</small></div><div><b>{locations.filter(l=>Date.now()-new Date(l["recorded_at"]).getTime()<120000 && onlineDriverRows.some(d=>d["user_id"]===l["driver_user_id"])).length}</b><small>GPS recientes</small></div></div></article>
         </div>
       </>}
