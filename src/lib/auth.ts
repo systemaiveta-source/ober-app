@@ -119,15 +119,21 @@ export async function signUpWithPassword(email: string, password: string, market
   return { session, user: data.user ?? null };
 }
 
-export async function getCurrentSession(): Promise<OberSession | null> {
+export async function getCurrentSession(forceRefresh = false, rejectedAccessToken?: string): Promise<OberSession | null> {
   const stored = readSession();
   if (!stored) return null;
-  if (!stored.expires_at || stored.expires_at > Math.floor(Date.now() / 1000) + 60) return stored;
+  const needsRefresh = (session: OberSession) =>
+    forceRefresh || !session.expires_at || session.expires_at <= Math.floor(Date.now() / 1000) + 60;
+  if (!needsRefresh(stored)) return stored;
 
-  if (refreshInFlight) return refreshInFlight;
-  refreshInFlight = (async () => {
+  const refresh = async (): Promise<OberSession | null> => {
+    // Another tab may already have rotated the refresh token while this tab waited.
+    const latest = readSession();
+    if (!latest) return null;
+    if (rejectedAccessToken && latest.access_token !== rejectedAccessToken) return latest;
+    if (!needsRefresh(latest)) return latest;
     try {
-      const refreshed = await request("token?grant_type=refresh_token", { refresh_token: stored.refresh_token });
+      const refreshed = await request("token?grant_type=refresh_token", { refresh_token: latest.refresh_token });
       const next = toSession(refreshed);
       if (!next) throw new Error("No se pudo renovar la sesión.");
       saveSession(next);
@@ -135,20 +141,29 @@ export async function getCurrentSession(): Promise<OberSession | null> {
     } catch (error) {
       const status = (error as { status?: number }).status;
       const code = String((error as { code?: string }).code || "");
-      // Network/server failures must not sign the user out. Clear only when
-      // Supabase explicitly rejects the refresh credential.
-      if (status === 400 || status === 401 || /invalid_grant|refresh_token_not_found|refresh_token_already_used/i.test(code)) {
-        saveSession(null);
-        return null;
+      const invalidCredential = /invalid_grant|refresh_token_not_found|refresh_token_already_used|refresh_token_invalid|session_not_found/i.test(code);
+      // Do not discard a valid local session for transient network, timeout, or server errors.
+      if ((status === 400 || status === 401) && invalidCredential) {
+        const current = readSession();
+        if (current?.refresh_token === latest.refresh_token) saveSession(null);
+        return readSession();
       }
-      return readSession() || stored;
-    } finally {
-      refreshInFlight = null;
+      return readSession() || latest;
     }
-  })();
-  return refreshInFlight;
-}
+  };
 
+  if (typeof navigator !== "undefined" && "locks" in navigator && navigator.locks?.request) {
+    try {
+      return await navigator.locks.request("ober-auth-refresh-token", { mode: "exclusive" }, refresh);
+    } catch {
+      // Fall back to the in-tab mutex on browsers where Web Locks are unavailable.
+    }
+  }
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = refresh();
+  try { return await refreshInFlight; }
+  finally { refreshInFlight = null; }
+}
 export async function signOut() {
   const session = readSession();
   if (!session) return;
