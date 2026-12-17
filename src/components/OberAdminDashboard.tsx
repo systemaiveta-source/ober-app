@@ -142,7 +142,10 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
   const locations = data["locations"] ?? [];
   const wallets = data["wallets"] ?? [];
   const currencies = data["currencies"] ?? [];
-  const exponentFor = (code: string) => Number(currencies.find(c => c["code"] === code)?.["minor_unit"] ?? 2);
+  // Los importes de billetera están almacenados en unidades menores: NIO usa centavos y USDT micro-unidades.
+  // No depender de currencies.minor_unit para estas dos monedas, porque una configuración incorrecta
+  // de esa tabla puede mostrar 70,724 centavos como C$70,724 en vez de C$707.24.
+  const exponentFor = (code: string) => code === "NIO" ? 2 : code === "USDT" ? 6 : Number(currencies.find(c => c["code"] === code)?.["minor_unit"] ?? 2);
   // "Crédito en circulación" representa fondos disponibles de los choferes.
   // Los saldos negativos son deuda individual y no deben restarse del dinero
   // positivo que otros conductores mantienen en sus billeteras.
@@ -155,7 +158,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
     return acc;
   }, {});
   const walletTotals = Object.entries(balanceGroups).map(([code, amount]) => {
-    const places = Math.max(0, Math.min(6, exponentFor(code)));
+    const places = code === "NIO" ? 2 : code === "USDT" ? 6 : Math.max(0, Math.min(6, exponentFor(code)));
     const formattedAmount = new Intl.NumberFormat("en-US", {
       minimumFractionDigits: places,
       maximumFractionDigits: places,
