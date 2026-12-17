@@ -49,6 +49,11 @@ function content(type: string, row: Record<string, any>, person: string) {
   }
   return { subject, html: html(title, paragraphs, details, action) };
 }
+function isPermanentRecipientBounce(error: unknown) {
+  const raw = error instanceof Error ? error.message : String(error ?? "");
+  const response = String((error as { response?: string; responseCode?: number })?.response ?? "") + " " + String((error as { responseCode?: number })?.responseCode ?? "");
+  return /(?:550[\\s-]*5\\.1\\.[12]|550[\\s-]*5\\.4\\.3|5\\.1\\.[12]|5\\.4\\.3)/i.test(raw + " " + response);
+}
 async function main() {
   const url=Deno.env.get("SUPABASE_URL"), key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) throw new Error("Supabase server secrets missing");
@@ -99,11 +104,25 @@ async function main() {
         else if(job.source_table==="driver_vehicles") { templateData._email_title=r.verification_status==="approved"?"Tu vehículo fue aprobado":r.verification_status==="suspended"?"Tu vehículo fue desactivado":"Tu vehículo no fue aprobado"; templateData._email_message="Revisamos tu vehículo "+[r.make,r.model,r.registration_number].filter(Boolean).join(" ")+". Estado: "+String(r.verification_status)+"."; }
         else { templateData._email_title=r.status==="approved"?"Tu recarga fue aprobada":"Tu recarga no fue aprobada"; templateData._email_message=r.status==="approved"?"Verificamos tu pago y el saldo ya está disponible en tu billetera Ober.":"No pudimos verificar el comprobante de tu recarga. "+String(r.admin_note ?? ""); }
       }
+      const normalizedEmail = email.trim().toLowerCase();
+      const { data: suppression, error: suppressionError } = await admin.from("ober_email_suppressions").select("email").eq("email", normalizedEmail).maybeSingle();
+      if (suppressionError) throw new Error("email_suppression_lookup_failed");
+      if (suppression) {
+        await admin.from("ober_transactional_email_outbox").update({ dead_lettered_at: new Date().toISOString(), last_error: "recipient_suppressed_permanent_bounce" }).eq("id", job.id);
+        continue;
+      }
       const mail=content(job.event_type,templateData,name);
       await transport.sendMail({from:{name:"Ober",address:"jzysolutions@gmail.com"},to:email,subject:mail.subject,html:mail.html,text:mail.html.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim()});
       await admin.rpc("ober_finish_transactional_email",{p_id:job.id,p_success:true,p_error:null});
       sent++;
     } catch(e) {
+      if (isPermanentRecipientBounce(e)) {
+        const rejected = (e as { recipient?: string })?.recipient;
+        if (typeof rejected === "string" && rejected.includes("@")) {
+          const { error: suppressionWriteError } = await admin.from("ober_email_suppressions").upsert({ email: rejected.trim().toLowerCase(), reason: "permanent_bounce", source: "transactional_email", diagnostic: (e instanceof Error ? e.message : String(e)).slice(0,500) }, { onConflict: "email" });
+          if (suppressionWriteError) console.error("Ober transactional suppression write failed", suppressionWriteError.message);
+        }
+      }
       await admin.rpc("ober_finish_transactional_email",{p_id:job.id,p_success:false,p_error:e instanceof Error?e.message:"send_failed"});
       console.error("Ober transactional email failed",job.event_type,e instanceof Error?e.message:"unknown");
       failed++;
