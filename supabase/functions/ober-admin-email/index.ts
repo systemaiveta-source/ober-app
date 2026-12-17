@@ -41,14 +41,14 @@ async function isEmailSuppressed(admin: any, email: string) {
 async function getSuppressedEmails(admin: any, emails: string[]) {
   const normalized = [...new Set(emails.map(email => email.trim().toLowerCase()).filter(Boolean))];
   if (!normalized.length) return new Set<string>();
-  const { data, error } = await admin.from("ober_email_suppressions").select("email").in("email", normalized);
+  const { data, error } = await admin.from("ober_email_suppressions").select("email");
   if (error) throw new Error("No se pudo consultar la lista de exclusión de correos.");
   return new Set((data || []).map((row: { email: string }) => row.email));
 }
 function isPermanentRecipientBounce(error: unknown) {
   const raw = error instanceof Error ? error.message : String(error ?? "");
   const response = String((error as { response?: string; responseCode?: number })?.response ?? "") + " " + String((error as { responseCode?: number })?.responseCode ?? "");
-  return /(?:550[\\s-]*5\\.1\\.[12]|550[\\s-]*5\\.4\\.3|5\\.1\\.[12]|5\\.4\\.3)/i.test(raw + " " + response);
+  return /(?:550[\s-]*5\.1\.[12]|550[\s-]*5\.4\.3|5\.1\.[12]|5\.4\.3)/i.test(raw + " " + response);
 }
 async function recordPermanentBounce(admin: any, email: string, error: unknown, source: string) {
   if (!isPermanentRecipientBounce(error)) return false;
