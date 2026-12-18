@@ -86,6 +86,7 @@ export function DriverAssistancePanel({session}:{session:OberSession}) {
   }
   async function saveDetails(){
     if(!driver||busy)return;
+    if(year.trim()&&(!/^\d{4}$/.test(year.trim())||Number(year)<1900||Number(year)>new Date().getFullYear()+1)){setError("El año del vehículo no es válido.");return;}
     setBusy("save");setError("");setNotice("");
     try{
       await rpc(session,"ober_support_update_driver_details",{
@@ -137,7 +138,7 @@ export function DriverAssistancePanel({session}:{session:OberSession}) {
     finally{setBusy("");}
   }
 
-  return <section style={{margin:"10px",padding:12,border:"1px solid #b7f52c55",borderRadius:12,background:"#101a10",color:"#edf5e7"}}>
+  return <section style={{margin:"10px",padding:12,border:"1px solid #b7f52c55",borderRadius:12,background:"#101a10",color:"#edf5e7",flexShrink:0,maxHeight:expanded?"45%":undefined,overflow:expanded?"auto":undefined}}>
     <button type="button" onClick={()=>setExpanded(v=>!v)} style={{...buttonStyle,width:"100%",textAlign:"left"}}>{expanded?"Cerrar asistencia de conductores":"＋ Completar expediente de conductor (admin / soporte)"}</button>
     {expanded&&<div style={{display:"grid",gap:9,marginTop:10}}>
       <p style={{fontSize:11,color:"#b8c6ae",margin:0}}>Busca por nombre, teléfono, placa o ID. Solo aparecerán conductores dentro de tu ámbito autorizado. Los documentos cargados quedan pendientes de aprobación.</p>
