@@ -2,6 +2,7 @@ import { createRootRoute, HeadContent, Link, Outlet, Scripts, useRouter, type Er
 import { useEffect, useState, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { OberSupportCenter } from "../components/OberSupportCenter";
+import { answerOberLocally, getOberScreenGuidance, type OberTopic } from "../lib/ober-intelligence";
 import { INSTALL_CAPTURE_SCRIPT, mayOfferInstall, requestNativeInstall, recordPwaInstallEvent, type InstallWindow } from "../lib/pwa-install";
 
 export const Route = createRootRoute({
@@ -127,6 +128,7 @@ html[data-theme="light"] .OBER-theme-toggle span:first-child{color:#658d16}
 .ober-chat-compose{display:flex;gap:7px;padding:10px;border-top:1px solid #ffffff18}
 .ober-chat-compose input{min-width:0;flex:1;border:1px solid #ffffff28;border-radius:10px;padding:10px;background:#0c110c;color:#fff;font-size:13px}
 .ober-chat-compose button{border:0;border-radius:10px;padding:0 13px;background:#b7f52c;color:#17210f;font-weight:850}
+.ober-chat-context{margin:8px 12px 0;padding:9px 10px;border:1px solid #ffffff18;border-radius:9px;background:#ffffff08;color:#c9d5c3;font-size:10px;line-height:1.45}.ober-chat-voice-actions{display:flex;gap:7px;padding:8px 10px 0}.ober-chat-voice-actions button{flex:1;min-height:38px;border:1px solid #b7f52c66;border-radius:9px;background:#1b2818;color:#e7f4d6;font-size:11px;font-weight:750}.ober-chat-voice-status{margin:5px 12px 0;color:#cfe9a9;font-size:10px;line-height:1.4}.ober-chat-compose button:disabled{opacity:.45;cursor:not-allowed}html[data-theme="light"] .ober-chat-context{background:#f1f6eb;color:#44533b;border-color:#d8e4cf}html[data-theme="light"] .ober-chat-voice-actions button{background:#edf5e4;color:#26351d;border-color:#a9ca7a}html[data-theme="light"] .ober-chat-voice-status{color:#526d2d}
 .ober-legal-backdrop{position:fixed;inset:0;z-index:100004;display:grid;place-items:center;padding:14px;background:#050805d9;backdrop-filter:blur(7px)}
 .ober-legal-card{position:relative;width:min(760px,100%);max-height:min(86dvh,900px);overflow:auto;padding:25px;border:1px solid #8ee90055;border-radius:18px;background:#121912;color:#eaf0e5}
 .ober-legal-card h2{color:#b7f52c}.ober-legal-card h3{margin:20px 0 7px;color:#f5f8f1;font-size:15px}.ober-legal-card p,.ober-legal-card li{font-size:13px;line-height:1.65;color:#c5cec0}
@@ -166,6 +168,9 @@ function RootRouteContent() {
   const [chatOpen, setChatOpen] = useState(false);
   const [chatRole, setChatRole] = useState<"pasajero" | "conductor">("pasajero");
   const [chatInput, setChatInput] = useState("");
+  const [chatPath, setChatPath] = useState("/");
+  const [previousTopic, setPreviousTopic] = useState<OberTopic | undefined>(undefined);
+  const [voiceStatus, setVoiceStatus] = useState("");
   const [chatMessages, setChatMessages] = useState<{role:"user"|"ober";text:string}[]>([
     { role: "ober", text: "¡Hola! Soy OBER, el asistente de Ober. Puedo orientarte sobre viajes, entregas, solicitudes, pagos, cuenta y uso de la plataforma. ¿Qué necesitas saber?" }
   ]);
@@ -196,18 +201,35 @@ function RootRouteContent() {
   function askOber() {
     const q = chatInput.trim();
     if (!q) return;
-    const normalized = q.toLowerCase();
-    let answer = "Puedo orientarte con la información general de Ober. Para una respuesta exacta sobre una solicitud, cobro, cuenta o incidencia concreta, revisa los detalles dentro de la aplicación y contacta al equipo de soporte desde los canales oficiales. No puedo ver tus datos privados ni modificar viajes o pagos.";
-    if (/registr|crear cuenta|cuenta|contraseña|iniciar sesión|login/.test(normalized)) answer = "Para usar Ober, ingresa o crea tu cuenta desde la opción de acceso y completa los datos que solicite la aplicación. Mantén tus datos actualizados y no compartas tu contraseña ni códigos de verificación.";
-    else if (/viaje|solicitar|pedir|ubicación|origen|destino/.test(normalized)) answer = chatRole === "pasajero" ? "Como pasajero, activa el permiso de ubicación del dispositivo, confirma el punto de recogida en el mapa, indica el destino y revisa los datos del servicio antes de confirmar. Si el GPS no te ubica correctamente, comprueba los permisos y que la ubicación del teléfono esté activada." : "Como conductor, mantén habilitados los permisos de ubicación y la conexión a internet. Activa tu disponibilidad desde el panel y revisa los datos de cada solicitud antes de aceptarla. La ubicación debe mantenerse activa durante el servicio.";
-    else if (/conductor|chofer|document|verific|aprob/.test(normalized)) answer = "El registro de conductores puede requerir información personal, documentación y revisión de la cuenta. Completa los datos solicitados en el panel de conductor y consulta allí el estado de aprobación. No aceptes servicios si tu cuenta todavía no está habilitada.";
-    else if (/pago|tarifa|precio|cobro|billetera|saldo/.test(normalized)) answer = "Antes de confirmar, revisa la tarifa o información de precio que muestre la aplicación. Los métodos y condiciones de pago disponibles pueden depender del servicio y de la configuración vigente. Si ves un cobro que no reconoces, conserva el comprobante y solicita revisión por soporte.";
-    else if (/entrega|envío|delivery|paquete/.test(normalized)) answer = "Ober contempla servicios de entregas y envíos además de viajes. Indica correctamente los puntos de recogida y entrega, proporciona los datos necesarios y confirma las condiciones que muestre la aplicación antes de solicitar el servicio.";
-    else if (/cancel|problema|reclamo|soporte|ayuda/.test(normalized)) answer = "Si necesitas cancelar o reportar un problema, utiliza las opciones disponibles en el detalle del servicio. Explica lo ocurrido e incluye el identificador del servicio si aparece. Para emergencias, utiliza los servicios locales de emergencia; el chat no es un canal de emergencia.";
-    else if (/privacidad|datos|información personal/.test(normalized)) answer = "Ober utiliza información necesaria para operar la plataforma, como datos de cuenta, ubicación durante el uso de servicios y detalles de solicitudes. Consulta la Política de Privacidad desde el pie de página para conocer finalidades, conservación, seguridad y derechos.";
-    else if (/términ|condicion|legal/.test(normalized)) answer = "Puedes consultar los Términos y Condiciones y la Política de Privacidad desde los enlaces del pie de página de Ober.";
-    setChatMessages(prev => [...prev, {role:"user",text:q}, {role:"ober",text:answer}]);
+    const result = answerOberLocally(q, chatRole, chatPath, previousTopic);
+    setPreviousTopic(result.topic);
+    setChatMessages(prev => [...prev, { role: "user", text: q }, { role: "ober", text: result.text }]);
     setChatInput("");
+    setVoiceStatus("");
+  }
+  function startOberVoice() {
+    type RecognitionResult = { results: ArrayLike<ArrayLike<{ transcript: string }>> };
+    type Recognition = { lang: string; interimResults: boolean; maxAlternatives: number; onresult: ((event: RecognitionResult) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start: () => void };
+    const speechWindow = window as Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+    const RecognitionApi = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+    if (!RecognitionApi) { setVoiceStatus("Este navegador no ofrece dictado por voz. Puedes escribir tu pregunta o usar el lector de pantalla del teléfono."); return; }
+    const recognition = new RecognitionApi();
+    recognition.lang = "es-NI"; recognition.interimResults = false; recognition.maxAlternatives = 1;
+    recognition.onresult = event => { const transcript = event.results[0]?.[0]?.transcript || ""; if (transcript) setChatInput(transcript); };
+    recognition.onerror = () => setVoiceStatus("No pude reconocer la voz. Revisa el permiso del micrófono e inténtalo de nuevo.");
+    recognition.onend = () => setVoiceStatus("Dictado finalizado. Revisa el texto y pulsa Enviar.");
+    setVoiceStatus("Escuchando…");
+    try { recognition.start(); } catch { setVoiceStatus("No se pudo iniciar el micrófono. Inténtalo de nuevo."); }
+  }
+  function readOberLastAnswer() {
+    if (!("speechSynthesis" in window)) { setVoiceStatus("La lectura por voz no está disponible en este navegador."); return; }
+    const last = [...chatMessages].reverse().find(message => message.role === "ober");
+    if (!last) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(last.text);
+    utterance.lang = "es-NI"; utterance.rate = 0.94;
+    window.speechSynthesis.speak(utterance);
+    setVoiceStatus("Leyendo la respuesta en voz alta.");
   }
   useEffect(() => {
     const state = (window as InstallWindow).__oberInstall;
@@ -293,16 +315,18 @@ function RootRouteContent() {
       <span>{theme === "dark" ? "Modo claro" : "Modo oscuro"}</span>
     </button>
     </footer>
-    <button className="ober-chat-launch" type="button" aria-label="Abrir asistente OBER" title="Pregúntale a OBER" onClick={() => setChatOpen(v => !v)}>
+    <button className="ober-chat-launch" type="button" aria-label="Abrir asistente Ober" title="Pregúntale a Ober" onClick={() => { setChatPath(window.location.pathname); setChatOpen(v => !v); }}>
       <img src="/favicon.svg" alt="" />
       <span>Ayuda</span>
     </button>
     {chatOpen && <section className="ober-chat-panel" role="dialog" aria-label="Asistente OBER">
-      <header className="ober-chat-head"><img src="/favicon.svg" alt="Logo Ober"/><div><strong>OBER</strong><small>Asistente de Ober</small></div><button className="ober-chat-close" type="button" aria-label="Cerrar chat" onClick={() => setChatOpen(false)}>×</button></header>
+      <header className="ober-chat-head"><img src="/favicon.svg" alt="Logo Ober"/><div><strong>Ober · Asistente inteligente</strong><small>Conocimiento local · sin API externa</small></div><button className="ober-chat-close" type="button" aria-label="Cerrar chat" onClick={() => setChatOpen(false)}>×</button></header>
       <div className="ober-chat-role"><button type="button" className={chatRole === "pasajero" ? "active" : ""} onClick={() => setChatRole("pasajero")}>Pasajero</button><button type="button" className={chatRole === "conductor" ? "active" : ""} onClick={() => setChatRole("conductor")}>Conductor</button></div>
+      <p className="ober-chat-context" aria-live="polite">{getOberScreenGuidance(chatPath, chatRole)}</p>
       <button className="ober-chat-support-link" type="button" onClick={() => { setChatOpen(false); window.dispatchEvent(new Event("ober-open-support")); }}>Contactar al equipo de soporte</button>
       <div className="ober-chat-log" aria-live="polite">{chatMessages.map((m,i) => <div key={i} className={"ober-chat-bubble " + (m.role === "user" ? "user" : "")}>{m.text}</div>)}</div>
-      <form className="ober-chat-compose" onSubmit={e => {e.preventDefault(); askOber();}}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Escribe tu pregunta…" aria-label="Escribe tu pregunta"/><button type="submit">Enviar</button></form>
+      <div className="ober-chat-voice-actions"><button type="button" onClick={startOberVoice} aria-label="Dictar pregunta por voz">🎙 Hablar</button><button type="button" onClick={readOberLastAnswer} aria-label="Escuchar la última respuesta">🔊 Escuchar</button></div>{voiceStatus && <p className="ober-chat-voice-status" role="status" aria-live="polite">{voiceStatus}</p>}
+      <form className="ober-chat-compose" onSubmit={e => {e.preventDefault(); askOber();}}><input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Escribe o dicta tu pregunta…" aria-label="Escribe o dicta tu pregunta" autoComplete="off"/><button type="submit" disabled={!chatInput.trim()}>Enviar</button></form>
     </section>}
     {legalView && <div className="ober-legal-backdrop" role="presentation" onClick={() => setLegalView(null)}>
       <article className="ober-legal-card" role="dialog" aria-modal="true" aria-label={legalView === "terms" ? "Términos y Condiciones" : "Política de Privacidad"} onClick={e => e.stopPropagation()}>
