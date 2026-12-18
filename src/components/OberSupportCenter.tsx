@@ -32,7 +32,7 @@ export function OberSupportCenter() {
       const response = await fetch(url + "/rest/v1/user_roles?select=role&user_id=eq." + s.user.id, { headers: { apikey: key, Authorization: "Bearer " + s.access_token }, cache: "no-store" });
       const rows = response.ok ? await response.json().catch(() => []) : [];
       setAdmin(s.user.email?.toLowerCase() === adminEmail || rows.some((r: {role:string}) => r.role === "super_admin"));
-      setSupportAgent(rows.some((r: {role:string}) => r.role === "support_agent"));
+      setSupportAgent(rows.some((r: {role:string}) => ["support_agent","country_admin","city_admin"].includes(r.role)));
       setRole(rows.some((r: {role:string}) => r.role === "driver") ? "driver" : "passenger");
     } catch { setAdmin(s.user.email?.toLowerCase() === adminEmail); setSupportAgent(false); }
   }, []);
