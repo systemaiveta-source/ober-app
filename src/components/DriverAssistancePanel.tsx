@@ -66,7 +66,7 @@ export function DriverAssistancePanel({session}:{session:OberSession}) {
     if(!driver){setDocuments([]);setAudit([]);return;}
     let active=true;
     Promise.all([
-      rest(session,"driver_documents?select=id,document_type,status,created_at,storage_path,vehicle_id&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
+      rest(session,"driver_documents?select=id,document_type,status,created_at,vehicle_id&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
       rest(session,"driver_assistance_audit?select=id,actor_role,action,details,created_at&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
     ]).then(([docs,logs])=>{if(active){setDocuments(docs||[]);setAudit(logs||[]);}}).catch(e=>{if(active)setError(e instanceof Error?e.message:"No se pudo cargar el historial.");});
     return()=>{active=false;};
