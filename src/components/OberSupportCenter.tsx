@@ -82,7 +82,7 @@ export function OberSupportCenter() {
       if (!active) return;
       const isAdmin = s.user.email?.toLowerCase() === adminEmail || rows.some((r: {role:string}) => r.role === "super_admin");
       setAdmin(isAdmin);
-      setSupportAgent(rows.some((r: {role:string}) => r.role === "support_agent"));
+      setSupportAgent(rows.some((r: {role:string}) => ["support_agent","country_admin","city_admin"].includes(r.role)));
       setRole(rows.some((r: {role:string}) => r.role === "driver") ? "driver" : "passenger");
     }).catch(() => {});
     return () => { active = false; window.removeEventListener("ober-open-support", openListener); };
@@ -141,6 +141,8 @@ export function OberSupportCenter() {
     {open && <section className="ober-support-panel" role="dialog" aria-label="Centro de soporte Ober">
       <header className="ober-support-head"><div><strong>{admin ? "Soporte Ober · Administración" : "Soporte Ober"}</strong><small>{admin ? "Bandeja de atención" : "Atención a pasajeros y conductores"}</small></div><button type="button" onClick={() => setOpen(false)} aria-label="Cerrar">×</button></header>
       {!session ? <div className="ober-support-empty">Inicia sesión en Ober para enviar una consulta privada al equipo de soporte.</div> :
+      <>
+      {(admin || supportAgent) && <DriverAssistancePanel session={session} />}
       <div className="ober-support-layout">
         <aside className="ober-support-list">
           <button className="ober-support-new" type="button" onClick={() => { setSelected(""); setNotice(""); }}>+ {admin ? "Actualizar bandeja" : "Nuevo caso"}</button>
