@@ -186,16 +186,16 @@ begin
   v_role := case when exists(select 1 from public.user_roles where user_id=auth.uid() and role in ('super_admin','country_admin','city_admin')) then 'admin' else 'support_agent' end;
   insert into public.driver_assistance_audit(driver_user_id,vehicle_id,actor_user_id,actor_role,action,details)
   values(p_driver_user_id,p_vehicle_id,auth.uid(),v_role,'profile_updated',
-    jsonb_strip_nulls(jsonb_build_object(
-      'display_name',nullif(trim(p_display_name),''),
-      'legal_name',nullif(trim(p_legal_name),''),
-      'phone_e164',nullif(trim(p_phone_e164),''),
-      'vehicle_make',nullif(trim(p_vehicle_make),''),
-      'vehicle_model',nullif(trim(p_vehicle_model),''),
-      'vehicle_year',p_vehicle_year,
-      'vehicle_color',nullif(trim(p_vehicle_color),''),
-      'registration_number',nullif(trim(p_registration_number),'')
-    )));
+    jsonb_build_object('changed_fields', to_jsonb(array_remove(array[
+      case when nullif(trim(p_display_name),'') is not null then 'display_name' end,
+      case when nullif(trim(p_legal_name),'') is not null then 'legal_name' end,
+      case when nullif(trim(p_phone_e164),'') is not null then 'phone_e164' end,
+      case when nullif(trim(p_vehicle_make),'') is not null then 'vehicle_make' end,
+      case when nullif(trim(p_vehicle_model),'') is not null then 'vehicle_model' end,
+      case when p_vehicle_year is not null then 'vehicle_year' end,
+      case when nullif(trim(p_vehicle_color),'') is not null then 'vehicle_color' end,
+      case when nullif(trim(p_registration_number),'') is not null then 'registration_number' end
+    ], null::text))));
   return jsonb_build_object('success',true);
 end;
 $$;
