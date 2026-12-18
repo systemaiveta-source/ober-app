@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { getCurrentSession, supabaseConfig, type OberSession } from "../lib/auth";
+import { DriverAssistancePanel } from "./DriverAssistancePanel";
 
 type Conversation = { id: string; user_id: string; user_role: "passenger" | "driver"; subject: string; status: "open" | "pending" | "resolved"; priority: string; created_at: string; updated_at: string; last_message_at: string };
 type Message = { id: string; conversation_id: string; sender_id: string; sender_role: "passenger" | "driver" | "admin"; body: string; created_at: string };
@@ -10,6 +11,7 @@ const statusName: Record<string,string> = { open: "Abierto", pending: "Esperando
 export function OberSupportCenter() {
   const [session, setSession] = useState<OberSession | null>(null);
   const [admin, setAdmin] = useState(false);
+  const [supportAgent, setSupportAgent] = useState(false);
   const [role, setRole] = useState<"passenger" | "driver">("passenger");
   const [open, setOpen] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -30,8 +32,9 @@ export function OberSupportCenter() {
       const response = await fetch(url + "/rest/v1/user_roles?select=role&user_id=eq." + s.user.id, { headers: { apikey: key, Authorization: "Bearer " + s.access_token }, cache: "no-store" });
       const rows = response.ok ? await response.json().catch(() => []) : [];
       setAdmin(s.user.email?.toLowerCase() === adminEmail || rows.some((r: {role:string}) => r.role === "super_admin"));
+      setSupportAgent(rows.some((r: {role:string}) => r.role === "support_agent"));
       setRole(rows.some((r: {role:string}) => r.role === "driver") ? "driver" : "passenger");
-    } catch { setAdmin(s.user.email?.toLowerCase() === adminEmail); }
+    } catch { setAdmin(s.user.email?.toLowerCase() === adminEmail); setSupportAgent(false); }
   }, []);
 
   const request = useCallback(async (path: string, init: RequestInit = {}) => {
@@ -79,6 +82,7 @@ export function OberSupportCenter() {
       if (!active) return;
       const isAdmin = s.user.email?.toLowerCase() === adminEmail || rows.some((r: {role:string}) => r.role === "super_admin");
       setAdmin(isAdmin);
+      setSupportAgent(rows.some((r: {role:string}) => r.role === "support_agent"));
       setRole(rows.some((r: {role:string}) => r.role === "driver") ? "driver" : "passenger");
     }).catch(() => {});
     return () => { active = false; window.removeEventListener("ober-open-support", openListener); };
@@ -153,7 +157,8 @@ export function OberSupportCenter() {
           </> : <div className="ober-support-empty">{admin ? "Selecciona un caso para responder." : "Crea un caso nuevo para conversar con soporte."}</div>}
           {notice && <div className="ober-support-notice">{notice}</div>}
         </div>
-      </div>}
+      </div>
+      </>}
     </section>}
     <style>{`
       .ober-support-panel{position:fixed;right:16px;bottom:16px;z-index:100005;width:min(680px,calc(100vw - 32px));height:min(560px,calc(100dvh - 32px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #8ee90066;border-radius:18px;background:#111811;color:#f4f8ef;box-shadow:0 20px 70px #0009;font-family:"DM Sans",Arial,sans-serif}
