@@ -17,11 +17,11 @@ export const Route = createRootRoute({
       { property: "og:title", content: "Ober tu mundo en movimiento" },
       { property: "og:description", content: "Viajes, entregas y envíos en una sola plataforma." },
       { property: "og:url", content: "https://oberr.app/" },
-      { property: "og:image", content: "https://oberr.app/ober-social-preview.svg" },
-      { property: "og:image:secure_url", content: "https://oberr.app/ober-social-preview.svg" },
-      { property: "og:image:type", content: "image/svg+xml" },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
+      { property: "og:image", content: "https://oberr.app/ober-icon-512.png?v=20261217" },
+      { property: "og:image:secure_url", content: "https://oberr.app/ober-icon-512.png?v=20261217" },
+      { property: "og:image:type", content: "image/png" },
+      { property: "og:image:width", content: "512" },
+      { property: "og:image:height", content: "512" },
       { property: "og:image:alt", content: "Ober tu mundo en movimiento — logo oficial con la O verde" },
       { property: "og:locale", content: "es_NI" },
       { name: "application-name", content: "Ober" },
@@ -29,7 +29,7 @@ export const Route = createRootRoute({
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Ober tu mundo en movimiento" },
       { name: "twitter:description", content: "Viajes, entregas y envíos en una sola plataforma." },
-      { name: "twitter:image", content: "https://oberr.app/ober-social-preview.svg" },
+      { name: "twitter:image", content: "https://oberr.app/ober-icon-512.png?v=20261217" },
       { name: "twitter:image:alt", content: "Ober tu mundo en movimiento — logo oficial con la O verde" },
 
     ],
@@ -172,7 +172,7 @@ function RootRouteContent() {
   async function shareOber() {
     const shareData = {
       title: "Ober tu mundo en movimiento",
-      text: "Viaja, pide entregas y envía paquetes con Ober. ¡Descubre una forma más fácil de moverte!",
+      text: "¡Únete a Ober! Viaja, pide entregas y envía paquetes desde una sola app. Regístrate hoy y descubre una forma más fácil de moverte: https://oberr.app",
       url: "https://oberr.app",
     };
     setShareFeedback("");
