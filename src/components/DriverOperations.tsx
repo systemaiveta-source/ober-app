@@ -682,7 +682,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       {notice && <p className="driver-upload-feedback" role="status" aria-live="polite">{notice}</p>}
       {applicationNote && <div role="alert" style={{padding:13,borderRadius:10,border:"1px solid #f59e0b",background:"#78350f30",color:"#fde68a",margin:"12px 0"}}><b>Ober solicita correcciones</b><p style={{margin:"6px 0 0",lineHeight:1.6}}>{applicationNote}</p></div>}
       {!approved ? <>
-        {applicationStatus === "under_review" ? <section role="status" aria-live="polite" style={{ marginTop: 14, padding: 20, borderRadius: 14, border: "1px solid #b7f52c88", background: "linear-gradient(145deg,#182516,#101a10)", color: "#f1f7eb" }}>
+        {applicationStatus === "under_review" && !applicationNote ? <section role="status" aria-live="polite" style={{ marginTop: 14, padding: 20, borderRadius: 14, border: "1px solid #b7f52c88", background: "linear-gradient(145deg,#182516,#101a10)", color: "#f1f7eb" }}>
           <span className="panel-eyebrow">EXPEDIENTE RECIBIDO</span>
           <h2 style={{ margin: "8px 0", fontSize: 22 }}>Tu expediente está en revisión</h2>
           <p style={{ lineHeight: 1.65, margin: "8px 0" }}>Recibimos tu información y los documentos enviados. El equipo de Ober está verificando tu expediente. Mientras no recibas la aprobación, no se habilitará tu panel de conductor ni podrás recibir viajes.</p>
