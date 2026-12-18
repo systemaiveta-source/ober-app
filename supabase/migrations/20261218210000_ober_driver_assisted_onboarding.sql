@@ -161,6 +161,11 @@ begin
       updated_at = now()
   where id = p_driver_user_id;
 
+  update public.driver_profiles
+  set phone_number = coalesce(nullif(trim(p_phone_e164),''),phone_number),
+      updated_at = now()
+  where user_id = p_driver_user_id;
+
   update public.driver_applications
   set legal_name = coalesce(nullif(trim(p_legal_name),''),legal_name)
   where user_id = p_driver_user_id
