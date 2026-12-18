@@ -171,6 +171,7 @@ function RootRouteContent() {
   const [chatPath, setChatPath] = useState("/");
   const [previousTopic, setPreviousTopic] = useState<OberTopic | undefined>(undefined);
   const [voiceStatus, setVoiceStatus] = useState("");
+  const [assistantScreenContext, setAssistantScreenContext] = useState("");
   const [chatMessages, setChatMessages] = useState<{role:"user"|"ober";text:string}[]>([
     { role: "ober", text: "¡Hola! Soy OBER, el asistente de Ober. Puedo orientarte sobre viajes, entregas, solicitudes, pagos, cuenta y uso de la plataforma. ¿Qué necesitas saber?" }
   ]);
@@ -201,7 +202,7 @@ function RootRouteContent() {
   function askOber() {
     const q = chatInput.trim();
     if (!q) return;
-    const result = answerOberLocally(q, chatRole, chatPath, previousTopic);
+    const result = answerOberLocally(q, chatRole, chatPath, previousTopic, assistantScreenContext);
     setPreviousTopic(result.topic);
     setChatMessages(prev => [...prev, { role: "user", text: q }, { role: "ober", text: result.text }]);
     setChatInput("");
@@ -231,6 +232,19 @@ function RootRouteContent() {
     window.speechSynthesis.speak(utterance);
     setVoiceStatus("Leyendo la respuesta en voz alta.");
   }
+  useEffect(() => {
+    const onAssistantContext = (event: Event) => {
+      const detail = (event as CustomEvent<{ screen?: string; field?: string; step?: string }>).detail;
+      if (!detail) return;
+      const parts = [detail.screen, detail.step, detail.field].filter(Boolean);
+      setAssistantScreenContext(parts.length ? "Contexto actual: " + parts.join(" · ") + ". No se comparten los valores escritos en los campos." : "");
+      setChatPath(window.location.pathname);
+      setChatRole("conductor");
+    };
+    window.addEventListener("ober-assistant-context", onAssistantContext);
+    return () => window.removeEventListener("ober-assistant-context", onAssistantContext);
+  }, []);
+
   useEffect(() => {
     const state = (window as InstallWindow).__oberInstall;
     const standalone = window.matchMedia("(display-mode: standalone)").matches
@@ -322,7 +336,7 @@ function RootRouteContent() {
     {chatOpen && <section className="ober-chat-panel" role="dialog" aria-label="Asistente OBER">
       <header className="ober-chat-head"><img src="/favicon.svg" alt="Logo Ober"/><div><strong>Ober · Asistente inteligente</strong><small>Conocimiento local · sin API externa</small></div><button className="ober-chat-close" type="button" aria-label="Cerrar chat" onClick={() => setChatOpen(false)}>×</button></header>
       <div className="ober-chat-role"><button type="button" className={chatRole === "pasajero" ? "active" : ""} onClick={() => setChatRole("pasajero")}>Pasajero</button><button type="button" className={chatRole === "conductor" ? "active" : ""} onClick={() => setChatRole("conductor")}>Conductor</button></div>
-      <p className="ober-chat-context" aria-live="polite">{getOberScreenGuidance(chatPath, chatRole)}</p>
+      <p className="ober-chat-context" aria-live="polite">{assistantScreenContext || getOberScreenGuidance(chatPath, chatRole)}</p>
       <button className="ober-chat-support-link" type="button" onClick={() => { setChatOpen(false); window.dispatchEvent(new Event("ober-open-support")); }}>Contactar al equipo de soporte</button>
       <div className="ober-chat-log" aria-live="polite">{chatMessages.map((m,i) => <div key={i} className={"ober-chat-bubble " + (m.role === "user" ? "user" : "")}>{m.text}</div>)}</div>
       <div className="ober-chat-voice-actions"><button type="button" onClick={startOberVoice} aria-label="Dictar pregunta por voz">🎙 Hablar</button><button type="button" onClick={readOberLastAnswer} aria-label="Escuchar la última respuesta">🔊 Escuchar</button></div>{voiceStatus && <p className="ober-chat-voice-status" role="status" aria-live="polite">{voiceStatus}</p>}
