@@ -5,6 +5,7 @@ import { getCurrentSession, supabaseConfig } from "../lib/auth";
 import { toSpanishMessage } from "../lib/locale";
 import { notifyAdminDecision } from "../lib/email-events";
 import { DriverOperations } from "./DriverOperations";
+import { DriverAssistancePanel } from "./DriverAssistancePanel";
 import { AdminControlCenter } from "./AdminControlCenter";
 import { CountryManagement } from "./CountryManagement";
 import { ExternalDeliveryPricing } from "./ExternalDeliveryPricing";
@@ -14,12 +15,13 @@ import { OberAdminEmailCenter } from "./OberAdminEmailCenter";
 import "./OberAdminDashboard.css";
 
 type Row = Record<string, any>;
-type Section = "overview" | "markets" | "fares" | "drivers" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config" | "delivery-pricing" | "global-monitor" | "emails";
+type Section = "overview" | "markets" | "fares" | "drivers" | "onboarding" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config" | "delivery-pricing" | "global-monitor" | "emails";
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "Resumen", icon: "▦" },
   { id: "markets", label: "Países y servicios", icon: "◎" },
   { id: "fares", label: "Tarifas por categoría", icon: "💲" },
   { id: "drivers", label: "Choferes y pagos", icon: "♙" },
+  { id: "onboarding", label: "Registro y expedientes", icon: "▤" },
   { id: "fleet", label: "Flota y vehículos", icon: "▱" },
   { id: "global-monitor", label: "Monitoreo mundial en vivo", icon: "🌐" },
   { id: "trips", label: "Viajes y rutas", icon: "⌁" },
@@ -338,6 +340,10 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       {section === "markets" && <CountryManagement session={session}></CountryManagement>}
       {section === "fares" && <CountryManagement session={session} initialTab="pricing"></CountryManagement>}
       {section === "drivers" && <AdminControlCenter key={section} session={session} initialSection="drivers" hideNavigation></AdminControlCenter>}
+      {section === "onboarding" && session && <>
+        <div className="ober-admin-section-intro"><h2>Asistencia y validación del registro de choferes</h2><p>Busca al conductor y revisa el formulario en el mismo orden del registro: datos personales, datos del vehículo y los 12 documentos requeridos. Cada requisito indica si falta, fue recibido, está pendiente de revisión, fue aprobado o necesita corrección. Puedes completar datos y cargar documentos en nombre del chofer; las cargas quedan pendientes y no aprueban la cuenta.</p></div>
+        <DriverAssistancePanel session={session} initiallyExpanded />
+      </>}
       {section === "fleet" && <AdminControlCenter key={section} session={session} initialSection="vehicles" hideNavigation></AdminControlCenter>}
       {section === "trips" && <>
         <AdminControlCenter key={section} session={session} initialSection="dispatch" hideNavigation></AdminControlCenter>
