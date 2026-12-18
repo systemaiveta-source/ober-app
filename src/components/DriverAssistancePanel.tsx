@@ -50,6 +50,8 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
   const [color,setColor]=useState("");
   const [plate,setPlate]=useState("");
   const [vehicleType,setVehicleType]=useState("");
+  const [vehicleCategory,setVehicleCategory]=useState("");
+  const [categoryOptions,setCategoryOptions]=useState<Row[]>([]);
   const [docType,setDocType]=useState("vehicle_registration");
   const [file,setFile]=useState<File|null>(null);
   const [busy,setBusy]=useState("");
@@ -58,6 +60,7 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
   const [preview,setPreview]=useState("");
 
   const selectedType=useMemo(()=>documentTypes.find(x=>x[0]===docType),[docType]);
+  useEffect(()=>{let active=true;rest(session,"service_types?select=code,name&is_enabled=eq.true&order=name.asc").then(rows=>{if(active)setCategoryOptions(Array.isArray(rows)?rows:[]);}).catch(()=>{if(active)setCategoryOptions([]);});return()=>{active=false;};},[session.access_token]);
   useEffect(()=>{
     if(!file||!file.type.startsWith("image/")){setPreview("");return;}
     const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url);
@@ -70,7 +73,7 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
       rest(session,"driver_documents?select=id,document_type,status,created_at,vehicle_id,storage_path&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=100"),
       rest(session,"driver_assistance_audit?select=id,actor_role,action,details,created_at&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
       rest(session,"driver_vehicles?select=id,vehicle_type,service_code&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=1"),
-    ]).then(([docs,logs,vehicles])=>{if(active){setDocuments(docs||[]);setAudit(logs||[]);setVehicleType(vehicles?.[0]?.vehicle_type||"");}}).catch(e=>{if(active)setError(e instanceof Error?e.message:"No se pudo cargar el historial.");});
+    ]).then(([docs,logs,vehicles])=>{if(active){setDocuments(docs||[]);setAudit(logs||[]);setVehicleType(vehicles?.[0]?.vehicle_type||"");setVehicleCategory(vehicles?.[0]?.service_code||"");}}).catch(e=>{if(active)setError(e instanceof Error?e.message:"No se pudo cargar el historial.");});
     return()=>{active=false;};
   },[driver?.user_id,session.access_token]);
 
@@ -83,7 +86,7 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
   }
   function chooseDriver(row:Driver){
     setDriver(row);setDisplayName(row.display_name||"");setLegalName(row.legal_name||"");setPhone(row.phone_e164||"");
-    setMake(row.make||"");setModel(row.model||"");setYear(row.model_year?String(row.model_year):"");setColor(row.color||"");setPlate(row.registration_number||"");
+    setMake(row.make||"");setModel(row.model||"");setYear(row.model_year?String(row.model_year):"");setColor(row.color||"");setPlate(row.registration_number||"");setVehicleCategory(row.service_code||"");
     setFile(null);setNotice("");setError("");
   }
   async function saveDetails(){
@@ -100,6 +103,17 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
       setNotice("Información guardada. El historial registra la asistencia y el conductor sigue pendiente de validación.");
       await searchSelected();
     }catch(e){setError(e instanceof Error?e.message:"No se pudo guardar la información.");}
+    finally{setBusy("");}
+  }
+  async function saveVehicleCategory(){
+    if(!driver||!driver.vehicle_id||!vehicleCategory||busy)return;
+    if(!categoryOptions.some(option=>option.code===vehicleCategory)){setError("Selecciona una categoría activa del sistema.");return;}
+    setBusy("category");setError("");setNotice("");
+    try{
+      await rpc(session,"ober_admin_update_driver_vehicle_category",{p_driver_user_id:driver.user_id,p_vehicle_id:driver.vehicle_id,p_service_code:vehicleCategory});
+      setNotice("Categoría del vehículo actualizada. El cambio ya está guardado en el expediente.");
+      await searchSelected();
+    }catch(e){setError(e instanceof Error?e.message:"No se pudo actualizar la categoría.");}
     finally{setBusy("");}
   }
   async function searchSelected(){
@@ -187,7 +201,7 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
         <div style={{padding:"10px 0 2px",borderBottom:"1px solid #ffffff20"}}><b style={{fontSize:12}}>2. Datos del vehículo</b></div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:7}}>
           <label style={{fontSize:10}}>Tipo de vehículo<input style={inputStyle} value={vehicleType==="car"?"Automóvil":vehicleType==="motorcycle"?"Motocicleta":vehicleType==="van"?"Van":vehicleType||"No indicado"} readOnly/></label>
-          <label style={{fontSize:10}}>Categoría de servicio<input style={inputStyle} value={driver.service_code==="taxi"?"Ober Taxi":driver.service_code==="moto_taxi"?"Ober Moto":driver.service_code==="delivery"?"Ober Entregas":driver.service_code==="package"?"Ober Envíos":driver.service_code||"No indicada"} readOnly/></label>
+          <label style={{fontSize:10}}>Categoría del vehículo<select style={inputStyle} value={vehicleCategory} onChange={e=>setVehicleCategory(e.target.value)}><option value="">Selecciona categoría</option>{categoryOptions.map(option=><option key={option.code} value={option.code}>{option.name||option.code}</option>)}</select></label>
         </div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:7}}>
           <label style={{fontSize:10}}>Marca del vehículo<input style={inputStyle} value={make} onChange={e=>setMake(e.target.value)}/></label>
@@ -214,7 +228,7 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
             </div>;
           })}
         </div>
-        <button type="button" style={buttonStyle} disabled={!!busy} onClick={()=>{if(window.confirm("¿Guardar los datos proporcionados por el conductor? La cuenta no será aprobada."))void saveDetails();}}>{busy==="save"?"Guardando…":"Guardar información asistida"}</button>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" style={buttonStyle} disabled={!!busy} onClick={()=>{if(window.confirm("¿Guardar los datos proporcionados por el conductor? La cuenta no será aprobada."))void saveDetails();}}>{busy==="save"?"Guardando…":"Guardar información asistida"}</button><button type="button" style={buttonStyle} disabled={!!busy||!driver.vehicle_id||!vehicleCategory||vehicleCategory===driver.service_code} onClick={()=>{if(window.confirm("¿Cambiar la categoría del vehículo? El cambio se guardará en el expediente y en el registro del vehículo."))void saveVehicleCategory();}}>{busy==="category"?"Actualizando…":"Guardar categoría"}</button></div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:7}}>
           <label style={{fontSize:10}}>Documento que se va a cargar<select style={inputStyle} value={docType} onChange={e=>{setDocType(e.target.value);setFile(null);}}>{documentTypes.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
           <label style={{fontSize:10}}>Imagen o PDF<input style={inputStyle} type="file" accept={selectedType?.[2]?"image/jpeg,image/png,image/webp":"image/jpeg,image/png,image/webp,application/pdf"} onChange={e=>setFile(e.target.files?.[0]||null)}/></label>
