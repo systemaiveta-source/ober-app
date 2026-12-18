@@ -103,7 +103,7 @@ export function DriverAssistancePanel({session}:{session:OberSession}) {
     if(!driver)return;
     const rows=await rpc(session,"ober_support_find_drivers",{p_query:driver.user_id}) as Driver[];
     const refreshed=Array.isArray(rows)?rows.find(x=>x.user_id===driver.user_id):null;
-    if(refreshed)chooseDriver(refreshed);
+    if(refreshed){setDriver(refreshed);setDisplayName(refreshed.display_name||"");setLegalName(refreshed.legal_name||"");setPhone(refreshed.phone_e164||"");setMake(refreshed.make||"");setModel(refreshed.model||"");setYear(refreshed.model_year?String(refreshed.model_year):"");setColor(refreshed.color||"");setPlate(refreshed.registration_number||"");}
     const [docs,logs]=await Promise.all([
       rest(session,"driver_documents?select=id,document_type,status,created_at,storage_path,vehicle_id&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
       rest(session,"driver_assistance_audit?select=id,actor_role,action,details,created_at&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
