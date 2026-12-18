@@ -14,7 +14,7 @@ const documentTypes = [
   ["vehicle_insurance","Seguro del vehículo",false],["vehicle_inspection","Inspección vehicular",false],
   ["vehicle_front","Foto frontal del vehículo",true],["vehicle_back","Foto trasera del vehículo",true],
   ["vehicle_side","Foto lateral del vehículo",true],["vehicle_interior","Foto interior del vehículo",true],
-  ["driver_profile_photo","Foto de perfil del conductor",true],["other","Otro documento",false],
+  ["driver_profile_photo","Foto de perfil del conductor",true],["driver_cover_photo","Foto de portada del conductor",true],["other","Otro documento",false],
 ] as const;
 const inputStyle: CSSProperties = { width:"100%",boxSizing:"border-box",padding:"9px 10px",borderRadius:8,border:"1px solid #40513b",background:"#0d160d",color:"#f2f7ed",fontSize:12 };
 const buttonStyle: CSSProperties = { border:0,borderRadius:8,padding:"9px 12px",background:"#b7f52c",color:"#17210f",fontWeight:800,fontSize:11,cursor:"pointer" };
@@ -34,8 +34,8 @@ async function rest(session: OberSession, path: string) {
   return body;
 }
 
-export function DriverAssistancePanel({session}:{session:OberSession}) {
-  const [expanded,setExpanded]=useState(false);
+export function DriverAssistancePanel({session,initiallyExpanded=false}:{session:OberSession;initiallyExpanded?:boolean}) {
+  const [expanded,setExpanded]=useState(initiallyExpanded);
   const [query,setQuery]=useState("");
   const [results,setResults]=useState<Driver[]>([]);
   const [driver,setDriver]=useState<Driver|null>(null);
@@ -66,7 +66,7 @@ export function DriverAssistancePanel({session}:{session:OberSession}) {
     if(!driver){setDocuments([]);setAudit([]);return;}
     let active=true;
     Promise.all([
-      rest(session,"driver_documents?select=id,document_type,status,created_at,vehicle_id&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
+      rest(session,"driver_documents?select=id,document_type,status,created_at,vehicle_id,storage_path&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
       rest(session,"driver_assistance_audit?select=id,actor_role,action,details,created_at&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
     ]).then(([docs,logs])=>{if(active){setDocuments(docs||[]);setAudit(logs||[]);}}).catch(e=>{if(active)setError(e instanceof Error?e.message:"No se pudo cargar el historial.");});
     return()=>{active=false;};
@@ -111,6 +111,35 @@ export function DriverAssistancePanel({session}:{session:OberSession}) {
     ]);
     setDocuments(docs||[]);setAudit(logs||[]);
   }
+  async function openDriverDocument(path:string){
+    if(!path)return;
+    try{
+      const {url,key}=supabaseConfig();
+      const response=await fetch(`${url}/storage/v1/object/sign/ober-driver-private/${path.split("/").map(encodeURIComponent).join("/")}`,{
+        method:"POST",headers:{apikey:key,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},
+        body:JSON.stringify({expiresIn:600})
+      });
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok||!body.signedURL)throw new Error(body.message||"No se pudo abrir el documento.");
+      window.open(body.signedURL.startsWith("http")?body.signedURL:`${url}/storage/v1${body.signedURL}`,"_blank","noopener,noreferrer");
+    }catch(e){setError(e instanceof Error?e.message:"No se pudo abrir el documento.");}
+  }
+
+  const requiredChecklist=[
+    ["identity_front","Cédula / identidad · frente",false],["identity_back","Cédula / identidad · reverso",false],
+    ["driver_license","Licencia de conducir",false],["vehicle_registration","Tarjeta de circulación / matrícula",false],
+    ["vehicle_insurance","Seguro vigente del vehículo",false],["vehicle_inspection","Inspección técnica vehicular",false],
+    ["vehicle_front","Foto principal del vehículo",true],["vehicle_back","Foto trasera del vehículo",true],
+    ["vehicle_side","Foto lateral del vehículo",true],["vehicle_interior","Foto interior del vehículo",true],
+    ["driver_profile_photo","Foto de perfil del chofer",true],["driver_cover_photo","Foto de portada del perfil",true],
+  ] as const;
+  const latestDocument=(type:string)=>documents.filter(d=>d.document_type===type).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];
+  const checklistSummary=requiredChecklist.reduce((acc,item)=>{
+    const d=latestDocument(item[0]);
+    if(!d)acc.missing++;else if(d.status==="pending")acc.pending++;else if(d.status==="approved")acc.approved++;else if(d.status==="rejected")acc.rejected++;
+    return acc;
+  },{missing:0,pending:0,approved:0,rejected:0});
+
   async function uploadDocument(){
     if(!driver||!file||busy)return;
     const imageOnly=Boolean(selectedType?.[2]);
@@ -138,7 +167,7 @@ export function DriverAssistancePanel({session}:{session:OberSession}) {
     finally{setBusy("");}
   }
 
-  return <section style={{margin:"10px",padding:12,border:"1px solid #b7f52c55",borderRadius:12,background:"#101a10",color:"#edf5e7",flexShrink:0,maxHeight:expanded?"45%":undefined,overflow:expanded?"auto":undefined}}>
+  return <section style={{margin:"10px",padding:12,border:"1px solid #b7f52c55",borderRadius:12,background:"#101a10",color:"#edf5e7",flexShrink:0,maxHeight:initiallyExpanded?"none":expanded?"45%":undefined,overflow:expanded?"auto":undefined}}>
     <button type="button" onClick={()=>setExpanded(v=>!v)} style={{...buttonStyle,width:"100%",textAlign:"left"}}>{expanded?"Cerrar asistencia de conductores":"＋ Completar expediente de conductor (admin / soporte)"}</button>
     {expanded&&<div style={{display:"grid",gap:9,marginTop:10}}>
       <p style={{fontSize:11,color:"#b8c6ae",margin:0}}>Busca por nombre, teléfono, placa o ID. Solo aparecerán conductores dentro de tu ámbito autorizado. Los documentos cargados quedan pendientes de aprobación.</p>
@@ -146,15 +175,37 @@ export function DriverAssistancePanel({session}:{session:OberSession}) {
       {results.length>0&&!driver&&<div style={{display:"grid",gap:5,maxHeight:140,overflow:"auto"}}>{results.map((row)=><button type="button" key={row.user_id} onClick={()=>chooseDriver(row)} style={{textAlign:"left",padding:8,borderRadius:8,border:"1px solid #43513e",background:"#1b2818",color:"#f2f7ed",fontSize:11}}><b>{row.legal_name||row.display_name||"Conductor"}</b><span style={{display:"block",color:"#b7c7ad"}}>{row.phone_e164||"Sin teléfono"} · {row.registration_number||"Sin placa"} · {row.country_code}</span></button>)}</div>}
       {driver&&<>
         <div style={{padding:8,borderRadius:8,background:"#1b2818",fontSize:11}}><b>{driver.legal_name||driver.display_name||"Conductor"}</b><div style={{color:"#b7c7ad"}}>{driver.phone_e164||"Sin teléfono"} · {driver.country_code} · Estado: {driver.onboarding_status}</div><button type="button" onClick={()=>{setDriver(null);setResults([]);}} style={{...buttonStyle,marginTop:6,background:"#344332",color:"#fff"}}>Elegir otro conductor</button></div>
+        <div style={{padding:"10px 0 2px",borderBottom:"1px solid #ffffff20"}}><b style={{fontSize:12}}>1. Datos del conductor</b></div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:7}}>
           <label style={{fontSize:10}}>Nombre visible<input style={inputStyle} value={displayName} onChange={e=>setDisplayName(e.target.value)}/></label>
           <label style={{fontSize:10}}>Nombre legal<input style={inputStyle} value={legalName} onChange={e=>setLegalName(e.target.value)}/></label>
           <label style={{fontSize:10}}>Teléfono (+505…)<input style={inputStyle} value={phone} onChange={e=>setPhone(e.target.value)}/></label>
+        </div>
+        <div style={{padding:"10px 0 2px",borderBottom:"1px solid #ffffff20"}}><b style={{fontSize:12}}>2. Datos del vehículo</b></div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:7}}>
           <label style={{fontSize:10}}>Marca del vehículo<input style={inputStyle} value={make} onChange={e=>setMake(e.target.value)}/></label>
           <label style={{fontSize:10}}>Modelo<input style={inputStyle} value={model} onChange={e=>setModel(e.target.value)}/></label>
           <label style={{fontSize:10}}>Año<input style={inputStyle} inputMode="numeric" value={year} onChange={e=>setYear(e.target.value)}/></label>
           <label style={{fontSize:10}}>Color<input style={inputStyle} value={color} onChange={e=>setColor(e.target.value)}/></label>
           <label style={{fontSize:10}}>Placa<input style={inputStyle} value={plate} onChange={e=>setPlate(e.target.value)}/></label>
+        </div>
+        <div style={{padding:"10px 0 2px",borderBottom:"1px solid #ffffff20"}}><b style={{fontSize:12}}>3. Lista completa de documentos requeridos</b></div>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap",fontSize:10}}>
+          <span style={{background:"#422006",color:"#fcd34d",padding:"5px 8px",borderRadius:7}}>Faltan: {checklistSummary.missing}</span>
+          <span style={{background:"#1e3a8a",color:"#bfdbfe",padding:"5px 8px",borderRadius:7}}>En revisión: {checklistSummary.pending}</span>
+          <span style={{background:"#14532d",color:"#bbf7d0",padding:"5px 8px",borderRadius:7}}>Aprobados: {checklistSummary.approved}</span>
+          <span style={{background:"#7f1d1d",color:"#fecaca",padding:"5px 8px",borderRadius:7}}>Rechazados: {checklistSummary.rejected}</span>
+        </div>
+        <div style={{display:"grid",gap:5}}>
+          {requiredChecklist.map(([type,label,imageOnly],index)=>{
+            const doc=latestDocument(type);
+            const state=!doc?"FALTANTE":doc.status==="pending"?"RECIBIDO · PENDIENTE DE REVISIÓN":doc.status==="approved"?"APROBADO":doc.status==="rejected"?"RECHAZADO · REQUIERE CORRECCIÓN":String(doc.status||"PENDIENTE").toUpperCase();
+            const color=!doc?"#fbbf24":doc.status==="approved"?"#86efac":doc.status==="rejected"?"#fca5a5":doc.status==="pending"?"#93c5fd":"#d1d5db";
+            return <div key={type} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,padding:"8px 9px",borderRadius:8,border:"1px solid "+(!doc?"#a162074d":doc.status==="approved"?"#16a34a66":doc.status==="rejected"?"#dc262666":"#3b82f666"),background:!doc?"#42200633":doc.status==="approved"?"#14532d33":doc.status==="rejected"?"#7f1d1d33":"#1e3a8a33"}}>
+              <div style={{minWidth:0}}><b style={{fontSize:10}}>{index+1}. {label}</b><small style={{display:"block",fontSize:9,color}}>{state}{imageOnly?" · Fotografía":""}{doc?.created_at?" · "+new Date(doc.created_at).toLocaleDateString("es-NI"):""}</small></div>
+              {doc?.storage_path&&<button type="button" style={{...buttonStyle,padding:"6px 8px",flexShrink:0}} onClick={()=>void openDriverDocument(doc.storage_path)}>Ver archivo</button>}
+            </div>;
+          })}
         </div>
         <button type="button" style={buttonStyle} disabled={!!busy} onClick={()=>{if(window.confirm("¿Guardar los datos proporcionados por el conductor? La cuenta no será aprobada."))void saveDetails();}}>{busy==="save"?"Guardando…":"Guardar información asistida"}</button>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:7}}>
@@ -163,7 +214,7 @@ export function DriverAssistancePanel({session}:{session:OberSession}) {
         </div>
         {file&&<div style={{fontSize:10,color:"#d4e5c8"}}>{file.name} · {(file.size/1024/1024).toFixed(2)} MB {preview&&<img src={preview} alt="Vista previa del documento" style={{display:"block",maxWidth:180,maxHeight:110,objectFit:"contain",marginTop:6,borderRadius:6}}/>}</div>}
         <button type="button" style={buttonStyle} disabled={!file||!!busy} onClick={()=>{if(window.confirm("¿Cargar este documento al expediente de este conductor? Quedará pendiente de revisión."))void uploadDocument();}}>{busy==="upload"?"Cargando…":"Cargar documento en nombre del conductor"}</button>
-        <div style={{fontSize:10,color:"#b7c7ad"}}><b>Documentos recientes</b>{documents.length?documents.map(d=><div key={d.id} style={{padding:"5px 0",borderBottom:"1px solid #ffffff18"}}>{String(d.document_type).replaceAll("_"," ")} · <b>{d.status==="pending"?"Pendiente":d.status==="approved"?"Aprobado":"Rechazado"}</b></div>):<p>No hay documentos registrados.</p>}</div>
+        <div style={{fontSize:10,color:"#b7c7ad"}}><b>Historial de documentos enviados</b><p>La lista anterior muestra todos los requisitos, incluidos los que aún no se han enviado.</p></div>
         <div style={{fontSize:10,color:"#b7c7ad"}}><b>Historial de asistencia</b>{audit.length?audit.slice(0,8).map(a=><div key={a.id} style={{padding:"4px 0",borderBottom:"1px solid #ffffff18"}}>{a.action==="document_uploaded"?"Documento cargado":"Información actualizada"} · {a.actor_role==="support_agent"?"Soporte":"Administración"} · {new Date(a.created_at).toLocaleString("es-NI")}</div>):<p>Sin acciones de asistencia.</p>}</div>
       </>}
       {notice&&<p role="status" style={{fontSize:11,color:"#b7f52c",margin:0}}>{notice}</p>}
