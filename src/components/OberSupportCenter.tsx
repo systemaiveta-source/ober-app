@@ -26,7 +26,7 @@ export function OberSupportCenter() {
     const s = await getCurrentSession();
     setSession(s);
     setOpen(true);
-    if (!s) { setAdmin(false); return; }
+    if (!s) { setAdmin(false); setSupportAgent(false); return; }
     try {
       const { url, key } = supabaseConfig();
       const response = await fetch(url + "/rest/v1/user_roles?select=role&user_id=eq." + s.user.id, { headers: { apikey: key, Authorization: "Bearer " + s.access_token }, cache: "no-store" });
@@ -75,7 +75,7 @@ export function OberSupportCenter() {
     void getCurrentSession().then(async s => {
       if (!active) return;
       setSession(s);
-      if (!s) return;
+      if (!s) { setAdmin(false); setSupportAgent(false); return; }
       const { url, key } = supabaseConfig();
       const response = await fetch(url + "/rest/v1/user_roles?select=role&user_id=eq." + s.user.id, { headers: { apikey: key, Authorization: "Bearer " + s.access_token }, cache: "no-store" });
       const rows = response.ok ? await response.json().catch(() => []) : [];
