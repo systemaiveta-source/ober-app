@@ -167,7 +167,7 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
     finally{setBusy("");}
   }
 
-  return <section style={{margin:"10px",padding:12,border:"1px solid #b7f52c55",borderRadius:12,background:"#101a10",color:"#edf5e7",flexShrink:0,maxHeight:expanded?"45%":undefined,overflow:expanded?"auto":undefined}}>
+  return <section style={{margin:"10px",padding:12,border:"1px solid #b7f52c55",borderRadius:12,background:"#101a10",color:"#edf5e7",flexShrink:0,maxHeight:initiallyExpanded?"none":expanded?"45%":undefined,overflow:expanded?"auto":undefined}}>
     <button type="button" onClick={()=>setExpanded(v=>!v)} style={{...buttonStyle,width:"100%",textAlign:"left"}}>{expanded?"Cerrar asistencia de conductores":"＋ Completar expediente de conductor (admin / soporte)"}</button>
     {expanded&&<div style={{display:"grid",gap:9,marginTop:10}}>
       <p style={{fontSize:11,color:"#b8c6ae",margin:0}}>Busca por nombre, teléfono, placa o ID. Solo aparecerán conductores dentro de tu ámbito autorizado. Los documentos cargados quedan pendientes de aprobación.</p>
@@ -206,15 +206,6 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
               {doc?.storage_path&&<button type="button" style={{...buttonStyle,padding:"6px 8px",flexShrink:0}} onClick={()=>void openDriverDocument(doc.storage_path)}>Ver archivo</button>}
             </div>;
           })}
-        </div>
-          <label style={{fontSize:10}}>Nombre visible<input style={inputStyle} value={displayName} onChange={e=>setDisplayName(e.target.value)}/></label>
-          <label style={{fontSize:10}}>Nombre legal<input style={inputStyle} value={legalName} onChange={e=>setLegalName(e.target.value)}/></label>
-          <label style={{fontSize:10}}>Teléfono (+505…)<input style={inputStyle} value={phone} onChange={e=>setPhone(e.target.value)}/></label>
-          <label style={{fontSize:10}}>Marca del vehículo<input style={inputStyle} value={make} onChange={e=>setMake(e.target.value)}/></label>
-          <label style={{fontSize:10}}>Modelo<input style={inputStyle} value={model} onChange={e=>setModel(e.target.value)}/></label>
-          <label style={{fontSize:10}}>Año<input style={inputStyle} inputMode="numeric" value={year} onChange={e=>setYear(e.target.value)}/></label>
-          <label style={{fontSize:10}}>Color<input style={inputStyle} value={color} onChange={e=>setColor(e.target.value)}/></label>
-          <label style={{fontSize:10}}>Placa<input style={inputStyle} value={plate} onChange={e=>setPlate(e.target.value)}/></label>
         </div>
         <button type="button" style={buttonStyle} disabled={!!busy} onClick={()=>{if(window.confirm("¿Guardar los datos proporcionados por el conductor? La cuenta no será aprobada."))void saveDetails();}}>{busy==="save"?"Guardando…":"Guardar información asistida"}</button>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:7}}>
