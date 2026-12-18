@@ -59,7 +59,7 @@ export function getOberScreenGuidance(pathname: string, role: OberAssistantRole)
   return "Puedo orientarte sobre viajes, entregas, envíos, registro de conductores, pagos, cuenta y seguridad. Dime qué necesitas hacer y te guiaré paso a paso.";
 }
 
-export function answerOberLocally(question: string, role: OberAssistantRole, pathname: string, previousTopic?: OberTopic): { text: string; topic?: OberTopic; confidence: number } {
+export function answerOberLocally(question: string, role: OberAssistantRole, pathname: string, previousTopic?: OberTopic, screenContext?: string): { text: string; topic?: OberTopic; confidence: number } {
   const q = normalize(question);
   if (!q) return { text: "Cuéntame qué necesitas y lo vemos paso a paso.", confidence: 0 };
   if (/^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|saludos)$/.test(q)) {
@@ -80,7 +80,7 @@ export function answerOberLocally(question: string, role: OberAssistantRole, pat
   const ranked = knowledge.map(entry => ({ entry, score: scoreEntry(q, entry) })).sort((a, b) => b.score - a.score);
   const best = ranked[0];
   if (best && best.score >= 2.2) return { text: best.entry.answer(role), topic: best.entry.topic, confidence: Math.min(0.98, best.score / 8) };
-  const screen = getOberScreenGuidance(pathname, role);
+  const screen = screenContext || getOberScreenGuidance(pathname, role);
   return {
     text: "Quiero asegurarme de entenderte bien para no darte una instrucción equivocada. " + screen + " ¿Puedes contarme con otras palabras qué intentas hacer o qué mensaje aparece? También puedes tocar «Contactar al equipo de soporte» para hablar con una persona.",
     confidence: 0.18
