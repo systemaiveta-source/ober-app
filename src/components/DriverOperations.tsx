@@ -81,6 +81,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [walletEnabled, setWalletEnabled] = useState(false);
   const [walletRateSource, setWalletRateSource] = useState("manual");
   const [driverProfile, setDriverProfile] = useState<Row | null>(null);
+  const [applicationStatus, setApplicationStatus] = useState<string>("pending");
   const [methods, setMethods] = useState<Row[]>([]);
   const [ownDocs, setOwnDocs] = useState<Row[]>([]);
   const [ownPayouts, setOwnPayouts] = useState<Row[]>([]);
@@ -169,8 +170,9 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         api(session, `/rest/v1/wallet_topup_requests?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
         api(session, `/rest/v1/driver_vehicles?select=*&driver_user_id=eq.${session.user.id}&order=created_at.desc`),
         api(session, `/rest/v1/driver_profiles?select=*&user_id=eq.${session.user.id}`),
+        api(session, `/rest/v1/driver_applications?select=status&user_id=eq.${session.user.id}&order=submitted_at.desc&limit=1`).catch(() => []),
       ]);
-      const [w, m, d, p, t, v, dp] = results.map((result) =>
+      const [w, m, d, p, t, v, dp, applications] = results.map((result) =>
         result.status === "fulfilled" ? result.value : []
       );
       if (results.some((result) => result.status === "rejected")) {
@@ -192,6 +194,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       });
       setWallet(w?.[0] ?? null);
       setDriverProfile(dp?.[0] ?? null);
+      setApplicationStatus(String(applications?.[0]?.status || "pending"));
       setApplicationNote(dp?.[0]?.moderation_reason || "");
       setMethods(availableMethods);
       setPaymentMethod(current => {
@@ -242,7 +245,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     let active = true;
     const run = () => { if (active) void refresh().catch(e => setNotice(e.message)); };
     run();
-    const timer = mode === "admin" ? window.setInterval(run, 10000) : undefined;
+    const timer = window.setInterval(run, mode === "admin" ? 10000 : 5000);
     return () => { active = false; if (timer) window.clearInterval(timer); };
   }, [session?.access_token, session?.user.id, mode]);
 
@@ -659,7 +662,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       <span className="panel-eyebrow">Ober · {approved ? "PANEL DEL CONDUCTOR" : "SOLICITUD DE REGISTRO"}</span>
       {notice && <p className="driver-upload-feedback" role="status" aria-live="polite">{notice}</p>}
       {applicationNote && <div role="alert" style={{padding:13,borderRadius:10,border:"1px solid #f59e0b",background:"#78350f30",color:"#fde68a",margin:"12px 0"}}><b>Ober solicita correcciones</b><p style={{margin:"6px 0 0",lineHeight:1.6}}>{applicationNote}</p></div>}
-      {!approved ? <>
+      {!approved ? applicationStatus === "under_review" ? <div role="status" aria-live="polite" style={{padding:"26px 18px",marginTop:16,borderRadius:14,border:"1px solid #b7f52c66",background:"#172315",textAlign:"center"}}><div style={{fontSize:38,marginBottom:10}}>✓</div><h2 style={{margin:"0 0 10px"}}>Tu expediente está en revisión</h2><p style={{lineHeight:1.7,color:"var(--muted-text, #cbd5e1)"}}>Hemos recibido tu información y documentos. El equipo de Ober revisará tu expediente para aprobar tu registro. Te notificaremos cuando tu cuenta sea aprobada.</p><small style={{display:"block",marginTop:12,color:"#b7f52c",fontWeight:800}}>ESTADO: EN REVISIÓN</small></div> : <>
         <h2>Completa tu registro por secciones</h2>
         <p>Avanza paso a paso. Puedes guardar cada parte y continuar con la siguiente; no necesitas recorrer una lista larga.</p>
         <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:7,margin:"16px 0"}}>
@@ -692,7 +695,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         </>}
         <div style={{display:"flex",justifyContent:"space-between",gap:10,marginTop:20}}>
           <button type="button" className="sign-in" disabled={onboardingStep===0} onClick={()=>setOnboardingStep(v=>Math.max(0,v-1))}>Anterior</button>
-          {onboardingStep<2 ? <button type="button" className="main-cta" onClick={()=>setOnboardingStep(v=>Math.min(2,v+1))}>Guardar y continuar</button> : <button type="button" className="main-cta" onClick={()=>setNotice("Tu expediente se enviará a revisión cuando todos los datos, el vehículo y los documentos estén cargados. Ober revisará las aprobaciones desde su panel.")}>Finalizar revisión del expediente</button>}
+          {onboardingStep<2 ? <button type="button" className="main-cta" onClick={()=>setOnboardingStep(v=>Math.min(2,v+1))}>Guardar y continuar</button> : <button type="button" className="main-cta" disabled={readOnly || busy || !vehicles.length || !requiredDocs.every(([type]) => ownDocs.some(d => d["document_type"] === type && d["status"] !== "rejected" && (!d["expires_at"] || d["expires_at"] >= new Date().toISOString().slice(0,10))))} onClick={async()=>{if(!session||busy)return;setBusy(true);setNotice("");try{await api(session,"/rest/v1/rpc/ober_submit_driver_application_for_review",{method:"POST",body:JSON.stringify({})});setApplicationStatus("under_review");setNotice("Tu expediente fue enviado a revisión.");await refresh();}catch(e){setNotice(toSpanishMessage(e,"No se pudo enviar el expediente a revisión. Verifica que el vehículo y todos los documentos estén completos."));}finally{setBusy(false);}}}>{busy?"Enviando…":"Finalizar revisión del expediente"}</button>}
         </div>
         <p className="inline-notice">Estado de tu solicitud: {statusLabel(driverProfile?.["onboarding_status"] || "pending")}. La recarga y la recepción de viajes se habilitan únicamente después de la aprobación completa.</p>
       </> : <>
