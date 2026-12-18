@@ -49,6 +49,7 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
   const [year,setYear]=useState("");
   const [color,setColor]=useState("");
   const [plate,setPlate]=useState("");
+  const [vehicleType,setVehicleType]=useState("");
   const [docType,setDocType]=useState("vehicle_registration");
   const [file,setFile]=useState<File|null>(null);
   const [busy,setBusy]=useState("");
@@ -66,9 +67,10 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
     if(!driver){setDocuments([]);setAudit([]);return;}
     let active=true;
     Promise.all([
-      rest(session,"driver_documents?select=id,document_type,status,created_at,vehicle_id,storage_path&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
+      rest(session,"driver_documents?select=id,document_type,status,created_at,vehicle_id,storage_path&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=100"),
       rest(session,"driver_assistance_audit?select=id,actor_role,action,details,created_at&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
-    ]).then(([docs,logs])=>{if(active){setDocuments(docs||[]);setAudit(logs||[]);}}).catch(e=>{if(active)setError(e instanceof Error?e.message:"No se pudo cargar el historial.");});
+      rest(session,"driver_vehicles?select=id,vehicle_type,service_code&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=1"),
+    ]).then(([docs,logs,vehicles])=>{if(active){setDocuments(docs||[]);setAudit(logs||[]);setVehicleType(vehicles?.[0]?.vehicle_type||"");}}).catch(e=>{if(active)setError(e instanceof Error?e.message:"No se pudo cargar el historial.");});
     return()=>{active=false;};
   },[driver?.user_id,session.access_token]);
 
@@ -105,11 +107,12 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
     const rows=await rpc(session,"ober_support_find_drivers",{p_query:driver.user_id}) as Driver[];
     const refreshed=Array.isArray(rows)?rows.find(x=>x.user_id===driver.user_id):null;
     if(refreshed){setDriver(refreshed);setDisplayName(refreshed.display_name||"");setLegalName(refreshed.legal_name||"");setPhone(refreshed.phone_e164||"");setMake(refreshed.make||"");setModel(refreshed.model||"");setYear(refreshed.model_year?String(refreshed.model_year):"");setColor(refreshed.color||"");setPlate(refreshed.registration_number||"");}
-    const [docs,logs]=await Promise.all([
-      rest(session,"driver_documents?select=id,document_type,status,created_at,storage_path,vehicle_id&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
+    const [docs,logs,vehicles]=await Promise.all([
+      rest(session,"driver_documents?select=id,document_type,status,created_at,storage_path,vehicle_id&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=100"),
       rest(session,"driver_assistance_audit?select=id,actor_role,action,details,created_at&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
+      rest(session,"driver_vehicles?select=id,vehicle_type,service_code&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=1"),
     ]);
-    setDocuments(docs||[]);setAudit(logs||[]);
+    setDocuments(docs||[]);setAudit(logs||[]);setVehicleType(vehicles?.[0]?.vehicle_type||"");
   }
   async function openDriverDocument(path:string){
     if(!path)return;
@@ -174,7 +177,7 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
       <div style={{display:"flex",gap:6}}><input style={{...inputStyle,flex:1}} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nombre, teléfono, placa o ID"/><button type="button" style={buttonStyle} disabled={!!busy} onClick={()=>void searchDrivers()}>{busy==="search"?"Buscando…":"Buscar"}</button></div>
       {results.length>0&&!driver&&<div style={{display:"grid",gap:5,maxHeight:140,overflow:"auto"}}>{results.map((row)=><button type="button" key={row.user_id} onClick={()=>chooseDriver(row)} style={{textAlign:"left",padding:8,borderRadius:8,border:"1px solid #43513e",background:"#1b2818",color:"#f2f7ed",fontSize:11}}><b>{row.legal_name||row.display_name||"Conductor"}</b><span style={{display:"block",color:"#b7c7ad"}}>{row.phone_e164||"Sin teléfono"} · {row.registration_number||"Sin placa"} · {row.country_code}</span></button>)}</div>}
       {driver&&<>
-        <div style={{padding:8,borderRadius:8,background:"#1b2818",fontSize:11}}><b>{driver.legal_name||driver.display_name||"Conductor"}</b><div style={{color:"#b7c7ad"}}>{driver.phone_e164||"Sin teléfono"} · {driver.country_code} · Estado: {driver.onboarding_status}</div><button type="button" onClick={()=>{setDriver(null);setResults([]);}} style={{...buttonStyle,marginTop:6,background:"#344332",color:"#fff"}}>Elegir otro conductor</button></div>
+        <div style={{padding:8,borderRadius:8,background:"#1b2818",fontSize:11}}><b>{driver.legal_name||driver.display_name||"Conductor"}</b><div style={{color:"#b7c7ad"}}>{driver.phone_e164||"Sin teléfono"} · País: {driver.country_code} · Servicio: {driver.service_code||"Sin seleccionar"} · Estado: {driver.onboarding_status}</div><button type="button" onClick={()=>{setDriver(null);setResults([]);}} style={{...buttonStyle,marginTop:6,background:"#344332",color:"#fff"}}>Elegir otro conductor</button></div>
         <div style={{padding:"10px 0 2px",borderBottom:"1px solid #ffffff20"}}><b style={{fontSize:12}}>1. Datos del conductor</b></div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:7}}>
           <label style={{fontSize:10}}>Nombre visible<input style={inputStyle} value={displayName} onChange={e=>setDisplayName(e.target.value)}/></label>
@@ -182,6 +185,10 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
           <label style={{fontSize:10}}>Teléfono (+505…)<input style={inputStyle} value={phone} onChange={e=>setPhone(e.target.value)}/></label>
         </div>
         <div style={{padding:"10px 0 2px",borderBottom:"1px solid #ffffff20"}}><b style={{fontSize:12}}>2. Datos del vehículo</b></div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:7}}>
+          <label style={{fontSize:10}}>Tipo de vehículo<input style={inputStyle} value={vehicleType==="car"?"Automóvil":vehicleType==="motorcycle"?"Motocicleta":vehicleType==="van"?"Van":vehicleType||"No indicado"} readOnly/></label>
+          <label style={{fontSize:10}}>Categoría de servicio<input style={inputStyle} value={driver.service_code==="taxi"?"Ober Taxi":driver.service_code==="moto_taxi"?"Ober Moto":driver.service_code==="delivery"?"Ober Entregas":driver.service_code==="package"?"Ober Envíos":driver.service_code||"No indicada"} readOnly/></label>
+        </div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:7}}>
           <label style={{fontSize:10}}>Marca del vehículo<input style={inputStyle} value={make} onChange={e=>setMake(e.target.value)}/></label>
           <label style={{fontSize:10}}>Modelo<input style={inputStyle} value={model} onChange={e=>setModel(e.target.value)}/></label>
