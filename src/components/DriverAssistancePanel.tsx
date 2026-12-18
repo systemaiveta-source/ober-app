@@ -50,6 +50,8 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
   const [color,setColor]=useState("");
   const [plate,setPlate]=useState("");
   const [vehicleType,setVehicleType]=useState("");
+  const [serviceCode,setServiceCode]=useState("");
+  const [serviceOptions,setServiceOptions]=useState<{code:string;name:string}[]>([]);
   const [docType,setDocType]=useState("vehicle_registration");
   const [file,setFile]=useState<File|null>(null);
   const [busy,setBusy]=useState("");
@@ -58,6 +60,13 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
   const [preview,setPreview]=useState("");
 
   const selectedType=useMemo(()=>documentTypes.find(x=>x[0]===docType),[docType]);
+  useEffect(()=>{
+    let active=true;
+    rest(session,"service_types?select=code,name,is_enabled&is_enabled=eq.true&order=sort_order.asc")
+      .then(rows=>{if(active)setServiceOptions(Array.isArray(rows)?rows:[]);})
+      .catch(e=>{if(active)setError(e instanceof Error?e.message:"No se pudieron cargar las categorías configuradas.");});
+    return()=>{active=false;};
+  },[session.access_token]);
   useEffect(()=>{
     if(!file||!file.type.startsWith("image/")){setPreview("");return;}
     const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url);
@@ -83,7 +92,7 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
   }
   function chooseDriver(row:Driver){
     setDriver(row);setDisplayName(row.display_name||"");setLegalName(row.legal_name||"");setPhone(row.phone_e164||"");
-    setMake(row.make||"");setModel(row.model||"");setYear(row.model_year?String(row.model_year):"");setColor(row.color||"");setPlate(row.registration_number||"");
+    setMake(row.make||"");setModel(row.model||"");setYear(row.model_year?String(row.model_year):"");setColor(row.color||"");setPlate(row.registration_number||"");setServiceCode(row.service_code||"");
     setFile(null);setNotice("");setError("");
   }
   async function saveDetails(){
@@ -97,6 +106,11 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
         p_vehicle_make:make.trim()||null,p_vehicle_model:model.trim()||null,
         p_vehicle_year:year.trim()?Number(year):null,p_vehicle_color:color.trim()||null,p_registration_number:plate.trim()||null,
       });
+      if(driver.vehicle_id && serviceCode && serviceCode!==driver.service_code){
+        await rpc(session,"ober_admin_update_driver_vehicle_category",{
+          p_driver_user_id:driver.user_id,p_vehicle_id:driver.vehicle_id,p_service_code:serviceCode
+        });
+      }
       setNotice("Información guardada. El historial registra la asistencia y el conductor sigue pendiente de validación.");
       await searchSelected();
     }catch(e){setError(e instanceof Error?e.message:"No se pudo guardar la información.");}
@@ -106,7 +120,7 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
     if(!driver)return;
     const rows=await rpc(session,"ober_support_find_drivers",{p_query:driver.user_id}) as Driver[];
     const refreshed=Array.isArray(rows)?rows.find(x=>x.user_id===driver.user_id):null;
-    if(refreshed){setDriver(refreshed);setDisplayName(refreshed.display_name||"");setLegalName(refreshed.legal_name||"");setPhone(refreshed.phone_e164||"");setMake(refreshed.make||"");setModel(refreshed.model||"");setYear(refreshed.model_year?String(refreshed.model_year):"");setColor(refreshed.color||"");setPlate(refreshed.registration_number||"");}
+    if(refreshed){setDriver(refreshed);setDisplayName(refreshed.display_name||"");setLegalName(refreshed.legal_name||"");setPhone(refreshed.phone_e164||"");setMake(refreshed.make||"");setModel(refreshed.model||"");setYear(refreshed.model_year?String(refreshed.model_year):"");setColor(refreshed.color||"");setPlate(refreshed.registration_number||"");setServiceCode(refreshed.service_code||"");}
     const [docs,logs,vehicles]=await Promise.all([
       rest(session,"driver_documents?select=id,document_type,status,created_at,storage_path,vehicle_id&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=100"),
       rest(session,"driver_assistance_audit?select=id,actor_role,action,details,created_at&driver_user_id=eq."+driver.user_id+"&order=created_at.desc&limit=30"),
@@ -187,7 +201,7 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
         <div style={{padding:"10px 0 2px",borderBottom:"1px solid #ffffff20"}}><b style={{fontSize:12}}>2. Datos del vehículo</b></div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:7}}>
           <label style={{fontSize:10}}>Tipo de vehículo<input style={inputStyle} value={vehicleType==="car"?"Automóvil":vehicleType==="motorcycle"?"Motocicleta":vehicleType==="van"?"Van":vehicleType||"No indicado"} readOnly/></label>
-          <label style={{fontSize:10}}>Categoría de servicio<input style={inputStyle} value={driver.service_code==="taxi"?"Ober Taxi":driver.service_code==="moto_taxi"?"Ober Moto":driver.service_code==="delivery"?"Ober Entregas":driver.service_code==="package"?"Ober Envíos":driver.service_code||"No indicada"} readOnly/></label>
+          <label style={{fontSize:10}}>Categoría de servicio<select style={inputStyle} value={serviceCode} onChange={e=>setServiceCode(e.target.value)} disabled={!driver.vehicle_id||!!busy}><option value="">Selecciona una categoría</option>{serviceOptions.map(option=><option key={option.code} value={option.code}>{option.name}</option>)}</select></label>
         </div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:7}}>
           <label style={{fontSize:10}}>Marca del vehículo<input style={inputStyle} value={make} onChange={e=>setMake(e.target.value)}/></label>
