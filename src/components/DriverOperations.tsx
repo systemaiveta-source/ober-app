@@ -125,9 +125,35 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [commissionCountry, setCommissionCountry] = useState("NI");
   const [commissionService, setCommissionService] = useState("taxi");
   const [onboardingStep, setOnboardingStep] = useState(0);
-  const [driverTab, setDriverTab] = useState<"dashboard" | "documents" | "category" | "wallet" | "profile" | "earnings" | "referrals">("dashboard");
+  const [driverTab, setDriverTab] = useState<"dashboard" | "documents" | "category" | "wallet" | "profile" | "earnings" | "referrals">(() => {
+    if (mode !== "driver" || !session) return "dashboard";
+    try {
+      const saved = window.localStorage.getItem(`ober_driver_tab:${session.user.id}`);
+      return saved === "documents" || saved === "category" || saved === "wallet" || saved === "profile" || saved === "earnings" || saved === "referrals" || saved === "dashboard" ? saved : "dashboard";
+    } catch { return "dashboard"; }
+  });
   const [categoryVehicle, setCategoryVehicle] = useState("");
   const [categoryService, setCategoryService] = useState("taxi");
+
+  useEffect(() => {
+    if (mode !== "driver" || !session) return;
+    try { window.localStorage.setItem(`ober_driver_tab:${session.user.id}`, driverTab); } catch { /* El almacenamiento local puede estar deshabilitado. */ }
+  }, [driverTab, mode, session?.user.id]);
+
+  useEffect(() => {
+    if (mode !== "driver" || !session) return;
+    let active = true;
+    const resumeAndSync = () => {
+      if (active && document.visibilityState === "visible") void refresh().catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", resumeAndSync);
+    window.addEventListener("focus", resumeAndSync);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", resumeAndSync);
+      window.removeEventListener("focus", resumeAndSync);
+    };
+  }, [mode, session?.access_token, session?.user.id]);
 
   async function refresh() {
     if (!session) return;
@@ -598,15 +624,22 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       const expired = Boolean(latest?.["expires_at"] && latest["expires_at"] < new Date().toISOString().slice(0,10));
       const isUploading = uploadingDocumentType === type;
       const uploadedName = uploadedDocumentNames[type];
-      return <div key={type} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,padding:11,border:"1px solid #334155",borderRadius:10,flexWrap:"wrap"}}>
-        <span style={{flex:"1 1 180px",minWidth:0}}><b>{label}</b><small style={{display:"block",color:expired || latest?.["status"]==="rejected" ? "#b42318" : "var(--muted-text, #9ca3af)"}}>{!latest ? "Pendiente de enviar" : expired ? "Vencido · requiere reemplazo" : "Estado: "+statusLabel(latest["status"])}</small>
-          {isUploading && <small role="status" aria-live="polite" style={{display:"block",marginTop:7,color:"#2563eb",fontWeight:800}}>Cargando documento… {documentUploadProgress}%</small>}
+      const pendingReview = latest?.["status"] === "pending" && !expired;
+      const approvedDocument = latest?.["status"] === "approved" && !expired;
+      const alreadySubmitted = pendingReview || approvedDocument;
+      const rejectedDocument = latest?.["status"] === "rejected";
+      const cardBackground = pendingReview ? "#123a2a" : approvedDocument ? "#173b24" : (expired || rejectedDocument) ? "#3b2020" : "var(--card-bg, #111827)";
+      const cardBorder = pendingReview ? "#22c55e" : approvedDocument ? "#4ade80" : (expired || rejectedDocument) ? "#ef4444" : "#334155";
+      const statusText = !latest ? "Pendiente de enviar" : expired ? "Vencido · requiere reemplazo" : pendingReview ? "✓ Enviado · pendiente de revisión" : approvedDocument ? "✓ Documento aprobado" : rejectedDocument ? "Rechazado · vuelve a cargarlo" : "Estado: " + statusLabel(latest["status"]);
+      return <div key={type} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,padding:11,border:`1px solid ${cardBorder}`,background:cardBackground,borderRadius:10,flexWrap:"wrap",transition:"background .2s,border-color .2s"}}>
+        <span style={{flex:"1 1 180px",minWidth:0}}><b>{label}</b><small style={{display:"block",color:pendingReview || approvedDocument ? "#86efac" : expired || rejectedDocument ? "#fca5a5" : "var(--muted-text, #9ca3af)",fontWeight:pendingReview || approvedDocument ? 800 : 500}}>{statusText}</small>
+          {isUploading && <small role="status" aria-live="polite" style={{display:"block",marginTop:7,color:"#60a5fa",fontWeight:800}}>Cargando documento… {documentUploadProgress}%</small>}
           {isUploading && <div style={{height:6,background:"#dbe3ed",borderRadius:99,overflow:"hidden",marginTop:5}}><div style={{height:"100%",width:documentUploadProgress+"%",background:"#2563eb",transition:"width .15s"}} /></div>}
-          {!isUploading && uploadedName && <small role="status" style={{display:"block",marginTop:6,color:"#16803d",fontWeight:800}}>✓ Documento cargado: {uploadedName}</small>}
+          {!isUploading && (uploadedName || latest?.["created_at"]) && (pendingReview || approvedDocument) && <small role="status" style={{display:"block",marginTop:6,color:"#86efac",fontWeight:800}}>✓ Ya está en Ober. No necesitas volver a enviarlo.</small>}
         </span>
         <div style={{display:"grid",justifyItems:"end",gap:5}}>
-          <button type="button" disabled={readOnly || busy} onClick={()=>documentInputRefs.current[type]?.click()} style={{padding:"9px 12px",border:0,borderRadius:9,background:"#1d4ed8",color:"#fff",fontWeight:700,fontSize:12,whiteSpace:"nowrap"}}>{isUploading ? "Cargando…" : latest ? "Actualizar" : "Adjuntar"}</button>
-          <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept={["driver_profile_photo","driver_cover_photo","vehicle_front","vehicle_side"].includes(type) ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"} disabled={readOnly || busy} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
+          <button type="button" disabled={readOnly || busy || alreadySubmitted} onClick={()=>documentInputRefs.current[type]?.click()} style={{padding:"9px 12px",border:0,borderRadius:9,background:alreadySubmitted ? "#166534" : "#1d4ed8",color:"#fff",fontWeight:800,fontSize:12,whiteSpace:"nowrap",opacity:alreadySubmitted ? 1 : 1}}>{isUploading ? "Cargando…" : pendingReview ? "En revisión ✓" : approvedDocument ? "Aprobado ✓" : latest ? "Reemplazar" : "Adjuntar"}</button>
+          <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept={["driver_profile_photo","driver_cover_photo","vehicle_front","vehicle_side"].includes(type) ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"} disabled={readOnly || busy || alreadySubmitted} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
         </div>
       </div>;
     });
