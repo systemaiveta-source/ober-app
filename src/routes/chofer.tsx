@@ -223,6 +223,15 @@ function DriverAppPage() {
   }, [session?.user.id, session?.access_token, dashboard?.approved]);
 
 
+  function publishDriverAssistantContext(field?: string) {
+    const detail = {
+      screen: "Formulario de registro de conductor",
+      step: session ? (dashboard?.profile ? "Solicitud existente / expediente" : "Completar solicitud") : (authMode === "register" ? "Crear cuenta" : "Iniciar sesión"),
+      ...(field ? { field } : {}),
+    };
+    window.dispatchEvent(new CustomEvent("ober-assistant-context", { detail }));
+  }
+
   async function submitApplication(activeSession: OberSession) {
     if (legalName.trim().length < 2) throw new Error("Escribe tu nombre legal completo.");
     const normalizedPhone = phoneNumber.trim();
@@ -784,7 +793,7 @@ function DriverAppPage() {
             <p>{authMode === "register" ? "Regístrate para comenzar tu proceso de verificación." : "Inicia sesión para conectarte y recibir solicitudes."}</p>
           </div>
           {authMode === "register" && countryCode === "NI" && <aside className="driver-promo-banner"><strong>{signupPromotion?.banner_title || "¡Recibe C$300 de saldo promocional!"}</strong><p>{signupPromotion?.banner_body || "Cuando administración apruebe tu registro como chofer, recibirás C$300 una sola vez en tu back office para pagar comisiones. Al agotarse, deberás realizar una recarga para seguir operando."}</p></aside>}
-          <form onSubmit={handleAuth} className="driver-form">
+          <form onSubmit={handleAuth} className="driver-form" onFocusCapture={(event) => { const label = (event.target as HTMLElement).closest("label")?.innerText?.trim(); publishDriverAssistantContext(label); }}>
             {authMode === "register" && <>
               <label>Nombre legal completo<input required minLength={2} maxLength={120} autoComplete="name" value={legalName} onChange={(event) => setLegalName(event.target.value)} /></label>
               <label>Número de teléfono<input required type="tel" inputMode="tel" autoComplete="tel" placeholder="+505 8888 8888" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} /></label>
@@ -809,7 +818,7 @@ function DriverAppPage() {
           {!dashboard?.profile && !applicationSent && <div className="driver-approval">
             <h2>Completa tu solicitud</h2><p>Registra tus datos para que Ober pueda verificar tu cuenta.</p>
             {countryCode === "NI" && <aside className="driver-promo-banner"><strong>{signupPromotion?.banner_title || "¡Recibe C$300 de saldo promocional!"}</strong><p>{signupPromotion?.banner_body || "Cuando administración apruebe tu registro como chofer, recibirás C$300 una sola vez en tu back office para pagar comisiones. Al agotarse, deberás realizar una recarga para seguir operando."}</p></aside>}
-            <form className="driver-form" onSubmit={async (event) => { event.preventDefault(); setBusy(true); try { await submitApplication(session); await refreshDashboard(); } catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar la solicitud.")); } finally { setBusy(false); } }}>
+            <form className="driver-form" onFocusCapture={(event) => { const label = (event.target as HTMLElement).closest("label")?.innerText?.trim(); publishDriverAssistantContext(label); }} onSubmit={async (event) => { event.preventDefault(); setBusy(true); try { await submitApplication(session); await refreshDashboard(); } catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar la solicitud.")); } finally { setBusy(false); } }}>
               <label>Nombre legal completo<input required minLength={2} value={legalName} onChange={(event) => setLegalName(event.target.value)} /></label>
               <label>Número de teléfono<input required type="tel" inputMode="tel" autoComplete="tel" placeholder="+505 8888 8888" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} /></label>
               <label>País<select value={countryCode} onChange={(event) => setCountryCode(event.target.value)}>{countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}</select></label>
