@@ -636,10 +636,22 @@ function DriverAppPage() {
         setNotice("Estás fuera de servicio. No recibirás nuevas solicitudes.");
       } else {
         if (!canGoOnline) throw new Error(approvedVehicles.length ? (toSpanishMessage(dashboard.wallet_message, "Necesitas saldo disponible para conectarte.")) : "Necesitas un vehículo aprobado para conectarte.");
-        if (!navigator.geolocation) throw new Error("Tu dispositivo no permite acceder al GPS.");
-        const position = await new Promise<GeolocationPosition>((resolve, reject) =>
-          navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }),
-        );
+        // Retry from the driver's explicit tap so Android can show the
+        // permission prompt when it was not granted during app entry.
+        setGpsStatus("checking");
+        let position: GeolocationPosition;
+        try {
+          position = await requestDriverGpsPosition();
+          setGpsStatus("ready");
+        } catch (gpsError) {
+          if (gpsError && typeof gpsError === "object" && "code" in gpsError) {
+            const geolocationError = gpsError as GeolocationPositionError;
+            setGpsStatus(geolocationError.code === geolocationError.PERMISSION_DENIED ? "permission-needed" : geolocationError.code === geolocationError.POSITION_UNAVAILABLE ? "disabled" : "unavailable");
+            throw new Error(driverGpsErrorMessage(geolocationError));
+          }
+          setGpsStatus("unavailable");
+          throw gpsError;
+        }
         await setDriverAvailability(session, true, {
           latitude: position.coords.latitude, longitude: position.coords.longitude,
           headingDegrees: position.coords.heading, speedMps: position.coords.speed,
@@ -873,6 +885,7 @@ function DriverAppPage() {
                 <span className="driver-toggle-dot"></span>
                 {availabilityBusy ? "ACTUALIZANDO…" : online ? "DESACTIVAR" : "ACTIVAR"}
               </button>
+              {!online && <small className="driver-block-reason" role="status">{gpsStatus === "ready" ? "GPS listo: Ober tiene acceso a tu ubicación." : gpsStatus === "checking" ? "Comprobando GPS y permisos de ubicación…" : gpsStatus === "permission-needed" ? "Permite la ubicación de Ober en los ajustes del teléfono para conectarte." : gpsStatus === "disabled" ? "Activa Ubicación/GPS en Android y vuelve a pulsar ACTIVAR." : "No se pudo comprobar el GPS. Revisa la ubicación del teléfono."}</small>}
               {((online && !dashboard.can_receive_rides) || (!online && !canGoOnline)) && <small className="driver-block-reason">{toSpanishMessage(dashboard.wallet_message, approvedVehicles.length ? "Necesitas saldo disponible y GPS actualizado para recibir solicitudes." : "Necesitas un vehículo aprobado para conectarte.")}</small>}
               {typeof Notification !== "undefined" && <button type="button" className="driver-secondary" style={{ marginTop: 10, width: "100%" }} disabled={pushBusy} onClick={() => void activatePushNotifications()}>{pushBusy ? "ACTIVANDO…" : "ACTIVAR NOTIFICACIONES Y SONIDO FUERTE"}</button>}
             </section>
