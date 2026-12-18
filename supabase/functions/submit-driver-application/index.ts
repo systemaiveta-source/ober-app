@@ -79,6 +79,11 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    const { data: referralRegistration, error: referralRegistrationError } = await client.rpc("ober_register_driver_referral");
+    if (referralRegistrationError) {
+      console.warn("Driver referral registration could not be completed", referralRegistrationError.message);
+    }
+
     // Make retries idempotent: a lost response or a returning applicant should
     // resume the same open application instead of hitting the unique index.
     const { data: openApplication, error: openApplicationError } = await client
@@ -93,7 +98,7 @@ Deno.serve(async (req: Request) => {
       console.error("Open driver application lookup failed", openApplicationError.message);
       return json({ error: "Could not verify your existing application. Please retry." }, 500);
     }
-    if (openApplication) return json({ application: openApplication, resumed: true }, 200);
+    if (openApplication) return json({ application: openApplication, resumed: true, referral: referralRegistration ?? null }, 200);
 
     const { data, error } = await client.from("driver_applications").insert({
       user_id: user.id,
@@ -107,7 +112,7 @@ Deno.serve(async (req: Request) => {
       console.error("Driver application insert failed", error.message);
       return json({ error: "Could not submit your driver application. Please retry." }, 500);
     }
-    return json({ application: data }, 201);
+    return json({ application: data, referral: referralRegistration ?? null }, 201);
   } catch {
     return json({ error: "Invalid application request." }, 400);
   }

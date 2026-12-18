@@ -55,6 +55,7 @@ function DriverAppPage() {
   }, [session?.user.id, session?.access_token]);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [authMode, setAuthMode] = useState<"register" | "login">("login");
+  const [referralCode, setReferralCode] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [legalName, setLegalName] = useState("");
@@ -78,6 +79,16 @@ function DriverAppPage() {
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const incoming = (new URLSearchParams(window.location.search).get("ref") || "").trim().toUpperCase();
+    const stored = (window.localStorage.getItem("ober_driver_referral_code") || "").trim().toUpperCase();
+    const candidate = /^[A-Z0-9]{10}$/.test(incoming) ? incoming : stored;
+    if (/^[A-Z0-9]{10}$/.test(candidate)) {
+      if (incoming) window.localStorage.setItem("ober_driver_referral_code", candidate);
+      setReferralCode(candidate);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -247,6 +258,8 @@ function DriverAppPage() {
     if (!response.ok && !(response.status === 409 && /already have a driver application/i.test(result.error || ""))) {
       throw new Error(toSpanishMessage(result.error, "No se pudo enviar tu solicitud."));
     }
+    window.localStorage.removeItem("ober_driver_referral_code");
+    setReferralCode("");
     setApplicationSent(true);
     setNotice("Solicitud enviada. Ober revisará tus datos y te avisará cuando puedas comenzar.");
   }
@@ -266,6 +279,7 @@ function DriverAppPage() {
           country_code: countryCode,
           ...(defaultCurrency ? { preferred_currency_code: defaultCurrency } : {}),
           locale: "es",
+          ...(referralCode ? { referral_code: referralCode } : {}),
         });
         if (!result.session) {
           setAuthMode("login");

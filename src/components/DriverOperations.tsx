@@ -3,6 +3,7 @@ import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { supabaseConfig, type OberSession } from "../lib/auth";
 import { notifyAdminDecision } from "../lib/email-events";
 import { DriverEarningsDashboard } from "./DriverEarningsDashboard";
+import { DriverReferralDashboard } from "./DriverReferralDashboard";
 
 type Mode = "driver" | "admin";
 type Row = Record<string, any>;
@@ -86,6 +87,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [applicationNote, setApplicationNote] = useState("");
   const [topups, setTopups] = useState<Row[]>([]);
   const [drivers, setDrivers] = useState<Row[]>([]);
+  const [referralRows, setReferralRows] = useState<Row[]>([]);
   const [vehicles, setVehicles] = useState<Row[]>([]);
   const [vehicleMake, setVehicleMake] = useState("");
   const [vehicleModel, setVehicleModel] = useState("");
@@ -123,7 +125,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [commissionCountry, setCommissionCountry] = useState("NI");
   const [commissionService, setCommissionService] = useState("taxi");
   const [onboardingStep, setOnboardingStep] = useState(0);
-  const [driverTab, setDriverTab] = useState<"dashboard" | "documents" | "category" | "wallet" | "profile" | "earnings">("dashboard");
+  const [driverTab, setDriverTab] = useState<"dashboard" | "documents" | "category" | "wallet" | "profile" | "earnings" | "referrals">("dashboard");
   const [categoryVehicle, setCategoryVehicle] = useState("");
   const [categoryService, setCategoryService] = useState("taxi");
 
@@ -174,7 +176,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
       });
       setOwnDocs(d ?? []); setOwnPayouts(p ?? []); setTopups(t ?? []); setVehicles(v ?? []);
     } else {
-      const [d, docs, t, c, m, v, p, countries] = await Promise.all([
+      const [d, docs, t, c, m, v, p, countries, referrals] = await Promise.all([
         api(session, "/rest/v1/driver_profiles?select=*&order=created_at.desc"),
         api(session, "/rest/v1/driver_documents?select=*&order=created_at.desc"),
         api(session, "/rest/v1/wallet_topup_requests?select=*&order=created_at.desc"),
@@ -183,8 +185,9 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         api(session, "/rest/v1/driver_vehicles?select=*&order=created_at.desc"),
         api(session, "/rest/v1/driver_signup_promotions?select=*&country_code=eq.NI").catch(() => []),
         api(session, "/rest/v1/countries?select=code,name,default_currency_code,is_enabled&order=name.asc"),
+        api(session, "/rest/v1/driver_referrals?select=id,sponsor_user_id,referred_user_id,completed_trips,reward_status,reward_amount_minor,currency_code,rewarded_at,created_at&order=created_at.desc&limit=500").catch(() => []),
       ]);
-      setDrivers(d ?? []); setDocuments(docs ?? []); setTopups(t ?? []); setCommissions(c ?? []); setAdminMethods(m ?? []); setVehicles(v ?? []); setMarketCountries((countries ?? []).filter((x: Row) => x["is_enabled"] !== false));
+      setDrivers(d ?? []); setDocuments(docs ?? []); setTopups(t ?? []); setCommissions(c ?? []); setAdminMethods(m ?? []); setVehicles(v ?? []); setReferralRows(referrals ?? []); setMarketCountries((countries ?? []).filter((x: Row) => x["is_enabled"] !== false));
       if (p?.[0]) { setPromotion(p[0]); setPromotionAmount(String(Number(p[0].amount_minor || 0) / 100)); }
     }
   }
@@ -617,7 +620,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     const hasAnyWalletFunds = localWalletBalance > 0 || usdtWalletBalance > 0;
     const lowBalance = localWalletCurrency === "NIO" && localWalletBalance <= 5000 && usdtWalletBalance <= 0;
     const tabs = [
-      ["dashboard","Dashboard"],["earnings","Ganancias e historial"],["profile","Mi información"],["documents","Documentos"],["category","Categoría"],["wallet","Saldo y recargas"]
+      ["dashboard","Dashboard"],["earnings","Ganancias e historial"],["referrals","Referidos"],["profile","Mi información"],["documents","Documentos"],["category","Categoría"],["wallet","Saldo y recargas"]
     ] as const;
     return <section className="action-panel" style={{marginTop:18,padding:18}}>
       <span className="panel-eyebrow">Ober · {approved ? "PANEL DEL CONDUCTOR" : "SOLICITUD DE REGISTRO"}</span>
@@ -676,6 +679,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <button className="main-cta" onClick={()=>setDriverTab("wallet")}>Recargar saldo</button>
         </>}
         {driverTab==="earnings" && <DriverEarningsDashboard session={session} />}
+        {driverTab==="referrals" && <DriverReferralDashboard session={session} />}
         {driverTab==="profile" && <>
           <h2>Mi información y fotografías</h2>
           <p>Actualiza las imágenes que verá el pasajero cuando acepte tu viaje. Las fotografías nuevas pasan por revisión antes de mostrarse públicamente.</p>
@@ -767,6 +771,18 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         <button className="sign-in" onClick={()=>setSelectedDriver(selectedDriver===d["user_id"]?"":d["user_id"])}>Ver documentos</button>
       </div>
       {selectedDriver===d["user_id"] && documents.filter(doc=>doc["driver_user_id"]===d["user_id"]).map(doc=><p key={doc["id"]} className="inline-notice">{statusLabel(doc["document_type"])} · {statusLabel(doc["status"])}<span style={{ display:"flex",gap:6,marginTop:5 }}><button className="sign-in" onClick={()=>void openPrivateFile(doc["storage_path"])}>Ver archivo</button><button className="sign-in" disabled={readOnly || busy} onClick={()=>void reviewDoc(doc["id"],"approved")}>Aprobar</button><button className="sign-in" disabled={readOnly || busy} onClick={()=>void reviewDoc(doc["id"],"rejected")}>Rechazar</button></span></p>)}
+    </article>)}
+    <h3>Programa de referidos · Nicaragua</h3>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:9,margin:"10px 0"}}>
+      <article style={{padding:12,border:"1px solid #334155",borderRadius:10}}><small>Referidos registrados</small><h2>{referralRows.length}</h2></article>
+      <article style={{padding:12,border:"1px solid #334155",borderRadius:10}}><small>Bonos acreditados</small><h2>{referralRows.filter(x=>x["reward_status"]==="paid").length}</h2></article>
+      <article style={{padding:12,border:"1px solid #334155",borderRadius:10}}><small>Bonos pendientes</small><h2>{referralRows.filter(x=>x["reward_status"]==="pending").length}</h2></article>
+      <article style={{padding:12,border:"1px solid #334155",borderRadius:10}}><small>Total acreditado</small><h2>C${(referralRows.filter(x=>x["reward_status"]==="paid").reduce((sum,x)=>sum+Number(x["reward_amount_minor"]||10000),0)/100).toLocaleString("es-NI")}</h2></article>
+    </div>
+    {referralRows.map(referral=><article key={referral["id"]} style={{padding:12,border:"1px solid #334155",borderRadius:10,marginTop:8}}>
+      <b>Patrocinador: {String(referral["sponsor_user_id"]).slice(0,8)} · Conductor referido: {String(referral["referred_user_id"]).slice(0,8)}</b>
+      <p style={{margin:"5px 0"}}>Viajes completados: {referral["completed_trips"]}/5 · Bono: C$100 · Estado: {referral["reward_status"]==="paid"?"Acreditado":Number(referral["completed_trips"])>=5?"Pendiente de acreditación":"En progreso"}</p>
+      <small>{referral["rewarded_at"] ? "Acreditado: " + new Date(referral["rewarded_at"]).toLocaleString("es-NI") : "Registro: " + new Date(referral["created_at"]).toLocaleString("es-NI")}</small>
     </article>)}
     {notice && <p className="inline-notice" role="status">{notice}</p>}
   </section>;
