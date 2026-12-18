@@ -245,7 +245,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     let active = true;
     const run = () => { if (active) void refresh().catch(e => setNotice(e.message)); };
     run();
-    const timer = mode === "admin" ? window.setInterval(run, 10000) : undefined;
+    const timer = window.setInterval(run, mode === "admin" ? 10000 : 5000);
     return () => { active = false; if (timer) window.clearInterval(timer); };
   }, [session?.access_token, session?.user.id, mode]);
 
