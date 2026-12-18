@@ -201,7 +201,7 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
         <div style={{padding:"10px 0 2px",borderBottom:"1px solid #ffffff20"}}><b style={{fontSize:12}}>2. Datos del vehículo</b></div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:7}}>
           <label style={{fontSize:10}}>Tipo de vehículo<input style={inputStyle} value={vehicleType==="car"?"Automóvil":vehicleType==="motorcycle"?"Motocicleta":vehicleType==="van"?"Van":vehicleType||"No indicado"} readOnly/></label>
-          <label style={{fontSize:10}}>Categoría de servicio<select style={inputStyle} value={serviceCode} onChange={e=>setServiceCode(e.target.value)} disabled={!driver.vehicle_id||!!busy}><option value="">Selecciona una categoría</option>{serviceOptions.map(option=><option key={option.code} value={option.code}>{option.name}</option>)}</select></label>
+          <label style={{fontSize:10}}>Categoría de servicio<select style={inputStyle} value={serviceCode} onChange={e=>setServiceCode(e.target.value)} disabled={!driver.vehicle_id||!!busy}><option value="">Selecciona una categoría</option>{serviceOptions.map(option=><option key={option.code} value={option.code}>{option.name.replace(/^OBER(?=\s)/, "Ober")}</option>)}</select></label>
         </div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:7}}>
           <label style={{fontSize:10}}>Marca del vehículo<input style={inputStyle} value={make} onChange={e=>setMake(e.target.value)}/></label>

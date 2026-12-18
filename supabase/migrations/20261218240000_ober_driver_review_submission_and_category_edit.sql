@@ -118,6 +118,12 @@ begin
     select a.id from public.driver_applications a
     where a.user_id = p_driver_user_id order by a.submitted_at desc limit 1
   );
+  if v_old_service_code is distinct from p_service_code then
+    insert into public.driver_assistance_audit(driver_user_id, vehicle_id, actor_user_id, actor_role, action, details)
+    values (p_driver_user_id, p_vehicle_id, auth.uid(), 'admin', 'profile_updated',
+      jsonb_build_object('changed_fields', jsonb_build_array('service_code'),
+        'previous_service_code', v_old_service_code, 'service_code', p_service_code));
+  end if;
   return jsonb_build_object('driver_user_id', p_driver_user_id, 'vehicle_id', p_vehicle_id,
     'previous_service_code', v_old_service_code, 'service_code', p_service_code);
 end;
