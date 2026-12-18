@@ -23,14 +23,19 @@ returns boolean
 language sql stable security definer
 set search_path = public, auth
 as $$
-  select public.ober_is_admin() or exists (
+  select exists (
     select 1
     from public.user_roles ur
     join public.driver_profiles dp on dp.user_id = p_driver_user_id
     where ur.user_id = auth.uid()
-      and ur.role = 'support_agent'
-      and ur.country_code = dp.country_code
-      and (ur.city_id is null or ur.city_id = dp.city_id)
+      and (
+        ur.role = 'super_admin'
+        or (
+          ur.role in ('country_admin','city_admin','support_agent')
+          and ur.country_code = dp.country_code
+          and (ur.city_id is null or ur.city_id = dp.city_id)
+        )
+      )
   );
 $$;
 revoke all on function public.ober_support_can_assist_driver(uuid) from public;
@@ -83,10 +88,11 @@ set search_path = public, auth
 as $$
 declare v_query text := lower(trim(coalesce(p_query,'')));
 begin
-  if not (public.ober_is_admin() or exists (
+  if not exists (
     select 1 from public.user_roles ur
-    where ur.user_id = auth.uid() and ur.role = 'support_agent'
-  )) then
+    where ur.user_id = auth.uid()
+      and ur.role in ('super_admin','country_admin','city_admin','support_agent')
+  ) then
     raise exception 'Not authorized' using errcode = '42501';
   end if;
   if length(v_query) < 2 then
@@ -177,7 +183,7 @@ begin
     raise exception 'A vehicle must be selected before editing vehicle details' using errcode = '22023';
   end if;
 
-  v_role := case when public.ober_is_admin() then 'admin' else 'support_agent' end;
+  v_role := case when exists(select 1 from public.user_roles where user_id=auth.uid() and role in ('super_admin','country_admin','city_admin')) then 'admin' else 'support_agent' end;
   insert into public.driver_assistance_audit(driver_user_id,vehicle_id,actor_user_id,actor_role,action,details)
   values(p_driver_user_id,p_vehicle_id,auth.uid(),v_role,'profile_updated',
     jsonb_strip_nulls(jsonb_build_object(
