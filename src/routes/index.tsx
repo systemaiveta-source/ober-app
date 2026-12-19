@@ -1148,7 +1148,7 @@ function OberHome() {
               </div>
               {quoteLoading && <div className="taxi-quotes-loading" role="status">Calculando precios y distancia para tu recorrido…</div>}
               <div role="group" aria-label="Seleccionar categoría de automóvil" className="taxi-category-options">
-                {([{id:"economico",name:"Económico",detail:"Viajes accesibles",icon:"car"},{id:"estandar",name:"Estándar",detail:"Comodidad diaria",icon:"car"},{id:"comfort",name:"Comfort",detail:"Más comodidad",icon:"car"},{id:"xl",name:"XL",detail:"Más espacio",icon:"truck"},{id:"premium",name:"Premium",detail:"SUV 4×4 · Confort ejecutivo",icon:"suv"}] as const).map((category)=>{
+                {([{id:"economico",name:"Económico",detail:"Viajes accesibles",icon:"car"},{id:"estandar",name:"Estándar",detail:"Comodidad diaria",icon:"car"},{id:"comfort",name:"Comfort",detail:"Más comodidad",icon:"car"},{id:"xl",name:"XL",detail:"Más espacio",icon:"suv"},{id:"premium",name:"Premium",detail:"SUV 4×4 · Confort ejecutivo",icon:"suv"}] as const).map((category)=>{
                   const quote = categoryFareQuotes[category.id];
                   const price = quote ? new Intl.NumberFormat(locale, { style:"currency", currency:quote.currency_code, maximumFractionDigits:quote.currency_exponent }).format(quote.amount_minor / (10 ** quote.currency_exponent)) : null;
                   const distance = quote ? (quote.distance_meters / 1000).toFixed(1) : null;
