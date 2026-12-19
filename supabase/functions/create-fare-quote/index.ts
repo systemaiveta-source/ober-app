@@ -219,7 +219,6 @@ Deno.serve(async (req: Request) => {
         .eq("country_code", countryCode)
         .eq("service_code", serviceCode)
         .eq("currency_code", currencyCode)
-        .eq("vehicle_category", vehicleCategory)
         .eq("is_active", true)
         .lte("effective_from", nowIso)
         .order("effective_from", { ascending: false })
