@@ -86,7 +86,7 @@ export function OberMillasAdmin({ session }: { session: OberSession }) {
           {toggle("is_program_enabled","Programa activo","Interruptor general del programa.")}
           {toggle("is_earning_enabled","Acumulación de millas","Acreditar millas por viajes completados.")}
           {toggle("is_referrals_enabled","Referidos de pasajeros","Recompensar al referente con el porcentaje configurado.")}
-          {toggle("is_redemption_enabled","Pago con millas","Reservado para activación cuando se integre el flujo transaccional completo.")}
+          {toggle("is_redemption_enabled","Pago con millas","Bloqueado temporalmente: falta completar la reserva, devolución automática y liquidación verificable al conductor.")}
         </div>
         {draft.country_code==="NI"&&<p className="ober-admin-muted">Valor inicial Nicaragua: 0.001 millas por C$1 (1 milla por C$1,000), 10 C$ de valor por cada 100 millas y 5 % de recompensa al referente.</p>}
         <button className="ober-admin-primary" disabled={busy} onClick={()=>void save()}>{busy?"Guardando…":"Guardar configuración"}</button>
