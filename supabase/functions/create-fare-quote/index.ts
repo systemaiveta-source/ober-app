@@ -275,12 +275,32 @@ Deno.serve(async (req: Request) => {
       console.error("Invalid dynamic pricing multiplier", surgeData);
       return json({ error: "La tarifa dinámica no está disponible temporalmente." }, 503);
     }
+    let commissionBpsSnapshot: number | null = null;
+    let minimumCommissionMinorSnapshot: number | null = null;
+    if (serviceCode === "taxi") {
+      const { data: categoryCommission, error: categoryCommissionError } = await admin.from("taxi_category_commissions")
+        .select("commission_bps,minimum_commission_minor")
+        .eq("country_code", countryCode).eq("vehicle_category", vehicleCategory).eq("is_active", true).maybeSingle();
+      if (categoryCommissionError) return json({ error: "Unable to load Taxi category commission." }, 500);
+      if (categoryCommission) {
+        commissionBpsSnapshot = Number(categoryCommission.commission_bps);
+        minimumCommissionMinorSnapshot = Number(categoryCommission.minimum_commission_minor);
+      }
+    }
+    if (commissionBpsSnapshot === null) {
+      const { data: fallbackCommission, error: fallbackCommissionError } = await admin.from("platform_commissions")
+        .select("commission_bps,minimum_commission_minor")
+        .eq("country_code", countryCode).eq("service_code", serviceCode).eq("is_active", true).maybeSingle();
+      if (fallbackCommissionError || !fallbackCommission) return json({ error: "No commission is configured for this market and service." }, 409);
+      commissionBpsSnapshot = Number(fallbackCommission.commission_bps);
+      minimumCommissionMinorSnapshot = Number(fallbackCommission.minimum_commission_minor);
+    }
     const effectiveRate = { ...rate, surge_multiplier: surgeMultiplier.toFixed(3) };
     const amountMinor = calculateFare(effectiveRate, distanceMeters, durationSeconds);
     const expiresAt = new Date(Date.now() + 3 * 60 * 1000).toISOString();
     const { data: quote, error: quoteError } = await admin.from("fare_quotes").insert({
       customer_user_id: user.id, rate_card_id: rate.id, country_code: countryCode, city_id: cityId,
-      service_code: serviceCode, vehicle_category: vehicleCategory, currency_code: currencyCode, currency_exponent: currencyExponent,
+      service_code: serviceCode, vehicle_category: vehicleCategory, commission_bps_snapshot: commissionBpsSnapshot, minimum_commission_minor_snapshot: minimumCommissionMinorSnapshot, currency_code: currencyCode, currency_exponent: currencyExponent,
       distance_meters: distanceMeters, duration_seconds: durationSeconds, amount_minor: amountMinor,
       surge_multiplier: surgeMultiplier, surge_zone_key: surgeData.zone_key ?? null,
       surge_reason: surgeData.reason ?? "normal", traffic_aware: trafficAware, routing_provider: routingProvider, expires_at: expiresAt,
