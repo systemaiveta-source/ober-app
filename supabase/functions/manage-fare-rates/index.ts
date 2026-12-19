@@ -95,6 +95,9 @@ Deno.serve(async (req: Request) => {
       const currencyCode = String(body.currency_code || "").toUpperCase();
       const serviceCode = String(body.service_code || "");
       const cityId = body.city_id ? String(body.city_id) : null;
+      const vehicleCategory = serviceCode === "taxi" ? String(body.vehicle_category ?? "economico") : null;
+      if (serviceCode === "taxi" && !["economico","estandar","comfort","xl","premium"].includes(vehicleCategory ?? "")) return json({ error: "Choose a valid Taxi vehicle category." }, 400);
+      if (serviceCode !== "taxi" && body.vehicle_category != null) return json({ error: "Vehicle categories are only available for Taxi." }, 400);
       if (!/^[A-Z]{2}$/.test(countryCode) || !/^[A-Z]{3}$/.test(currencyCode) || !["taxi", "moto_taxi", "delivery", "package"].includes(serviceCode)) {
         return json({ error: "Choose a valid country, service and currency." }, 400);
       }
@@ -111,7 +114,7 @@ Deno.serve(async (req: Request) => {
       if (!country || !currency) return json({ error: "Country or currency is not configured." }, 400);
       if (cityId && (!city || city.country_code !== countryCode)) return json({ error: "City does not belong to the selected country." }, 400);
       const { data: created, error: createError } = await admin.from("fare_rate_cards").insert({
-        country_code: countryCode, city_id: cityId, service_code: serviceCode, currency_code: currencyCode,
+        country_code: countryCode, city_id: cityId, service_code: serviceCode, vehicle_category: vehicleCategory, currency_code: currencyCode,
         currency_exponent: currency.minor_unit, ...values, surge_multiplier: surge,
         is_active: Boolean(body.is_active), effective_from: new Date().toISOString(),
       }).select("*").single();
