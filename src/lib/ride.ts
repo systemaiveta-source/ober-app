@@ -1,4 +1,4 @@
-import { getCurrentSession, supabaseConfig, type OberSession } from "./auth";
+import { getCurrentSession, signOut, supabaseConfig, type OberSession } from "./auth";
 import type { SelectedLocation } from "../components/AddressSearch";
 import { toSpanishMessage } from "./locale";
 
@@ -465,6 +465,10 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
     session.expires_at = refreshed.expires_at;
     session.user = refreshed.user;
     response = await requestDashboard(refreshed.access_token);
+    if (response.status === 401) {
+      await signOut();
+      throw new Error("Tu sesión de conductor venció. Inicia sesión nuevamente para continuar.");
+    }
   }
 
   const data = await response.json().catch(() => ({})) as Partial<DriverDashboard> & { error?: string };
