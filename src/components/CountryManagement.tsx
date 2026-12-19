@@ -12,7 +12,7 @@ type Country = { code: string; name: string; default_currency_code: string | nul
 type Currency = { code: string; name: string; symbol: string; minor_unit: number };
 type Market = { country_code: string; is_enabled: boolean; default_currency_code: string; settlement_currency_code: string; accepted_driver_currency_codes: string[]; default_locale: string; driver_dispatch_radius_km: number; enabled_service_codes?: ServiceCode[] };
 type SurgeSetting = { id?: string; country_code: string; city_id: string | null; service_code: ServiceCode; is_enabled: boolean; max_multiplier: number; demand_window_minutes: number; driver_location_fresh_seconds: number; zone_cell_degrees: number };
-type Rate = { id: string; country_code: string; city_id: string | null; effective_from?: string | null; effective_until?: string | null; service_code: ServiceCode; currency_code: string; currency_exponent: number; base_fare_minor: number; booking_fee_minor: number; per_kilometer_minor: number; per_minute_minor: number; minimum_fare_minor: number; rounding_increment_minor: number; surge_multiplier: number; is_active: boolean };
+type Rate = { id: string; country_code: string; city_id: string | null; effective_from?: string | null; effective_until?: string | null; service_code: ServiceCode; vehicle_category?: string | null; currency_code: string; currency_exponent: number; base_fare_minor: number; booking_fee_minor: number; per_kilometer_minor: number; per_minute_minor: number; minimum_fare_minor: number; rounding_increment_minor: number; surge_multiplier: number; is_active: boolean };
 type Snapshot = { profiles: Row[]; drivers: Row[]; vehicles: Row[]; rides: Row[]; applications: Row[]; locations: Row[]; topups: Row[] };
 const serviceItems: { code: ServiceCode; title: string; subtitle: string; icon: string }[] = [
   { code: "taxi", title: "Taxi", subtitle: "Viajes en automóvil", icon: "🚕" },
@@ -71,6 +71,7 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
   const [radius, setRadius] = useState("25");
   const [locale, setLocale] = useState("es");
   const [selectedService, setSelectedService] = useState<ServiceCode>("taxi");
+  const [selectedTaxiCategory, setSelectedTaxiCategory] = useState("economico");
   // "" = country-wide card (city_id null); otherwise the city card, which takes priority in quotes.
   const [scopeCityId, setScopeCityId] = useState("");
   const [cities, setCities] = useState<MarketCity[]>([]);
@@ -124,7 +125,7 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
   const countryCities = cities.filter(c => c.country_code === selectedCode).sort((a, b) => a.name.localeCompare(b.name, "es"));
   const citiesWithRates = new Set(selectedRates.filter(r => r.city_id).map(r => r.city_id));
   const scopeName = scopeCityId ? (countryCities.find(c => c.id === scopeCityId)?.name || "Ciudad") : "Todo el país";
-  const rateInScope = (service: ServiceCode) => rateForScope(selectedRates, { countryCode: selectedCode, cityId: scopeCityIdOrNull, serviceCode: service, currencyCode: currency });
+  const rateInScope = (service: ServiceCode) => rateForScope(selectedRates.filter(r => r.service_code !== service || (service === "taxi" ? (r.vehicle_category ?? "economico") === selectedTaxiCategory : r.vehicle_category == null)), { countryCode: selectedCode, cityId: scopeCityIdOrNull, serviceCode: service, currencyCode: currency });
   const currentRate = rateInScope(selectedService);
   const serviceActive = (code: ServiceCode) => enabledServices.includes(code);
 
@@ -145,7 +146,7 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
     const rate = currentRate;
     if (!rate) { setFare({ base: "70", booking: "0", km: "15", minute: "1", minimum: "100", rounding: "1", surge: "1" }); return; }
     setFare({ base: major(rate.base_fare_minor, rate.currency_exponent), booking: major(rate.booking_fee_minor, rate.currency_exponent), km: major(rate.per_kilometer_minor, rate.currency_exponent), minute: major(rate.per_minute_minor, rate.currency_exponent), minimum: major(rate.minimum_fare_minor, rate.currency_exponent), rounding: major(rate.rounding_increment_minor, rate.currency_exponent), surge: String(rate.surge_multiplier) });
-  }, [selectedCode, selectedService, currency, rates, scopeCityId]);
+  }, [selectedCode, selectedService, selectedTaxiCategory, currency, rates, scopeCityId]);
 
   const loadMonitor = useCallback(async (code: string) => {
     if (!session || !code) return;
@@ -231,7 +232,7 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
     if (!session || !selectedCountry) return;
     setBusy("fare"); setError(""); setNotice("");
     try {
-      const body = { ...(currentRate?.id ? { id: currentRate.id } : { country_code: selectedCode, city_id: scopeCityIdOrNull, service_code: selectedService, currency_code: currency }), base_fare_minor: minor(fare["base"] ?? "0", exponent), booking_fee_minor: minor(fare["booking"] ?? "0", exponent), per_kilometer_minor: minor(fare["km"] ?? "0", exponent), per_minute_minor: minor(fare["minute"] ?? "0", exponent), minimum_fare_minor: minor(fare["minimum"] ?? "0", exponent), rounding_increment_minor: Math.max(1, minor(fare["rounding"] ?? "0", exponent)), surge_multiplier: Math.max(1, Math.min(10, Number(fare["surge"]) || 1)), is_active: true };
+      const body = { ...(currentRate?.id ? { id: currentRate.id } : { country_code: selectedCode, city_id: scopeCityIdOrNull, service_code: selectedService, ...(selectedService === "taxi" ? { vehicle_category: selectedTaxiCategory } : {}), currency_code: currency }), base_fare_minor: minor(fare["base"] ?? "0", exponent), booking_fee_minor: minor(fare["booking"] ?? "0", exponent), per_kilometer_minor: minor(fare["km"] ?? "0", exponent), per_minute_minor: minor(fare["minute"] ?? "0", exponent), minimum_fare_minor: minor(fare["minimum"] ?? "0", exponent), rounding_increment_minor: Math.max(1, minor(fare["rounding"] ?? "0", exponent)), surge_multiplier: Math.max(1, Math.min(10, Number(fare["surge"]) || 1)), is_active: true };
       const result = await ratesRequest(session, "POST", body);
       setRates((all: Rate[]) => currentRate ? all.map(r => r.id === currentRate.id ? result.rate : r) : [...all, result.rate]);
       setNotice(serviceItems.find(s => s.code === selectedService)?.title + " guardado para " + scopeName + " (" + selectedCountry.name + "). Las cotizaciones nuevas ya usan este valor.");
@@ -313,6 +314,13 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
               </select>
               <small style={{ color: "#94a3b8", fontWeight: 500 }}>La tarifa que guardes quedará asociada únicamente a esta categoría, alcance y moneda.</small>
             </label>
+            {selectedService === "taxi" && <label style={{ display: "grid", gap: 7, color: "#a9bbce", fontSize: 12, fontWeight: 800 }}>
+              CATEGORÍA DEL AUTOMÓVIL
+              <select aria-label="Categoría del automóvil para la tarifa" style={field} value={selectedTaxiCategory} onChange={e => setSelectedTaxiCategory(e.target.value)}>
+                <option value="economico">Económico</option><option value="estandar">Estándar</option><option value="comfort">Comfort</option><option value="xl">XL</option><option value="premium">Premium</option>
+              </select>
+              <small style={{ color: "#94a3b8", fontWeight: 500 }}>Cada categoría Taxi tiene su propia tarifa independiente por país y ciudad. Económico conserva la tarifa existente.</small>
+            </label>}
             <label style={{ display: "grid", gap: 7, color: "#a9bbce", fontSize: 12, fontWeight: 800 }}>
               ALCANCE DE LA TARIFA
               <select aria-label="Alcance de la tarifa" style={field} value={scopeCityId} onChange={e => setScopeCityId(e.target.value)}>
@@ -331,7 +339,7 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
               })}
             </div>
             <div style={{ border: "1px solid #26384b", borderRadius: 13, padding: 14, display: "grid", gap: 11 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b>{serviceItems.find(s => s.code === selectedService)?.icon} {serviceItems.find(s => s.code === selectedService)?.title} · {currency}</b><small style={{ color: "#94a3b8" }}>{currentRate ? "Tarifa existente" : "Nueva tarifa"}</small></div>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b>{serviceItems.find(s => s.code === selectedService)?.icon} {serviceItems.find(s => s.code === selectedService)?.title}{selectedService === "taxi" ? " · " + selectedTaxiCategory : ""} · {currency}</b><small style={{ color: "#94a3b8" }}>{currentRate ? "Tarifa existente" : "Nueva tarifa"}</small></div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 9 }}>
                 {([["base","Tarifa base"],["booking","Cargo por reserva"],["km","Precio por km"],["minute","Precio por minuto"],["minimum","Tarifa mínima"],["rounding","Redondeo"]] as [string,string][]).map(([key,label]) => <label key={key} style={{ display: "grid", gap: 5, color: "#a9bbce", fontSize: 12 }}>{label} ({currency})<input style={field} type="number" min="0" step="any" value={fare[key]} onChange={e => setFare(v => ({ ...v, [key]: e.target.value }))} /></label>)}
                 <label style={{ display: "grid", gap: 5, color: "#a9bbce", fontSize: 12 }}>Multiplicador dinámico<input style={field} type="number" min="1" max="10" step=".1" value={fare["surge"]} onChange={e => setFare(v => ({ ...v, surge: e.target.value }))} /></label>
