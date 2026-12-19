@@ -499,3 +499,16 @@ html[data-theme="light"] .taxi-category-option>small{color:#58664f}
 html[data-theme="light"] .taxi-category-price{color:#47750c}
 html[data-theme="light"] .taxi-category-name>span{color:#47750c}
 html[data-theme="light"] .taxi-category-option.selected{background:linear-gradient(145deg,#f1f9e4,#e8f5d5);border-color:#78a92c}
+
+
+/* Passenger CTA: keep the fixed booking action clear of the floating Help control
+   on small screens, including devices with a bottom safe area. */
+@media(max-width:760px){
+  .ober-app:not(.ober-app-admin) .action-panel{
+    padding-bottom:calc(172px + env(safe-area-inset-bottom,0px));
+  }
+  .ober-app:not(.ober-app-admin) .action-panel .ober-inspection-controls>.main-cta{
+    bottom:calc(88px + env(safe-area-inset-bottom,0px));
+    z-index:120;
+  }
+}
