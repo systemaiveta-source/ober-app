@@ -60,6 +60,7 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
     car: <><path d="m5 11 1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11"></path><path d="M3 11h18l1 3v5h-2v-2H4v2H2v-5l1-3Z"></path><path d="M6 14h.01M18 14h.01"></path></>,
     truck: <><path d="M2.5 6.5h12v11h-12z"></path><path d="M14.5 10h4l3 3v4.5h-7z"></path><circle cx="7" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle><path d="M16 10v4h5"></path></>,
+    suv: <><path d="M3 13.5 5.2 8a2.5 2.5 0 0 1 2.3-1.5h8.9a2.5 2.5 0 0 1 2.3 1.5l2.3 5.5"></path><path d="M2.5 13.5h19v5h-2v-2H4.5v2h-2z"></path><path d="M6.5 10h11M8 6.5l1 7M16 6.5l-1 7"></path><circle cx="6.5" cy="17" r="1.8"></circle><circle cx="17.5" cy="17" r="1.8"></circle></>,
     bike: <><circle cx="5.5" cy="17.5" r="3.5"></circle><circle cx="18.5" cy="17.5" r="3.5"></circle><path d="m8.5 17.5 4-8h3l3 8M10 9h4M7 14l5 0"></path></>,
     bag: <><path d="M5 8h14l1 13H4L5 8Z"></path><path d="M9 9V6a3 3 0 0 1 6 0v3"></path></>,
     box: <><path d="m12 3 9 5-9 5-9-5 9-5Z"></path><path d="M3 8v9l9 5 9-5V8M12 13v9"></path></>,
@@ -1147,7 +1148,7 @@ function OberHome() {
               </div>
               {quoteLoading && <div className="taxi-quotes-loading" role="status">Calculando precios y distancia para tu recorrido…</div>}
               <div role="group" aria-label="Seleccionar categoría de automóvil" className="taxi-category-options">
-                {([{id:"economico",name:"Económico",detail:"Viajes accesibles",icon:"car"},{id:"estandar",name:"Estándar",detail:"Comodidad diaria",icon:"car"},{id:"comfort",name:"Comfort",detail:"Más comodidad",icon:"car"},{id:"xl",name:"XL",detail:"Más espacio",icon:"truck"},{id:"premium",name:"Premium",detail:"Automóvil ejecutivo · Asientos de lujo",icon:"car"}] as const).map((category)=>{
+                {([{id:"economico",name:"Económico",detail:"Viajes accesibles",icon:"car"},{id:"estandar",name:"Estándar",detail:"Comodidad diaria",icon:"car"},{id:"comfort",name:"Comfort",detail:"Más comodidad",icon:"car"},{id:"xl",name:"XL",detail:"Más espacio",icon:"truck"},{id:"premium",name:"Premium",detail:"SUV 4×4 · Confort ejecutivo",icon:"suv"}] as const).map((category)=>{
                   const quote = categoryFareQuotes[category.id];
                   const price = quote ? new Intl.NumberFormat(locale, { style:"currency", currency:quote.currency_code, maximumFractionDigits:quote.currency_exponent }).format(quote.amount_minor / (10 ** quote.currency_exponent)) : null;
                   const distance = quote ? (quote.distance_meters / 1000).toFixed(1) : null;
