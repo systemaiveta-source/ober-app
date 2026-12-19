@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { OberSession } from "../lib/auth";
 import { supabaseConfig } from "../lib/auth";
+import { OberMillasPanel } from "./OberMillasPanel";
 
 type PassengerProfile = {
   display_name: string | null;
@@ -174,6 +175,7 @@ export function PassengerProfileEditor({ session }: { session: OberSession }) {
             <button className="main-cta" type="submit" disabled={saving}>{saving ? "Guardando…" : "Guardar perfil"}</button>
           </form>}
           {notice && <p role="status" style={{ color: "#b9e6a6", fontSize: 13, lineHeight: 1.5 }}>{notice}</p>}
+          <OberMillasPanel session={session} />
           <p style={{ color: "#b9c4d0", fontSize: 12, lineHeight: 1.5, marginBottom: 0 }}>Tu fotografía es opcional. El conductor verá tu nombre y tu foto o avatar cuando reciba tu solicitud de viaje.</p>
         </section>
       </div>}

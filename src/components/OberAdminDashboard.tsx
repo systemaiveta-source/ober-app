@@ -12,10 +12,11 @@ import { ExternalDeliveryPricing } from "./ExternalDeliveryPricing";
 import { AdminFinanceDashboard } from "./AdminFinanceDashboard";
 import { GlobalFleetMonitor } from "./GlobalFleetMonitor";
 import { OberAdminEmailCenter } from "./OberAdminEmailCenter";
+import { OberMillasAdmin } from "./OberMillasAdmin";
 import "./OberAdminDashboard.css";
 
 type Row = Record<string, any>;
-type Section = "overview" | "markets" | "fares" | "drivers" | "onboarding" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config" | "delivery-pricing" | "global-monitor" | "emails";
+type Section = "overview" | "markets" | "fares" | "drivers" | "onboarding" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config" | "delivery-pricing" | "global-monitor" | "emails" | "millas";
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "Resumen", icon: "▦" },
   { id: "markets", label: "Países y servicios", icon: "◎" },
@@ -31,6 +32,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "finance-config", label: "Métodos y comisiones", icon: "⚙" },
   { id: "delivery-pricing", label: "Tarifas de entregas", icon: "🚚" },
   { id: "emails", label: "Centro de correos", icon: "✉" },
+  { id: "millas", label: "Ober Millas", icon: "✦" },
 ];
 const statusLabel: Record<string, string> = {
   pending: "Pendiente", under_review: "En revisión", approved: "Aprobado",
@@ -417,6 +419,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       {section === "finance" && <AdminFinanceDashboard wallets={wallets} ledger={ledger} rides={rides} profiles={profiles} accounts={directory} drivers={drivers} commissionRates={data["commissionRates"] ?? []} countries={(data["countries"] ?? []).filter(x => x["is_enabled"] !== false)} />}
       {section === "delivery-pricing" && <ExternalDeliveryPricing session={session} />}
       {section === "emails" && session && <OberAdminEmailCenter session={session} />}
+      {section === "millas" && session && <OberMillasAdmin session={session} />}
       {section === "finance-config" && <>
         <div className="ober-admin-section-intro"><h2>Configuración financiera</h2><p>Administra bancos, cuentas de depósito, métodos de recarga y comisiones por servicio. Esta área no contiene comprobantes ni decisiones de aprobación.</p></div>
         <DriverOperations mode="admin" adminView="finance-config" session={session}></DriverOperations>
