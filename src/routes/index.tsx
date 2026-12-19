@@ -32,7 +32,7 @@ const serviceItems: { id: Service; name: string; subtitle: string; icon: string;
   { id: "taxi", name: "Ober Taxi", subtitle: "Viajes en automóvil", icon: "car", badge: "Todos los días" },
   { id: "moto", name: "Ober Moto", subtitle: "Viajes en motocicleta", icon: "bike", badge: "Trayectos rápidos" },
   { id: "delivery", name: "Ober Delivery", subtitle: "Comida y compras", icon: "bag", badge: "Hasta tu puerta" },
-  { id: "parcel", name: "Ober Envíos", subtitle: "Paquetes y documentos", icon: "box", badge: "Envía lo que necesites" },
+  { id: "parcel", name: "Ober Envíos", subtitle: "Paquetes y documentos", icon: "truck", badge: "Envía lo que necesites" },
 ];
 
 export const Route = createFileRoute("/")({
