@@ -14,7 +14,7 @@ import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
 import { normalizePlaceName, resolveCityId } from "../lib/fare-scope";
 import { fareChangeAffectsQuote, subscribeFareRateChanges } from "../lib/fare-rate-events";
-import { createRideFromQuote, changeRidePaymentMethod, retryRideWithCash, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadPendingDriverRating, submitDriverRating, type PendingDriverRating, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, getGoogleMapsNavigationUri, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, loadOnlineDrivers, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode } from "../lib/ride";
+import { createRideFromQuote, changeRidePaymentMethod, retryRideWithCash, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadPendingDriverRating, submitDriverRating, type PendingDriverRating, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, getGoogleMapsNavigationUri, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, loadOnlineDrivers, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode, type TaxiVehicleCategory } from "../lib/ride";
 
 type Service = "taxi" | "moto" | "delivery" | "parcel";
 type View = "rider" | "driver" | "admin";
@@ -131,6 +131,7 @@ function OberHome() {
   const [newRatePerMinute, setNewRatePerMinute] = useState("1");
   const [newRateMinimum, setNewRateMinimum] = useState("100");
   const [fareQuote, setFareQuote] = useState<FareQuote | null>(null);
+  const [taxiCategory, setTaxiCategory] = useState<TaxiVehicleCategory>("economico");
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [rateVersion, setRateVersion] = useState(0);
   const quoteScopeRef = useRef<{ countryCode: string; cityId: string | null; serviceCode: string; currencyCode: string; open: boolean }>({ countryCode: "", cityId: null, serviceCode: "", currencyCode: "", open: false });
@@ -538,6 +539,7 @@ function OberHome() {
         const quote = await requestFareQuote({
           session, countryCode, cityId: cityId || null, serviceCode: quoteServiceCode, currencyCode,
           pickup: pickupCoordinates, destination: destinationCoordinates,
+          ...(service === "taxi" ? { vehicleCategory: taxiCategory } : {}),
         });
         if (active) setFareQuote(quote);
       } catch (error) {
@@ -550,7 +552,7 @@ function OberHome() {
       }
     }, 350);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, cityResolving, quoteServiceCode, marketLoading, adminStatus, rateVersion]);
+  }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, cityResolving, quoteServiceCode, taxiCategory, service, marketLoading, adminStatus, rateVersion]);
 
   // Keep the open-quote scope in a ref so the fare-rate subscription is opened once, not per render.
   quoteScopeRef.current = { countryCode, cityId: cityId || null, serviceCode: quoteServiceCode, currencyCode, open: Boolean(fareQuote) && !customerRide && !bookingBusy };
@@ -1065,6 +1067,11 @@ function OberHome() {
               </button>)}
               {!availableServiceItems.length && <p className="inline-notice">{marketContext?.detected ? "Ober todavía no tiene servicios habilitados en este país." : "Detectando los servicios disponibles…"}</p>}
             </div>
+            {service === "taxi" && <label style={{display:"grid",gap:7,margin:"14px 0",color:"#dbe7f1",fontSize:13,fontWeight:700}}>Categoría de automóvil
+              <select value={taxiCategory} onChange={event=>{setTaxiCategory(event.target.value as TaxiVehicleCategory);setFareQuote(null);}} style={{width:"100%",padding:12,borderRadius:10,border:"1px solid #425264",background:"#101b27",color:"white"}}>
+                <option value="economico">Económico</option><option value="estandar">Estándar</option><option value="comfort">Comfort</option><option value="xl">XL</option><option value="premium">Premium</option>
+              </select>
+            </label>}
             <div className="market-detected" role="status" aria-live="polite">
               <Icon name="globe" size={14}></Icon> {marketLoading ? "Detectando tu mercado…" : [marketCatalog.cities.find((city) => city.id === cityId)?.name, marketContext?.country?.name || marketCatalog.countries.find((country) => country.code === countryCode)?.name, selectedCurrency ? selectedCurrency.code : currencyCode].filter(Boolean).join(" · ") || "Mercado automático"}
             </div>
