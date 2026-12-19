@@ -609,3 +609,31 @@ html[data-theme="light"] .taxi-booking-options .premium-category-option .taxi-ca
   .premium-car-visual svg{height:44px;max-width:175px}
   .premium-car-visual>span{font-size:7px;letter-spacing:.8px}
 }
+
+
+/* Compact Uber-inspired vertical ride cards: one category per row. */
+.taxi-booking-options .taxi-category-options{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.taxi-booking-options .taxi-category-option{display:grid;grid-template-columns:58px minmax(0,1fr) auto;grid-template-areas:"vehicle copy price";align-items:center;gap:12px;min-width:0;min-height:76px;padding:10px 13px;border:1px solid rgba(255,255,255,.12);border-radius:15px;background:linear-gradient(105deg,rgba(255,255,255,.065),rgba(255,255,255,.025));color:var(--ober-text,#f4f7f1);text-align:left;box-shadow:0 3px 12px rgba(0,0,0,.08)}
+.taxi-booking-options .taxi-category-option.selected{padding:9px 12px;border:2px solid #d9ff54;background:linear-gradient(100deg,rgba(217,255,84,.14),rgba(217,255,84,.035));box-shadow:0 0 0 2px rgba(217,255,84,.07),0 6px 18px rgba(0,0,0,.12)}
+.taxi-category-vehicle{grid-area:vehicle;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:54px;height:48px;color:#d9ff54;border-radius:11px;background:rgba(217,255,84,.075)}
+.taxi-category-vehicle svg{width:36px;height:30px;stroke:currentColor}
+.taxi-category-copy{grid-area:copy;display:grid;align-content:center;justify-items:start;gap:3px;min-width:0}
+.taxi-booking-options .taxi-category-name{width:100%;font-size:13px;line-height:1.2;font-weight:850}
+.taxi-booking-options .taxi-category-name>span{color:#d9ff54}
+.taxi-booking-options .taxi-category-copy>small{font-size:10px;line-height:1.25;color:var(--ober-muted,#c2ccbd)}
+.taxi-booking-options .taxi-category-distance{font-size:10px;line-height:1.2;color:var(--ober-muted,#c2ccbd)}
+.taxi-booking-options .taxi-category-price{grid-area:price;justify-self:end;font-size:16px;line-height:1.15;white-space:nowrap;color:#d9ff54;font-weight:900;font-variant-numeric:tabular-nums}
+.taxi-booking-options .premium-category-option{border-color:rgba(216,189,131,.5);background:linear-gradient(100deg,rgba(125,99,55,.22),rgba(255,255,255,.025))}
+.taxi-booking-options .premium-category-option .taxi-category-vehicle{color:#e3c990;background:rgba(216,189,131,.12)}
+.taxi-booking-options .premium-category-option .taxi-category-price,.taxi-booking-options .premium-category-option .taxi-category-name>span{color:#e3c990}
+.taxi-booking-options .premium-category-option.selected{border-color:#d8bd83;background:linear-gradient(100deg,rgba(125,99,55,.32),rgba(255,255,255,.035));box-shadow:0 0 0 2px rgba(216,189,131,.11),0 6px 18px rgba(0,0,0,.12)}
+.taxi-category-vehicle.premium-vehicle>span{font-size:6px;line-height:1;font-weight:900;letter-spacing:.7px;color:#e3c990}
+html[data-theme="light"] .taxi-booking-options .taxi-category-option{background:linear-gradient(100deg,#fff,#f7f9f4);border-color:#dce5d4;color:#202b1c;box-shadow:0 3px 12px rgba(30,50,20,.055)}
+html[data-theme="light"] .taxi-booking-options .taxi-category-option.selected{border-color:#78a92c;background:linear-gradient(100deg,#f1f9e4,#fff)}
+html[data-theme="light"] .taxi-category-vehicle{color:#507d19;background:rgba(120,169,44,.10)}
+html[data-theme="light"] .taxi-booking-options .taxi-category-name>span,html[data-theme="light"] .taxi-booking-options .taxi-category-price{color:#47750c}
+html[data-theme="light"] .taxi-booking-options .taxi-category-copy>small,html[data-theme="light"] .taxi-booking-options .taxi-category-distance{color:#66745e}
+html[data-theme="light"] .taxi-booking-options .premium-category-option{border-color:#c9ad79;background:linear-gradient(100deg,#fff8e9,#fff)}
+html[data-theme="light"] .taxi-booking-options .premium-category-option .taxi-category-vehicle{color:#8a6935;background:rgba(169,135,77,.12)}
+html[data-theme="light"] .taxi-booking-options .premium-category-option .taxi-category-price,html[data-theme="light"] .taxi-booking-options .premium-category-option .taxi-category-name>span,html[data-theme="light"] .taxi-category-vehicle.premium-vehicle>span{color:#8a6935}
+@media(max-width:420px){.taxi-booking-options .taxi-category-option{grid-template-columns:48px minmax(0,1fr) auto;gap:9px;min-height:70px;padding:9px 10px}.taxi-booking-options .taxi-category-option.selected{padding:8px 9px}.taxi-category-vehicle{width:46px;height:44px}.taxi-category-vehicle svg{width:32px;height:27px}.taxi-booking-options .taxi-category-price{font-size:14px}}
