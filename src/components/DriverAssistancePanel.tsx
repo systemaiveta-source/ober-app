@@ -204,8 +204,6 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
       {driver&&<>
         <div style={{padding:8,borderRadius:8,background:"#1b2818",fontSize:11}}><b>{driver.legal_name||driver.display_name||"Conductor"}</b><div style={{color:"#b7c7ad"}}>{driver.phone_e164||"Sin teléfono"} · País: {driver.country_code} · Servicio: {driver.service_code||"Sin seleccionar"} · Estado: {driver.onboarding_status}</div><button type="button" onClick={()=>{setDriver(null);setResults([]);}} style={{...buttonStyle,marginTop:6,background:"#344332",color:"#fff"}}>Elegir otro conductor</button></div>
         <div style={{padding:"10px 0 2px",borderBottom:"1px solid #ffffff20"}}><b style={{fontSize:12}}>1. Datos del conductor</b></div>
-        {!driver.vehicle_id&&<p style={{fontSize:10,color:"#fbbf24",margin:"0 0 6px"}}>Este expediente todavía no tiene un vehículo asociado. Registra o vincula el vehículo antes de cambiar su categoría.</p>}
-        <button type="button" style={{...buttonStyle,background:"#d7f99a"}} disabled={!!busy||!driver.vehicle_id||!serviceCode||serviceCode===driver.service_code} onClick={()=>{if(window.confirm("¿Cambiar la categoría de servicio de este conductor? La nueva categoría se aplicará al vehículo y a su clasificación en Ober."))void saveServiceCategory();}}>{busy==="category"?"Actualizando categoría…":"Guardar cambio de categoría"}</button>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:7}}>
           <label style={{fontSize:10}}>Nombre visible<input style={inputStyle} value={displayName} onChange={e=>setDisplayName(e.target.value)}/></label>
           <label style={{fontSize:10}}>Nombre legal<input style={inputStyle} value={legalName} onChange={e=>setLegalName(e.target.value)}/></label>
@@ -216,6 +214,8 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
           <label style={{fontSize:10}}>Tipo de vehículo<input style={inputStyle} value={vehicleType==="car"?"Automóvil":vehicleType==="motorcycle"?"Motocicleta":vehicleType==="van"?"Van":vehicleType||"No indicado"} readOnly/></label>
           <label style={{fontSize:10}}>Categoría de servicio<select style={inputStyle} value={serviceCode} onChange={e=>setServiceCode(e.target.value)} disabled={!driver.vehicle_id||!!busy}><option value="">Selecciona una categoría</option>{serviceOptions.map(option=><option key={option.code} value={option.code}>{option.name.replace(/^OBER(?=\s)/, "Ober")}</option>)}</select></label>
         </div>
+        {!driver.vehicle_id&&<p style={{fontSize:10,color:"#fbbf24",margin:"0 0 6px"}}>Este expediente todavía no tiene un vehículo asociado. Registra o vincula el vehículo antes de cambiar su categoría.</p>}
+        <button type="button" style={{...buttonStyle,background:"#d7f99a"}} disabled={!!busy||!driver.vehicle_id||!serviceCode||serviceCode===driver.service_code} onClick={()=>{if(window.confirm("¿Cambiar la categoría de servicio de este conductor? La nueva categoría se aplicará al vehículo y a su clasificación en Ober."))void saveServiceCategory();}}>{busy==="category"?"Actualizando categoría…":"Guardar cambio de categoría"}</button>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:7}}>
           <label style={{fontSize:10}}>Marca del vehículo<input style={inputStyle} value={make} onChange={e=>setMake(e.target.value)}/></label>
           <label style={{fontSize:10}}>Modelo<input style={inputStyle} value={model} onChange={e=>setModel(e.target.value)}/></label>
