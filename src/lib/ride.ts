@@ -3,6 +3,7 @@ import type { SelectedLocation } from "../components/AddressSearch";
 import { toSpanishMessage } from "./locale";
 
 export type OberServiceCode = "taxi" | "moto_taxi" | "delivery" | "package";
+export type TaxiVehicleCategory = "economico" | "estandar" | "comfort" | "xl" | "premium";
 
 export type OnlineDriverLocation = {
   id: string;
@@ -39,6 +40,7 @@ export type FareQuote = {
   surge_zone_key?: string | null;
   traffic_aware?: boolean;
   routing_provider?: "osrm" | "google_routes";
+  vehicle_category?: TaxiVehicleCategory;
 };
 
 export type RideBookingResult = {
@@ -70,11 +72,13 @@ export async function requestFareQuote(input: {
   currencyCode: string;
   pickup: SelectedLocation;
   destination: SelectedLocation;
+  vehicleCategory?: TaxiVehicleCategory;
 }): Promise<FareQuote> {
   const result = await invoke<{ quote?: FareQuote }>("create-fare-quote", input.session, {
     country_code: input.countryCode,
     city_id: input.cityId ?? null,
     service_code: input.serviceCode,
+    ...(input.serviceCode === "taxi" ? { vehicle_category: input.vehicleCategory ?? "economico" } : {}),
     currency_code: input.currencyCode,
     origin: { latitude: input.pickup.latitude, longitude: input.pickup.longitude },
     destination: { latitude: input.destination.latitude, longitude: input.destination.longitude },
