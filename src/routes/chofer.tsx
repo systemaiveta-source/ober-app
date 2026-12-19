@@ -13,6 +13,29 @@ import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, trans
 type DriverCountry = { code: string; name: string; default_currency_code: string | null };
 type DriverCity = { id: string; country_code: string; name: string };
 
+type DriverGpsState = "checking" | "ready" | "permission-needed" | "disabled" | "unavailable";
+
+function driverGpsErrorMessage(error: GeolocationPositionError): string {
+  if (error.code === error.PERMISSION_DENIED) return "Permite el acceso a la ubicación de Ober desde los ajustes del navegador o del teléfono.";
+  if (error.code === error.POSITION_UNAVAILABLE) return "La ubicación del teléfono está desactivada o no está disponible. Activa el GPS e inténtalo de nuevo.";
+  if (error.code === error.TIMEOUT) return "El GPS está tardando demasiado. Activa la ubicación precisa y vuelve a intentarlo.";
+  return "No se pudo obtener tu ubicación GPS. Comprueba los permisos y vuelve a intentarlo.";
+}
+
+function requestDriverGpsPosition(): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error("Este dispositivo o navegador no permite obtener la ubicación GPS."));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(resolve, reject, {
+      enableHighAccuracy: true,
+      maximumAge: 0,
+      timeout: 20000,
+    });
+  });
+}
+
 export const Route = createFileRoute("/chofer")({
   head: () => ({ meta: [
     { title: "Ober Conductores" },
@@ -86,6 +109,7 @@ function DriverAppPage() {
   useDriverOfferEmails(session, dashboard?.available_rides.map((ride) => ride.id) ?? []);
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardLoadFailed, setDashboardLoadFailed] = useState(false);
+  const [gpsStatus, setGpsStatus] = useState<DriverGpsState>("checking");
   const [applicationSent, setApplicationSent] = useState(false);
   const [rideBusy, setRideBusy] = useState(false);
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
@@ -217,22 +241,27 @@ function DriverAppPage() {
   const canGoOnline = Boolean(dashboard?.approved && approvedVehicles.length && walletBalance > 0 && meetsWalletMinimum);
   const status = dashboard?.profile?.onboarding_status;
 
-  // Ask the operating system for location access automatically when an
-  // approved driver opens the app. Actual live sharing starts while in service.
+  // Request location when an approved driver opens the app and keep a
+  // visible, actionable status instead of silently failing.
   useEffect(() => {
-    if (!session || !dashboard?.approved || !navigator.geolocation) return;
+    if (!session || !dashboard?.approved || inspection) return;
     let active = true;
-    navigator.geolocation.getCurrentPosition(
-      () => { /* permission and initial fix acquired */ },
-      (error) => {
-        if (active && error.code === error.PERMISSION_DENIED) {
-          setNotice("Activa el permiso de ubicación para que Ober pueda recibir tu posición GPS.");
-        }
-      },
-      { enableHighAccuracy: true, maximumAge: 10000, timeout: 12000 },
-    );
+    setGpsStatus("checking");
+    void requestDriverGpsPosition().then(() => {
+      if (active) setGpsStatus("ready");
+    }).catch((error: unknown) => {
+      if (!active) return;
+      if (error && typeof error === "object" && "code" in error) {
+        const geoError = error as GeolocationPositionError;
+        setGpsStatus(geoError.code === geoError.PERMISSION_DENIED ? "permission-needed" : geoError.code === geoError.POSITION_UNAVAILABLE ? "disabled" : "unavailable");
+        setNotice(driverGpsErrorMessage(geoError));
+      } else {
+        setGpsStatus("unavailable");
+        setNotice(error instanceof Error ? error.message : "No se pudo obtener tu ubicación GPS.");
+      }
+    });
     return () => { active = false; };
-  }, [session?.user.id, dashboard?.approved]);
+  }, [session?.user.id, dashboard?.approved, inspection]);
 
   // Re-register push silently when this device already has notification
   // permission. Browsers do not allow an app to grant permission by itself.
