@@ -96,6 +96,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   const [vehiclePlate, setVehiclePlate] = useState("");
   const [vehicleType, setVehicleType] = useState("car");
   const [vehicleService, setVehicleService] = useState("taxi");
+  const [vehicleCategory, setVehicleCategory] = useState("economico");
   const [documents, setDocuments] = useState<Row[]>([]);
   const [commissions, setCommissions] = useState<Row[]>([]);
   const [marketCountries, setMarketCountries] = useState<Row[]>([]);
@@ -314,7 +315,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     setBusy(true);
     try {
       await api(session, "/rest/v1/driver_vehicles", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
-        driver_user_id: session.user.id, service_code: vehicleService, vehicle_type: vehicleType,
+        driver_user_id: session.user.id, service_code: vehicleService, vehicle_category: vehicleService === "taxi" ? vehicleCategory : null, vehicle_type: vehicleType,
         make: vehicleMake.trim(), model: vehicleModel.trim(), model_year: Number(vehicleYear),
         color: vehicleColor.trim(), registration_country: "NI", registration_number: vehiclePlate.trim(),
         verification_status: "pending", is_active: false,
@@ -703,6 +704,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:8}}>
             <label>Tipo<select value={vehicleType} onChange={e=>setVehicleType(e.target.value)} style={fieldStyle}><option value="car">Automóvil</option><option value="motorcycle">Motocicleta</option><option value="van">Van</option></select></label>
             <label>Categoría<select value={vehicleService} onChange={e=>setVehicleService(e.target.value)} style={fieldStyle}><option value="taxi">Ober Taxi</option><option value="moto_taxi">Ober Moto</option><option value="delivery">Ober Entregas</option><option value="package">Ober Envíos</option></select></label>
+            {vehicleService === "taxi" && <label>Categoría del automóvil<select value={vehicleCategory} onChange={e=>setVehicleCategory(e.target.value)} style={fieldStyle}><option value="economico">Económico</option><option value="estandar">Estándar</option><option value="comfort">Comfort</option><option value="xl">XL</option><option value="premium">Premium</option></select></label>}
             <label>Marca<input value={vehicleMake} onChange={e=>setVehicleMake(e.target.value)} style={fieldStyle}/></label>
             <label>Modelo<input value={vehicleModel} onChange={e=>setVehicleModel(e.target.value)} style={fieldStyle}/></label>
             <label>Año<input type="number" value={vehicleYear} onChange={e=>setVehicleYear(e.target.value)} style={fieldStyle}/></label>
