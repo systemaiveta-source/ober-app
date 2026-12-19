@@ -543,7 +543,7 @@ function OberHome() {
       try {
         if (service === "taxi") {
           const categories: TaxiVehicleCategory[] = ["economico", "estandar", "comfort", "xl", "premium"];
-          const results = await Promise.all(categories.map(async (category) => ({
+          const results = await Promise.allSettled(categories.map(async (category) => ({
             category,
             quote: await requestFareQuote({
               session, countryCode, cityId: cityId || null, serviceCode: quoteServiceCode, currencyCode,
@@ -551,9 +551,13 @@ function OberHome() {
             }),
           })));
           if (active) {
-            const quotes = Object.fromEntries(results.map(({ category, quote }) => [category, quote])) as Record<TaxiVehicleCategory, FareQuote>;
+            const quotes: Partial<Record<TaxiVehicleCategory, FareQuote>> = {};
+            results.forEach((result) => {
+              if (result.status === "fulfilled") quotes[result.value.category] = result.value.quote;
+            });
             setCategoryFareQuotes(quotes);
             setFareQuote(quotes[taxiCategory] ?? null);
+            if (Object.keys(quotes).length === 0) setNotice("No hay tarifas configuradas para estas categorías en esta zona.");
           }
         } else {
           const quote = await requestFareQuote({
@@ -574,6 +578,12 @@ function OberHome() {
     }, 350);
     return () => { active = false; window.clearTimeout(timer); };
   }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, cityResolving, quoteServiceCode, service, marketLoading, adminStatus, rateVersion]);
+
+  useEffect(() => {
+    if (service === "taxi" && categoryFareQuotes[taxiCategory]) {
+      setFareQuote(categoryFareQuotes[taxiCategory] ?? null);
+    }
+  }, [service, taxiCategory, categoryFareQuotes]);
 
   // Keep the open-quote scope in a ref so the fare-rate subscription is opened once, not per render.
   quoteScopeRef.current = { countryCode, cityId: cityId || null, serviceCode: quoteServiceCode, currencyCode, open: Boolean(fareQuote) && !customerRide && !bookingBusy };
