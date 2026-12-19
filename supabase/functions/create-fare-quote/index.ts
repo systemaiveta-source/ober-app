@@ -85,6 +85,10 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const countryCode = String(body.country_code ?? "").toUpperCase();
     const serviceCode = String(body.service_code ?? "");
+    const allowedTaxiCategories = ["economico", "estandar", "comfort", "xl", "premium"];
+    const vehicleCategory = serviceCode === "taxi" ? String(body.vehicle_category ?? "economico") : null;
+    if (serviceCode === "taxi" && !allowedTaxiCategories.includes(vehicleCategory ?? "")) return json({ error: "Invalid Taxi vehicle category." }, 400);
+    if (serviceCode !== "taxi" && body.vehicle_category != null) return json({ error: "Vehicle categories are only available for Taxi." }, 400);
     const currencyCode = String(body.currency_code ?? "").toUpperCase();
     const cityId = body.city_id == null || body.city_id === "" ? null : String(body.city_id);
     if (!/^[A-Z]{2}$/.test(countryCode) || !/^[A-Z]{3}$/.test(currencyCode) ||
@@ -215,6 +219,7 @@ Deno.serve(async (req: Request) => {
         .eq("country_code", countryCode)
         .eq("service_code", serviceCode)
         .eq("currency_code", currencyCode)
+        .eq("vehicle_category", vehicleCategory)
         .eq("is_active", true)
         .lte("effective_from", nowIso)
         .order("effective_from", { ascending: false })
@@ -275,11 +280,11 @@ Deno.serve(async (req: Request) => {
     const expiresAt = new Date(Date.now() + 3 * 60 * 1000).toISOString();
     const { data: quote, error: quoteError } = await admin.from("fare_quotes").insert({
       customer_user_id: user.id, rate_card_id: rate.id, country_code: countryCode, city_id: cityId,
-      service_code: serviceCode, currency_code: currencyCode, currency_exponent: currencyExponent,
+      service_code: serviceCode, vehicle_category: vehicleCategory, currency_code: currencyCode, currency_exponent: currencyExponent,
       distance_meters: distanceMeters, duration_seconds: durationSeconds, amount_minor: amountMinor,
       surge_multiplier: surgeMultiplier, surge_zone_key: surgeData.zone_key ?? null,
       surge_reason: surgeData.reason ?? "normal", traffic_aware: trafficAware, routing_provider: routingProvider, expires_at: expiresAt,
-    }).select("id,amount_minor,currency_code,currency_exponent,distance_meters,duration_seconds,expires_at,surge_multiplier,surge_reason,traffic_aware,routing_provider").single();
+    }).select("id,amount_minor,currency_code,currency_exponent,distance_meters,duration_seconds,expires_at,surge_multiplier,surge_reason,traffic_aware,routing_provider,vehicle_category").single();
 
     if (quoteError || !quote) {
       console.error("Quote insert failed", quoteError?.message);
