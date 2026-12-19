@@ -15,6 +15,7 @@ type MillasAccount = {
   referred_count: number;
   units_per_currency?: number;
   miles_per_currency_value?: number;
+  recent_activity?: { id:string; entry_type:string; miles:number; currency_code:string|null; description:string; created_at:string }[];
 };
 
 export function OberMillasPanel({ session }: { session: OberSession }) {
@@ -99,7 +100,18 @@ export function OberMillasPanel({ session }: { session: OberSession }) {
       </div>
     </div>}
     {account.redemption_enabled && <p style={{ color: "#c5d8cd", fontSize: 12, marginBottom: 0 }}>El pago con millas está habilitado.</p>}
-    {!account.redemption_enabled && <p style={{ color: "#c5d8cd", fontSize: 12, marginBottom: 0 }}>Pronto podrás utilizar tus millas para pagar viajes.</p>}
+    {!account.redemption_enabled && <p style={{ color: "#c5d8cd", fontSize: 12, marginBottom: 0 }}>El pago de viajes con millas aún no está habilitado en este país.</p>}
+    <div style={{ marginTop: 15 }}>
+      <strong style={{ color: "white", fontSize: 14 }}>Actividad reciente</strong>
+      {(account.recent_activity ?? []).length === 0
+        ? <p style={{ color: "#c5d8cd", fontSize: 12 }}>Todavía no tienes movimientos de millas.</p>
+        : <ul style={{ listStyle: "none", padding: 0, margin: "8px 0 0", display: "grid", gap: 8 }}>
+            {(account.recent_activity ?? []).map(item => <li key={item.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, borderTop: "1px solid rgba(255,255,255,.12)", paddingTop: 8 }}>
+              <span style={{ color: "#dce9e0", fontSize: 12 }}>{item.description}<small style={{ display: "block", color: "#a9bdb0" }}>{new Date(item.created_at).toLocaleDateString("es-NI")}</small></span>
+              <b style={{ color: item.miles < 0 ? "#ffd1a8" : "#b8efc6", whiteSpace: "nowrap", fontSize: 13 }}>{item.miles > 0 ? "+" : ""}{fmt(item.miles)} mi</b>
+            </li>)}
+          </ul>}
+    </div>
     {notice && <p role="status" style={{ color: "#b8efc6", fontSize: 12, marginBottom: 0 }}>{notice}</p>}
   </section>;
 }
