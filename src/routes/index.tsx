@@ -1170,7 +1170,7 @@ function OberHome() {
                 </div>
               </div>
               {fareQuote && <div className="taxi-booking-submit">
-                <button className="main-cta fare-confirmation-cta" disabled={!session || bookingBusy || quoteLoading || !pickupCoordinates || !destinationCoordinates} onClick={async () => {
+                <button className="main-cta fare-confirmation-cta" disabled={bookingBusy || quoteLoading || !pickupCoordinates || !destinationCoordinates} onClick={async () => {
                   if (!session) { setAuthMode("signup"); setAuthMessage(""); setAuthOpen(true); setNotice("Crea tu cuenta para continuar. Tus direcciones permanecerán guardadas."); return; }
                   if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
                     setFareQuote(null);
