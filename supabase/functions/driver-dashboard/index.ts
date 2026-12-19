@@ -93,7 +93,7 @@ Deno.serve(async (req: Request) => {
     admin.from("driver_documents").select("document_type,status,expires_at,created_at,id")
       .eq("driver_user_id", userId).in("document_type", requiredDocumentTypes)
       .order("created_at", { ascending: false }).order("id", { ascending: false }),
-    admin.from("driver_vehicles").select("id,service_code,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active")
+    admin.from("driver_vehicles").select("id,service_code,vehicle_category,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active")
       .eq("driver_user_id", userId).order("created_at", { ascending: false }),
   ]);
   if (complianceDocsError || complianceVehiclesError) return json({ error: "Unable to verify driver approval requirements." }, 500);
@@ -169,7 +169,7 @@ Deno.serve(async (req: Request) => {
     const rideIds = offerRows.map((offer) => offer.ride_id);
     if (rideIds.length) {
       const { data: offeredRides, error: rideError } = await admin.from("ride_requests")
-        .select("id,status,service_code,customer_user_id,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at,city_id")
+        .select("id,status,service_code,vehicle_category,customer_user_id,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,currency_code,estimated_fare_minor,currency_exponent,passenger_count,requested_at,city_id")
         .in("id", rideIds)
         .eq("status", "searching")
         .is("driver_user_id", null);
@@ -182,6 +182,9 @@ Deno.serve(async (req: Request) => {
       const offerByRide = new Map(offerRows.map((offer) => [offer.ride_id, offer]));
       availableRides = await Promise.all((offeredRides ?? [])
         .filter((ride) => enabledServices.has(String(ride.service_code)))
+        .filter((ride) => String(ride.service_code) !== "taxi" || approvedVehicles.some((vehicle) =>
+          vehicle.service_code === "taxi" && ["economico","estandar","comfort","xl","premium"].indexOf(String(vehicle.vehicle_category ?? "economico")) >= ["economico","estandar","comfort","xl","premium"].indexOf(String(ride.vehicle_category ?? "economico"))
+        ))
         .map(async (ride) => {
           const passenger = passengerById.get(ride.customer_user_id);
           const avatarPath = String(passenger?.avatar_path ?? "").trim();
