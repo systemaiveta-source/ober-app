@@ -368,8 +368,19 @@ function DriverAppPage() {
 
   async function refreshDashboard() {
     if (!session || adminStatus !== "none") return;
-    const result = await loadDriverDashboard(session);
-    setDashboard(result);
+    try {
+      const result = await loadDriverDashboard(session);
+      setDashboard(result);
+    } catch (error) {
+      if (/sesión de conductor venció/i.test(error instanceof Error ? error.message : String(error))) {
+        setSession(null);
+        setDashboard(null);
+        setDashboardLoadFailed(false);
+        setNotice("Tu sesión expiró. Inicia sesión nuevamente para continuar.");
+        return;
+      }
+      throw error;
+    }
   }
 
   function unlockDriverAlarm() {
@@ -414,7 +425,17 @@ function DriverAppPage() {
         const result = await loadDriverDashboard(session);
         if (active) { setDashboard(result); setDashboardLoadFailed(false); }
       } catch (error) {
-        if (active) { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }
+        if (active) {
+          if (/sesión de conductor venció/i.test(error instanceof Error ? error.message : String(error))) {
+            setSession(null);
+            setDashboard(null);
+            setDashboardLoadFailed(false);
+            setNotice("Tu sesión expiró. Inicia sesión nuevamente para continuar.");
+          } else {
+            setDashboardLoadFailed(true);
+            setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor."));
+          }
+        }
       } finally {
         requestInFlight = false;
       }
