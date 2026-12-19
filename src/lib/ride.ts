@@ -1,4 +1,4 @@
-import { supabaseConfig, type OberSession } from "./auth";
+import { getCurrentSession, supabaseConfig, type OberSession } from "./auth";
 import type { SelectedLocation } from "../components/AddressSearch";
 import { toSpanishMessage } from "./locale";
 
@@ -432,22 +432,41 @@ export type RideAction = "accept" | "decline" | "arrive" | "start" | "complete" 
 
 export async function loadDriverDashboard(session: OberSession): Promise<DriverDashboard> {
   const { url, key } = supabaseConfig();
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 12000);
-  let response: Response;
-  try {
-    response = await fetch(`${url}/functions/v1/driver-dashboard`, {
-      method: "GET",
-      headers: { apikey: key, Authorization: `Bearer ${session.access_token}` },
-      signal: controller.signal,
-      cache: "no-store",
-    });
-  } catch (error) {
-    if (controller.signal.aborted) throw new Error("La conexión está tardando demasiado. Comprueba tu internet e inténtalo de nuevo.");
-    throw error;
-  } finally {
-    window.clearTimeout(timeout);
+
+  const requestDashboard = async (accessToken: string): Promise<Response> => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
+    try {
+      return await fetch(`${url}/functions/v1/driver-dashboard`, {
+        method: "GET",
+        headers: { apikey: key, Authorization: `Bearer ${accessToken}` },
+        signal: controller.signal,
+        cache: "no-store",
+      });
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error("La conexión está tardando demasiado. Comprueba tu internet e inténtalo de nuevo.");
+      throw error;
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  };
+
+  let response = await requestDashboard(session.access_token);
+  // A driver's stored access token can be rejected after session rotation on
+  // another tab/device. Refresh once and retry instead of leaving the app on
+  // the permanent "Reintentar" screen.
+  if (response.status === 401) {
+    const refreshed = await getCurrentSession(true, session.access_token);
+    if (!refreshed || refreshed.access_token === session.access_token) {
+      throw new Error("Tu sesión de conductor venció. Inicia sesión nuevamente para continuar.");
+    }
+    session.access_token = refreshed.access_token;
+    session.refresh_token = refreshed.refresh_token;
+    session.expires_at = refreshed.expires_at;
+    session.user = refreshed.user;
+    response = await requestDashboard(refreshed.access_token);
   }
+
   const data = await response.json().catch(() => ({})) as Partial<DriverDashboard> & { error?: string };
   if (!response.ok) throw new Error(toSpanishMessage(data.error, "No se pudo cargar tu panel de conductor."));
   const dashboard: DriverDashboard = {
