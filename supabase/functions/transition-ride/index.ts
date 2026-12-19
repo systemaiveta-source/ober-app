@@ -61,12 +61,24 @@ Deno.serve(async (req: Request) => {
     if (sessionError || validSession !== true) return json({ error: "Invalid or expired session." }, 401);
     if (action === "accept") {
       const [{ data: ride, error: rideError }, { data: driver, error: driverError }] = await Promise.all([
-        admin.from("ride_requests").select("country_code,service_code,status").eq("id", rideId).maybeSingle(),
+        admin.from("ride_requests").select("country_code,service_code,vehicle_category,status").eq("id", rideId).maybeSingle(),
         admin.from("driver_profiles").select("country_code").eq("user_id", userId).maybeSingle(),
       ]);
       if (rideError || driverError) return json({ error: "Unable to validate the requested service." }, 500);
       if (!ride || !driver) return json({ error: "Ride or driver profile not found." }, 404);
       if (ride.country_code !== driver.country_code) return json({ error: "This ride is outside your registered country." }, 403);
+      if (ride.service_code === "taxi") {
+        const { data: vehicle, error: vehicleError } = await admin.from("driver_vehicles")
+          .select("service_code,vehicle_category,verification_status,is_active")
+          .eq("id", vehicleId).eq("driver_user_id", userId).maybeSingle();
+        if (vehicleError) return json({ error: "Unable to validate the selected vehicle category." }, 500);
+        const ranks: Record<string, number> = { economico: 1, estandar: 2, comfort: 3, xl: 4, premium: 5 };
+        const vehicleRank = ranks[String(vehicle?.vehicle_category ?? "economico")] ?? 0;
+        const requestedRank = ranks[String(ride.vehicle_category ?? "economico")] ?? 99;
+        if (!vehicle || vehicle.service_code !== "taxi" || vehicle.verification_status !== "approved" || vehicle.is_active !== true || vehicleRank < requestedRank) {
+          return json({ error: "El vehículo seleccionado no cumple la categoría solicitada para este viaje." }, 403);
+        }
+      }
       const { data: market, error: marketError } = await admin.from("market_settings")
         .select("is_enabled,enabled_service_codes")
         .eq("country_code", driver.country_code)
