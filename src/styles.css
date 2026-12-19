@@ -529,3 +529,43 @@ html[data-theme="light"] .taxi-category-option.selected{background:linear-gradie
 @media(max-width:760px){
   .ober-app:not(.ober-app-admin) .action-panel{padding-bottom:24px!important}
 }
+
+
+/* Premium passenger booking panel: clear category comparison, payment choice and one contextual CTA. */
+.taxi-booking-options{gap:14px;padding:16px;border:1px solid rgba(217,255,84,.20);border-radius:20px;background:linear-gradient(160deg,rgba(25,36,27,.98),rgba(13,21,17,.98));box-shadow:0 16px 44px rgba(0,0,0,.18)}
+.taxi-booking-heading{display:grid;gap:4px}
+.taxi-booking-heading strong{font-size:17px;letter-spacing:-.025em;color:var(--ober-text,#f4f7f1)}
+.taxi-booking-heading small{font-size:12px;color:var(--ober-muted,#c2ccbd)}
+.taxi-booking-options .taxi-category-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.taxi-booking-options .taxi-category-option{position:relative;min-height:118px;padding:13px;border:1px solid rgba(255,255,255,.13);border-radius:15px;background:rgba(255,255,255,.045);gap:7px}
+.taxi-booking-options .taxi-category-option.selected{padding:12px;border:2px solid #d9ff54;background:linear-gradient(145deg,rgba(217,255,84,.16),rgba(217,255,84,.045));box-shadow:0 0 0 3px rgba(217,255,84,.08)}
+.taxi-booking-options .taxi-category-option:disabled{opacity:.55;cursor:not-allowed}
+.taxi-booking-options .taxi-category-name{font-size:14px}
+.taxi-category-distance{font-size:11px;color:var(--ober-muted,#c2ccbd)}
+.taxi-booking-options .taxi-category-price{font-size:19px;color:#d9ff54}
+.taxi-quotes-loading{padding:12px;border-radius:12px;background:rgba(255,255,255,.05);color:var(--ober-muted,#c2ccbd);font-size:12px}
+.taxi-payment-picker{display:grid;gap:10px;padding-top:4px}
+.taxi-payment-picker>strong{font-size:13px;color:var(--ober-text,#f4f7f1)}
+.taxi-payment-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.taxi-payment-option{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:10px;border:1px solid rgba(255,255,255,.16);border-radius:13px;background:rgba(255,255,255,.045);color:var(--ober-text,#f4f7f1);font-size:13px;font-weight:750;cursor:pointer}
+.taxi-payment-option.selected{border:2px solid #d9ff54;padding:9px;background:rgba(217,255,84,.11);color:#efffc9}
+.taxi-payment-option:focus-visible{outline:3px solid #d9ff54;outline-offset:3px}
+.taxi-booking-submit{padding-top:2px}
+.taxi-booking-submit .fare-confirmation-cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;margin:0;border:0;border-radius:15px;background:#d9ff54;color:#17200d;font-size:15px;font-weight:900;box-shadow:0 9px 24px rgba(0,0,0,.22)}
+.taxi-booking-submit .fare-confirmation-cta:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:760px){
+ .taxi-booking-options{padding:13px;border-radius:17px}
+ .taxi-booking-options .taxi-category-options{gap:8px}
+ .taxi-booking-options .taxi-category-option{min-height:112px;padding:10px}
+ .taxi-booking-options .taxi-category-option.selected{padding:9px}
+ .taxi-booking-submit{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:20;padding:9px 0 2px;background:linear-gradient(180deg,transparent,rgba(13,21,17,.96) 22%)}
+ .taxi-booking-submit .fare-confirmation-cta{min-height:56px;box-shadow:0 8px 28px rgba(0,0,0,.4)}
+}
+html[data-theme="light"] .taxi-booking-options{background:linear-gradient(160deg,#fff,#f5f8f0);border-color:#dce8cf;box-shadow:0 12px 34px rgba(30,50,20,.08)}
+html[data-theme="light"] .taxi-booking-heading strong,html[data-theme="light"] .taxi-payment-picker>strong{color:#1c2817}
+html[data-theme="light"] .taxi-booking-heading small,html[data-theme="light"] .taxi-category-distance{color:#66745e}
+html[data-theme="light"] .taxi-booking-options .taxi-category-option{background:#fff;border-color:#dce5d4;color:#202b1c}
+html[data-theme="light"] .taxi-booking-options .taxi-category-option.selected{background:#f3f9e8;border-color:#83b83b}
+html[data-theme="light"] .taxi-payment-option{background:#fff;border-color:#d4dfcb;color:#26351d}
+html[data-theme="light"] .taxi-payment-option.selected{background:#eff8df;border-color:#83b83b;color:#243718}
+html[data-theme="light"] .taxi-booking-submit{background:linear-gradient(180deg,transparent,#f5f8f0 22%)}
