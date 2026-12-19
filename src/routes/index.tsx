@@ -31,7 +31,7 @@ const fareFieldLabels: { key: "base_fare_minor" | "booking_fee_minor" | "per_kil
 const serviceItems: { id: Service; name: string; subtitle: string; icon: string; badge: string }[] = [
   { id: "taxi", name: "Ober Taxi", subtitle: "Viajes en automóvil", icon: "car", badge: "Todos los días" },
   { id: "moto", name: "Ober Moto", subtitle: "Viajes en motocicleta", icon: "bike", badge: "Trayectos rápidos" },
-  { id: "delivery", name: "Ober Entregas", subtitle: "Comida y compras", icon: "bag", badge: "Hasta tu puerta" },
+  { id: "delivery", name: "Ober Delivery", subtitle: "Comida y compras", icon: "bag", badge: "Hasta tu puerta" },
   { id: "parcel", name: "Ober Envíos", subtitle: "Paquetes y documentos", icon: "box", badge: "Envía lo que necesites" },
 ];
 
@@ -1146,12 +1146,13 @@ function OberHome() {
               </div>
               {quoteLoading && <div className="taxi-quotes-loading" role="status">Calculando precios y distancia para tu recorrido…</div>}
               <div role="group" aria-label="Seleccionar categoría de automóvil" className="taxi-category-options">
-                {([{id:"economico",name:"Económico",detail:"Viajes accesibles"},{id:"estandar",name:"Estándar",detail:"Comodidad diaria"},{id:"comfort",name:"Comfort",detail:"Más comodidad"},{id:"xl",name:"XL",detail:"Más espacio"},{id:"premium",name:"Premium",detail:"Experiencia superior"}] as const).map((category)=>{
+                {([{id:"economico",name:"Económico",detail:"Viajes accesibles"},{id:"estandar",name:"Estándar",detail:"Comodidad diaria"},{id:"comfort",name:"Comfort",detail:"Más comodidad"},{id:"xl",name:"XL",detail:"Más espacio"},{id:"premium",name:"Premium",detail:"Automóvil ejecutivo · Asientos de lujo"}] as const).map((category)=>{
                   const quote = categoryFareQuotes[category.id];
                   const price = quote ? new Intl.NumberFormat(locale, { style:"currency", currency:quote.currency_code, maximumFractionDigits:quote.currency_exponent }).format(quote.amount_minor / (10 ** quote.currency_exponent)) : null;
                   const distance = quote ? (quote.distance_meters / 1000).toFixed(1) : null;
-                  return <button key={category.id} type="button" aria-pressed={taxiCategory===category.id} disabled={!quote} onClick={()=>{setTaxiCategory(category.id);setFareQuote(quote ?? null);setNotice("");}} className={taxiCategory===category.id ? "taxi-category-option selected" : "taxi-category-option"}>
+                  return <button key={category.id} type="button" aria-pressed={taxiCategory===category.id} disabled={!quote} onClick={()=>{setTaxiCategory(category.id);setFareQuote(quote ?? null);setNotice("");}} className={`taxi-category-option${category.id === "premium" ? " premium-category-option" : ""}${taxiCategory===category.id ? " selected" : ""}`}>
                     <span className="taxi-category-name">{category.name}{taxiCategory===category.id&&<span aria-hidden="true">✓</span>}</span>
+                    {category.id === "premium" && <span className="premium-car-visual" aria-hidden="true"><svg viewBox="0 0 180 58" focusable="false"><path d="M18 38h8l8-15c2-4 6-6 11-6h65c7 0 12 3 16 8l10 13h12c5 0 8 3 8 8v4H14v-5c0-4 1-7 4-7Z" /><path d="m42 35 8-13h25v13Zm39 0V22h31c5 0 8 2 11 6l6 7Z" /><path d="M91 24v11m-5-1 5-8 6 8m-8 0v6" /><circle cx="43" cy="49" r="8" /><circle cx="133" cy="49" r="8" /><circle cx="43" cy="49" r="3" /><circle cx="133" cy="49" r="3" /></svg><span>EXECUTIVE CLASS</span></span>}
                     <small>{category.detail}</small>
                     <span className="taxi-category-distance">{distance ? distance + " km de recorrido" : (quoteLoading ? "Calculando…" : "No disponible")}</span>
                     <strong className="taxi-category-price">{price ?? "—"}</strong>
