@@ -226,6 +226,7 @@ Deno.serve(async (req: Request) => {
         .order("id", { ascending: true })
         .limit(10);
       query = city ? query.eq("city_id", city) : query.is("city_id", null);
+      query = vehicleCategory ? query.eq("vehicle_category", vehicleCategory) : query.is("vehicle_category", null);
       return await query;
     }
     // City card wins only if one is active AND currently effective; otherwise the country card.
