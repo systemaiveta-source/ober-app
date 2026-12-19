@@ -132,6 +132,7 @@ function OberHome() {
   const [newRateMinimum, setNewRateMinimum] = useState("100");
   const [fareQuote, setFareQuote] = useState<FareQuote | null>(null);
   const [taxiCategory, setTaxiCategory] = useState<TaxiVehicleCategory>("economico");
+  const [categoryFareQuotes, setCategoryFareQuotes] = useState<Partial<Record<TaxiVehicleCategory, FareQuote>>>({});
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [rateVersion, setRateVersion] = useState(0);
   const quoteScopeRef = useRef<{ countryCode: string; cityId: string | null; serviceCode: string; currencyCode: string; open: boolean }>({ countryCode: "", cityId: null, serviceCode: "", currencyCode: "", open: false });
@@ -519,6 +520,7 @@ function OberHome() {
   useEffect(() => {
     if (adminStatus !== "none" || !session || !pickupCoordinates || !destinationCoordinates || !countryCode || !currencyCode || marketLoading) {
       setQuoteLoading(false);
+      setCategoryFareQuotes({});
       return;
     }
     const samePoint =
@@ -527,24 +529,47 @@ function OberHome() {
     if (samePoint) {
       setQuoteLoading(false);
       setFareQuote(null);
+      setCategoryFareQuotes({});
       setNotice("La recogida y el destino no pueden ser el mismo lugar. Selecciona dos ubicaciones diferentes.");
       return;
     }
-    if (cityResolving) { setFareQuote(null); setQuoteLoading(true); return; }
+    if (cityResolving) { setFareQuote(null); setCategoryFareQuotes({}); setQuoteLoading(true); return; }
     let active = true;
     setQuoteLoading(true);
+    setFareQuote(null);
+    setCategoryFareQuotes({});
     const timer = window.setTimeout(async () => {
       setNotice("");
       try {
-        const quote = await requestFareQuote({
-          session, countryCode, cityId: cityId || null, serviceCode: quoteServiceCode, currencyCode,
-          pickup: pickupCoordinates, destination: destinationCoordinates,
-          ...(service === "taxi" ? { vehicleCategory: taxiCategory } : {}),
-        });
-        if (active) setFareQuote(quote);
+        if (service === "taxi") {
+          const categories: TaxiVehicleCategory[] = ["economico", "estandar", "comfort", "xl", "premium"];
+          const results = await Promise.allSettled(categories.map(async (category) => ({
+            category,
+            quote: await requestFareQuote({
+              session, countryCode, cityId: cityId || null, serviceCode: quoteServiceCode, currencyCode,
+              pickup: pickupCoordinates, destination: destinationCoordinates, vehicleCategory: category,
+            }),
+          })));
+          if (active) {
+            const quotes: Partial<Record<TaxiVehicleCategory, FareQuote>> = {};
+            results.forEach((result) => {
+              if (result.status === "fulfilled") quotes[result.value.category] = result.value.quote;
+            });
+            setCategoryFareQuotes(quotes);
+            setFareQuote(quotes[taxiCategory] ?? null);
+            if (Object.keys(quotes).length === 0) setNotice("No hay tarifas configuradas para estas categorías en esta zona.");
+          }
+        } else {
+          const quote = await requestFareQuote({
+            session, countryCode, cityId: cityId || null, serviceCode: quoteServiceCode, currencyCode,
+            pickup: pickupCoordinates, destination: destinationCoordinates,
+          });
+          if (active) setFareQuote(quote);
+        }
       } catch (error) {
         if (active) {
           setFareQuote(null);
+          setCategoryFareQuotes({});
           setNotice(toSpanishMessage(error, "No se pudo calcular el precio de este recorrido."));
         }
       } finally {
@@ -552,7 +577,13 @@ function OberHome() {
       }
     }, 350);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, cityResolving, quoteServiceCode, taxiCategory, service, marketLoading, adminStatus, rateVersion]);
+  }, [session?.user.id, pickupCoordinates?.latitude, pickupCoordinates?.longitude, destinationCoordinates?.latitude, destinationCoordinates?.longitude, countryCode, currencyCode, cityId, cityResolving, quoteServiceCode, service, marketLoading, adminStatus, rateVersion]);
+
+  useEffect(() => {
+    if (service === "taxi" && categoryFareQuotes[taxiCategory]) {
+      setFareQuote(categoryFareQuotes[taxiCategory] ?? null);
+    }
+  }, [service, taxiCategory, categoryFareQuotes]);
 
   // Keep the open-quote scope in a ref so the fare-rate subscription is opened once, not per render.
   quoteScopeRef.current = { countryCode, cityId: cityId || null, serviceCode: quoteServiceCode, currencyCode, open: Boolean(fareQuote) && !customerRide && !bookingBusy };
@@ -1114,10 +1145,15 @@ function OberHome() {
                 <small style={{fontSize:12,color:"#aebdca"}}>Selecciona el tipo de vehículo para tu viaje.</small>
               </div>
               <div role="group" aria-label="Seleccionar categoría de automóvil" className="taxi-category-options">
-                {([{id:"economico",name:"Económico",detail:"Viajes accesibles"},{id:"estandar",name:"Estándar",detail:"Comodidad diaria"},{id:"comfort",name:"Comfort",detail:"Más comodidad"},{id:"xl",name:"XL",detail:"Más espacio"},{id:"premium",name:"Premium",detail:"Experiencia superior"}] as const).map((category)=><button key={category.id} type="button" aria-pressed={taxiCategory===category.id} onClick={()=>{setTaxiCategory(category.id);setFareQuote(null);setNotice("");}} className={taxiCategory===category.id ? "taxi-category-option selected" : "taxi-category-option"}>
-                  <span style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:5,fontSize:13,fontWeight:800}}>{category.name}{taxiCategory===category.id&&<span aria-hidden="true" style={{color:"#d9ff54"}}>✓</span>}</span>
-                  <small style={{fontSize:11,color:"#aebdca"}}>{category.detail}</small>
-                </button>)}
+                {([{id:"economico",name:"Económico",detail:"Viajes accesibles"},{id:"estandar",name:"Estándar",detail:"Comodidad diaria"},{id:"comfort",name:"Comfort",detail:"Más comodidad"},{id:"xl",name:"XL",detail:"Más espacio"},{id:"premium",name:"Premium",detail:"Experiencia superior"}] as const).map((category)=>{
+                  const quote = categoryFareQuotes[category.id];
+                  const price = quote ? new Intl.NumberFormat(locale, { style:"currency", currency:quote.currency_code, maximumFractionDigits:quote.currency_exponent }).format(quote.amount_minor / (10 ** quote.currency_exponent)) : null;
+                  return <button key={category.id} type="button" aria-pressed={taxiCategory===category.id} onClick={()=>{setTaxiCategory(category.id);setFareQuote(categoryFareQuotes[category.id] ?? null);setNotice("");}} className={taxiCategory===category.id ? "taxi-category-option selected" : "taxi-category-option"}>
+                    <span className="taxi-category-name">{category.name}{taxiCategory===category.id&&<span aria-hidden="true">✓</span>}</span>
+                    <small>{category.detail}</small>
+                    <strong className="taxi-category-price">{price ?? (quoteLoading ? "Calculando…" : "No disponible")}</strong>
+                  </button>;
+                })}
               </div>
             </section>}
             <fieldset disabled={Boolean(session) && adminStatus !== "none"} className="ober-inspection-controls">
