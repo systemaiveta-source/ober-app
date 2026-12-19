@@ -637,3 +637,20 @@ html[data-theme="light"] .taxi-booking-options .premium-category-option{border-c
 html[data-theme="light"] .taxi-booking-options .premium-category-option .taxi-category-vehicle{color:#8a6935;background:rgba(169,135,77,.12)}
 html[data-theme="light"] .taxi-booking-options .premium-category-option .taxi-category-price,html[data-theme="light"] .taxi-booking-options .premium-category-option .taxi-category-name>span,html[data-theme="light"] .taxi-category-vehicle.premium-vehicle>span{color:#8a6935}
 @media(max-width:420px){.taxi-booking-options .taxi-category-option{grid-template-columns:48px minmax(0,1fr) auto;gap:9px;min-height:70px;padding:9px 10px}.taxi-booking-options .taxi-category-option.selected{padding:8px 9px}.taxi-category-vehicle{width:46px;height:44px}.taxi-category-vehicle svg{width:32px;height:27px}.taxi-booking-options .taxi-category-price{font-size:14px}}
+
+
+/* Premium card sizing parity: keep its gold styling, but match the compact XL card dimensions. */
+.taxi-booking-options .taxi-category-option.premium-category-option{
+  width:100%;
+  max-width:100%;
+  min-height:76px;
+  padding:10px 13px;
+}
+.taxi-booking-options .taxi-category-option.premium-category-option.selected{
+  min-height:76px;
+  padding:9px 12px;
+}
+@media(max-width:420px){
+  .taxi-booking-options .taxi-category-option.premium-category-option{min-height:70px;padding:9px 10px}
+  .taxi-booking-options .taxi-category-option.premium-category-option.selected{min-height:70px;padding:8px 9px}
+}
