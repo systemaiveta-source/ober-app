@@ -8,6 +8,8 @@ type Setting = {
   miles_per_currency_value: number; referral_reward_percent: number; updated_at: string | null;
 };
 
+type SettingToggle = "is_program_enabled" | "is_earning_enabled" | "is_referrals_enabled" | "is_redemption_enabled";
+
 export function OberMillasAdmin({ session }: { session: OberSession }) {
   const [rows,setRows]=useState<Setting[]>([]);
   const [countries,setCountries]=useState<{code:string;name:string;default_currency_code:string}[]>([]);
@@ -61,7 +63,7 @@ export function OberMillasAdmin({ session }: { session: OberSession }) {
     finally{setBusy(false);}
   }
 
-  const toggle=(key:keyof Setting,label:string,description:string)=><label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,padding:"13px 0",borderBottom:"1px solid #273746",color:"#f5f7fa"}}>
+  const toggle=(key:SettingToggle,label:string,description:string)=><label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,padding:"13px 0",borderBottom:"1px solid #273746",color:"#f5f7fa"}}>
     <span><b style={{display:"block",fontSize:14}}>{label}</b><small style={{color:"#b9c4d0"}}>{description}</small></span>
     <input type="checkbox" checked={Boolean(draft?.[key])} onChange={e=>setDraft(d=>d?{...d,[key]:e.target.checked}:d)} />
   </label>;
