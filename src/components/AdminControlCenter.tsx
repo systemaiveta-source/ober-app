@@ -168,7 +168,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
   const pwaPlatformCount = (platform: string) => confirmedPwaInstalls.filter((x) => x["platform"] === platform).length;
   const activeLocations = data.locations.filter((x) => Date.now() - new Date(x["recorded_at"]).getTime() < 120000 && data.drivers.some((driver) => driver["user_id"] === x["driver_user_id"] && !driver["archived_at"] && ["available", "on_trip"].includes(driver["availability_status"])));
   // Show every application even if an earlier failed registration left no driver_profiles row.
-  const driverRows = [
+  const driverRows: Row[] = [
     ...data.drivers,
     ...data.applications.filter(app => !data.drivers.some(driver => driver["user_id"] === app["user_id"])).map(app => ({
       user_id: app["user_id"], country_code: app["country_code"], onboarding_status: app["status"],
