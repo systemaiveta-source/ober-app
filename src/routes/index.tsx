@@ -1157,7 +1157,7 @@ function OberHome() {
               </div>
             </section>}
             <fieldset disabled={Boolean(session) && adminStatus !== "none"} className="ober-inspection-controls">
-            {(quoteLoading || fareQuote) && <article style={{ margin: "14px 0", padding: 18, borderRadius: 14, background: "rgba(139,211,255,.08)", border: "1px solid rgba(139,211,255,.35)" }}>
+            {(quoteLoading || fareQuote) && <article className={fareQuote && !quoteLoading ? "fare-confirmation-panel" : undefined} style={{ margin: "14px 0", padding: 18, borderRadius: 14, background: "rgba(139,211,255,.08)", border: "1px solid rgba(139,211,255,.35)" }}>
               <span className="panel-eyebrow">{quoteLoading ? "CALCULANDO TU VIAJE" : "PRECIO ESTIMADO DEL VIAJE"}</span>
               {quoteLoading ? <p style={{ margin: "8px 0 0", color: "#b9c4d0", fontSize: 13 }}>Calculando distancia, duración y tarifa de tu ruta…</p> : fareQuote && <>
                 <div style={{ fontSize: 30, fontWeight: 750, letterSpacing: "-.04em", margin: "6px 0" }}>{new Intl.NumberFormat(locale, { style: "currency", currency: fareQuote.currency_code, maximumFractionDigits: fareQuote.currency_exponent }).format(fareQuote.amount_minor / (10 ** fareQuote.currency_exponent))}</div>
@@ -1165,6 +1165,22 @@ function OberHome() {
                 {fareQuote.traffic_aware && <small style={{ display: "block", marginTop: 5, color: "#86efac", fontSize: 11 }}>Tiempo estimado ajustado con tráfico en vivo.</small>}
                 {Number(fareQuote.surge_multiplier ?? 1) > 1 && <p style={{ margin: "8px 0 0", color: "#fbbf24", fontSize: 12, fontWeight: 750 }}>Demanda elevada en esta zona · tarifa dinámica ×{Number(fareQuote.surge_multiplier).toFixed(2)}</p>}
                 <small style={{ display: "block", marginTop: 8, color: "#b9c4d0" }}>Precio calculado para {selected.name}. La tarifa dinámica se ajusta según solicitudes y conductores disponibles en la zona; el precio queda fijado durante la vigencia de la cotización.</small>
+                <button className="main-cta fare-confirmation-cta" disabled={!session || bookingBusy || quoteLoading || !fareQuote || !pickupCoordinates || !destinationCoordinates} onClick={async () => {
+                  if (!session) { setAuthMode("signup"); setAuthMessage(""); setAuthOpen(true); setNotice("Crea tu cuenta para continuar. Tus direcciones permanecerán guardadas."); return; }
+                  if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
+                    setFareQuote(null);
+                    setNotice("La cotización venció. Espera a que Ober calcule el precio actualizado.");
+                    return;
+                  }
+                  setBookingBusy(true); setNotice("");
+                  try {
+                    const result = await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates, destination: destinationCoordinates, paymentMethod });
+                    setNotice("Estamos buscando al conductor disponible más cercano. Te avisaremos cuando acepte.");
+                    setCustomerRide(await loadCustomerActiveRide(session));
+                    setFareQuote(null);
+                  } catch (error) { setNotice(toSpanishMessage(error, "No se pudo solicitar este viaje.")); }
+                  finally { setBookingBusy(false); }
+                }}>{bookingBusy ? "Buscando chofer…" : "Aceptar precio y solicitar taxi"}<Icon name="arrow" size={18}></Icon></button>
               </>}
             </article>}
             {!session && pickupCoordinates && destinationCoordinates && <div role="status" aria-live="polite" style={{ margin: "14px 0", padding: "15px 16px", borderRadius: 13, border: "1px solid rgba(183,245,44,.5)", background: "rgba(183,245,44,.09)", color: "#f2f8e9" }}><strong style={{ display: "block", fontSize: 16, lineHeight: 1.35 }}>¡Ya casi tienes tu viaje!</strong><p style={{ margin: "6px 0 0", fontSize: 15, lineHeight: 1.55, color: "#d5dfce" }}>Para calcular el precio y solicitar tu conductor, crea tu cuenta gratuita. Al terminar volverás a esta pantalla con tus direcciones guardadas.</p></div>}
@@ -1174,22 +1190,7 @@ function OberHome() {
                 <option value="bank_transfer">Pago bancario o financiero (transferencia, billetera digital u otro)</option>
               </select>
             </label>
-            <button className="main-cta" disabled={bookingBusy || quoteLoading || (session ? !fareQuote : (!pickupCoordinates || !destinationCoordinates)) || !countryCode || !currencyCode || !pickupCoordinates || !destinationCoordinates || marketCatalog.countries.length === 0} onClick={async () => {
-              if (!session) { setAuthMode("signup"); setAuthMessage(""); setAuthOpen(true); setNotice("Crea tu cuenta para continuar. Tus direcciones permanecerán guardadas."); return; }
-              if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
-                setFareQuote(null);
-                setNotice("La cotización venció. Espera a que Ober calcule el precio actualizado.");
-                return;
-              }
-              setBookingBusy(true); setNotice("");
-              try {
-                const result = await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates!, destination: destinationCoordinates!, paymentMethod });
-                setNotice("Estamos buscando al conductor disponible más cercano. Te avisaremos cuando acepte.");
-                setCustomerRide(await loadCustomerActiveRide(session));
-                setFareQuote(null);
-              } catch (error) { setNotice(toSpanishMessage(error, "No se pudo solicitar este viaje.")); }
-              finally { setBookingBusy(false); }
-            }}>{bookingBusy ? "Buscando chofer…" : !session ? "Crear cuenta y continuar" : quoteLoading ? "Calculando precio…" : "Aceptar precio y solicitar chofer"}<Icon name="arrow" size={18}></Icon></button>
+
             {session && customerRide && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)" }}>
               <span className="panel-eyebrow">TU VIAJE ACTUAL</span>
               <h3 style={{ margin: "6px 0 10px" }}>{statusLabel(customerRide.status)}</h3>
