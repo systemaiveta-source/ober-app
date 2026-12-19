@@ -86,6 +86,7 @@ declare
   v_balance numeric(20,8);
   v_earned numeric(20,8);
   v_referred_count bigint;
+  v_history jsonb;
 begin
   if v_user is null then raise exception 'Authentication required' using errcode='28000'; end if;
   select country_code into v_country from public.profiles where id=v_user;
@@ -103,6 +104,14 @@ begin
     into v_balance,v_earned
   from public.ober_millas_ledger where passenger_user_id=v_user;
   select count(*) into v_referred_count from public.ober_millas_accounts where referred_by=v_user;
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id',h.id,'entry_type',h.entry_type,'miles',h.miles,'currency_code',h.currency_code,
+    'description',h.description,'created_at',h.created_at
+  ) order by h.created_at desc),'[]'::jsonb)
+  into v_history
+  from (select id,entry_type,miles,currency_code,description,created_at
+        from public.ober_millas_ledger where passenger_user_id=v_user
+        order by created_at desc limit 20) h;
   return jsonb_build_object(
     'enabled',v_settings.is_program_enabled,
     'earning_enabled',v_settings.is_earning_enabled,
@@ -113,7 +122,8 @@ begin
     'referred_count',v_referred_count,
     'units_per_currency',v_settings.units_per_currency,
     'miles_per_currency_value',v_settings.miles_per_currency_value,
-    'referral_reward_percent',v_settings.referral_reward_percent
+    'referral_reward_percent',v_settings.referral_reward_percent,
+    'recent_activity',v_history
   );
 end;
 $$;
