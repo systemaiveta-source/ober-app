@@ -59,6 +59,7 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   const paths: Record<string, ReactNode> = {
     car: <><path d="m5 11 1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11"></path><path d="M3 11h18l1 3v5h-2v-2H4v2H2v-5l1-3Z"></path><path d="M6 14h.01M18 14h.01"></path></>,
+    truck: <><path d="M2.5 6.5h12v11h-12z"></path><path d="M14.5 10h4l3 3v4.5h-7z"></path><circle cx="7" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle><path d="M16 10v4h5"></path></>,
     bike: <><circle cx="5.5" cy="17.5" r="3.5"></circle><circle cx="18.5" cy="17.5" r="3.5"></circle><path d="m8.5 17.5 4-8h3l3 8M10 9h4M7 14l5 0"></path></>,
     bag: <><path d="M5 8h14l1 13H4L5 8Z"></path><path d="M9 9V6a3 3 0 0 1 6 0v3"></path></>,
     box: <><path d="m12 3 9 5-9 5-9-5 9-5Z"></path><path d="M3 8v9l9 5 9-5V8M12 13v9"></path></>,
