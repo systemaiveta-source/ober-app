@@ -512,3 +512,20 @@ html[data-theme="light"] .taxi-category-option.selected{background:linear-gradie
     z-index:120;
   }
 }
+
+
+/* Passenger fare confirmation: only the returned quote owns the bottom action panel. */
+.ober-app:not(.ober-app-admin) .action-panel .fare-confirmation-panel{
+  position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);z-index:130;width:min(calc(100vw - 28px),550px);
+  max-height:min(48vh,380px);overflow-y:auto;margin:0!important;
+  background:#111d29!important;border:1px solid rgba(217,255,84,.55)!important;
+  border-radius:16px;box-shadow:0 12px 38px rgba(0,0,0,.48);
+}
+.ober-app:not(.ober-app-admin) .action-panel .fare-confirmation-panel .fare-confirmation-cta{
+  position:static!important;left:auto!important;bottom:auto!important;transform:none!important;
+  width:100%;min-height:52px;margin:14px 0 0;box-shadow:none;
+}
+@media(max-width:760px){
+  .ober-app:not(.ober-app-admin) .action-panel{padding-bottom:24px!important}
+}
