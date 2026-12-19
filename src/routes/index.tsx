@@ -1067,11 +1067,18 @@ function OberHome() {
               </button>)}
               {!availableServiceItems.length && <p className="inline-notice">{marketContext?.detected ? "Ober todavía no tiene servicios habilitados en este país." : "Detectando los servicios disponibles…"}</p>}
             </div>
-            {service === "taxi" && <label style={{display:"grid",gap:7,margin:"14px 0",color:"#dbe7f1",fontSize:13,fontWeight:700}}>Categoría de automóvil
-              <select value={taxiCategory} onChange={event=>{setTaxiCategory(event.target.value as TaxiVehicleCategory);setFareQuote(null);}} style={{width:"100%",padding:12,borderRadius:10,border:"1px solid #425264",background:"#101b27",color:"white"}}>
-                <option value="economico">Económico</option><option value="estandar">Estándar</option><option value="comfort">Comfort</option><option value="xl">XL</option><option value="premium">Premium</option>
-              </select>
-            </label>}
+            {service === "taxi" && <section aria-label="Categorías de automóvil" style={{display:"grid",gap:9,margin:"14px 0",color:"#dbe7f1"}}>
+              <div style={{display:"grid",gap:3}}>
+                <strong style={{fontSize:14}}>Elige tu categoría de automóvil</strong>
+                <small style={{fontSize:12,color:"#aebdca"}}>Selecciona el tipo de vehículo para tu viaje.</small>
+              </div>
+              <div role="group" aria-label="Seleccionar categoría de automóvil" style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>
+                {([{id:"economico",name:"Económico",detail:"Viajes accesibles"},{id:"estandar",name:"Estándar",detail:"Comodidad diaria"},{id:"comfort",name:"Comfort",detail:"Más comodidad"},{id:"xl",name:"XL",detail:"Más espacio"},{id:"premium",name:"Premium",detail:"Experiencia superior"}] as const).map((category)=><button key={category.id} type="button" aria-pressed={taxiCategory===category.id} onClick={()=>{setTaxiCategory(category.id);setFareQuote(null);setNotice("");}} style={{display:"grid",gap:4,textAlign:"left",padding:"12px 11px",minHeight:66,borderRadius:11,border:taxiCategory===category.id?"2px solid #d9ff54":"1px solid #425264",background:taxiCategory===category.id?"rgba(217,255,84,.12)":"#101b27",color:"white",cursor:"pointer",boxShadow:taxiCategory===category.id?"0 0 0 1px rgba(217,255,84,.12)":"none"}}>
+                  <span style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:5,fontSize:13,fontWeight:800}}>{category.name}{taxiCategory===category.id&&<span aria-hidden="true" style={{color:"#d9ff54"}}>✓</span>}</span>
+                  <small style={{fontSize:11,color:"#aebdca"}}>{category.detail}</small>
+                </button>)}
+              </div>
+            </section>}
             <div className="market-detected" role="status" aria-live="polite">
               <Icon name="globe" size={14}></Icon> {marketLoading ? "Detectando tu mercado…" : [marketCatalog.cities.find((city) => city.id === cityId)?.name, marketContext?.country?.name || marketCatalog.countries.find((country) => country.code === countryCode)?.name, selectedCurrency ? selectedCurrency.code : currencyCode].filter(Boolean).join(" · ") || "Mercado automático"}
             </div>
