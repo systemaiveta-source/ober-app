@@ -1188,6 +1188,48 @@ function OberHome() {
                 }}>{bookingBusy ? "Buscando conductor…" : "Confirmar y solicitar"}<Icon name="arrow" size={18}></Icon></button>
               </div>}
             </section>}
+            {service !== "taxi" && pickupCoordinates && destinationCoordinates && <section aria-label="Precio del servicio" className="taxi-category-picker taxi-booking-options">
+              <div className="taxi-booking-heading">
+                <strong>{selected.name}</strong>
+                <small>Precio calculado para el recorrido seleccionado.</small>
+              </div>
+              {quoteLoading && <div className="taxi-quotes-loading" role="status">Calculando precio y distancia para tu recorrido…</div>}
+              <article className="taxi-category-option selected" aria-live="polite">
+                <span className="taxi-category-name">{selected.name}</span>
+                <small>{selected.subtitle}</small>
+                <span className="taxi-category-distance">{fareQuote ? (fareQuote.distance_meters / 1000).toFixed(1) + " km de recorrido" : (quoteLoading ? "Calculando…" : "Precio no disponible")}</span>
+                <strong className="taxi-category-price">{fareQuote ? new Intl.NumberFormat(locale, { style: "currency", currency: fareQuote.currency_code, maximumFractionDigits: fareQuote.currency_exponent }).format(fareQuote.amount_minor / (10 ** fareQuote.currency_exponent)) : "—"}</strong>
+              </article>
+              <div className="taxi-payment-picker">
+                <strong>¿Cómo deseas pagar?</strong>
+                <div role="group" aria-label="Forma de pago" className="taxi-payment-options">
+                  <button type="button" aria-pressed={paymentMethod==="cash"} className={paymentMethod==="cash" ? "taxi-payment-option selected" : "taxi-payment-option"} onClick={()=>setPaymentMethod("cash")}>
+                    <Icon name="user" size={18}/> Efectivo
+                  </button>
+                  <button type="button" aria-pressed={paymentMethod==="bank_transfer"} className={paymentMethod==="bank_transfer" ? "taxi-payment-option selected" : "taxi-payment-option"} onClick={()=>setPaymentMethod("bank_transfer")}>
+                    <Icon name="check" size={18}/> Transferencia
+                  </button>
+                </div>
+              </div>
+              {fareQuote && <div className="taxi-booking-submit">
+                <button className="main-cta fare-confirmation-cta" disabled={bookingBusy || quoteLoading || !pickupCoordinates || !destinationCoordinates} onClick={async () => {
+                  if (!session) { setAuthMode("signup"); setAuthMessage(""); setAuthOpen(true); setNotice("Crea tu cuenta para continuar. Tus direcciones permanecerán guardadas."); return; }
+                  if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
+                    setFareQuote(null);
+                    setNotice("La cotización venció. Espera a que Ober calcule el precio actualizado.");
+                    return;
+                  }
+                  setBookingBusy(true); setNotice("");
+                  try {
+                    await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates, destination: destinationCoordinates, paymentMethod });
+                    setNotice("Estamos buscando al conductor disponible más cercano. Te avisaremos cuando acepte.");
+                    setCustomerRide(await loadCustomerActiveRide(session));
+                    setFareQuote(null);
+                  } catch (error) { setNotice(toSpanishMessage(error, "No se pudo solicitar este servicio.")); }
+                  finally { setBookingBusy(false); }
+                }}>{bookingBusy ? "Buscando conductor…" : "Confirmar y solicitar"}<Icon name="arrow" size={18}></Icon></button>
+              </div>}
+            </section>}
             <fieldset disabled={Boolean(session) && adminStatus !== "none"} className="ober-inspection-controls">
             {!session && pickupCoordinates && destinationCoordinates && <div role="status" aria-live="polite" style={{ margin: "14px 0", padding: "15px 16px", borderRadius: 13, border: "1px solid rgba(183,245,44,.5)", background: "rgba(183,245,44,.09)", color: "#f2f8e9" }}><strong style={{ display: "block", fontSize: 16, lineHeight: 1.35 }}>¡Ya casi tienes tu viaje!</strong><p style={{ margin: "6px 0 0", fontSize: 15, lineHeight: 1.55, color: "#d5dfce" }}>Para solicitar tu conductor, crea tu cuenta gratuita. Al terminar volverás a esta pantalla con tus direcciones guardadas.</p></div>}
                         {session && customerRide && <article style={{ marginTop: 16, padding: 16, borderRadius: 14, background: "#0b1420", border: "1px solid rgba(139,211,255,.25)" }}>
