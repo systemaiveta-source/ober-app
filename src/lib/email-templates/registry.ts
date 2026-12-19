@@ -90,7 +90,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   },
   admin_notice: {
     component: AdminNoticeEmail,
-    subject: (data) => data.title || 'Notificación de Ober',
+    subject: (data) => data["title"] || 'Notificación de Ober',
     displayName: 'Aviso administrativo',
     previewData: { firstName: 'María', title: 'Aviso importante', message: 'Tenemos una actualización importante para ti.', actionUrl: 'https://oberr.app', actionLabel: 'Ver detalles' },
   },
