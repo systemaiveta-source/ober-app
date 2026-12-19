@@ -5,6 +5,7 @@ import { supabaseConfig } from "../lib/auth";
 import { rateForScope } from "../lib/fare-scope";
 import { announceFareRateChange, subscribeFareRateChanges } from "../lib/fare-rate-events";
 import { loadMarketCatalog, type MarketCity } from "../lib/ride";
+import { TaxiCategoryCommissionSettings } from "./TaxiCategoryCommissionSettings";
 
 type Row = Record<string, any>;
 type ServiceCode = "taxi" | "moto_taxi" | "delivery" | "package";
@@ -347,6 +348,8 @@ export function CountryManagement({ session, initialTab = "configuration" }: { s
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}><small style={{ color: "#94a3b8" }}>{currentRate ? "Actual: " + money(currentRate.base_fare_minor, currency, exponent) + " base" : "Todavía no hay tarifa para esta categoría."}</small><button style={primary} onClick={() => void saveFare()} disabled={busy === "fare"}>{busy === "fare" ? "Guardando tarifa…" : currentRate ? "Actualizar tarifa" : "Crear tarifa"}</button></div>
             </div>
           </article>}
+
+          {countryTab === "pricing" && selectedService === "taxi" && <TaxiCategoryCommissionSettings session={session} countryCode={selectedCode} />}
 
           {countryTab === "dynamic" && <article style={{ ...card, display: "grid", gap: 13 }}>
             <div><span style={{ color: "#38bdf8", fontSize: 10, fontWeight: 900, letterSpacing: 1.5 }}>PRECIO AUTOMÁTICO POR DEMANDA</span><h3 style={{ margin: "5px 0" }}>Tarifa dinámica · {selectedCountry.name}</h3><p style={{ margin: 0, color: "#94a3b8", fontSize: 12 }}>ober calcula cada cotización usando solicitudes recientes y conductores disponibles con GPS actualizado en la zona de recogida. No aplica un recargo solo por la hora del reloj.</p></div>
