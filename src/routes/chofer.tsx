@@ -663,7 +663,7 @@ function DriverAppPage() {
     // Once a delivery is assigned, stop idle GPS heartbeats. The driver is
     // navigating between fixed pickup/drop-off coordinates and must not be
     // blocked by the idle-location rate limiter.
-    if (!session || adminStatus !== "none" || dashboard?.profile?.onboarding_status !== "approved" || !online) return;
+    if (!session || adminStatus !== "none" || dashboard?.profile?.onboarding_status !== "approved" || (!online && !dashboard?.active_delivery && !dashboard?.active_ride)) return;
     if (!navigator.geolocation) { setNotice("Este dispositivo no permite compartir la ubicación GPS."); return; }
     let active = true;
     let latestPosition: GeolocationPosition | null = null;
