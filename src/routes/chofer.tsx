@@ -912,7 +912,8 @@ function DriverAppPage() {
       }
       setDashboard(current => {
         if (!current) return current;
-        if (action === "decline" || action === "delivered") return { ...current, active_delivery: action === "delivered" ? null : current.active_delivery, available_deliveries: current.available_deliveries.filter(item => item.id !== order.id) };
+        if (action === "decline") return { ...current, available_deliveries: current.available_deliveries.filter(item => item.id !== order.id) };
+        if (action === "delivered") return { ...current, active_delivery: { ...order, status: "delivered", driver_payment_status: order.driver_payment_status || "due" }, available_deliveries: [] };
         if (action === "arrive" && current.active_delivery?.id === order.id) return { ...current, active_delivery: { ...current.active_delivery, status: "at_pickup" } };
         return current;
       });
