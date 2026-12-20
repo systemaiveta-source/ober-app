@@ -315,33 +315,42 @@ function DriverAppPage() {
       throw new Error(toSpanishMessage(result.error, "No se pudo enviar tu solicitud."));
     }
     // Register the vehicle and the two initial photos with the driver's private file.
-    const vehicleLookup = await fetch(`${url}/rest/v1/driver_vehicles?select=id&driver_user_id=eq.${activeSession.user.id}&order=created_at.desc&limit=1`, {
+    const vehicleLookup = await fetch(`${url}/rest/v1/driver_vehicles?select=id,verification_status&driver_user_id=eq.${activeSession.user.id}&order=created_at.desc&limit=1`, {
       headers: { apikey: key, Authorization: `Bearer ${activeSession.access_token}` },
     });
     if (!vehicleLookup.ok) throw new Error("No se pudo verificar el vehículo registrado.");
-    const existingVehicles = await vehicleLookup.json() as Array<{id:string}>;
+    const existingVehicles = await vehicleLookup.json() as Array<{id:string;verification_status:string}>;
     let vehicleId = existingVehicles[0]?.id;
+    const vehicleDetails = {
+      service_code: serviceCode, vehicle_category: serviceCode === "taxi" ? "economico" : null,
+      vehicle_type: serviceCode === "moto_taxi" ? "motorcycle" : "car",
+      make: vehicleMake.trim(), model: vehicleModel.trim(), model_year: parsedVehicleYear,
+      color: vehicleColor.trim(), registration_country: countryCode, registration_number: vehiclePlate.trim(),
+    };
     if (!vehicleId) {
       const vehicleResponse = await fetch(`${url}/rest/v1/driver_vehicles`, {
         method: "POST",
         headers: { apikey: key, Authorization: `Bearer ${activeSession.access_token}`, "Content-Type": "application/json", Prefer: "return=representation" },
         body: JSON.stringify({
-          driver_user_id: activeSession.user.id, service_code: serviceCode,
-          vehicle_category: serviceCode === "taxi" ? "economico" : null,
-          vehicle_type: serviceCode === "moto_taxi" ? "motorcycle" : "car",
-          make: vehicleMake.trim(), model: vehicleModel.trim(), model_year: parsedVehicleYear,
-          color: vehicleColor.trim(), registration_country: countryCode, registration_number: vehiclePlate.trim(),
+          driver_user_id: activeSession.user.id, ...vehicleDetails,
           verification_status: "pending", is_active: false,
         }),
       });
       const vehicleRows = await vehicleResponse.json().catch(() => []);
       if (!vehicleResponse.ok || !vehicleRows?.[0]?.id) throw new Error("No se pudo guardar el vehículo. Revisa sus datos e inténtalo nuevamente.");
       vehicleId = vehicleRows[0].id;
+    } else if (existingVehicles[0]?.verification_status !== "approved") {
+      const updateVehicle = await fetch(`${url}/rest/v1/driver_vehicles?id=eq.${vehicleId}`, {
+        method: "PATCH",
+        headers: { apikey: key, Authorization: `Bearer ${activeSession.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(vehicleDetails),
+      });
+      if (!updateVehicle.ok) throw new Error("No se pudieron actualizar los datos del vehículo registrado.");
     }
-    const documentLookup = await fetch(`${url}/rest/v1/driver_documents?select=document_type&driver_user_id=eq.${activeSession.user.id}&document_type=in.(vehicle_front,vehicle_side)`, {
+    const documentLookup = await fetch(`${url}/rest/v1/driver_documents?select=document_type,status&driver_user_id=eq.${activeSession.user.id}&document_type=in.(vehicle_front,vehicle_side)`, {
       headers: { apikey: key, Authorization: `Bearer ${activeSession.access_token}` },
     });
-    const existingTypes = documentLookup.ok ? (await documentLookup.json() as Array<{document_type:string}>).map(row => row.document_type) : [];
+    const existingTypes = documentLookup.ok ? (await documentLookup.json() as Array<{document_type:string;status:string}>).filter(row => ["pending","approved"].includes(row.status)).map(row => row.document_type) : [];
     for (const [documentType, photo] of [["vehicle_front", vehicleFrontPhoto], ["vehicle_side", vehicleSidePhoto]] as const) {
       if (existingTypes.includes(documentType)) continue;
       const safeName = photo.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-80) || "foto.webp";
