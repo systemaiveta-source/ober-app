@@ -326,16 +326,28 @@ declare
   v_user_id uuid := auth.uid();
   v_request_id uuid;
   v_method public.platform_payment_methods%rowtype;
+  v_driver_country character(2);
+  v_country_currency text;
 begin
   if v_user_id is null then raise exception 'Debes iniciar sesión nuevamente.'; end if;
   perform public.ober_enforce_driver_completion_deadlines();
-  if not exists (
-    select 1 from public.driver_profiles dp
-    where dp.user_id = v_user_id and dp.onboarding_status = 'approved'
-      and dp.archived_at is null
-  ) then
+
+  select dp.country_code into v_driver_country
+  from public.driver_profiles dp
+  where dp.user_id = v_user_id
+    and dp.onboarding_status = 'approved'
+    and dp.archived_at is null;
+  if not found or v_driver_country is null then
     raise exception 'Tu perfil de conductor todavía no ha sido aprobado por Ober.' using errcode = '23514';
   end if;
+
+  select c.default_currency_code into v_country_currency
+  from public.countries c
+  where c.code = v_driver_country and c.is_enabled = true;
+  if not found or upper(v_country_currency) <> upper(coalesce(p_currency_code,'')) then
+    raise exception 'La moneda de la recarga no corresponde al país registrado del conductor.' using errcode = '22023';
+  end if;
+
   if not exists (
     select 1 from public.driver_vehicles v
     where v.driver_user_id = v_user_id
@@ -343,27 +355,38 @@ begin
   ) then
     raise exception 'Tu vehículo todavía no ha sido aprobado y activado por Ober.' using errcode = '23514';
   end if;
+
   if p_proof_path is null or btrim(p_proof_path) = '' or split_part(p_proof_path, '/', 1) <> v_user_id::text then
     raise exception 'El comprobante no pertenece a tu cuenta. Vuelve a adjuntarlo.';
   end if;
-  if p_amount_minor is null or p_amount_minor < 100 then raise exception 'La recarga mínima es 1 unidad monetaria.'; end if;
-  if p_currency_code is null or length(btrim(p_currency_code)) <> 3 then raise exception 'La moneda de recarga no es válida.'; end if;
-  select * into v_method from public.platform_payment_methods
-  where id = p_payment_method_id and is_active = true;
-  if not found then raise exception 'El método de pago ya no está disponible. Selecciona otro.'; end if;
-  if upper(v_method.currency_code) <> upper(btrim(p_currency_code)) then
-    raise exception 'La moneda no coincide con el método de pago seleccionado.';
+  if p_amount_minor is null or p_amount_minor < 100 then
+    raise exception 'La recarga mínima es 1 unidad monetaria.';
   end if;
+  if p_currency_code is null or length(btrim(p_currency_code)) <> 3 then
+    raise exception 'La moneda de recarga no es válida.';
+  end if;
+
+  select * into v_method
+  from public.platform_payment_methods
+  where id = p_payment_method_id
+    and is_active = true
+    and country_code = v_driver_country
+    and upper(currency_code) = upper(v_country_currency);
+  if not found then
+    raise exception 'No hay un método de pago activo para tu país y moneda. Contacta con administración.';
+  end if;
+
   if not exists (
     select 1 from storage.objects
     where bucket_id = 'ober-driver-private' and name = p_proof_path
   ) then
     raise exception 'No encontramos el comprobante cargado. Adjunta el archivo nuevamente.';
   end if;
+
   insert into public.wallet_topup_requests(
-    driver_user_id, payment_method_id, amount_minor, currency_code, proof_path, status
+    driver_user_id, payment_method_id, country_code, amount_minor, currency_code, proof_path, status
   ) values (
-    v_user_id, p_payment_method_id, p_amount_minor,
+    v_user_id, p_payment_method_id, v_driver_country, p_amount_minor,
     upper(btrim(p_currency_code)), p_proof_path, 'pending'
   ) returning id into v_request_id;
   return v_request_id;
@@ -371,7 +394,6 @@ end;
 $$;
 revoke all on function public.ober_driver_submit_wallet_topup(uuid,bigint,text,text) from public;
 grant execute on function public.ober_driver_submit_wallet_topup(uuid,bigint,text,text) to authenticated;
-
 
 -- Route every administrative approval entry point through the same initial-review
 -- workflow so the 48-hour timestamp cannot be skipped by a legacy admin action.
