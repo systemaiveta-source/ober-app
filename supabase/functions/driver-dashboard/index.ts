@@ -80,7 +80,10 @@ Deno.serve(async (req: Request) => {
   ]);
   if (profileError) return json({ error: "Unable to load driver profile." }, 500);
   if (applicationError) return json({ error: "Unable to load driver name." }, 500);
-  const driverName = String(driverApplication?.legal_name ?? userMetadata?.full_name ?? userMetadata?.name ?? "").trim();
+  const driverName =
+    String(driverApplication?.legal_name ?? "").trim() ||
+    String(userMetadata?.full_name ?? "").trim() ||
+    String(userMetadata?.name ?? "").trim();
   if (!profile || profile.onboarding_status !== "approved" || profile.archived_at) {
     return json({ approved: false, profile: profile ?? null, driver_name: driverName, vehicles: [], active_ride: null, available_rides: [], can_receive_rides: false });
   }
