@@ -1,0 +1,77 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+});
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  const url = Deno.env.get("SUPABASE_URL");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !service) return json({ error: "Server configuration incomplete." }, 503);
+  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: storedKey, error: keyError } = await admin.rpc("get_ober_integration_secret", { p_name: "OBER_PARTNER_API_KEY" });
+  const expectedKey = Deno.env.get("OBER_PARTNER_API_KEY") || String(storedKey || "");
+  const suppliedKey = req.headers.get("x-ober-partner-key") || "";
+  if (keyError || !expectedKey || suppliedKey.length !== expectedKey.length ||
+      !crypto.subtle.timingSafeEqual) {
+    if (keyError || !expectedKey || suppliedKey !== expectedKey) return json({ error: "Unauthorized partner." }, 401);
+  }
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return json({ error: "Invalid JSON." }, 400); }
+  const externalOrderId = String(body.external_order_id || "").trim();
+  const externalStoreId = String(body.external_store_id || "").trim();
+  const trackingCode = String(body.tracking_code || "").trim();
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!externalOrderId || externalOrderId.length > 120 || !uuid.test(externalStoreId) || !uuid.test(trackingCode)) {
+    return json({ error: "Invalid tracking reference." }, 400);
+  }
+
+  const { data: delivery, error } = await admin.from("external_delivery_orders")
+    .select("id,status,store_name,customer_name,external_order_id,external_store_id,assigned_driver_user_id,assigned_vehicle_id,pickup_address,delivery_address")
+    .eq("external_order_id", externalOrderId)
+    .eq("external_store_id", externalStoreId)
+    .maybeSingle();
+  if (error) return json({ error: "Unable to load delivery tracking." }, 500);
+  if (!delivery) return json({ delivery: null });
+  const activeStatuses = ["accepted", "at_pickup", "picked_up", "in_transit"];
+  if (!delivery.assigned_driver_user_id || !activeStatuses.includes(delivery.status)) {
+    return json({ delivery: { status: delivery.status, driver: null, location: null } });
+  }
+
+  const [{ data: driver }, { data: application }, { data: vehicle }, { data: location }] = await Promise.all([
+    admin.from("driver_profiles").select("rating,completed_trips,phone_number").eq("user_id", delivery.assigned_driver_user_id).maybeSingle(),
+    admin.from("driver_applications").select("legal_name").eq("user_id", delivery.assigned_driver_user_id).order("submitted_at", { ascending: false }).limit(1).maybeSingle(),
+    delivery.assigned_vehicle_id
+      ? admin.from("driver_vehicles").select("vehicle_type,make,model,model_year,color,registration_number").eq("id", delivery.assigned_vehicle_id).eq("driver_user_id", delivery.assigned_driver_user_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    admin.from("driver_live_locations").select("latitude,longitude,heading_degrees,speed_mps,recorded_at")
+      .eq("driver_user_id", delivery.assigned_driver_user_id)
+      .eq("external_delivery_order_id", delivery.id).maybeSingle(),
+  ]);
+  const locationIsFresh = Boolean(location?.recorded_at && Date.now() - new Date(location.recorded_at).getTime() <= 90000);
+  return json({
+    delivery: {
+      status: delivery.status,
+      store_name: delivery.store_name,
+      pickup_address: delivery.pickup_address,
+      delivery_address: delivery.delivery_address,
+      driver: {
+        name: String(application?.legal_name || "Conductor Ober"),
+        phone: driver?.phone_number || null,
+        rating: driver?.rating ?? null,
+        completed_trips: driver?.completed_trips ?? 0,
+        vehicle: vehicle ? {
+          type: vehicle.vehicle_type, make: vehicle.make, model: vehicle.model,
+          year: vehicle.model_year, color: vehicle.color, plate: vehicle.registration_number,
+        } : null,
+      },
+      location: locationIsFresh ? {
+        latitude: Number(location.latitude), longitude: Number(location.longitude),
+        heading_degrees: location.heading_degrees == null ? null : Number(location.heading_degrees),
+        recorded_at: location.recorded_at,
+      } : null,
+    },
+  });
+});
