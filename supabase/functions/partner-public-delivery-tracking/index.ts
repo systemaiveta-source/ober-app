@@ -1,7 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const safeEqual = (a: string, b: string) => { if (a.length !== b.length) return false; let diff = 0; for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i); return diff === 0; };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
@@ -55,7 +54,7 @@ Deno.serve(async (req: Request) => {
       .eq("external_delivery_order_id", delivery.id).maybeSingle(),
     admin.from("external_delivery_ratings").select("id,rating").eq("delivery_order_id", delivery.id).maybeSingle(),
   ]);
-  const locationIsFresh = Boolean(location?.recorded_at && Date.now() - new Date(location.recorded_at).getTime() <= 90000);
+  const locationIsFresh = Boolean(activeStatuses.includes(delivery.status) && location?.recorded_at && Date.now() - new Date(location.recorded_at).getTime() <= 90000);
   return json({
     delivery: {
       status: delivery.status,
