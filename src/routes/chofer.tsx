@@ -172,6 +172,23 @@ function DriverAppPage() {
       try {
         const value = await getCurrentSession();
         if (active) {
+          if (value) {
+            // Restore this tab's last dashboard immediately after a hard refresh.
+            // The live request below always revalidates it before relying on it.
+            try {
+              const cached = window.sessionStorage.getItem("ober_driver_dashboard_cache");
+              if (cached) {
+                const parsed = JSON.parse(cached) as { userId?: string; dashboard?: DriverDashboard };
+                if (parsed.userId === value.user.id && parsed.dashboard && typeof parsed.dashboard === "object") {
+                  setDashboard(parsed.dashboard);
+                  setDashboardLoading(false);
+                  setDashboardLoadFailed(false);
+                }
+              }
+            } catch {
+              window.sessionStorage.removeItem("ober_driver_dashboard_cache");
+            }
+          }
           setSession(value);
           if (value && !welcomeEmailAttemptedForUser.current.has(value.user.id)) {
             welcomeEmailAttemptedForUser.current.add(value.user.id);
@@ -443,6 +460,7 @@ function DriverAppPage() {
     try {
       const result = await loadDriverDashboard(session);
       setDashboard(result);
+      try { window.sessionStorage.setItem("ober_driver_dashboard_cache", JSON.stringify({ userId: session.user.id, dashboard: result })); } catch { /* Cache is optional; live dashboard remains authoritative. */ }
     } catch (error) {
       if (/sesión de conductor venció/i.test(error instanceof Error ? error.message : String(error))) {
         setSession(null);
@@ -495,7 +513,11 @@ function DriverAppPage() {
       requestInFlight = true;
       try {
         const result = await loadDriverDashboard(session);
-        if (active) { setDashboard(result); setDashboardLoadFailed(false); }
+        if (active) {
+          setDashboard(result);
+          setDashboardLoadFailed(false);
+          try { window.sessionStorage.setItem("ober_driver_dashboard_cache", JSON.stringify({ userId: session.user.id, dashboard: result })); } catch { /* Cache is optional; live dashboard remains authoritative. */ }
+        }
       } catch (error) {
         if (active) {
           if (/sesión de conductor venció/i.test(error instanceof Error ? error.message : String(error))) {
@@ -920,6 +942,7 @@ function DriverAppPage() {
   async function handleSignOut() {
     try { await signOut(); } finally {
       setSession(null); setDashboard(null); setApplicationSent(false); setMenuOpen(false);
+      try { window.sessionStorage.removeItem("ober_driver_dashboard_cache"); } catch { /* Ignore unavailable session storage. */ }
       setNotice("Sesión cerrada correctamente.");
     }
   }
@@ -927,7 +950,7 @@ function DriverAppPage() {
   return (
     <main className="ober-driver-app">
       <style>{driverStyles}</style>
-      {sessionLoading || (Boolean(session) && adminStatus !== "admin" && dashboardLoading && !dashboardLoadFailed) ? (
+      {(sessionLoading && !dashboard) || (Boolean(session) && adminStatus !== "admin" && dashboardLoading && !dashboard && !dashboardLoadFailed) ? (
         <section className="driver-refresh-splash" aria-busy="true" aria-label="Cargando aplicación del conductor">
           <div className="driver-refresh-emblem"><span className="driver-refresh-glow"></span><img src="/over-logo-dark.svg" alt="Ober" /></div>
         </section>
