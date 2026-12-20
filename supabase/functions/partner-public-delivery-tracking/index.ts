@@ -31,7 +31,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: delivery, error } = await admin.from("external_delivery_orders")
-    .select("id,status,store_name,customer_name,external_order_id,external_store_id,assigned_driver_user_id,assigned_vehicle_id,pickup_address,delivery_address,delivery_latitude,delivery_longitude,delivery_fee_minor,currency_code,currency_exponent,driver_payment_method,driver_payment_status")
+    .select("id,status,store_name,customer_name,external_order_id,external_store_id,assigned_driver_user_id,assigned_vehicle_id,pickup_address,pickup_latitude,pickup_longitude,delivery_address,delivery_latitude,delivery_longitude,delivery_fee_minor,currency_code,currency_exponent,driver_payment_method,driver_payment_status")
     .eq("partner_id", partner.id)
     .eq("external_order_id", externalOrderId)
     .eq("external_store_id", externalStoreId)
@@ -40,7 +40,23 @@ Deno.serve(async (req: Request) => {
   if (!delivery) return json({ delivery: null });
   const activeStatuses = ["accepted", "at_pickup", "picked_up", "in_transit"];
   if (!delivery.assigned_driver_user_id || (!activeStatuses.includes(delivery.status) && delivery.status !== "delivered")) {
-    return json({ delivery: { status: delivery.status, driver: null, location: null } });
+    return json({ delivery: {
+      status: delivery.status,
+      store_name: delivery.store_name,
+      pickup_address: delivery.pickup_address,
+      pickup_latitude: Number(delivery.pickup_latitude),
+      pickup_longitude: Number(delivery.pickup_longitude),
+      delivery_address: delivery.delivery_address,
+      delivery_latitude: Number(delivery.delivery_latitude),
+      delivery_longitude: Number(delivery.delivery_longitude),
+      delivery_fee_minor: Number(delivery.delivery_fee_minor),
+      currency_code: delivery.currency_code,
+      currency_exponent: Number(delivery.currency_exponent),
+      driver_payment_method: delivery.driver_payment_method,
+      driver_payment_status: delivery.driver_payment_status,
+      driver: null,
+      location: null,
+    } });
   }
 
   const [{ data: driver }, { data: application }, { data: vehicle }, { data: location }, { data: rating }, { data: paymentMethod }, { count: completedDeliveries }] = await Promise.all([
@@ -65,6 +81,8 @@ Deno.serve(async (req: Request) => {
       status: delivery.status,
       store_name: delivery.store_name,
       pickup_address: delivery.pickup_address,
+      pickup_latitude: Number(delivery.pickup_latitude),
+      pickup_longitude: Number(delivery.pickup_longitude),
       delivery_address: delivery.delivery_address,
       delivery_latitude: Number(delivery.delivery_latitude),
       delivery_longitude: Number(delivery.delivery_longitude),
