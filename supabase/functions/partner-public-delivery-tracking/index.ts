@@ -75,7 +75,8 @@ Deno.serve(async (req: Request) => {
     admin.from("external_delivery_orders").select("id", { count: "exact", head: true })
       .eq("assigned_driver_user_id", delivery.assigned_driver_user_id).eq("status", "delivered"),
   ]);
-  const locationIsFresh = Boolean(activeStatuses.includes(delivery.status) && location?.recorded_at && Date.now() - new Date(location.recorded_at).getTime() <= 90000);
+  const locationAgeMs = location?.recorded_at ? Date.now() - new Date(location.recorded_at).getTime() : Number.POSITIVE_INFINITY;
+  const locationIsFresh = Boolean((activeStatuses.includes(delivery.status) && locationAgeMs >= -30000 && locationAgeMs <= 90000) || (delivery.status === "delivered" && locationAgeMs >= -30000 && locationAgeMs <= 24 * 60 * 60 * 1000));
   return json({
     delivery: {
       status: delivery.status,
