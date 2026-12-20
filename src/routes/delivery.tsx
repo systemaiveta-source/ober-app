@@ -315,6 +315,10 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
         {loading && !delivery && <section style={{ background: "white", padding: 24, borderRadius: 16, textAlign: "center" }}>Buscando tu entrega…</section>}
         {!loading && !delivery && !error && <section style={{ background: "white", padding: 24, borderRadius: 16 }}>No encontramos una entrega de Ober asociada a este pedido.</section>}
         {delivery && <>
+          <section style={{ background: "white", borderRadius: 18, padding: 16, display: "grid", gap: 12 }}>
+            <div><p style={{ margin: "0 0 4px", fontSize: 10, color: "#788278", letterSpacing: ".08em" }}>RECOGIDA EN EL COMERCIO</p><p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>{delivery.pickup_address || delivery.store_name || "Comercio"}</p></div>
+            <div style={{ borderTop: "1px solid #edf0eb", paddingTop: 12 }}><p style={{ margin: "0 0 4px", fontSize: 10, color: "#788278", letterSpacing: ".08em" }}>ENTREGA EN TU DOMICILIO</p><p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>{delivery.delivery_address || "Dirección de entrega"}</p></div>
+          </section>
           <section style={{ background: "white", borderRadius: 18, overflow: "hidden" }}>
             {driverLocation && destination
               ? <div style={{ height: 330 }}><LiveMap origin={driverLocation} destination={destination} driver={driverLocation} /></div>
