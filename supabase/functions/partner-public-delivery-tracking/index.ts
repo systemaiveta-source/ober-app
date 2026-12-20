@@ -43,7 +43,7 @@ Deno.serve(async (req: Request) => {
     return json({ delivery: { status: delivery.status, driver: null, location: null } });
   }
 
-  const [{ data: driver }, { data: application }, { data: vehicle }, { data: location }, { data: rating }] = await Promise.all([
+  const [{ data: driver }, { data: application }, { data: vehicle }, { data: location }, { data: rating }, { data: paymentMethod }] = await Promise.all([
     admin.from("driver_profiles").select("rating,completed_trips,phone_number").eq("user_id", delivery.assigned_driver_user_id).maybeSingle(),
     admin.from("driver_applications").select("legal_name").eq("user_id", delivery.assigned_driver_user_id).order("submitted_at", { ascending: false }).limit(1).maybeSingle(),
     delivery.assigned_vehicle_id
@@ -53,6 +53,9 @@ Deno.serve(async (req: Request) => {
       .eq("driver_user_id", delivery.assigned_driver_user_id)
       .eq("external_delivery_order_id", delivery.id).maybeSingle(),
     admin.from("external_delivery_ratings").select("id,rating").eq("delivery_order_id", delivery.id).maybeSingle(),
+    delivery.driver_payment_method === "bank_transfer"
+      ? admin.from("driver_payment_methods").select("name,account_name,account_number,instructions").eq("driver_user_id", delivery.assigned_driver_user_id).eq("payment_type", "bank_transfer").eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
   const locationIsFresh = Boolean(activeStatuses.includes(delivery.status) && location?.recorded_at && Date.now() - new Date(location.recorded_at).getTime() <= 90000);
   return json({
@@ -68,6 +71,7 @@ Deno.serve(async (req: Request) => {
       currency_exponent: Number(delivery.currency_exponent),
       driver_payment_method: delivery.driver_payment_method,
       driver_payment_status: delivery.driver_payment_status,
+      payment_details: paymentMethod ? { name: paymentMethod.name, account_name: paymentMethod.account_name, account_number: paymentMethod.account_number, instructions: paymentMethod.instructions } : null,
       rating_submitted: Boolean(rating),
       driver: {
         name: String(application?.legal_name || "Conductor Ober"),
