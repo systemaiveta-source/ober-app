@@ -39,7 +39,7 @@ Deno.serve(async (req: Request) => {
   if (error) return json({ error: "Unable to load delivery tracking." }, 500);
   if (!delivery) return json({ delivery: null });
   const activeStatuses = ["accepted", "at_pickup", "picked_up", "in_transit"];
-  if (!delivery.assigned_driver_user_id) {
+  if (!delivery.assigned_driver_user_id || (!activeStatuses.includes(delivery.status) && delivery.status !== "delivered")) {
     return json({ delivery: { status: delivery.status, driver: null, location: null } });
   }
 
