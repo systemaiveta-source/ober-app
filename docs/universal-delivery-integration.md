@@ -65,7 +65,7 @@ Ober calculates the delivery fee server-side from an active country/city/currenc
 
 ## Current implementation and production gate
 - The partner API, server-side tariff engine, driver offer inbox, delivery status actions and signed webhook outbox are present on this development branch.
-- Ober's `/delivery` route currently hands off to WhatsShop with a first-party navigation; a fully native in-Ober marketplace screen is still pending.
+- Ober's `/delivery` route now renders the public WhatsShop store directory and a selected store's public catalog inside Ober through the `get-ober-public-marketplace` read API. The existing WhatsShop checkout still handles order creation, payment proof and merchant approval through a clearly identified handoff; a native in-Ober checkout is still pending.
 - Driver offer alerts currently use the driver's open app (sound/vibration and browser notifications when permitted); this is not a guaranteed background push notification when the app is closed.
 - Production backend migrations and Edge Functions were previously documented as deployed. The WhatsShop partner record and API/HMAC/worker secrets are provisioned in Supabase Vault.
 - A pg_cron worker was previously observed returning HTTP 200 with zero pending events.
