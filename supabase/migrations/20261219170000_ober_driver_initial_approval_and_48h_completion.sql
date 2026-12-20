@@ -34,7 +34,7 @@ as $$
   );
 $$;
 revoke all on function public.ober_driver_completion_is_complete(uuid) from public, anon;
-grant execute on function public.ober_driver_completion_is_complete(uuid) to authenticated, service_role;
+grant execute on function public.ober_driver_completion_is_complete(uuid) to service_role;
 
 -- Approval of the initial application does not wait for the remaining file.
 create or replace function public.ober_validate_driver_approval()
@@ -233,13 +233,39 @@ do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     if exists (select 1 from cron.job where jobname = 'ober-driver-completion-deadlines') then
-      perform cron.unschedule('ober-driver-completion-deadlines');
+      perform cron.unschedule((select jobid from cron.job where jobname = 'ober-driver-completion-deadlines' limit 1));
     end if;
     perform cron.schedule(
       'ober-driver-completion-deadlines',
-      '*/5 * * * *',
+      '* * * * *',
       'select public.ober_enforce_driver_completion_deadlines();'
     );
   end if;
 end;
 $$;
+
+
+-- Enforce the deadline immediately before ride/delivery dispatch, not only on
+-- the periodic worker or when the driver next opens the app.
+create or replace function private.ober_enforce_driver_deadlines_before_dispatch()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.ober_enforce_driver_completion_deadlines();
+  return new;
+end;
+$$;
+revoke all on function private.ober_enforce_driver_deadlines_before_dispatch() from public, anon, authenticated;
+
+drop trigger if exists ober_enforce_driver_deadlines_before_ride on public.ride_requests;
+create trigger ober_enforce_driver_deadlines_before_ride
+before insert on public.ride_requests
+for each row execute function private.ober_enforce_driver_deadlines_before_dispatch();
+
+drop trigger if exists ober_enforce_driver_deadlines_before_delivery on public.external_delivery_orders;
+create trigger ober_enforce_driver_deadlines_before_delivery
+before insert on public.external_delivery_orders
+for each row execute function private.ober_enforce_driver_deadlines_before_dispatch();
