@@ -550,8 +550,9 @@ export async function updateExternalDeliveryLocation(
   deliveryId: string,
   location: { latitude: number; longitude: number; headingDegrees?: number | null; speedMps?: number | null },
 ): Promise<void> {
-  await invoke("driver-update-external-delivery-location", session, {
-    delivery_id: deliveryId,
+  await invoke("update-driver-location", session, {
+    ride_id: null,
+    delivery_order_id: deliveryId,
     latitude: location.latitude,
     longitude: location.longitude,
     heading_degrees: location.headingDegrees ?? null,
