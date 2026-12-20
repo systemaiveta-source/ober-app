@@ -262,7 +262,7 @@ function DriverAppPage() {
     };
   }, [online, inspection, session?.user.id]);
 
-  const driverDisplayName = dashboard?.driver_name?.trim() || String(session?.user.user_metadata?.full_name || session?.user.user_metadata?.name || "").trim() || "conductor";
+  const driverDisplayName = String(session?.user.user_metadata?.display_name || session?.user.user_metadata?.full_name || session?.user.user_metadata?.name || "").trim() || dashboard?.driver_name?.trim() || "conductor";
   const walletBalance = Number(dashboard?.wallet_balance_minor ?? 0);
   const walletCurrency = dashboard?.wallet_currency_code ?? "NIO";
   const meetsWalletMinimum = walletCurrency !== "NIO" || walletBalance > 5000;
