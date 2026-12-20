@@ -1,5 +1,0 @@
-[functions.partner-get-external-delivery-tracking]
-verify_jwt = false
-
-[functions.driver-update-external-delivery-location]
-verify_jwt = true
