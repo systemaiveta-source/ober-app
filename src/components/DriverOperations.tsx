@@ -694,7 +694,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     ] as const;
     return <section className="action-panel" style={{marginTop:18,padding:18}}>
       <span className="panel-eyebrow">Ober · {approved ? "PANEL DEL CONDUCTOR" : "SOLICITUD DE REGISTRO"}</span>
-      {approved && completionDeadline && !driverProfile?.["completion_completed_at"] && <p role="status" className="inline-notice">Completa los documentos restantes antes del {completionDeadline.toLocaleString("es-NI")}. Tienes 48 horas desde la aprobación administrativa.</p>}
+      {approved && completionDeadline && !driverProfile?.["completion_completed_at"] && !allRequiredDocsApproved && <p role="status" className="inline-notice">Completa los documentos restantes antes del {completionDeadline.toLocaleString("es-NI")}. Tienes 48 horas desde la aprobación administrativa.</p>}
       {notice && <p className="driver-upload-feedback" role="status" aria-live="polite">{notice}</p>}
       {applicationNote && <div role="alert" style={{padding:13,borderRadius:10,border:"1px solid #f59e0b",background:"#78350f30",color:"#fde68a",margin:"12px 0"}}><b>Ober solicita correcciones</b><p style={{margin:"6px 0 0",lineHeight:1.6}}>{applicationNote}</p></div>}
       {!approved ? <>
