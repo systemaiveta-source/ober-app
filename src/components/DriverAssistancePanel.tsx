@@ -158,8 +158,7 @@ export function DriverAssistancePanel({session,initiallyExpanded=false}:{session
     ["driver_license","Licencia de conducir",false],["vehicle_registration","Tarjeta de circulación / matrícula",false],
     ["vehicle_insurance","Seguro vigente del vehículo",false],["vehicle_inspection","Inspección técnica vehicular",false],
     ["vehicle_front","Foto principal del vehículo",true],["vehicle_back","Foto trasera del vehículo",true],
-    ["vehicle_side","Foto lateral del vehículo",true],["vehicle_interior","Foto interior del vehículo",true],
-    ["driver_profile_photo","Foto de perfil del chofer",true],["driver_cover_photo","Foto de portada del perfil",true],
+    ["vehicle_side","Foto lateral del vehículo",true],["driver_cover_photo","Foto de portada del perfil",true],
   ] as const;
   const latestDocument=(type:string)=>documents.filter(d=>d["document_type"]===type).sort((a,b)=>String(b["created_at"]).localeCompare(String(a["created_at"])))[0];
   const checklistSummary=requiredChecklist.reduce((acc,item)=>{
