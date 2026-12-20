@@ -1204,7 +1204,7 @@ function OberHome() {
                 {millasAccount?.enabled && millasAccount.redemption_enabled && <small style={{display:"block",marginTop:8,color:"#b9c4d0"}}>Saldo: {Number(millasAccount.balance).toLocaleString("es-NI",{maximumFractionDigits:4})} millas{fareQuote ? " · Este viaje requiere " + Number(quoteMilesCost).toLocaleString("es-NI",{maximumFractionDigits:4}) + " millas" : ""}{!canPayWithMiles && fareQuote ? " · Saldo insuficiente o moneda no compatible" : ""}</small>}
               </div>
               {fareQuote && <div className="taxi-booking-submit">
-                <button className="main-cta fare-confirmation-cta" disabled={bookingBusy || quoteLoading || !pickupCoordinates || !destinationCoordinates} onClick={async () => {
+                <button className="main-cta fare-confirmation-cta" disabled={bookingBusy || quoteLoading || !pickupCoordinates || !destinationCoordinates || (paymentMethod === "millas" && !canPayWithMiles)} onClick={async () => {
                   if (!session) { setAuthMode("signup"); setAuthMessage(""); setAuthOpen(true); setNotice("Crea tu cuenta para continuar. Tus direcciones permanecerán guardadas."); return; }
                   if (!fareQuote || new Date(fareQuote.expires_at).getTime() <= Date.now()) {
                     setFareQuote(null);
