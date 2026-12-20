@@ -8,6 +8,7 @@ const WHATSShop_SUPABASE_URL = "https://uozukxwezkqpfhjlzwjz.supabase.co";
 const WHATSShop_PUBLISHABLE_KEY = "sb_publishable_HMSqQOlYtofYn2LRufUrbw_iYlnrVMO";
 const WHATSShop_TRACKING_URL = `${WHATSShop_SUPABASE_URL}/functions/v1/get-ober-order-tracking`;
 const TRACKING_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const TRACKING_STORE_ID = /^[a-zA-Z0-9_-]{1,120}$/;
 
 type MarketplaceStore = { id: string; name: string; slug: string; category: string; tagline: string; logoUrl: string; city: string; countryCode: string };
 type DirectoryResponse = { stores?: MarketplaceStore[]; error?: string };
@@ -64,7 +65,7 @@ function OberDeliveryMarketplace() {
       if (message?.type !== "WHATSShop_OBER_DELIVERY_TRACKING") return;
       const code = String(message.tracking_code || "");
       const storeId = String(message.store_id || "");
-      if (!TRACKING_UUID.test(code) || !TRACKING_UUID.test(storeId)) return;
+      if (!TRACKING_UUID.test(code) || !TRACKING_STORE_ID.test(storeId)) return;
       const url = new URL(window.location.href);
       url.searchParams.delete("store");
       url.searchParams.set("tracking_code", code);
