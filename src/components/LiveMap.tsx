@@ -326,15 +326,17 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
           const remainingSeconds = metrics.totalMeters > 0 ? metrics.totalSeconds * remainingMeters / metrics.totalMeters : 0;
           setRouteStatus(`${(remainingMeters / 1000).toFixed(1)} km restantes · ${Math.max(1, Math.round(remainingSeconds / 60))} min`);
         }
-        const previous = lastCameraFixRef.current;
-        const moved = previous ? haversineMeters(previous.latitude, previous.longitude, driver.latitude, driver.longitude) : Number.POSITIVE_INFINITY;
-        if (!autoTrack && (moved >= 5 || !previous)) {
-          const bearing = previous
-            ? bearingBetween(previous.latitude, previous.longitude, driver.latitude, driver.longitude)
-            : map.getBearing();
-          lastCameraFixRef.current = { latitude: driver.latitude, longitude: driver.longitude, at: Date.now() };
-          map.easeTo({ center: [driver.longitude, driver.latitude], zoom: Math.max(map.getZoom(), 16), pitch: 0, bearing, duration: 1100, essential: true });
-        }
+      }
+      // Keep a driver-only tracking map centered on the live vehicle even when
+      // the private customer destination is intentionally not available.
+      const previous = lastCameraFixRef.current;
+      const moved = previous ? haversineMeters(previous.latitude, previous.longitude, driver.latitude, driver.longitude) : Number.POSITIVE_INFINITY;
+      if (!autoTrack && (moved >= 5 || !previous)) {
+        const bearing = previous
+          ? bearingBetween(previous.latitude, previous.longitude, driver.latitude, driver.longitude)
+          : map.getBearing();
+        lastCameraFixRef.current = { latitude: driver.latitude, longitude: driver.longitude, at: Date.now() };
+        map.easeTo({ center: [driver.longitude, driver.latitude], zoom: Math.max(map.getZoom(), 16), pitch: 0, bearing, duration: 1100, essential: true });
       }
     }).catch(() => undefined);
   }, [driver?.latitude, driver?.longitude, driver?.label, destination?.latitude, destination?.longitude, autoTrack, mapReady]);
