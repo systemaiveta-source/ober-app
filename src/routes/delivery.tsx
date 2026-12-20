@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { LiveMap, type MapLocation } from "../components/LiveMap";
 
 const API_BASE = "https://uozukxwezkqpfhjlzwjz.supabase.co/functions/v1";
 const DIRECTORY_URL = `${API_BASE}/ober-marketplace-directory`;
+const WHATSShop_SUPABASE_URL = "https://uozukxwezkqpfhjlzwjz.supabase.co";
+const WHATSShop_PUBLISHABLE_KEY = "sb_publishable_HMSqQOlYtofYn2LRufUrbw_iYlnrVMO";
+const WHATSShop_TRACKING_URL = `${WHATSShop_SUPABASE_URL}/functions/v1/get-ober-order-tracking`;
+const TRACKING_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type MarketplaceStore = { id: string; name: string; slug: string; category: string; tagline: string; logoUrl: string; city: string; countryCode: string };
 type DirectoryResponse = { stores?: MarketplaceStore[]; error?: string };
@@ -22,6 +27,8 @@ function OberDeliveryMarketplace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [trackingCode, setTrackingCode] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("tracking_code") || "");
+  const [trackingStoreId, setTrackingStoreId] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("store_id") || "");
   const [selectedSlug, setSelectedSlug] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("store") || "");
 
   useEffect(() => {
@@ -50,6 +57,36 @@ function OberDeliveryMarketplace() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
+  useEffect(() => {
+    const receiveWhatsShopTracking = (event: MessageEvent) => {
+      if (event.origin !== "https://whatsshop.app" && event.origin !== "https://www.whatsshop.app") return;
+      const message = event.data as { type?: string; tracking_code?: string; store_id?: string } | null;
+      if (message?.type !== "WHATSShop_OBER_DELIVERY_TRACKING") return;
+      const code = String(message.tracking_code || "");
+      const storeId = String(message.store_id || "");
+      if (!TRACKING_UUID.test(code) || !TRACKING_UUID.test(storeId)) return;
+      const url = new URL(window.location.href);
+      url.searchParams.delete("store");
+      url.searchParams.set("tracking_code", code);
+      url.searchParams.set("store_id", storeId);
+      window.history.pushState({}, "", url);
+      setSelectedSlug("");
+      setTrackingCode(code);
+      setTrackingStoreId(storeId);
+    };
+    const syncTrackingFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      setTrackingCode(params.get("tracking_code") || "");
+      setTrackingStoreId(params.get("store_id") || "");
+    };
+    window.addEventListener("message", receiveWhatsShopTracking);
+    window.addEventListener("popstate", syncTrackingFromUrl);
+    return () => {
+      window.removeEventListener("message", receiveWhatsShopTracking);
+      window.removeEventListener("popstate", syncTrackingFromUrl);
+    };
+  }, []);
+
   const visibleStores = useMemo(() => category === "todos" ? stores : stores.filter((store) => store.category === category), [stores, category]);
   const categories = useMemo(() => ["todos", ...Array.from(new Set(stores.map((store) => store.category).filter(Boolean)))], [stores]);
   const selectedStore = stores.find((store) => store.slug === selectedSlug);
@@ -67,6 +104,21 @@ function OberDeliveryMarketplace() {
     window.history.pushState({}, "", url);
     setSelectedSlug("");
   };
+
+  if (trackingCode && trackingStoreId) {
+    return <OberExternalDeliveryTracking
+      trackingCode={trackingCode}
+      storeId={trackingStoreId}
+      onBack={() => {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("tracking_code");
+        url.searchParams.delete("store_id");
+        window.history.pushState({}, "", url);
+        setTrackingCode("");
+        setTrackingStoreId("");
+      }}
+    />;
+  }
 
   return (
     <main className={`ober-delivery-page${selectedSlug ? " ober-delivery-page--embedded" : ""}`}>
@@ -112,6 +164,202 @@ function OberDeliveryMarketplace() {
           />
         </section>
       )}
+    </main>
+  );
+}
+
+
+type OberDeliveryTracking = {
+  status: string;
+  store_name?: string;
+  pickup_address?: string;
+  delivery_address?: string;
+  delivery_latitude?: number;
+  delivery_longitude?: number;
+  delivery_fee_minor?: number;
+  currency_code?: string;
+  currency_exponent?: number;
+  driver_payment_method?: "cash" | "bank_transfer";
+  driver_payment_status?: "due" | "reported_paid" | "confirmed" | "disputed";
+  rating_submitted?: boolean;
+  driver?: {
+    name: string;
+    phone: string | null;
+    rating: number | null;
+    completed_trips: number;
+    vehicle: { type?: string; make?: string; model?: string; year?: number; color?: string; plate?: string } | null;
+  } | null;
+  location?: { latitude: number; longitude: number; heading_degrees?: number | null; recorded_at: string } | null;
+};
+type OberTrackingResponse = { delivery?: OberDeliveryTracking | null; error?: string };
+
+function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { trackingCode: string; storeId: string; onBack: () => void }) {
+  const [delivery, setDelivery] = useState<OberDeliveryTracking | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [etaMinutes, setEtaMinutes] = useState<number | null>(null);
+  const [etaDistanceKm, setEtaDistanceKm] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let inFlight = false;
+    const refresh = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const response = await fetch(WHATSShop_TRACKING_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", apikey: WHATSShop_PUBLISHABLE_KEY, Authorization: "Bearer " + WHATSShop_PUBLISHABLE_KEY },
+          body: JSON.stringify({ tracking_code: trackingCode, store_id: storeId }),
+          cache: "no-store",
+        });
+        const result = await response.json().catch(() => ({})) as OberTrackingResponse;
+        if (!response.ok) throw new Error(result.error || "No se pudo consultar el seguimiento de Ober.");
+        if (!active) return;
+        setDelivery(result.delivery ?? null);
+        setError("");
+        setLoading(false);
+      } catch (cause) {
+        if (!active) return;
+        setError(cause instanceof Error ? cause.message : "No se pudo actualizar el seguimiento.");
+        setLoading(false);
+      } finally { inFlight = false; }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [trackingCode, storeId]);
+
+  useEffect(() => {
+    const location = delivery?.location;
+    const lat = Number(delivery?.delivery_latitude);
+    const lon = Number(delivery?.delivery_longitude);
+    if (!location || !Number.isFinite(lat) || !Number.isFinite(lon)) { setEtaMinutes(null); setEtaDistanceKm(null); return; }
+    let active = true;
+    const loadEta = async () => {
+      try {
+        const url = "https://router.project-osrm.org/route/v1/driving/" + location.longitude + "," + location.latitude + ";" + lon + "," + lat + "?overview=false";
+        const response = await fetch(url, { cache: "no-store" });
+        const data = await response.json() as { routes?: Array<{ duration: number; distance: number }> };
+        const route = data.routes?.[0];
+        if (active && route && Number.isFinite(route.duration) && Number.isFinite(route.distance)) {
+          setEtaMinutes(Math.max(1, Math.ceil(route.duration / 60)));
+          setEtaDistanceKm(Math.round(route.distance / 100) / 10);
+        }
+      } catch { if (active) { setEtaMinutes(null); setEtaDistanceKm(null); } }
+    };
+    void loadEta();
+    const timer = window.setInterval(() => void loadEta(), 20000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [delivery?.location?.latitude, delivery?.location?.longitude, delivery?.delivery_latitude, delivery?.delivery_longitude]);
+
+  const callCustomerAction = async (action: "report_payment" | "rate") => {
+    setActionBusy(true);
+    setActionError("");
+    try {
+      const response = await fetch(WHATSShop_TRACKING_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: WHATSShop_PUBLISHABLE_KEY, Authorization: "Bearer " + WHATSShop_PUBLISHABLE_KEY },
+        body: JSON.stringify({ tracking_code: trackingCode, store_id: storeId, action, ...(action === "rate" ? { rating, comment: comment.trim() } : {}) }),
+      });
+      const result = await response.json().catch(() => ({})) as { success?: boolean; error?: string };
+      if (!response.ok || !result.success) throw new Error(result.error || "No se pudo registrar la acción.");
+      if (action === "report_payment") setDelivery((current) => current ? { ...current, driver_payment_status: "reported_paid" } : current);
+      else setDelivery((current) => current ? { ...current, rating_submitted: true } : current);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "No se pudo completar la acción.");
+    } finally { setActionBusy(false); }
+  };
+
+  const location = delivery?.location;
+  const driverLocation: MapLocation | null = location && Number.isFinite(Number(location.latitude)) && Number.isFinite(Number(location.longitude))
+    ? { label: "Tu conductor Ober", latitude: Number(location.latitude), longitude: Number(location.longitude), vehicleType: "delivery" }
+    : null;
+  const destination: MapLocation | null = delivery && Number.isFinite(Number(delivery.delivery_latitude)) && Number.isFinite(Number(delivery.delivery_longitude))
+    ? { label: delivery.delivery_address || "Tu domicilio", latitude: Number(delivery.delivery_latitude), longitude: Number(delivery.delivery_longitude) }
+    : null;
+  const statusLabels: Record<string, string> = {
+    searching: "Buscando chofer", accepted: "Chofer asignado", at_pickup: "En camino al comercio",
+    picked_up: "Pedido recogido", in_transit: "En camino a tu casa", delivered: "Pedido entregado",
+    no_driver: "Sin chofer disponible", cancelled: "Entrega cancelada",
+  };
+  const steps = [["accepted", "Chofer asignado"], ["at_pickup", "En camino al comercio"], ["picked_up", "Pedido recogido"], ["in_transit", "En camino a tu casa"], ["delivered", "Entregado"]];
+  const statusIndex = steps.findIndex(([id]) => id === delivery?.status);
+  const currency = delivery?.currency_code || "NIO";
+  const exponent = Number(delivery?.currency_exponent ?? 2);
+  const fee = Number(delivery?.delivery_fee_minor ?? 0) / Math.pow(10, exponent);
+  const paymentStatus = delivery?.driver_payment_status || "due";
+
+  return (
+    <main style={{ minHeight: "100vh", background: "#f5f7f4", color: "#182018", padding: "18px 14px 40px" }}>
+      <div style={{ maxWidth: 820, margin: "0 auto", display: "grid", gap: 14 }}>
+        <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <button type="button" onClick={onBack} style={{ border: 0, background: "transparent", fontWeight: 700, color: "inherit" }}>← Ober Delivery</button>
+          <span style={{ fontSize: 11, letterSpacing: ".08em", color: "#657165" }}>SEGUIMIENTO DE TU PEDIDO</span>
+        </header>
+        <section style={{ background: "white", borderRadius: 18, padding: 20, boxShadow: "0 8px 28px #14201412" }}>
+          <p style={{ margin: "0 0 6px", color: "#627062", fontSize: 12 }}>Tu compra está en manos de Ober</p>
+          <h1 style={{ margin: 0, fontSize: 25 }}>{statusLabels[delivery?.status || ""] || (loading ? "Conectando con Ober…" : "Actualizando entrega")}</h1>
+          <p style={{ margin: "8px 0 0", color: "#657165", fontSize: 13 }}>{delivery?.status === "delivered" ? "Tu pedido llegó a tu domicilio." : "Sigue el recorrido del conductor hasta la puerta de tu casa."}</p>
+          {location && <p style={{ margin: "10px 0 0", fontSize: 12, color: "#287a43" }}>● GPS del conductor actualizado {new Date(location.recorded_at).toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit" })}</p>}
+        </section>
+        {error && <p role="alert" style={{ background: "#fff5e5", padding: 12, borderRadius: 12, color: "#76521a", fontSize: 13 }}>{error}</p>}
+        {loading && !delivery && <section style={{ background: "white", padding: 24, borderRadius: 16, textAlign: "center" }}>Buscando tu entrega…</section>}
+        {!loading && !delivery && !error && <section style={{ background: "white", padding: 24, borderRadius: 16 }}>No encontramos una entrega de Ober asociada a este pedido.</section>}
+        {delivery && <>
+          <section style={{ background: "white", borderRadius: 18, overflow: "hidden" }}>
+            {driverLocation && destination
+              ? <div style={{ height: 330 }}><LiveMap origin={driverLocation} destination={destination} driver={driverLocation} /></div>
+              : <div style={{ minHeight: 190, display: "grid", placeItems: "center", textAlign: "center", padding: 24, color: "#687268" }}>{delivery.status === "delivered" ? "Entrega completada." : "El mapa mostrará la ubicación cuando el chofer comparta su GPS."}</div>}
+            {etaMinutes != null && delivery.status !== "delivered" && <div style={{ padding: "12px 16px", borderTop: "1px solid #edf0eb", display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13 }}><strong>Tiempo estimado: {etaMinutes} min</strong><span style={{ color: "#687268" }}>{etaDistanceKm != null ? etaDistanceKm + " km restantes" : ""}</span></div>}
+          </section>
+          {delivery.driver && <section style={{ background: "white", borderRadius: 18, padding: 18, display: "grid", gap: 8 }}>
+            <p style={{ margin: 0, fontSize: 11, color: "#687268", letterSpacing: ".08em" }}>TU CONDUCTOR</p>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
+              <div><h2 style={{ margin: 0, fontSize: 20 }}>{delivery.driver.name}</h2>
+                <p style={{ margin: "4px 0 0", color: "#687268", fontSize: 13 }}>{[delivery.driver.vehicle?.color, delivery.driver.vehicle?.make, delivery.driver.vehicle?.model].filter(Boolean).join(" · ")}</p>
+                {delivery.driver.vehicle?.plate && <p style={{ margin: "3px 0 0", fontSize: 13, fontWeight: 700 }}>Placa: {delivery.driver.vehicle.plate}</p>}
+                {delivery.driver.rating != null && <p style={{ margin: "4px 0 0", color: "#687268", fontSize: 12 }}>★ {Number(delivery.driver.rating).toFixed(1)} · {delivery.driver.completed_trips} viajes/entregas</p>}
+              </div>
+              {delivery.driver.phone && <a href={"tel:" + delivery.driver.phone} style={{ padding: "10px 14px", borderRadius: 10, background: "#eaf3e4", color: "#245e2e", fontWeight: 700, textDecoration: "none", fontSize: 13 }}>Llamar</a>}
+            </div>
+          </section>}
+          <section style={{ background: "white", borderRadius: 18, padding: 18 }}>
+            <h2 style={{ margin: "0 0 14px", fontSize: 16 }}>Progreso de la entrega</h2>
+            <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12 }}>
+              {steps.map(([id, label], index) => {
+                const reached = delivery.status === "delivered" || statusIndex >= index;
+                return <li key={id} style={{ display: "flex", gap: 10, alignItems: "center", opacity: reached ? 1 : .42 }}>
+                  <span style={{ width: 23, height: 23, borderRadius: 99, background: reached ? "#e6f2df" : "#edf0eb", display: "grid", placeItems: "center", color: "#34713c", fontSize: 12 }}>{reached ? "✓" : index + 1}</span>
+                  <span style={{ fontSize: 14, fontWeight: delivery.status === id ? 700 : 500 }}>{label}{delivery.status === id ? " · Actual" : ""}</span>
+                </li>;
+              })}
+            </ol>
+          </section>
+          {delivery.status === "delivered" && <section style={{ background: "white", borderRadius: 18, padding: 18, display: "grid", gap: 12 }}>
+            <h2 style={{ margin: 0, fontSize: 16 }}>Pago del servicio de entrega</h2>
+            <p style={{ margin: 0, fontSize: 14 }}>Tarifa: <strong>{new Intl.NumberFormat("es-NI", { style: "currency", currency }).format(fee)}</strong> · {delivery.driver_payment_method === "bank_transfer" ? "Transferencia bancaria" : "Efectivo"}</p>
+            {paymentStatus === "due" && <><p style={{ margin: 0, color: "#687268", fontSize: 13 }}>Cuando hayas pagado al conductor, confirma aquí para que él pueda cerrar la entrega.</p><button disabled={actionBusy} onClick={() => void callCustomerAction("report_payment")} style={{ minHeight: 46, border: 0, borderRadius: 12, background: "#246c35", color: "white", fontWeight: 700 }}>{actionBusy ? "Registrando…" : "YA PAGUÉ AL CONDUCTOR"}</button></>}
+            {paymentStatus === "reported_paid" && <p style={{ margin: 0, color: "#8a651e", fontSize: 13 }}>Pago reportado. Esperando que el conductor confirme la recepción.</p>}
+            {paymentStatus === "confirmed" && <p style={{ margin: 0, color: "#287a43", fontSize: 14, fontWeight: 700 }}>✓ Pago confirmado. Gracias por usar Ober.</p>}
+            {paymentStatus === "disputed" && <p style={{ margin: 0, color: "#a33b32", fontSize: 13 }}>El conductor indicó que el pago está pendiente de revisión. Contacta con soporte de Ober.</p>}
+            {actionError && <p role="alert" style={{ color: "#a33b32", fontSize: 12 }}>{actionError}</p>}
+          </section>}
+          {delivery.status === "delivered" && !delivery.rating_submitted && <section style={{ background: "white", borderRadius: 18, padding: 18, display: "grid", gap: 12 }}>
+            <h2 style={{ margin: 0, fontSize: 16 }}>Califica a tu conductor</h2>
+            <div style={{ display: "flex", gap: 8 }}>{[1,2,3,4,5].map((value) => <button key={value} type="button" aria-label={value + " estrellas"} onClick={() => setRating(value)} style={{ border: 0, background: "transparent", color: value <= rating ? "#e4a629" : "#c8cec7", fontSize: 30, padding: 0 }}>★</button>)}</div>
+            <textarea value={comment} onChange={(event) => setComment(event.target.value.slice(0,500))} rows={3} placeholder="Cuéntanos cómo fue la entrega (opcional)" style={{ width: "100%", border: "1px solid #dfe5dc", borderRadius: 10, padding: 10, resize: "vertical" }} />
+            <button type="button" disabled={actionBusy} onClick={() => void callCustomerAction("rate")} style={{ minHeight: 46, border: 0, borderRadius: 12, background: "#246c35", color: "white", fontWeight: 700 }}>{actionBusy ? "Enviando…" : "ENVIAR CALIFICACIÓN"}</button>
+            {actionError && <p role="alert" style={{ color: "#a33b32", fontSize: 12 }}>{actionError}</p>}
+          </section>}
+          {delivery.rating_submitted && <p style={{ background: "#eaf3e4", borderRadius: 12, padding: 14, color: "#245e2e", fontWeight: 700, fontSize: 13 }}>Gracias por calificar al conductor de Ober.</p>}
+        </>}
+        <footer style={{ textAlign: "center", color: "#788278", fontSize: 11 }}>Seguimiento en vivo · Ober + WhatsShop</footer>
+      </div>
     </main>
   );
 }
