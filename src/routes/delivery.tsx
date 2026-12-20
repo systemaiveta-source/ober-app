@@ -173,6 +173,8 @@ type OberDeliveryTracking = {
   status: string;
   store_name?: string;
   pickup_address?: string;
+  pickup_latitude?: number;
+  pickup_longitude?: number;
   delivery_address?: string;
   delivery_latitude?: number;
   delivery_longitude?: number;
@@ -240,13 +242,16 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
     const location = delivery?.location;
     const lat = Number(delivery?.delivery_latitude);
     const lon = Number(delivery?.delivery_longitude);
-    if (!location || !Number.isFinite(lat) || !Number.isFinite(lon)) { setEtaMinutes(null); setEtaDistanceKm(null); return; }
+    const usePickupLeg = delivery?.status === "accepted" || delivery?.status === "at_pickup";
+    const targetLat = usePickupLeg ? Number(delivery?.pickup_latitude) : lat;
+    const targetLon = usePickupLeg ? Number(delivery?.pickup_longitude) : lon;
+    if (!location || !Number.isFinite(targetLat) || !Number.isFinite(targetLon)) { setEtaMinutes(null); setEtaDistanceKm(null); return; }
     let active = true;
     const loadEta = async () => {
       if (Date.now() - lastEtaQueryAtRef.current < 20000) return;
       lastEtaQueryAtRef.current = Date.now();
       try {
-        const url = "https://router.project-osrm.org/route/v1/driving/" + location.longitude + "," + location.latitude + ";" + lon + "," + lat + "?overview=false";
+        const url = "https://router.project-osrm.org/route/v1/driving/" + location.longitude + "," + location.latitude + ";" + targetLon + "," + targetLat + "?overview=false";
         const response = await fetch(url, { cache: "no-store" });
         const data = await response.json() as { routes?: Array<{ duration: number; distance: number }> };
         const route = data.routes?.[0];
@@ -259,7 +264,7 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
     void loadEta();
     const timer = window.setInterval(() => void loadEta(), 20000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [delivery?.location?.latitude, delivery?.location?.longitude, delivery?.delivery_latitude, delivery?.delivery_longitude]);
+  }, [delivery?.location?.latitude, delivery?.location?.longitude, delivery?.delivery_latitude, delivery?.delivery_longitude, delivery?.pickup_latitude, delivery?.pickup_longitude, delivery?.status]);
 
   const callCustomerAction = async (action: "report_payment" | "rate") => {
     setActionBusy(true);
@@ -283,15 +288,20 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
   const driverLocation: MapLocation | null = location && Number.isFinite(Number(location.latitude)) && Number.isFinite(Number(location.longitude))
     ? { label: "Tu conductor Ober", latitude: Number(location.latitude), longitude: Number(location.longitude), vehicleType: "delivery" }
     : null;
-  const destination: MapLocation | null = delivery && Number.isFinite(Number(delivery.delivery_latitude)) && Number.isFinite(Number(delivery.delivery_longitude))
+  const homeDestination: MapLocation | null = delivery && Number.isFinite(Number(delivery.delivery_latitude)) && Number.isFinite(Number(delivery.delivery_longitude))
     ? { label: delivery.delivery_address || "Tu domicilio", latitude: Number(delivery.delivery_latitude), longitude: Number(delivery.delivery_longitude) }
     : null;
+  const pickupDestination: MapLocation | null = delivery && Number.isFinite(Number(delivery.pickup_latitude)) && Number.isFinite(Number(delivery.pickup_longitude))
+    ? { label: delivery.pickup_address || delivery.store_name || "Comercio", latitude: Number(delivery.pickup_latitude), longitude: Number(delivery.pickup_longitude) }
+    : null;
+  const destination = delivery?.status === "accepted" || delivery?.status === "at_pickup" ? pickupDestination : homeDestination;
   const statusLabels: Record<string, string> = {
-    searching: "Buscando chofer", accepted: "Chofer asignado", at_pickup: "En camino al comercio",
-    picked_up: "Pedido recogido", in_transit: "En camino a tu casa", delivered: "Pedido entregado",
-    no_driver: "Sin chofer disponible", cancelled: "Entrega cancelada",
+    awaiting_merchant: "Esperando validación de la tienda", searching: "Esperando confirmación del chofer",
+    accepted: "Chofer confirmado y asignado", at_pickup: "Chofer llegó a recoger el pedido",
+    picked_up: "Pedido recogido", in_transit: "Chofer en camino a tu domicilio", delivered: "Pedido entregado",
+    no_driver: "Buscando otro chofer", cancelled: "Entrega cancelada",
   };
-  const steps = [["accepted", "Chofer asignado"], ["at_pickup", "En camino al comercio"], ["picked_up", "Pedido recogido"], ["in_transit", "En camino a tu casa"], ["delivered", "Entregado"]];
+  const steps = [["searching", "Esperando confirmación del chofer"], ["accepted", "Chofer confirmó y aceptó"], ["at_pickup", "Chofer llegó al comercio"], ["picked_up", "Pedido recogido"], ["in_transit", "En camino a tu domicilio"], ["delivered", "Pedido entregado"]];
   const statusIndex = steps.findIndex(([id]) => id === delivery?.status);
   const currency = delivery?.currency_code || "NIO";
   const exponent = Number(delivery?.currency_exponent ?? 2);
@@ -308,7 +318,7 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
         <section style={{ background: "white", borderRadius: 18, padding: 20, boxShadow: "0 8px 28px #14201412" }}>
           <p style={{ margin: "0 0 6px", color: "#627062", fontSize: 12 }}>Tu compra está en manos de Ober{delivery?.store_name ? " · " + delivery.store_name : ""}</p>
           <h1 style={{ margin: 0, fontSize: 25 }}>{statusLabels[delivery?.status || ""] || (loading ? "Conectando con Ober…" : "Actualizando entrega")}</h1>
-          <p style={{ margin: "8px 0 0", color: "#657165", fontSize: 13 }}>{delivery?.status === "delivered" ? "Tu pedido llegó a tu domicilio." : "Sigue el recorrido del conductor hasta la puerta de tu casa."}</p>
+          <p style={{ margin: "8px 0 0", color: "#657165", fontSize: 13 }}>{delivery?.status === "awaiting_merchant" ? "Recibimos tu pedido. La tienda está revisando el comprobante; después solicitaremos la confirmación del chofer." : delivery?.status === "searching" ? "La tienda aprobó el pedido. Estamos esperando que un chofer de Ober lo acepte." : delivery?.status === "delivered" ? "Tu pedido llegó a tu domicilio." : "Sigue el recorrido del conductor desde la tienda hasta la puerta de tu casa."}</p>
           {location && <p style={{ margin: "10px 0 0", fontSize: 12, color: "#287a43" }}>● GPS del conductor actualizado {new Date(location.recorded_at).toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit" })}</p>}
         </section>
         {error && <p role="alert" style={{ background: "#fff5e5", padding: 12, borderRadius: 12, color: "#76521a", fontSize: 13 }}>{error}</p>}
@@ -322,7 +332,7 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
           <section style={{ background: "white", borderRadius: 18, overflow: "hidden" }}>
             {driverLocation && destination
               ? <div style={{ height: 330 }}><LiveMap origin={driverLocation} destination={destination} driver={driverLocation} /></div>
-              : <div style={{ minHeight: 190, display: "grid", placeItems: "center", textAlign: "center", padding: 24, color: "#687268" }}>{delivery.status === "delivered" ? "Entrega completada." : "El mapa mostrará la ubicación cuando el chofer comparta su GPS."}</div>}
+              : <div style={{ minHeight: 190, display: "grid", placeItems: "center", textAlign: "center", padding: 24, color: "#687268" }}>{delivery.status === "awaiting_merchant" ? "Esperando que la tienda valide tu comprobante." : delivery.status === "searching" ? "Esperando que un chofer acepte tu pedido. El mapa se activará al asignarlo." : delivery.status === "delivered" ? "Entrega completada." : "El mapa mostrará la ubicación cuando el chofer comparta su GPS."}</div>}
             {etaMinutes != null && delivery.status !== "delivered" && <div style={{ padding: "12px 16px", borderTop: "1px solid #edf0eb", display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13 }}><strong>Tiempo estimado: {etaMinutes} min</strong><span style={{ color: "#687268" }}>{etaDistanceKm != null ? etaDistanceKm + " km restantes" : ""}</span></div>}
           </section>
           {delivery.driver && <section style={{ background: "white", borderRadius: 18, padding: 18, display: "grid", gap: 8 }}>
