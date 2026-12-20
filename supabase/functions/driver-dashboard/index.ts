@@ -219,7 +219,7 @@ Deno.serve(async (req: Request) => {
   const { data: assignedDelivery, error: assignedDeliveryError } = await admin.from("external_delivery_orders")
     .select("id,external_order_id,store_name,customer_name,customer_phone,pickup_address,pickup_latitude,pickup_longitude,delivery_address,delivery_latitude,delivery_longitude,items,currency_code,delivery_fee_minor,driver_payout_minor,platform_fee_minor,quoted_distance_meters,currency_exponent,driver_payment_method,driver_payment_status,status,created_at,assigned_vehicle_id")
     .eq("assigned_driver_user_id", userId)
-    .in("status", ["accepted", "at_pickup", "picked_up", "in_transit"])
+    .in("status", ["accepted", "at_pickup", "picked_up", "in_transit", "delivered"]).neq("driver_payment_status", "confirmed")
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (assignedDeliveryError) return json({ error: "Unable to load your active delivery." }, 500);
   activeDelivery = assignedDelivery ?? null;
