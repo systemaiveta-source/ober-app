@@ -159,7 +159,29 @@ function OberHome() {
   const [ratingStars, setRatingStars] = useState(0);
   const [ratingComment, setRatingComment] = useState("");
   const [ratingBusy, setRatingBusy] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank_transfer">("cash");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank_transfer" | "millas">("cash");
+  const [millasAccount, setMillasAccount] = useState<{ enabled:boolean; redemption_enabled:boolean; balance:number; miles_per_currency_value:number; currency_code:string|null } | null>(null);
+  useEffect(() => {
+    let active = true;
+    if (!session) { setMillasAccount(null); return () => { active = false; }; }
+    const { url, key } = supabaseConfig();
+    fetch(url + "/rest/v1/rpc/ober_millas_get_account", {
+      method: "POST",
+      headers: { apikey: key, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
+      body: "{}",
+    }).then(async response => {
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error("No se pudo consultar el saldo de millas.");
+      if (active) setMillasAccount(data);
+    }).catch(() => { if (active) setMillasAccount(null); });
+    return () => { active = false; };
+  }, [session?.access_token]);
+  const quoteMilesCost = fareQuote && millasAccount
+    ? (fareQuote.amount_minor / (10 ** fareQuote.currency_exponent)) * millasAccount.miles_per_currency_value
+    : 0;
+  const canPayWithMiles = Boolean(millasAccount?.enabled && millasAccount.redemption_enabled
+    && millasAccount.currency_code?.toUpperCase() === fareQuote?.currency_code.toUpperCase()
+    && millasAccount.balance >= quoteMilesCost && quoteMilesCost > 0);
   const [paymentProofBusy, setPaymentProofBusy] = useState(false);
   const [paymentMethodSwitchBusy, setPaymentMethodSwitchBusy] = useState(false);
   const [showAlternativePaymentMethods, setShowAlternativePaymentMethods] = useState(false);
@@ -1175,7 +1197,11 @@ function OberHome() {
                   <button type="button" aria-pressed={paymentMethod==="bank_transfer"} className={paymentMethod==="bank_transfer" ? "taxi-payment-option selected" : "taxi-payment-option"} onClick={()=>setPaymentMethod("bank_transfer")}>
                     <Icon name="check" size={18}/> Transferencia
                   </button>
+                  {millasAccount?.enabled && millasAccount.redemption_enabled && millasAccount.currency_code?.toUpperCase() === fareQuote?.currency_code.toUpperCase() && <button type="button" disabled={!canPayWithMiles} aria-pressed={paymentMethod==="millas"} className={paymentMethod==="millas" ? "taxi-payment-option selected" : "taxi-payment-option"} onClick={()=>setPaymentMethod("millas")}>
+                    <Icon name="check" size={18}/> Ober Millas
+                  </button>}
                 </div>
+                {millasAccount?.enabled && millasAccount.redemption_enabled && <small style={{display:"block",marginTop:8,color:"#b9c4d0"}}>Saldo: {Number(millasAccount.balance).toLocaleString("es-NI",{maximumFractionDigits:4})} millas{fareQuote ? " · Este viaje requiere " + Number(quoteMilesCost).toLocaleString("es-NI",{maximumFractionDigits:4}) + " millas" : ""}{!canPayWithMiles && fareQuote ? " · Saldo insuficiente o moneda no compatible" : ""}</small>}
               </div>
               {fareQuote && <div className="taxi-booking-submit">
                 <button className="main-cta fare-confirmation-cta" disabled={bookingBusy || quoteLoading || !pickupCoordinates || !destinationCoordinates} onClick={async () => {
