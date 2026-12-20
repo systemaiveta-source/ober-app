@@ -63,7 +63,7 @@ Deno.serve(async (req: Request) => {
     comment,
   });
   if (insertError) {
-    if (insertError.code === "23505") return json({ error: "This delivery has already been rated." }, 409);
+    if (insertError.code === "23505") return json({ success: true, already_rated: true });
     console.error("External delivery rating insert failed", insertError.code, insertError.message);
     return json({ error: "Unable to save the driver rating." }, 500);
   }
@@ -72,7 +72,7 @@ Deno.serve(async (req: Request) => {
   });
   if (aggregateError) {
     console.error("Driver rating aggregate refresh failed", aggregateError.code, aggregateError.message);
-    return json({ error: "Rating saved, but the driver score could not be refreshed." }, 500);
+    return json({ success: true, rating, rating_refresh_pending: true });
   }
   return json({ success: true, rating, driver_rating: aggregate?.driver_rating ?? null, rating_count: aggregate?.rating_count ?? 0 });
 });
