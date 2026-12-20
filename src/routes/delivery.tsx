@@ -270,9 +270,9 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
         headers: { "Content-Type": "application/json", apikey: WHATSShop_PUBLISHABLE_KEY, Authorization: "Bearer " + WHATSShop_PUBLISHABLE_KEY },
         body: JSON.stringify({ tracking_code: trackingCode, store_id: storeId, action, ...(action === "rate" ? { rating, comment: comment.trim() } : {}) }),
       });
-      const result = await response.json().catch(() => ({})) as { success?: boolean; error?: string };
+      const result = await response.json().catch(() => ({})) as { success?: boolean; error?: string; driver_payment_status?: "due" | "reported_paid" | "confirmed" | "disputed" };
       if (!response.ok || !result.success) throw new Error(result.error || "No se pudo registrar la acción.");
-      if (action === "report_payment") setDelivery((current) => current ? { ...current, driver_payment_status: "reported_paid" } : current);
+      if (action === "report_payment") setDelivery((current) => current ? { ...current, driver_payment_status: result.driver_payment_status || "reported_paid" } : current);
       else setDelivery((current) => current ? { ...current, rating_submitted: true } : current);
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : "No se pudo completar la acción.");
