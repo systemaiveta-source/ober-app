@@ -63,13 +63,17 @@ Deno.serve(async (req: Request) => {
     }
   })());
 
+  // Apply expired onboarding deadlines before reading the driver state.
+  const { error: deadlineError } = await admin.rpc("ober_enforce_driver_completion_deadlines");
+  if (deadlineError) console.error("Driver completion deadline enforcement failed", deadlineError.message);
+
   // Load the two independent driver identity records concurrently.
   const [
     { data: profile, error: profileError },
     { data: driverApplication, error: applicationError },
   ] = await Promise.all([
     admin.from("driver_profiles")
-      .select("user_id,country_code,city_id,onboarding_status,availability_status,completed_trips,rating,payout_currency_code,accepted_currency_codes,archived_at")
+      .select("user_id,country_code,city_id,onboarding_status,availability_status,completed_trips,rating,payout_currency_code,accepted_currency_codes,archived_at,initial_approved_at,completion_deadline_at,completion_completed_at")
       .eq("user_id", userId).maybeSingle(),
     admin.from("driver_applications")
       .select("legal_name").eq("user_id", userId).order("submitted_at", { ascending: false }).limit(1).maybeSingle(),
@@ -81,36 +85,19 @@ Deno.serve(async (req: Request) => {
     return json({ approved: false, profile: profile ?? null, driver_name: driverName, vehicles: [], active_ride: null, available_rides: [], can_receive_rides: false });
   }
 
-  // A driver workspace is available only after the latest version of every
-  // required document is approved and at least one vehicle is approved/active.
-  const requiredDocumentTypes = [
-    "identity_front", "identity_back", "driver_license",
-    "vehicle_registration", "vehicle_insurance", "vehicle_inspection",
-    "vehicle_front", "vehicle_back", "vehicle_side", "vehicle_interior",
-    "driver_profile_photo", "driver_cover_photo",
-  ];
-  const [{ data: complianceDocs, error: complianceDocsError }, { data: complianceVehicles, error: complianceVehiclesError }] = await Promise.all([
-    admin.from("driver_documents").select("document_type,status,expires_at,created_at,id")
-      .eq("driver_user_id", userId).in("document_type", requiredDocumentTypes)
-      .order("created_at", { ascending: false }).order("id", { ascending: false }),
-    admin.from("driver_vehicles").select("id,service_code,vehicle_category,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active")
-      .eq("driver_user_id", userId).order("created_at", { ascending: false }),
-  ]);
-  if (complianceDocsError || complianceVehiclesError) return json({ error: "Unable to verify driver approval requirements." }, 500);
-  const latestByType = new Map<string, Record<string, unknown>>();
-  for (const document of complianceDocs ?? []) {
-    if (!latestByType.has(String(document.document_type))) latestByType.set(String(document.document_type), document as Record<string, unknown>);
-  }
-  const documentsApproved = requiredDocumentTypes.every((type) => {
-    const latest = latestByType.get(type);
-    return latest?.status === "approved" && (!latest.expires_at || String(latest.expires_at) >= new Date().toISOString().slice(0, 10));
-  });
+  // Initial approval opens the driver workspace immediately. The database
+  // suspends the account automatically if the remaining file is not submitted
+  // within 48 hours. A verified active vehicle remains mandatory for dispatch.
+  const { data: complianceVehicles, error: complianceVehiclesError } = await admin.from("driver_vehicles")
+    .select("id,service_code,vehicle_category,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active")
+    .eq("driver_user_id", userId).order("created_at", { ascending: false });
+  if (complianceVehiclesError) return json({ error: "Unable to verify driver vehicle approval." }, 500);
   const approvedVehicleRows = (complianceVehicles ?? []).filter((vehicle) => vehicle.verification_status === "approved" && vehicle.is_active === true);
-  if (!documentsApproved || !approvedVehicleRows.length) {
+  if (!approvedVehicleRows.length) {
     return json({
       approved: false, profile, vehicles: complianceVehicles ?? [],
       active_ride: null, available_rides: [], can_receive_rides: false,
-      approval_requirements: { documents_approved: documentsApproved, vehicle_approved: approvedVehicleRows.length > 0 },
+      approval_requirements: { vehicle_approved: false },
     });
   }
 
