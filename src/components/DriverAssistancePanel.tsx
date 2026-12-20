@@ -13,8 +13,7 @@ const documentTypes = [
   ["driver_license","Licencia de conducir",false],["vehicle_registration","Tarjeta de circulación",false],
   ["vehicle_insurance","Seguro del vehículo",false],["vehicle_inspection","Inspección vehicular",false],
   ["vehicle_front","Foto frontal del vehículo",true],["vehicle_back","Foto trasera del vehículo",true],
-  ["vehicle_side","Foto lateral del vehículo",true],["vehicle_interior","Foto interior del vehículo",true],
-  ["driver_profile_photo","Foto de perfil del conductor",true],["driver_cover_photo","Foto de portada del conductor",true],["other","Otro documento",false],
+  ["vehicle_side","Foto lateral del vehículo",true],["driver_cover_photo","Foto de portada del conductor",true],["other","Otro documento",false],
 ] as const;
 const inputStyle: CSSProperties = { width:"100%",boxSizing:"border-box",padding:"9px 10px",borderRadius:8,border:"1px solid #40513b",background:"#0d160d",color:"#f2f7ed",fontSize:12 };
 const buttonStyle: CSSProperties = { border:0,borderRadius:8,padding:"9px 12px",background:"#b7f52c",color:"#17210f",fontWeight:800,fontSize:11,cursor:"pointer" };
