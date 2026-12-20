@@ -17,7 +17,7 @@ const requiredDocs = [
   ["vehicle_front", "Foto principal del vehículo (la verá el pasajero)"],
   ["vehicle_back", "Foto del vehículo (parte trasera)"],
   ["vehicle_side", "Foto lateral del vehículo"],
-    ["driver_cover_photo", "Foto de portada del perfil (horizontal)"],
+  ["driver_cover_photo", "Foto de portada del perfil (horizontal)"],
 ] as const;
 
 async function api(session: OberSession, path: string, init: RequestInit = {}) {
@@ -714,6 +714,11 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}><b>Sección {onboardingStep+1} de 3</b><small>{Math.round(((onboardingStep+1)/3)*100)}% completado</small></div>
         <div style={{height:6,background:"#263445",borderRadius:99,overflow:"hidden",marginBottom:18}}><div style={{height:"100%",width:((onboardingStep+1)/3*100)+"%",background:"#3b82f6",transition:"width .2s"}} /></div>
         {onboardingStep===0 && <>
+          {vehicles.length > 0 ? <>
+            <h3>1. Vehículo registrado</h3>
+            <p>El vehículo y las fotografías frontal y lateral ya fueron enviados con tu solicitud inicial.</p>
+            {vehicles.map(v=><p key={v["id"]} className="inline-notice">{v["make"]} {v["model"]} · {v["model_year"]} · {v["color"]} · {v["registration_number"]} · {statusLabel(v["verification_status"])}</p>)}
+          </> : <>
           <h3>1. Información del vehículo</h3>
           <p>Registra el vehículo que utilizarás para prestar el servicio.</p>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:8}}>
@@ -727,7 +732,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
             <label>Placa<input value={vehiclePlate} onChange={e=>setVehiclePlate(e.target.value)} style={fieldStyle}/></label>
           </div>
           <button className="main-cta" disabled={readOnly || busy||!vehicleMake.trim()||!vehicleModel.trim()||!vehiclePlate.trim()} onClick={()=>void addVehicle()}>{busy?"Guardando…":"Guardar vehículo"}</button>
-          {vehicles.map(v=><p key={v["id"]} className="inline-notice">{v["make"]} {v["model"]} · {v["registration_number"]} · {statusLabel(v["verification_status"])}</p>)}
+          </>}
         </>}
         {onboardingStep===1 && <>
           <h3>2. Identidad y datos personales</h3><p>Adjunta tus documentos personales y la portada que se conserva en tu expediente.</p>
@@ -741,7 +746,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <button type="button" className="sign-in" disabled={onboardingStep===0} onClick={()=>setOnboardingStep(v=>Math.max(0,v-1))}>Anterior</button>
           {onboardingStep<2 ? <button type="button" className="main-cta" onClick={()=>setOnboardingStep(v=>Math.min(2,v+1))}>Guardar y continuar</button> : <button type="button" className="main-cta" disabled={readOnly || busy} onClick={()=>void submitFileForReview()}>{busy ? "Enviando expediente…" : "Finalizar revisión del expediente"}</button>}
         </div>
-        <p className="inline-notice">Estado de tu solicitud: {statusLabel(driverProfile?.["onboarding_status"] || applicationStatus || "pending")}. La recarga y la recepción de viajes se habilitan únicamente después de la aprobación completa.</p>
+        <p className="inline-notice">Estado de tu solicitud: {statusLabel(driverProfile?.["onboarding_status"] || applicationStatus || "pending")}. Después de la aprobación inicial podrás trabajar durante 48 horas mientras completas los documentos restantes.</p>
         </>}
       </> : <>
         <nav aria-label="Menú del conductor" style={{display:"flex",gap:7,overflowX:"auto",padding:"8px 0 14px"}}>
