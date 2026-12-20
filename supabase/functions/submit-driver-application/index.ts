@@ -103,12 +103,21 @@ Deno.serve(async (req: Request) => {
       // Repair only that missing field while preserving the same application,
       // status, documents, and submission timestamp.
       if (!String(openApplication.legal_name ?? "").trim()) {
-        const { error: nameRepairError } = await client
+        // This table intentionally has no user UPDATE policy. Use the
+        // server-only service role after verifying the caller above, and
+        // constrain the write to this user's still-open application.
+        const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+        if (!serviceRoleKey) return json({ error: "Server configuration is incomplete." }, 503);
+        const admin = createClient(url, serviceRoleKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { error: nameRepairError } = await admin
           .from("driver_applications")
           .update({ legal_name: legalName })
           .eq("id", openApplication.id)
           .eq("user_id", user.id)
-          .in("status", ["pending", "under_review"]);
+          .in("status", ["pending", "under_review"])
+          .or("legal_name.is.null,legal_name.eq.");
         if (nameRepairError) {
           console.error("Existing driver application name repair failed", nameRepairError.message);
           return json({ error: "Could not update the name on your existing application. Please retry." }, 500);
