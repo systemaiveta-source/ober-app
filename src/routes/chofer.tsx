@@ -116,6 +116,8 @@ function DriverAppPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [dashboard, setDashboard] = useState<DriverDashboard | null>(null);
+  // Ignore dashboard polls that started before a driver action changed server state.
+  const dashboardMutationVersionRef = useRef(0);
   const offerAlarmKey = [...(dashboard?.available_rides.map((ride) => "ride:" + ride.id) ?? []), ...(dashboard?.available_deliveries.map((order) => "delivery:" + order.id) ?? [])].sort().join("|");
   useDriverOfferEmails(session, dashboard?.available_rides.map((ride) => ride.id) ?? []);
   const [dashboardLoading, setDashboardLoading] = useState(true);
@@ -457,8 +459,10 @@ function DriverAppPage() {
 
   async function refreshDashboard() {
     if (!session || adminStatus !== "none") return;
+    const requestVersion = dashboardMutationVersionRef.current;
     try {
       const result = await loadDriverDashboard(session);
+      if (requestVersion !== dashboardMutationVersionRef.current) return;
       setDashboard(result);
       try { window.sessionStorage.setItem("ober_driver_dashboard_cache", JSON.stringify({ userId: session.user.id, dashboard: result })); } catch { /* Cache is optional; live dashboard remains authoritative. */ }
     } catch (error) {
@@ -511,9 +515,10 @@ function DriverAppPage() {
     const refresh = async () => {
       if (requestInFlight || document.visibilityState !== "visible") return;
       requestInFlight = true;
+      const requestVersion = dashboardMutationVersionRef.current;
       try {
         const result = await loadDriverDashboard(session);
-        if (active) {
+        if (active && requestVersion === dashboardMutationVersionRef.current) {
           setDashboard(result);
           setDashboardLoadFailed(false);
           try { window.sessionStorage.setItem("ober_driver_dashboard_cache", JSON.stringify({ userId: session.user.id, dashboard: result })); } catch { /* Cache is optional; live dashboard remains authoritative. */ }
@@ -905,9 +910,16 @@ function DriverAppPage() {
         return;
       }
       if (action === "payment_received") {
-        setDashboard(current => current ? { ...current, active_delivery: null } : current);
+        // Invalidate polls started before this confirmed server mutation so stale data
+        // cannot put the just-closed delivery back on the driver's screen.
+        dashboardMutationVersionRef.current += 1;
+        setDashboard(current => current ? {
+          ...current,
+          active_delivery: current.active_delivery?.id === order.id ? null : current.active_delivery,
+          available_deliveries: current.available_deliveries.filter(item => item.id !== order.id),
+        } : current);
         setNotice("Pago recibido y confirmado. La entrega quedó cerrada; ya puedes continuar con tu jornada.");
-        void refreshDashboard().catch(() => undefined);
+        await refreshDashboard();
         return;
       }
       setDashboard(current => {
