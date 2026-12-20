@@ -186,7 +186,7 @@ function DriverAppPage() {
                 }
               }
             } catch {
-              window.sessionStorage.removeItem("ober_driver_dashboard_cache");
+              try { window.sessionStorage.removeItem("ober_driver_dashboard_cache"); } catch { /* Ignore unavailable session storage. */ }
             }
           }
           setSession(value);
