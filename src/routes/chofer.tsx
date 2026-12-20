@@ -9,7 +9,7 @@ import { statusLabel, toSpanishMessage } from "../lib/locale";
 import { sendWelcomeEmail } from "../lib/email-templates/email.functions";
 import { useDriverOfferEmails } from "../lib/email-events";
 import { canDriverCancelRide } from "../lib/ride-cancel";
-import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, getGoogleMapsNavigationUri, type DriverDashboard, type DriverRide, type OberServiceCode, actOnExternalDelivery, type ExternalDelivery } from "../lib/ride";
+import { loadDriverDashboard, setDriverAvailability, updateDriverLocation, updateExternalDeliveryLocation, transitionRide, reviewRidePayment, getGoogleMapsNavigationUrl, getGoogleMapsNavigationUri, type DriverDashboard, type DriverRide, type OberServiceCode, actOnExternalDelivery, type ExternalDelivery } from "../lib/ride";
 
 type DriverCountry = { code: string; name: string; default_currency_code: string | null };
 type DriverCity = { id: string; country_code: string; name: string };
@@ -678,10 +678,17 @@ function DriverAppPage() {
       sending = true;
       lastPublishedAt = Date.now();
       try {
-        await updateDriverLocation(session, {
+        const gpsSample = {
           latitude: position.coords.latitude, longitude: position.coords.longitude,
           headingDegrees: position.coords.heading, speedMps: position.coords.speed,
-        }, dashboard.active_ride?.id ?? null);
+        };
+        // Partner deliveries publish to their isolated GPS stream. Normal
+        // passenger rides continue using the existing ride-location endpoint.
+        if (dashboard.active_delivery) {
+          await updateExternalDeliveryLocation(session, dashboard.active_delivery.id, gpsSample);
+        } else {
+          await updateDriverLocation(session, gpsSample, dashboard.active_ride?.id ?? null);
+        }
         // Automatically register arrival at the merchant using the live GPS.
         // The driver no longer has to press a separate "Ya llegué" button.
         const delivery = dashboard.active_delivery;
