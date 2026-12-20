@@ -51,13 +51,11 @@ function OberDeliveryMarketplace() {
           letter-spacing: -1px;
         }
         .ober-delivery-brand-mark {
-          display: grid;
-          width: 34px;
-          height: 34px;
-          place-items: center;
-          border: 5px solid #a8e92c;
-          border-radius: 50%;
-          color: transparent;
+          display: block;
+          width: 36px;
+          height: 36px;
+          flex: 0 0 36px;
+          object-fit: contain;
         }
         .ober-delivery-eyebrow {
           margin: 0 0 12px;
@@ -160,7 +158,7 @@ function OberDeliveryMarketplace() {
       `}</style>
       <section className="ober-delivery-card" aria-labelledby="ober-delivery-title">
         <div className="ober-delivery-brand" aria-label="Ober">
-          <span className="ober-delivery-brand-mark" aria-hidden="true" />
+          <img className="ober-delivery-brand-mark" src="/ober-icon-512.png" alt="" />
           <span>Ober</span>
         </div>
         <p className="ober-delivery-eyebrow">Ober Delivery</p>
