@@ -65,6 +65,18 @@ Deno.serve(async (req: Request) => {
 
     return json({ result: data });
     }
+    if (action === "payment_received") {
+      const { data, error } = await admin.rpc("ober_confirm_external_delivery_payment", {
+        p_delivery_id: orderId,
+        p_driver_user_id: userId,
+      });
+      if (error) {
+        console.error("External delivery payment confirmation rejected", error.code, error.message);
+        const status = error.code === "42501" ? 403 : error.code === "40001" ? 409 : 400;
+        return json({ error: error.message || "Delivery payment could not be confirmed." }, status);
+      }
+      return json({ result: data });
+    }
     const nextStatus = transitions[action];
     if (!nextStatus) return json({ error: "Unsupported delivery action." }, 400);
     const { data, error } = await admin.rpc("ober_transition_external_delivery", {
