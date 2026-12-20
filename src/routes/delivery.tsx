@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 const API_BASE = "https://uozukxwezkqpfhjlzwjz.supabase.co/functions/v1";
 const DIRECTORY_URL = `${API_BASE}/ober-marketplace-directory`;
@@ -32,7 +32,7 @@ function OberDeliveryMarketplace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const [selectedSlug, setSelectedSlug] = useState(() => new URLSearchParams(window.location.search).get("store") || "");
+  const [selectedSlug, setSelectedSlug] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("store") || "");
   const [catalog, setCatalog] = useState<Storefront | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState("");
