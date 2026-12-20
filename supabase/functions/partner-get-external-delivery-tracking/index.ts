@@ -72,6 +72,7 @@ Deno.serve(async (req: Request) => {
       heading_degrees: location.heading_degrees,
       speed_mps: location.speed_mps,
       recorded_at: location.recorded_at,
+      is_fresh: Date.now() - new Date(location.recorded_at).getTime() <= 90_000,
     } : null,
     events: (events ?? []).map((event) => ({ status: event.event_type, created_at: event.created_at })),
   });
