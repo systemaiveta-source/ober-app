@@ -676,14 +676,14 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         </span>
         <div style={{display:"grid",justifyItems:"end",gap:5}}>
           <button type="button" disabled={readOnly || busy || alreadySubmitted} onClick={()=>documentInputRefs.current[type]?.click()} style={{padding:"9px 12px",border:0,borderRadius:9,background:alreadySubmitted ? "#166534" : "#1d4ed8",color:"#fff",fontWeight:800,fontSize:12,whiteSpace:"nowrap",opacity:alreadySubmitted ? 1 : 1}}>{isUploading ? "Cargando…" : pendingReview ? "En revisión ✓" : approvedDocument ? "Aprobado ✓" : latest ? "Reemplazar" : "Adjuntar"}</button>
-          <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept={["driver_profile_photo","driver_cover_photo","vehicle_front","vehicle_side"].includes(type) ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"} disabled={readOnly || busy || alreadySubmitted} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
+          <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept={["driver_cover_photo","vehicle_front","vehicle_side"].includes(type) ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"} disabled={readOnly || busy || alreadySubmitted} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
         </div>
       </div>;
     });
     const personalDocs = requiredDocs.filter(([type]) => ["identity_front","identity_back","driver_license","driver_cover_photo"].includes(type));
     const vehicleDocs = requiredDocs.filter(([type]) => type.startsWith("vehicle_"));
     const publicPhotoDocs = requiredDocs.filter(([type]) => ["driver_cover_photo","vehicle_front","vehicle_side"].includes(type));
-    const otherRequiredDocs = requiredDocs.filter(([type]) => !["driver_profile_photo","driver_cover_photo","vehicle_front","vehicle_side"].includes(type));
+    const otherRequiredDocs = requiredDocs.filter(([type]) => !["driver_cover_photo","vehicle_front","vehicle_side"].includes(type));
     const localWalletCurrency = driverProfile?.["payout_currency_code"] || wallet?.["currency_code"] || "NIO";
     const localWalletBalance = Number(wallet?.["balance_minor"] || 0);
     const usdtWalletBalance = Number(wallet?.["balance_usdt_micro"] || 0);
