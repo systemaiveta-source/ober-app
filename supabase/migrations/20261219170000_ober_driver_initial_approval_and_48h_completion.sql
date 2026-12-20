@@ -323,6 +323,7 @@ declare
   v_method public.platform_payment_methods%rowtype;
 begin
   if v_user_id is null then raise exception 'Debes iniciar sesión nuevamente.'; end if;
+  perform public.ober_enforce_driver_completion_deadlines();
   if not exists (
     select 1 from public.driver_profiles dp
     where dp.user_id = v_user_id and dp.onboarding_status = 'approved'
@@ -365,3 +366,41 @@ end;
 $$;
 revoke all on function public.ober_driver_submit_wallet_topup(uuid,bigint,text,text) from public;
 grant execute on function public.ober_driver_submit_wallet_topup(uuid,bigint,text,text) to authenticated;
+
+
+-- Route every administrative approval entry point through the same initial-review
+-- workflow so the 48-hour timestamp cannot be skipped by a legacy admin action.
+create or replace function public.ober_admin_set_driver_status(
+  p_driver_user_id uuid, p_status text, p_reason text default null
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare v_application_id uuid;
+begin
+  if not public.ober_is_admin() then raise exception 'Not authorized' using errcode = '42501'; end if;
+  if p_status not in ('pending','approved','rejected','suspended') then
+    raise exception 'Invalid driver status' using errcode = '22023';
+  end if;
+  if p_status = 'approved' then
+    select id into v_application_id
+    from public.driver_applications
+    where user_id = p_driver_user_id
+    order by submitted_at desc limit 1;
+    if v_application_id is null then raise exception 'Driver application not found' using errcode = 'P0002'; end if;
+    return public.ober_admin_review_driver_application(v_application_id, 'approved', p_reason);
+  end if;
+  update public.driver_profiles set onboarding_status = p_status,
+    availability_status = case when p_status = 'suspended' then 'paused' else availability_status end,
+    moderation_reason = p_reason,
+    suspended_at = case when p_status = 'suspended' then now() else null end,
+    suspended_by = case when p_status = 'suspended' then auth.uid() else null end,
+    updated_at = now()
+  where user_id = p_driver_user_id;
+  if not found then raise exception 'Driver not found' using errcode = 'P0002'; end if;
+  return jsonb_build_object('driver_user_id', p_driver_user_id, 'status', p_status);
+end;
+$$;
+revoke all on function public.ober_admin_set_driver_status(uuid,text,text) from public, anon;
+grant execute on function public.ober_admin_set_driver_status(uuid,text,text) to authenticated;
