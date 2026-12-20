@@ -39,7 +39,10 @@ type ExternalTracking = {
 };
 
 const STATUS_STEPS = [
-  { id: "accepted", label: "Conductor asignado", detail: "Un conductor de Ober aceptó la entrega." },
+  { id: "awaiting_merchant", label: "Validando comprobante", detail: "La tienda está revisando el comprobante de compra." },
+  { id: "awaiting_dispatch", label: "Esperando conductor", detail: "La tienda aprobó el pago y debe solicitar un conductor de Ober." },
+  { id: "searching", label: "Buscando conductor", detail: "Ober está buscando un conductor disponible." },
+  { id: "accepted", label: "Conductor asignado", detail: "Un conductor de Ober aceptó la entrega." }
   { id: "at_pickup", label: "En camino al comercio", detail: "El conductor se dirige al punto de recogida." },
   { id: "picked_up", label: "Compra recogida", detail: "El conductor confirmó que recogió tu pedido." },
   { id: "in_transit", label: "En camino a ti", detail: "Tu pedido está en camino a la dirección de entrega." },
@@ -48,6 +51,8 @@ const STATUS_STEPS = [
 
 function statusLabel(status?: string) {
   const labels: Record<string, string> = {
+    awaiting_merchant: "Validando comprobante en la tienda",
+    awaiting_dispatch: "Comprobante aprobado · esperando solicitud de conductor",
     searching: "Buscando conductor",
     no_driver: "No hay conductor disponible en este momento",
     accepted: "Conductor asignado",
@@ -290,7 +295,7 @@ function OberExternalDeliveryTracking({ trackingCode }: { trackingCode: string }
           <div style={{ fontSize: 12, color: "#647064", marginBottom: 8 }}>Tu compra está en manos de Ober</div>
           <h1 style={{ fontSize: 24, lineHeight: 1.2, margin: "0 0 8px", fontWeight: 750 }}>{statusLabel(status)}</h1>
           <p style={{ margin: 0, fontSize: 14, color: "#667066" }}>
-            {completed ? "¡Listo! Tu pedido llegó a su destino." : cancelled ? "Esta entrega ya no está activa. Consulta el estado de tu pedido en WhatsShop." : "Puedes seguir el recorrido del conductor aquí, sin salir de Ober."}
+            {completed ? "¡Listo! Tu pedido llegó a su destino." : cancelled ? "Esta entrega ya no está activa. Consulta el estado de tu pedido en WhatsShop." : status === "awaiting_merchant" ? "Tu comprobante fue recibido. La tienda está validando la compra." : status === "awaiting_dispatch" ? "La tienda aprobó tu comprobante. Estamos esperando que solicite un conductor." : status === "searching" ? "La tienda solicitó un conductor. Ober está buscando quién acepte la entrega." : "Puedes seguir el recorrido del conductor aquí, sin salir de Ober."}
           </p>
           {location && <p style={{ margin: "10px 0 0", fontSize: 12, color: location.is_fresh ? "#287a43" : "#9a6b20" }}>
             {location.is_fresh ? "● Ubicación en vivo" : "● Última ubicación registrada"}{formatTime(location.recorded_at) ? ` · ${formatTime(location.recorded_at)}` : ""}
@@ -311,7 +316,7 @@ function OberExternalDeliveryTracking({ trackingCode }: { trackingCode: string }
             {driver
               ? <LiveMap driver={driver} trackingMode />
               : <div style={{ minHeight: 170, display: "grid", placeItems: "center", padding: 24, textAlign: "center", color: "#667066", fontSize: 14 }}>
-                  {completed ? "La entrega fue completada." : "El mapa mostrará la ubicación cuando el conductor comience a compartir su GPS."}
+                  {completed ? "La entrega fue completada." : status === "awaiting_merchant" ? "Esperando la validación del comprobante por parte de la tienda." : status === "awaiting_dispatch" ? "Comprobante aprobado. La tienda todavía debe solicitar el conductor." : status === "searching" ? "Ober está buscando un conductor. El mapa se activará cuando acepte la entrega y comparta su GPS." : "El mapa mostrará la ubicación cuando el conductor comience a compartir su GPS."}
                 </div>}
           </section>
 
