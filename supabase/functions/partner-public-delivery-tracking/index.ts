@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+const safeEqual = (a: string, b: string) => { if (a.length !== b.length) return false; let diff = 0; for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i); return diff === 0; };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
@@ -14,10 +15,7 @@ Deno.serve(async (req: Request) => {
   const { data: storedKey, error: keyError } = await admin.rpc("get_ober_integration_secret", { p_name: "OBER_PARTNER_API_KEY" });
   const expectedKey = Deno.env.get("OBER_PARTNER_API_KEY") || String(storedKey || "");
   const suppliedKey = req.headers.get("x-ober-partner-key") || "";
-  if (keyError || !expectedKey || suppliedKey.length !== expectedKey.length ||
-      !crypto.subtle.timingSafeEqual) {
-    if (keyError || !expectedKey || suppliedKey !== expectedKey) return json({ error: "Unauthorized partner." }, 401);
-  }
+  if (keyError || !expectedKey || !safeEqual(suppliedKey, expectedKey)) return json({ error: "Unauthorized partner." }, 401);
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON." }, 400); }
   const externalOrderId = String(body.external_order_id || "").trim();
