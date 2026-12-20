@@ -545,6 +545,20 @@ export async function updateDriverLocation(
   });
 }
 
+export async function updateExternalDeliveryLocation(
+  session: OberSession,
+  deliveryId: string,
+  location: { latitude: number; longitude: number; headingDegrees?: number | null; speedMps?: number | null },
+): Promise<void> {
+  await invoke("driver-update-external-delivery-location", session, {
+    delivery_id: deliveryId,
+    latitude: location.latitude,
+    longitude: location.longitude,
+    heading_degrees: location.headingDegrees ?? null,
+    speed_mps: location.speedMps ?? null,
+  });
+}
+
 export async function transitionRide(input: {
   session: OberSession;
   rideId: string;
