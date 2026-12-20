@@ -28,8 +28,12 @@ export function OberMillasAdmin({ session }: { session: OberSession }) {
     const market=await b.json().catch(()=>[]);
     if(!a.ok||!b.ok) throw new Error("No se pudo cargar la configuración de Ober Millas.");
     setRows(settings as Setting[]);setCountries(market);
-    const current=(settings as Setting[]).find(x=>x.country_code===selected)??(settings as Setting[])[0]??null;
-    setDraft(current);
+    const selectedCountry=market.find((x:{code:string;default_currency_code:string})=>x.code===selected);
+    const selectedSetting=(settings as Setting[]).find(x=>x.country_code===selected)??null;
+    const localCurrency=selectedCountry?.default_currency_code||selectedSetting?.currency_code||"USD";
+    setDraft(selectedSetting
+      ? {...selectedSetting,currency_code:localCurrency}
+      : {country_code:selected,currency_code:localCurrency,is_program_enabled:false,is_earning_enabled:false,is_referrals_enabled:false,is_redemption_enabled:false,units_per_currency:0.001,miles_per_currency_value:10,referral_reward_percent:5,updated_at:null});
   },[session.access_token,selected]);
 
   useEffect(()=>{let active=true;setLoading(true);void load().catch(e=>{if(active)setNotice(e.message||"Error al cargar.");}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;}},[load]);
@@ -37,7 +41,10 @@ export function OberMillasAdmin({ session }: { session: OberSession }) {
   function choose(code:string){
     setSelected(code);
     const found=rows.find(x=>x.country_code===code);
-    setDraft(found??{country_code:code,currency_code:countries.find(x=>x.code===code)?.default_currency_code??"NIO",is_program_enabled:false,is_earning_enabled:false,is_referrals_enabled:false,is_redemption_enabled:false,units_per_currency:0.001,miles_per_currency_value:10,referral_reward_percent:5,updated_at:null});
+    const localCurrency=countries.find(x=>x.code===code)?.default_currency_code||found?.currency_code||"USD";
+    setDraft(found
+      ? {...found,currency_code:localCurrency}
+      : {country_code:code,currency_code:localCurrency,is_program_enabled:false,is_earning_enabled:false,is_referrals_enabled:false,is_redemption_enabled:false,units_per_currency:0.001,miles_per_currency_value:10,referral_reward_percent:5,updated_at:null});
   }
 
   async function save(){
@@ -77,7 +84,7 @@ export function OberMillasAdmin({ session }: { session: OberSession }) {
       </label>
       {draft&&<>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12,marginTop:18}}>
-          <label style={{display:"grid",gap:6}}>Moneda <input value={draft.currency_code} onChange={e=>setDraft(d=>d?{...d,currency_code:e.target.value.toUpperCase()}:d)} /></label>
+          <label style={{display:"grid",gap:6}}>Moneda local del país <input value={draft.currency_code} readOnly aria-readonly="true" title="Se determina automáticamente según la moneda oficial del país seleccionado." /></label>
           <label style={{display:"grid",gap:6}}>Millas por unidad de moneda <input type="number" min="0.00000001" step="0.00000001" value={draft.units_per_currency} onChange={e=>setDraft(d=>d?{...d,units_per_currency:Number(e.target.value)}:d)} /></label>
           <label style={{display:"grid",gap:6}}>Valor de millas por unidad monetaria <input type="number" min="0.00000001" step="0.00000001" value={draft.miles_per_currency_value} onChange={e=>setDraft(d=>d?{...d,miles_per_currency_value:Number(e.target.value)}:d)} /></label>
           <label style={{display:"grid",gap:6}}>Recompensa de referidos (%) <input type="number" min="0" max="100" step="0.01" value={draft.referral_reward_percent} onChange={e=>setDraft(d=>d?{...d,referral_reward_percent:Number(e.target.value)}:d)} /></label>
