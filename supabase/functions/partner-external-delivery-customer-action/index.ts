@@ -4,12 +4,6 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
-const safeEqual = (a: string, b: string) => {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-};
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -36,7 +30,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: delivery, error: deliveryError } = await admin.from("external_delivery_orders")
-    .select("id,status,assigned_driver_user_id,driver_payment_status,driver_payment_method")
+    .select("id,status,assigned_driver_user_id,driver_payment_status")
     .eq("partner_id", partner.id)
     .eq("external_order_id", externalOrderId)
     .eq("external_store_id", externalStoreId)
