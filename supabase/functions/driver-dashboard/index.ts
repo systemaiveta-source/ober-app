@@ -223,6 +223,14 @@ Deno.serve(async (req: Request) => {
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (assignedDeliveryError) return json({ error: "Unable to load your active delivery." }, 500);
   activeDelivery = assignedDelivery ?? null;
+  if (activeDelivery?.status === "delivered") {
+    // Do not let a driver start another ride or delivery before the customer-reported
+    // delivery fee has been physically received and confirmed.
+    availableRides = [];
+    availableDeliveries = [];
+    canReceiveRides = false;
+    walletMessage = "Entrega completada. Confirma la recepción del pago para cerrar el servicio y volver a recibir solicitudes.";
+  }
 
   // Only show the sequential offer assigned to this driver. The closest
   // eligible driver receives the first offer; the next driver is contacted
