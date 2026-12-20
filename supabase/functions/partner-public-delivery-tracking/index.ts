@@ -26,7 +26,7 @@ Deno.serve(async (req: Request) => {
   const externalStoreId = String(body.external_store_id || "").trim();
   const trackingCode = String(body.tracking_code || "").trim();
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  if (!externalOrderId || externalOrderId.length > 120 || !uuid.test(externalStoreId) || !uuid.test(trackingCode)) {
+  if (!externalOrderId || externalOrderId.length > 120 || !/^[a-zA-Z0-9_-]{1,120}$/.test(externalStoreId) || !uuid.test(trackingCode)) {
     return json({ error: "Invalid tracking reference." }, 400);
   }
 
