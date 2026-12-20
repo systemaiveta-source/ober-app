@@ -1154,7 +1154,7 @@ function OberHome() {
               {!availableServiceItems.length && <p className="inline-notice">{marketContext?.detected ? "Ober todavía no tiene servicios habilitados en este país." : "Detectando los servicios disponibles…"}</p>}
             </div>
             {service === "delivery" && (
-              <div aria-label="Opciones de Ober Delivery" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10, margin: "14px 0" }}>
+              <div aria-label="Opciones de Ober Delivery" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10, margin: "14px 0" }}>
                 <Link to="/delivery" style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0, padding: 14, borderRadius: 13, border: "1px solid rgba(183,245,44,.55)", background: "rgba(183,245,44,.09)", color: "#f5f7fa", textDecoration: "none" }}>
                   <span style={{ color: "#b7f52c", flexShrink: 0 }}><Icon name="bag" size={22} /></span>
                   <span style={{ display: "grid", gap: 4 }}>
