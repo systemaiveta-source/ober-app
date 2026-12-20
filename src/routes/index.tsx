@@ -1243,7 +1243,11 @@ function OberHome() {
                   <button type="button" aria-pressed={paymentMethod==="bank_transfer"} className={paymentMethod==="bank_transfer" ? "taxi-payment-option selected" : "taxi-payment-option"} onClick={()=>setPaymentMethod("bank_transfer")}>
                     <Icon name="check" size={18}/> Transferencia
                   </button>
+                  {millasAccount?.enabled && millasAccount.redemption_enabled && millasAccount.currency_code?.toUpperCase() === fareQuote?.currency_code.toUpperCase() && <button type="button" disabled={!canPayWithMiles} aria-pressed={paymentMethod==="millas"} className={paymentMethod==="millas" ? "taxi-payment-option selected" : "taxi-payment-option"} onClick={()=>setPaymentMethod("millas")}>
+                    <Icon name="check" size={18}/> Ober Millas
+                  </button>}
                 </div>
+                {millasAccount?.enabled && millasAccount.redemption_enabled && <small style={{display:"block",marginTop:8,color:"#b9c4d0"}}>Saldo: {Number(millasAccount.balance).toLocaleString("es-NI",{maximumFractionDigits:4})} millas{fareQuote ? " · Este viaje requiere " + Number(quoteMilesCost).toLocaleString("es-NI",{maximumFractionDigits:4}) + " millas" : ""}{!canPayWithMiles && fareQuote ? " · Saldo insuficiente o moneda no compatible" : ""}</small>}
               </div>
               {fareQuote && <div className="taxi-booking-submit">
                 <button className="main-cta fare-confirmation-cta" disabled={bookingBusy || quoteLoading || !pickupCoordinates || !destinationCoordinates} onClick={async () => {
