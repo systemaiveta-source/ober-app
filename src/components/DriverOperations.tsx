@@ -17,9 +17,7 @@ const requiredDocs = [
   ["vehicle_front", "Foto principal del vehículo (la verá el pasajero)"],
   ["vehicle_back", "Foto del vehículo (parte trasera)"],
   ["vehicle_side", "Foto lateral del vehículo"],
-  ["vehicle_interior", "Foto interior del vehículo"],
-  ["driver_profile_photo", "Foto de perfil del chofer (rostro)"],
-  ["driver_cover_photo", "Foto de portada del perfil (horizontal)"],
+    ["driver_cover_photo", "Foto de portada del perfil (horizontal)"],
 ] as const;
 
 async function api(session: OberSession, path: string, init: RequestInit = {}) {
@@ -648,10 +646,12 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
 
   const allRequiredDocsApproved = requiredDocs.every(([type]) => { const latest = ownDocs.find(d => d["document_type"] === type); return Boolean(latest && latest["status"] === "approved" && (!latest["expires_at"] || latest["expires_at"] >= new Date().toISOString().slice(0, 10))); });
   const approvedVehicle = vehicles.some(v => v["verification_status"] === "approved" && v["is_active"] === true);
-  const canTopup = driverProfile?.["onboarding_status"] === "approved" && allRequiredDocsApproved && approvedVehicle;
+  const completionDeadline = driverProfile?.["completion_deadline_at"] ? new Date(driverProfile["completion_deadline_at"]) : null;
+  const completionExpired = Boolean(completionDeadline && completionDeadline.getTime() <= Date.now() && !driverProfile?.["completion_completed_at"] && !allRequiredDocsApproved);
+  const canTopup = driverProfile?.["onboarding_status"] === "approved" && approvedVehicle && !completionExpired;
 
   if (mode === "driver") {
-    const approved = driverProfile?.["onboarding_status"] === "approved" && approvedVehicle && allRequiredDocsApproved;
+    const approved = driverProfile?.["onboarding_status"] === "approved" && approvedVehicle && !completionExpired;
     const latestDoc = (type: string) => ownDocs.find(d => d["document_type"] === type);
     const docGroup = (types: readonly (readonly [string,string])[]) => types.map(([type,label]) => {
       const latest = latestDoc(type);
@@ -677,9 +677,9 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         </div>
       </div>;
     });
-    const personalDocs = requiredDocs.filter(([type]) => ["identity_front","identity_back","driver_license","driver_profile_photo","driver_cover_photo"].includes(type));
+    const personalDocs = requiredDocs.filter(([type]) => ["identity_front","identity_back","driver_license","driver_cover_photo"].includes(type));
     const vehicleDocs = requiredDocs.filter(([type]) => type.startsWith("vehicle_"));
-    const publicPhotoDocs = requiredDocs.filter(([type]) => ["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type));
+    const publicPhotoDocs = requiredDocs.filter(([type]) => ["driver_cover_photo","vehicle_front","vehicle_side"].includes(type));
     const otherRequiredDocs = requiredDocs.filter(([type]) => !["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type));
     const localWalletCurrency = driverProfile?.["payout_currency_code"] || wallet?.["currency_code"] || "NIO";
     const localWalletBalance = Number(wallet?.["balance_minor"] || 0);
@@ -691,6 +691,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     ] as const;
     return <section className="action-panel" style={{marginTop:18,padding:18}}>
       <span className="panel-eyebrow">Ober · {approved ? "PANEL DEL CONDUCTOR" : "SOLICITUD DE REGISTRO"}</span>
+      {approved && completionDeadline && !driverProfile?.["completion_completed_at"] && <p role="status" className="inline-notice">Completa los documentos restantes antes del {completionDeadline.toLocaleString("es-NI")}. Tienes 48 horas desde la aprobación administrativa.</p>}
       {notice && <p className="driver-upload-feedback" role="status" aria-live="polite">{notice}</p>}
       {applicationNote && <div role="alert" style={{padding:13,borderRadius:10,border:"1px solid #f59e0b",background:"#78350f30",color:"#fde68a",margin:"12px 0"}}><b>Ober solicita correcciones</b><p style={{margin:"6px 0 0",lineHeight:1.6}}>{applicationNote}</p></div>}
       {!approved ? <>
@@ -752,7 +753,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
             {lowBalance && <p role="alert" style={{color:"#fbbf24",fontWeight:800,marginBottom:0}}>La billetera local tiene C$50 o menos y no hay saldo USDT disponible. Recarga para volver a recibir solicitudes.</p>}
             {!hasAnyWalletFunds && <p role="alert" style={{color:"#fca5a5",fontWeight:800}}>Ambas billeteras están agotadas. No puedes recibir viajes hasta recargar.</p>}
           </article>
-          <p>Estado de aprobación: <b>{statusLabel(driverProfile?.["onboarding_status"])}</b> · Vehículo aprobado: <b>{approvedVehicle?"Sí":"No"}</b> · Documentos vigentes: <b>{allRequiredDocsApproved?"Sí":"No"}</b></p>
+          <p>Estado de aprobación: <b>{statusLabel(driverProfile?.["onboarding_status"])}</b> · Vehículo aprobado: <b>{approvedVehicle?"Sí":"No"}</b> · Expediente completo: <b>{allRequiredDocsApproved?"Sí":"No"}</b></p>
           <button className="main-cta" onClick={()=>setDriverTab("wallet")}>Recargar saldo</button>
         </>}
         {driverTab==="earnings" && <DriverEarningsDashboard session={session} />}
@@ -764,7 +765,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <p>Correcciones solicitadas: {applicationNote||"No hay observaciones pendientes."}</p>
           <h3 style={{marginTop:18}}>Tu perfil visible para los pasajeros</h3>
           <div style={{display:"grid",gap:9}}>{docGroup(publicPhotoDocs)}</div>
-          <p className="inline-notice">La foto de perfil identifica tu rostro; la foto lateral del vehículo se mostrará al pasajero cuando el viaje sea aprobado; la foto frontal también ayuda a reconocer el vehículo. La portada del perfil se conserva para el expediente, pero ya no se muestra al pasajero. Usa imágenes JPG, PNG o WebP.</p>
+          <p className="inline-notice">La foto frontal y lateral del vehículo se solicitan al inicio del registro y se conservan en el expediente. La portada del perfil sigue siendo obligatoria. Usa imágenes JPG, PNG o WebP.</p>
         </>}
         {driverTab==="documents" && <>
           <h2>Mis documentos</h2><p>Puedes reemplazar un documento desde aquí. Cada actualización vuelve a revisión y no sustituye el historial anterior. Las fotografías visibles para el pasajero se administran en “Mi información”: rostro del chofer, vista lateral y vista frontal del vehículo.</p>
