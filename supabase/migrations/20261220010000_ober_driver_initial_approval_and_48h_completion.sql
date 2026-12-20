@@ -442,3 +442,41 @@ begin
 end;
 $$;
 revoke all on function public.ober_guard_driver_profile_privileges() from public, anon, authenticated;
+
+
+-- If an administrator rejects a file after it was submitted, reopen the
+-- completion requirement so the original 48-hour deadline remains meaningful.
+create or replace function public.ober_review_driver_document(
+  p_document_id uuid, p_status text, p_reason text default null
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare v_driver_user_id uuid;
+begin
+  if not public.ober_is_admin() then raise exception 'Not authorized' using errcode = '42501'; end if;
+  if p_status not in ('approved','rejected') then raise exception 'Invalid review status' using errcode = '22023'; end if;
+  select driver_user_id into v_driver_user_id
+  from public.driver_documents where id = p_document_id for update;
+  if v_driver_user_id is null then raise exception 'Document not found' using errcode = 'P0002'; end if;
+  update public.driver_documents
+     set status = p_status, rejection_reason = p_reason,
+         reviewed_at = now(), reviewed_by = auth.uid(), updated_at = now()
+   where id = p_document_id;
+  if p_status = 'rejected' then
+    update public.driver_profiles
+       set completion_completed_at = null, updated_at = now()
+     where user_id = v_driver_user_id
+       and completion_deadline_at is not null
+       and not public.ober_driver_completion_is_complete(v_driver_user_id);
+  elsif public.ober_driver_completion_is_complete(v_driver_user_id) then
+    update public.driver_profiles
+       set completion_completed_at = coalesce(completion_completed_at, now()), updated_at = now()
+     where user_id = v_driver_user_id and completion_deadline_at is not null;
+  end if;
+  return jsonb_build_object('document_id', p_document_id, 'status', p_status);
+end;
+$$;
+revoke all on function public.ober_review_driver_document(uuid,text,text) from public, anon;
+grant execute on function public.ober_review_driver_document(uuid,text,text) to authenticated;
