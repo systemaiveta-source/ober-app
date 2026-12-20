@@ -31,7 +31,7 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json();
     const rideId = body.ride_id == null || body.ride_id === "" ? null : String(body.ride_id).trim();
-    const deliveryOrderId = body.delivery_order_id == null || body.delivery_order_id === "" ? null : String(body.delivery_order_id).trim();
+    let deliveryOrderId = body.delivery_order_id == null || body.delivery_order_id === "" ? null : String(body.delivery_order_id).trim();
     const latitude = Number(body.latitude);
     const longitude = Number(body.longitude);
     const heading = body.heading_degrees == null ? null : Number(body.heading_degrees);
@@ -52,6 +52,17 @@ Deno.serve(async (req: Request) => {
     }
 
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    // Resolve legacy GPS updates to the sole active delivery, never ambiguously.
+    if (!rideId && !deliveryOrderId) {
+      const [{ data: activeRides, error: activeRidesError }, { data: activeDeliveries, error: activeDeliveriesError }] = await Promise.all([
+        admin.from("ride_requests").select("id").eq("driver_user_id", user.id).in("status", ["accepted", "driver_arriving", "in_progress"]).limit(2),
+        admin.from("external_delivery_orders").select("id").eq("assigned_driver_user_id", user.id).in("status", ["accepted", "at_pickup", "picked_up", "in_transit"]).limit(2),
+      ]);
+      if (activeRidesError || activeDeliveriesError) return json({ error: "Could not resolve active driver service." }, 500);
+      if ((activeRides?.length ?? 0) > 0 && (activeDeliveries?.length ?? 0) > 0) return json({ error: "GPS update is ambiguous between an active ride and delivery." }, 409);
+      if ((activeRides?.length ?? 0) === 0 && (activeDeliveries?.length ?? 0) === 1) deliveryOrderId = activeDeliveries![0]!.id;
+      if ((activeDeliveries?.length ?? 0) > 1 && (activeRides?.length ?? 0) === 0) return json({ error: "More than one active delivery is assigned; include delivery_order_id." }, 409);
+    }
     const { data: driver, error: driverError } = await admin.from("driver_profiles")
       .select("onboarding_status,availability_status,archived_at")
       .eq("user_id", user.id).maybeSingle();
