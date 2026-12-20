@@ -17,8 +17,6 @@ const requiredDocs = [
   ["vehicle_front", "Foto principal del vehículo (la verá el pasajero)"],
   ["vehicle_back", "Foto del vehículo (parte trasera)"],
   ["vehicle_side", "Foto lateral del vehículo"],
-  ["vehicle_interior", "Foto interior del vehículo"],
-  ["driver_profile_photo", "Foto de perfil del chofer (rostro)"],
   ["driver_cover_photo", "Foto de portada del perfil (horizontal)"],
 ] as const;
 
@@ -261,7 +259,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     setBusy(true); setNotice(""); setUploadingDocumentType(type); setDocumentUploadProgress(0);
     setUploadedDocumentNames(current => ({ ...current, [type]: "" }));
     try {
-      const imageOnlyTypes = ["driver_profile_photo", "driver_cover_photo", "vehicle_front", "vehicle_side"];
+      const imageOnlyTypes = ["driver_cover_photo", "vehicle_front", "vehicle_side"];
       const imageTypes = ["image/jpeg", "image/png", "image/webp"];
       const allowedTypes = [...imageTypes, "application/pdf"];
       const mimeType = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
@@ -304,8 +302,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         method: "POST",
         body: JSON.stringify({}),
       });
-      setApplicationStatus("under_review");
-      setNotice("✓ Expediente enviado correctamente. Ahora está en revisión administrativa; no necesitas volver a enviarlo.");
+      if (driverProfile?.["onboarding_status"] !== "approved") setApplicationStatus("under_review");
+      setNotice(driverProfile?.["onboarding_status"] === "approved"
+        ? "✓ Expediente completo registrado dentro del plazo. Tu cuenta continúa activa."
+        : "✓ Expediente enviado correctamente. Ahora está en revisión administrativa; no necesitas volver a enviarlo.");
       await refresh();
     } catch (e) {
       setNotice(toSpanishMessage(e, "No se pudo enviar el expediente a revisión. Verifica los documentos y vuelve a intentarlo."));
@@ -647,11 +647,14 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   </section>;
 
   const allRequiredDocsApproved = requiredDocs.every(([type]) => { const latest = ownDocs.find(d => d["document_type"] === type); return Boolean(latest && latest["status"] === "approved" && (!latest["expires_at"] || latest["expires_at"] >= new Date().toISOString().slice(0, 10))); });
+  const allRequiredDocsSubmitted = requiredDocs.every(([type]) => { const latest = ownDocs.find(d => d["document_type"] === type); return Boolean(latest && ["pending","approved"].includes(latest["status"]) && (!latest["expires_at"] || latest["expires_at"] >= new Date().toISOString().slice(0, 10))); });
   const approvedVehicle = vehicles.some(v => v["verification_status"] === "approved" && v["is_active"] === true);
-  const canTopup = driverProfile?.["onboarding_status"] === "approved" && allRequiredDocsApproved && approvedVehicle;
+  const completionDeadline = driverProfile?.["completion_deadline_at"] ? new Date(driverProfile["completion_deadline_at"]) : null;
+  const completionExpired = Boolean(completionDeadline && completionDeadline.getTime() <= Date.now() && !driverProfile?.["completion_completed_at"] && !allRequiredDocsSubmitted);
+  const canTopup = driverProfile?.["onboarding_status"] === "approved" && approvedVehicle && !completionExpired;
 
   if (mode === "driver") {
-    const approved = driverProfile?.["onboarding_status"] === "approved" && approvedVehicle && allRequiredDocsApproved;
+    const approved = driverProfile?.["onboarding_status"] === "approved" && approvedVehicle && !completionExpired;
     const latestDoc = (type: string) => ownDocs.find(d => d["document_type"] === type);
     const docGroup = (types: readonly (readonly [string,string])[]) => types.map(([type,label]) => {
       const latest = latestDoc(type);
@@ -673,14 +676,14 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         </span>
         <div style={{display:"grid",justifyItems:"end",gap:5}}>
           <button type="button" disabled={readOnly || busy || alreadySubmitted} onClick={()=>documentInputRefs.current[type]?.click()} style={{padding:"9px 12px",border:0,borderRadius:9,background:alreadySubmitted ? "#166534" : "#1d4ed8",color:"#fff",fontWeight:800,fontSize:12,whiteSpace:"nowrap",opacity:alreadySubmitted ? 1 : 1}}>{isUploading ? "Cargando…" : pendingReview ? "En revisión ✓" : approvedDocument ? "Aprobado ✓" : latest ? "Reemplazar" : "Adjuntar"}</button>
-          <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept={["driver_profile_photo","driver_cover_photo","vehicle_front","vehicle_side"].includes(type) ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"} disabled={readOnly || busy || alreadySubmitted} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
+          <input ref={node=>{documentInputRefs.current[type]=node;}} type="file" accept={["driver_cover_photo","vehicle_front","vehicle_side"].includes(type) ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"} disabled={readOnly || busy || alreadySubmitted} onChange={async e=>{const input=e.currentTarget;const selected=input.files?.[0];if(selected)await uploadDocument(type,selected);input.value="";}} style={{position:"absolute",width:1,height:1,opacity:0,pointerEvents:"none"}} />
         </div>
       </div>;
     });
-    const personalDocs = requiredDocs.filter(([type]) => ["identity_front","identity_back","driver_license","driver_profile_photo","driver_cover_photo"].includes(type));
+    const personalDocs = requiredDocs.filter(([type]) => ["identity_front","identity_back","driver_license","driver_cover_photo"].includes(type));
     const vehicleDocs = requiredDocs.filter(([type]) => type.startsWith("vehicle_"));
-    const publicPhotoDocs = requiredDocs.filter(([type]) => ["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type));
-    const otherRequiredDocs = requiredDocs.filter(([type]) => !["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type));
+    const publicPhotoDocs = requiredDocs.filter(([type]) => ["driver_cover_photo","vehicle_front","vehicle_side"].includes(type));
+    const otherRequiredDocs = requiredDocs.filter(([type]) => !["driver_cover_photo","vehicle_front","vehicle_side"].includes(type));
     const localWalletCurrency = driverProfile?.["payout_currency_code"] || wallet?.["currency_code"] || "NIO";
     const localWalletBalance = Number(wallet?.["balance_minor"] || 0);
     const usdtWalletBalance = Number(wallet?.["balance_usdt_micro"] || 0);
@@ -691,6 +694,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     ] as const;
     return <section className="action-panel" style={{marginTop:18,padding:18}}>
       <span className="panel-eyebrow">Ober · {approved ? "PANEL DEL CONDUCTOR" : "SOLICITUD DE REGISTRO"}</span>
+      {approved && completionDeadline && !driverProfile?.["completion_completed_at"] && <p role="status" className="inline-notice">Completa los documentos restantes antes del {completionDeadline.toLocaleString("es-NI")}. Tienes 48 horas desde la aprobación administrativa.</p>}
       {notice && <p className="driver-upload-feedback" role="status" aria-live="polite">{notice}</p>}
       {applicationNote && <div role="alert" style={{padding:13,borderRadius:10,border:"1px solid #f59e0b",background:"#78350f30",color:"#fde68a",margin:"12px 0"}}><b>Ober solicita correcciones</b><p style={{margin:"6px 0 0",lineHeight:1.6}}>{applicationNote}</p></div>}
       {!approved ? <>
@@ -710,6 +714,11 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}><b>Sección {onboardingStep+1} de 3</b><small>{Math.round(((onboardingStep+1)/3)*100)}% completado</small></div>
         <div style={{height:6,background:"#263445",borderRadius:99,overflow:"hidden",marginBottom:18}}><div style={{height:"100%",width:((onboardingStep+1)/3*100)+"%",background:"#3b82f6",transition:"width .2s"}} /></div>
         {onboardingStep===0 && <>
+          {vehicles.length > 0 ? <>
+            <h3>1. Vehículo registrado</h3>
+            <p>El vehículo y las fotografías frontal y lateral ya fueron enviados con tu solicitud inicial.</p>
+            {vehicles.map(v=><p key={v["id"]} className="inline-notice">{v["make"]} {v["model"]} · {v["model_year"]} · {v["color"]} · {v["registration_number"]} · {statusLabel(v["verification_status"])}</p>)}
+          </> : <>
           <h3>1. Información del vehículo</h3>
           <p>Registra el vehículo que utilizarás para prestar el servicio.</p>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:8}}>
@@ -723,10 +732,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
             <label>Placa<input value={vehiclePlate} onChange={e=>setVehiclePlate(e.target.value)} style={fieldStyle}/></label>
           </div>
           <button className="main-cta" disabled={readOnly || busy||!vehicleMake.trim()||!vehicleModel.trim()||!vehiclePlate.trim()} onClick={()=>void addVehicle()}>{busy?"Guardando…":"Guardar vehículo"}</button>
-          {vehicles.map(v=><p key={v["id"]} className="inline-notice">{v["make"]} {v["model"]} · {v["registration_number"]} · {statusLabel(v["verification_status"])}</p>)}
+          </>}
         </>}
         {onboardingStep===1 && <>
-          <h3>2. Identidad y datos personales</h3><p>Adjunta tus documentos personales y fotografías de perfil.</p>
+          <h3>2. Identidad y datos personales</h3><p>Adjunta tus documentos personales y la portada que se conserva en tu expediente.</p>
           <div style={{display:"grid",gap:9}}>{docGroup(personalDocs)}</div>
         </>}
         {onboardingStep===2 && <>
@@ -737,7 +746,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <button type="button" className="sign-in" disabled={onboardingStep===0} onClick={()=>setOnboardingStep(v=>Math.max(0,v-1))}>Anterior</button>
           {onboardingStep<2 ? <button type="button" className="main-cta" onClick={()=>setOnboardingStep(v=>Math.min(2,v+1))}>Guardar y continuar</button> : <button type="button" className="main-cta" disabled={readOnly || busy} onClick={()=>void submitFileForReview()}>{busy ? "Enviando expediente…" : "Finalizar revisión del expediente"}</button>}
         </div>
-        <p className="inline-notice">Estado de tu solicitud: {statusLabel(driverProfile?.["onboarding_status"] || applicationStatus || "pending")}. La recarga y la recepción de viajes se habilitan únicamente después de la aprobación completa.</p>
+        <p className="inline-notice">Estado de tu solicitud: {statusLabel(driverProfile?.["onboarding_status"] || applicationStatus || "pending")}. Después de la aprobación inicial podrás trabajar durante 48 horas mientras completas los documentos restantes.</p>
         </>}
       </> : <>
         <nav aria-label="Menú del conductor" style={{display:"flex",gap:7,overflowX:"auto",padding:"8px 0 14px"}}>
@@ -752,7 +761,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
             {lowBalance && <p role="alert" style={{color:"#fbbf24",fontWeight:800,marginBottom:0}}>La billetera local tiene C$50 o menos y no hay saldo USDT disponible. Recarga para volver a recibir solicitudes.</p>}
             {!hasAnyWalletFunds && <p role="alert" style={{color:"#fca5a5",fontWeight:800}}>Ambas billeteras están agotadas. No puedes recibir viajes hasta recargar.</p>}
           </article>
-          <p>Estado de aprobación: <b>{statusLabel(driverProfile?.["onboarding_status"])}</b> · Vehículo aprobado: <b>{approvedVehicle?"Sí":"No"}</b> · Documentos vigentes: <b>{allRequiredDocsApproved?"Sí":"No"}</b></p>
+          <p>Estado de aprobación: <b>{statusLabel(driverProfile?.["onboarding_status"])}</b> · Vehículo aprobado: <b>{approvedVehicle?"Sí":"No"}</b> · Expediente completo: <b>{allRequiredDocsApproved?"Sí":"No"}</b></p>
           <button className="main-cta" onClick={()=>setDriverTab("wallet")}>Recargar saldo</button>
         </>}
         {driverTab==="earnings" && <DriverEarningsDashboard session={session} />}
@@ -764,11 +773,12 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <p>Correcciones solicitadas: {applicationNote||"No hay observaciones pendientes."}</p>
           <h3 style={{marginTop:18}}>Tu perfil visible para los pasajeros</h3>
           <div style={{display:"grid",gap:9}}>{docGroup(publicPhotoDocs)}</div>
-          <p className="inline-notice">La foto de perfil identifica tu rostro; la foto lateral del vehículo se mostrará al pasajero cuando el viaje sea aprobado; la foto frontal también ayuda a reconocer el vehículo. La portada del perfil se conserva para el expediente, pero ya no se muestra al pasajero. Usa imágenes JPG, PNG o WebP.</p>
+          <p className="inline-notice">La foto frontal y lateral del vehículo se solicitan al inicio del registro y se conservan en el expediente. La portada del perfil sigue siendo obligatoria. Usa imágenes JPG, PNG o WebP.</p>
         </>}
         {driverTab==="documents" && <>
-          <h2>Mis documentos</h2><p>Puedes reemplazar un documento desde aquí. Cada actualización vuelve a revisión y no sustituye el historial anterior. Las fotografías visibles para el pasajero se administran en “Mi información”: rostro del chofer, vista lateral y vista frontal del vehículo.</p>
+          <h2>Mis documentos</h2><p>Puedes reemplazar un documento desde aquí. Cada actualización vuelve a revisión y no sustituye el historial anterior. Las fotografías exteriores del vehículo se administran en “Mi información”: vista frontal y lateral.</p>
           <div style={{display:"grid",gap:9}}>{docGroup(otherRequiredDocs)}</div>
+          {approved && !driverProfile?.["completion_completed_at"] && allRequiredDocsSubmitted && <button type="button" className="main-cta" disabled={readOnly || busy} onClick={()=>void submitFileForReview()}>{busy ? "Confirmando…" : "Confirmar expediente completo"}</button>}
         </>}
         {driverTab==="category" && <>
           <h2>Cambiar categoría de servicio</h2><p>El cambio de categoría del vehículo requiere una nueva revisión antes de operar en esa modalidad.</p>

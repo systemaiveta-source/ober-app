@@ -343,7 +343,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
       {section === "fares" && <CountryManagement session={session} initialTab="pricing"></CountryManagement>}
       {section === "drivers" && <AdminControlCenter key={section} session={session} initialSection="drivers" hideNavigation></AdminControlCenter>}
       {section === "onboarding" && session && <>
-        <div className="ober-admin-section-intro"><h2>Asistencia y validación del registro de choferes</h2><p>Busca al conductor y revisa el formulario en el mismo orden del registro: datos personales, datos del vehículo y los 12 documentos requeridos. Cada requisito indica si falta, fue recibido, está pendiente de revisión, fue aprobado o necesita corrección. Puedes completar datos y cargar documentos en nombre del chofer; las cargas quedan pendientes y no aprueban la cuenta.</p></div>
+        <div className="ober-admin-section-intro"><h2>Asistencia y validación del registro de choferes</h2><p>Busca al conductor y revisa el formulario en el mismo orden del registro: datos personales, datos del vehículo y los documentos restantes del expediente. La foto de perfil del chofer y la foto interior del vehículo ya no se solicitan; la foto frontal y lateral del vehículo se revisan en la aprobación inicial. Puedes completar datos y cargar documentos en nombre del chofer; las cargas quedan pendientes y no aprueban la cuenta.</p></div>
         <DriverAssistancePanel session={session} initiallyExpanded />
       </>}
       {section === "fleet" && <AdminControlCenter key={section} session={session} initialSection="vehicles" hideNavigation></AdminControlCenter>}

@@ -99,6 +99,13 @@ function DriverAppPage() {
   const [countryCode, setCountryCode] = useState("NI");
   const [cityId, setCityId] = useState("");
   const [serviceCode, setServiceCode] = useState<OberServiceCode>("taxi");
+  const [vehicleMake, setVehicleMake] = useState("");
+  const [vehicleModel, setVehicleModel] = useState("");
+  const [vehicleYear, setVehicleYear] = useState(String(new Date().getFullYear()));
+  const [vehicleColor, setVehicleColor] = useState("");
+  const [vehiclePlate, setVehiclePlate] = useState("");
+  const [vehicleFrontPhoto, setVehicleFrontPhoto] = useState<File | null>(null);
+  const [vehicleSidePhoto, setVehicleSidePhoto] = useState<File | null>(null);
   const [signupPromotion, setSignupPromotion] = useState<{enabled:boolean;amount_minor:number;currency_code:string;banner_title:string;banner_body:string}|null>(null);
   const [countries, setCountries] = useState<DriverCountry[]>([]);
   const [cities, setCities] = useState<DriverCity[]>([]);
@@ -290,6 +297,13 @@ function DriverAppPage() {
     const normalizedPhone = phoneNumber.trim();
     if (!/^\+?[0-9\s().-]{7,20}$/.test(normalizedPhone) || normalizedPhone.replace(/\D/g, "").length < 7 || normalizedPhone.replace(/\D/g, "").length > 15) throw new Error("Escribe un número de teléfono válido con código de país.");
     if (!countryCode) throw new Error("Selecciona un país habilitado.");
+    if (!vehicleMake.trim() || !vehicleModel.trim() || !vehicleColor.trim() || !vehiclePlate.trim()) throw new Error("Completa placa, marca, modelo y color del vehículo.");
+    const parsedVehicleYear = Number(vehicleYear);
+    if (!Number.isInteger(parsedVehicleYear) || parsedVehicleYear < 1900 || parsedVehicleYear > new Date().getFullYear() + 1) throw new Error("Escribe un año válido para el vehículo.");
+    if (!vehicleFrontPhoto || !vehicleSidePhoto) throw new Error("Adjunta las fotografías frontal y lateral del vehículo.");
+    for (const photo of [vehicleFrontPhoto, vehicleSidePhoto]) {
+      if (!["image/jpeg","image/png","image/webp"].includes(photo.type) || photo.size <= 0 || photo.size > 12 * 1024 * 1024) throw new Error("Las fotos del vehículo deben ser JPG, PNG o WebP de hasta 12 MB.");
+    }
     const { url, key } = supabaseConfig();
     const response = await fetch(`${url}/functions/v1/submit-driver-application`, {
       method: "POST",
@@ -300,10 +314,64 @@ function DriverAppPage() {
     if (!response.ok && !(response.status === 409 && /already have a driver application/i.test(result.error || ""))) {
       throw new Error(toSpanishMessage(result.error, "No se pudo enviar tu solicitud."));
     }
+    // Register the vehicle and the two initial photos with the driver's private file.
+    const vehicleLookup = await fetch(`${url}/rest/v1/driver_vehicles?select=id,verification_status&driver_user_id=eq.${activeSession.user.id}&order=created_at.desc&limit=1`, {
+      headers: { apikey: key, Authorization: `Bearer ${activeSession.access_token}` },
+    });
+    if (!vehicleLookup.ok) throw new Error("No se pudo verificar el vehículo registrado.");
+    const existingVehicles = await vehicleLookup.json() as Array<{id:string;verification_status:string}>;
+    let vehicleId = existingVehicles[0]?.id;
+    const vehicleDetails = {
+      service_code: serviceCode, vehicle_category: serviceCode === "taxi" ? "economico" : null,
+      vehicle_type: serviceCode === "moto_taxi" ? "motorcycle" : "car",
+      make: vehicleMake.trim(), model: vehicleModel.trim(), model_year: parsedVehicleYear,
+      color: vehicleColor.trim(), registration_country: countryCode, registration_number: vehiclePlate.trim(),
+    };
+    if (!vehicleId) {
+      const vehicleResponse = await fetch(`${url}/rest/v1/driver_vehicles`, {
+        method: "POST",
+        headers: { apikey: key, Authorization: `Bearer ${activeSession.access_token}`, "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify({
+          driver_user_id: activeSession.user.id, ...vehicleDetails,
+          verification_status: "pending", is_active: false,
+        }),
+      });
+      const vehicleRows = await vehicleResponse.json().catch(() => []);
+      if (!vehicleResponse.ok || !vehicleRows?.[0]?.id) throw new Error("No se pudo guardar el vehículo. Revisa sus datos e inténtalo nuevamente.");
+      vehicleId = vehicleRows[0].id;
+    } else if (existingVehicles[0]?.verification_status !== "approved") {
+      const updateVehicle = await fetch(`${url}/rest/v1/driver_vehicles?id=eq.${vehicleId}`, {
+        method: "PATCH",
+        headers: { apikey: key, Authorization: `Bearer ${activeSession.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(vehicleDetails),
+      });
+      if (!updateVehicle.ok) throw new Error("No se pudieron actualizar los datos del vehículo registrado.");
+    }
+    const documentLookup = await fetch(`${url}/rest/v1/driver_documents?select=document_type,status&driver_user_id=eq.${activeSession.user.id}&document_type=in.(vehicle_front,vehicle_side)`, {
+      headers: { apikey: key, Authorization: `Bearer ${activeSession.access_token}` },
+    });
+    const existingTypes = documentLookup.ok ? (await documentLookup.json() as Array<{document_type:string;status:string}>).filter(row => ["pending","approved"].includes(row.status)).map(row => row.document_type) : [];
+    for (const [documentType, photo] of [["vehicle_front", vehicleFrontPhoto], ["vehicle_side", vehicleSidePhoto]] as const) {
+      if (existingTypes.includes(documentType)) continue;
+      const safeName = photo.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-80) || "foto.webp";
+      const storagePath = `${activeSession.user.id}/${documentType}-${crypto.randomUUID()}-${safeName}`;
+      const upload = await fetch(`${url}/storage/v1/object/ober-driver-private/${storagePath.split("/").map(encodeURIComponent).join("/")}`, {
+        method: "POST",
+        headers: { apikey: key, Authorization: `Bearer ${activeSession.access_token}`, "Content-Type": photo.type, "x-upsert": "false" },
+        body: photo,
+      });
+      if (!upload.ok) throw new Error(`No se pudo cargar la foto ${documentType === "vehicle_front" ? "frontal" : "lateral"} del vehículo.`);
+      const documentResponse = await fetch(`${url}/rest/v1/driver_documents`, {
+        method: "POST",
+        headers: { apikey: key, Authorization: `Bearer ${activeSession.access_token}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ driver_user_id: activeSession.user.id, vehicle_id: vehicleId, document_type: documentType, storage_path: storagePath, status: "pending" }),
+      });
+      if (!documentResponse.ok) throw new Error("La foto se cargó, pero no se pudo registrar en el expediente. Contacta a soporte antes de volver a subirla.");
+    }
     window.localStorage.removeItem("ober_driver_referral_code");
     setReferralCode("");
     setApplicationSent(true);
-    setNotice("Solicitud enviada. Ober revisará tus datos y te avisará cuando puedas comenzar.");
+    setNotice("Solicitud enviada con los datos y las dos fotos exteriores del vehículo. Administración revisará la solicitud.");
   }
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
@@ -891,6 +959,15 @@ function DriverAppPage() {
                 <label>Ciudad (opcional)<select value={cityId} onChange={(event) => setCityId(event.target.value)}><option value="">Selecciona tu ciudad</option>{availableCities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
               </div>
               <label>Servicio principal<select value={serviceCode} onChange={(event) => setServiceCode(event.target.value as OberServiceCode)}>{services.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+              <div className="driver-form-grid">
+                <label>Placa del vehículo<input required maxLength={32} value={vehiclePlate} onChange={(event) => setVehiclePlate(event.target.value)} /></label>
+                <label>Marca<input required maxLength={80} value={vehicleMake} onChange={(event) => setVehicleMake(event.target.value)} /></label>
+                <label>Modelo<input required maxLength={80} value={vehicleModel} onChange={(event) => setVehicleModel(event.target.value)} /></label>
+                <label>Año<input required type="number" min="1900" max={new Date().getFullYear()+1} value={vehicleYear} onChange={(event) => setVehicleYear(event.target.value)} /></label>
+                <label>Color<input required maxLength={40} value={vehicleColor} onChange={(event) => setVehicleColor(event.target.value)} /></label>
+              </div>
+              <label>Foto frontal del vehículo<input required type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setVehicleFrontPhoto(event.target.files?.[0] ?? null)} /></label>
+              <label>Foto lateral del vehículo<input required type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setVehicleSidePhoto(event.target.files?.[0] ?? null)} /></label>
             </>}
             <label>Correo electrónico<input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
             <label>Contraseña<input required type="password" minLength={6} autoComplete={authMode === "register" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
@@ -913,17 +990,27 @@ function DriverAppPage() {
               <label>País<select value={countryCode} onChange={(event) => setCountryCode(event.target.value)}>{countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}</select></label>
               <label>Ciudad<select value={cityId} onChange={(event) => setCityId(event.target.value)}><option value="">Selecciona tu ciudad</option>{availableCities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
               <label>Servicio principal<select value={serviceCode} onChange={(event) => setServiceCode(event.target.value as OberServiceCode)}>{services.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+              <div className="driver-form-grid">
+                <label>Placa del vehículo<input required maxLength={32} value={vehiclePlate} onChange={(event) => setVehiclePlate(event.target.value)} /></label>
+                <label>Marca<input required maxLength={80} value={vehicleMake} onChange={(event) => setVehicleMake(event.target.value)} /></label>
+                <label>Modelo<input required maxLength={80} value={vehicleModel} onChange={(event) => setVehicleModel(event.target.value)} /></label>
+                <label>Año<input required type="number" min="1900" max={new Date().getFullYear()+1} value={vehicleYear} onChange={(event) => setVehicleYear(event.target.value)} /></label>
+                <label>Color<input required maxLength={40} value={vehicleColor} onChange={(event) => setVehicleColor(event.target.value)} /></label>
+              </div>
+              <label>Foto frontal del vehículo<input required type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setVehicleFrontPhoto(event.target.files?.[0] ?? null)} /></label>
+              <label>Foto lateral del vehículo<input required type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setVehicleSidePhoto(event.target.files?.[0] ?? null)} /></label>
               <button className="driver-primary" disabled={busy || countries.length === 0}>{busy ? "Enviando…" : "Enviar solicitud"}</button>
             </form>
           </div>}
 
           {dashboard?.profile && !dashboard.approved && <div className="driver-approval">
             <span className="driver-kicker">VERIFICACIÓN</span><h2>{status === "rejected" ? "Solicitud rechazada" : status === "suspended" ? "Cuenta suspendida" : status === "approved" ? "Expediente en revisión" : "Cuenta en revisión"}</h2>
-            <p>{status === "approved" ? "" : "Todavía no puedes acceder al dashboard ni recibir viajes. Ober debe aprobar tu información, los 12 documentos vigentes y al menos un vehículo activo."}</p>
+            <p>{status === "suspended" ? "Tu cuenta fue suspendida porque venció el plazo de 48 horas sin completar el expediente. Contacta a soporte de Ober para solicitar ayuda." : status === "approved" ? "La aprobación inicial está registrada. Estamos verificando el vehículo para habilitar tu panel." : "Tu solicitud está pendiente de aprobación administrativa."}</p>
             <span className="driver-pending-state">{statusLabel(status)}</span>
           </div>}
 
           {dashboard?.approved && <>
+            {dashboard.profile?.completion_deadline_at && !dashboard.profile?.completion_completed_at && <div className="driver-notice" role="status">Completa los documentos restantes antes del {new Date(dashboard.profile.completion_deadline_at).toLocaleString("es-NI")}. El plazo de 48 horas comenzó cuando administración aprobó tu solicitud.</div>}
             <section className={online ? "driver-presence is-online" : "driver-presence is-offline"}>
               <div className="driver-presence-copy">
                 <span className="driver-kicker">TU DISPONIBILIDAD</span>
