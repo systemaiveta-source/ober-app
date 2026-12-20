@@ -123,8 +123,8 @@ begin
   if v_order.driver_payment_status = 'confirmed' then
     return jsonb_build_object('success', true, 'driver_payment_status', 'confirmed');
   end if;
-  if v_order.driver_payment_status <> 'reported_paid' then
-    raise exception 'The customer has not reported payment yet.' using errcode = '22023';
+  if v_order.driver_payment_status not in ('due', 'reported_paid') then
+    raise exception 'This payment requires support review.' using errcode = '22023';
   end if;
 
   update public.external_delivery_orders
