@@ -302,8 +302,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         method: "POST",
         body: JSON.stringify({}),
       });
-      setApplicationStatus("under_review");
-      setNotice("✓ Expediente enviado correctamente. Ahora está en revisión administrativa; no necesitas volver a enviarlo.");
+      if (driverProfile?.["onboarding_status"] !== "approved") setApplicationStatus("under_review");
+      setNotice(driverProfile?.["onboarding_status"] === "approved"
+        ? "✓ Expediente completo registrado dentro del plazo. Tu cuenta continúa activa."
+        : "✓ Expediente enviado correctamente. Ahora está en revisión administrativa; no necesitas volver a enviarlo.");
       await refresh();
     } catch (e) {
       setNotice(toSpanishMessage(e, "No se pudo enviar el expediente a revisión. Verifica los documentos y vuelve a intentarlo."));
@@ -681,7 +683,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     const personalDocs = requiredDocs.filter(([type]) => ["identity_front","identity_back","driver_license","driver_cover_photo"].includes(type));
     const vehicleDocs = requiredDocs.filter(([type]) => type.startsWith("vehicle_"));
     const publicPhotoDocs = requiredDocs.filter(([type]) => ["driver_cover_photo","vehicle_front","vehicle_side"].includes(type));
-    const otherRequiredDocs = requiredDocs.filter(([type]) => !["driver_profile_photo","driver_cover_photo","vehicle_front"].includes(type));
+    const otherRequiredDocs = requiredDocs.filter(([type]) => !["driver_profile_photo","driver_cover_photo","vehicle_front","vehicle_side"].includes(type));
     const localWalletCurrency = driverProfile?.["payout_currency_code"] || wallet?.["currency_code"] || "NIO";
     const localWalletBalance = Number(wallet?.["balance_minor"] || 0);
     const usdtWalletBalance = Number(wallet?.["balance_usdt_micro"] || 0);
@@ -769,8 +771,9 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <p className="inline-notice">La foto frontal y lateral del vehículo se solicitan al inicio del registro y se conservan en el expediente. La portada del perfil sigue siendo obligatoria. Usa imágenes JPG, PNG o WebP.</p>
         </>}
         {driverTab==="documents" && <>
-          <h2>Mis documentos</h2><p>Puedes reemplazar un documento desde aquí. Cada actualización vuelve a revisión y no sustituye el historial anterior. Las fotografías visibles para el pasajero se administran en “Mi información”: rostro del chofer, vista lateral y vista frontal del vehículo.</p>
+          <h2>Mis documentos</h2><p>Puedes reemplazar un documento desde aquí. Cada actualización vuelve a revisión y no sustituye el historial anterior. Las fotografías exteriores del vehículo se administran en “Mi información”: vista frontal y lateral.</p>
           <div style={{display:"grid",gap:9}}>{docGroup(otherRequiredDocs)}</div>
+          {approved && !driverProfile?.["completion_completed_at"] && allRequiredDocsSubmitted && <button type="button" className="main-cta" disabled={readOnly || busy} onClick={()=>void submitFileForReview()}>{busy ? "Confirmando…" : "Confirmar expediente completo"}</button>}
         </>}
         {driverTab==="category" && <>
           <h2>Cambiar categoría de servicio</h2><p>El cambio de categoría del vehículo requiere una nueva revisión antes de operar en esa modalidad.</p>
