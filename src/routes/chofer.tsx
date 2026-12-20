@@ -1005,11 +1005,12 @@ function DriverAppPage() {
 
           {dashboard?.profile && !dashboard.approved && <div className="driver-approval">
             <span className="driver-kicker">VERIFICACIÓN</span><h2>{status === "rejected" ? "Solicitud rechazada" : status === "suspended" ? "Cuenta suspendida" : status === "approved" ? "Expediente en revisión" : "Cuenta en revisión"}</h2>
-            <p>{status === "approved" ? "" : "Todavía no puedes acceder al dashboard ni recibir viajes. Ober debe aprobar tu información, los 12 documentos vigentes y al menos un vehículo activo."}</p>
+            <p>{status === "suspended" ? "Tu cuenta fue suspendida porque venció el plazo de 48 horas sin completar el expediente. Contacta a soporte de Ober para solicitar ayuda." : status === "approved" ? "La aprobación inicial está registrada. Estamos verificando el vehículo para habilitar tu panel." : "Tu solicitud está pendiente de aprobación administrativa."}</p>
             <span className="driver-pending-state">{statusLabel(status)}</span>
           </div>}
 
           {dashboard?.approved && <>
+            {dashboard.profile?.completion_deadline_at && !dashboard.profile?.completion_completed_at && <div className="driver-notice" role="status">Completa los documentos restantes antes del {new Date(dashboard.profile.completion_deadline_at).toLocaleString("es-NI")}. El plazo de 48 horas comenzó cuando administración aprobó tu solicitud.</div>}
             <section className={online ? "driver-presence is-online" : "driver-presence is-offline"}>
               <div className="driver-presence-copy">
                 <span className="driver-kicker">TU DISPONIBILIDAD</span>
