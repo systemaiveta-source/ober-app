@@ -663,7 +663,7 @@ function DriverAppPage() {
     // Once a delivery is assigned, stop idle GPS heartbeats. The driver is
     // navigating between fixed pickup/drop-off coordinates and must not be
     // blocked by the idle-location rate limiter.
-    if (!session || adminStatus !== "none" || dashboard?.profile?.onboarding_status !== "approved" || (!online && !dashboard?.active_delivery && !dashboard?.active_ride)) return;
+    if (!session || adminStatus !== "none" || dashboard?.profile?.onboarding_status !== "approved" || dashboard?.active_delivery?.status === "delivered" || (!online && !dashboard?.active_delivery && !dashboard?.active_ride)) return;
     if (!navigator.geolocation) { setNotice("Este dispositivo no permite compartir la ubicación GPS."); return; }
     let active = true;
     let latestPosition: GeolocationPosition | null = null;
@@ -875,7 +875,7 @@ function DriverAppPage() {
     else setNotice("Ober permanece abierto. Si Google Maps no se abrió, pulsa el botón de navegación de la entrega.");
   }
 
-  async function externalDeliveryAction(order: ExternalDelivery, action: "accept" | "decline" | "arrive" | "picked_up" | "start_delivery" | "delivered") {
+  async function externalDeliveryAction(order: ExternalDelivery, action: "accept" | "decline" | "arrive" | "picked_up" | "start_delivery" | "delivered" | "payment_received") {
     if (!session || rideBusy) return;
     const shouldNavigate = action === "accept" || action === "picked_up" || action === "start_delivery";
     const mapsWindow = shouldNavigate ? window.open("about:blank", "_blank") : null;
@@ -902,6 +902,12 @@ function DriverAppPage() {
         setNotice("Entrega iniciada. Abriendo Google Maps hacia el cliente…");
         openExternalDeliveryNavigation(order, "dropoff", mapsWindow);
         setDashboard(current => current ? { ...current, active_delivery: { ...order, status: "in_transit" } } : current);
+        return;
+      }
+      if (action === "payment_received") {
+        setDashboard(current => current ? { ...current, active_delivery: null } : current);
+        setNotice("Pago recibido y confirmado. La entrega quedó cerrada; ya puedes continuar con tu jornada.");
+        void refreshDashboard().catch(() => undefined);
         return;
       }
       setDashboard(current => {
@@ -1115,11 +1121,14 @@ function DriverAppPage() {
               <p><b>Tarifa total que paga el cliente:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: dashboard.active_delivery.currency_code || "NIO" }).format(dashboard.active_delivery.delivery_fee_minor / Math.pow(10, dashboard.active_delivery.currency_exponent ?? 2))}</p>{dashboard.active_delivery.driver_payout_minor != null && <p><b>Tu parte calculada:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: dashboard.active_delivery.currency_code || "NIO" }).format(dashboard.active_delivery.driver_payout_minor / Math.pow(10, dashboard.active_delivery.currency_exponent ?? 2))} · OBER: {new Intl.NumberFormat("es-NI", { style: "currency", currency: dashboard.active_delivery.currency_code || "NIO" }).format(Number(dashboard.active_delivery.platform_fee_minor || 0) / Math.pow(10, dashboard.active_delivery.currency_exponent ?? 2))}</p>}
               <p><b>El cliente te paga:</b> {dashboard.active_delivery.driver_payment_method === "cash" ? "En efectivo" : "Por transferencia bancaria"}. Este importe es únicamente la tarifa de entrega; los productos se pagan al comercio.</p>
               <div className="driver-actions">
-                <button className="driver-secondary" onClick={() => { const destination = ["picked_up", "in_transit"].includes(dashboard.active_delivery!.status || "") ? dashboard.active_delivery!.delivery_latitude + "," + dashboard.active_delivery!.delivery_longitude : dashboard.active_delivery!.pickup_latitude + "," + dashboard.active_delivery!.pickup_longitude; const mapsWindow = window.open("about:blank", "_blank"); if (mapsWindow) mapsWindow.location.replace("https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(destination) + "&travelmode=driving&dir_action=navigate"); else setNotice("Ober sigue abierto. Permite las ventanas emergentes para abrir Google Maps sin cerrar la aplicación."); }}>{["picked_up", "in_transit"].includes(dashboard.active_delivery.status || "") ? "Navegar al cliente" : "Navegar al comercio"}</button>
+                {dashboard.active_delivery.status !== "delivered" && <button className="driver-secondary" onClick={() => { const destination = ["picked_up", "in_transit"].includes(dashboard.active_delivery!.status || "") ? dashboard.active_delivery!.delivery_latitude + "," + dashboard.active_delivery!.delivery_longitude : dashboard.active_delivery!.pickup_latitude + "," + dashboard.active_delivery!.pickup_longitude; const mapsWindow = window.open("about:blank", "_blank"); if (mapsWindow) mapsWindow.location.replace("https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(destination) + "&travelmode=driving&dir_action=navigate"); else setNotice("Ober sigue abierto. Permite las ventanas emergentes para abrir Google Maps sin cerrar la aplicación."); }}>{["picked_up", "in_transit"].includes(dashboard.active_delivery.status || "") ? "Navegar al cliente" : "Navegar al comercio"}</button>}
                 {dashboard.active_delivery.status === "accepted" && <p className="driver-notice" role="status">En ruta al comercio. Ober detectará tu llegada automáticamente por GPS.</p>}
                 {dashboard.active_delivery.status === "at_pickup" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "picked_up")}>✓ PEDIDO RECOGIDO · ABRIR RUTA AL CLIENTE</button>}
                 {dashboard.active_delivery.status === "picked_up" && <p className="driver-notice" role="status">Ruta al cliente iniciada automáticamente. Google Maps está abriendo el destino.</p>}
                 {dashboard.active_delivery.status === "in_transit" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "delivered")}>CONFIRMAR PEDIDO ENTREGADO</button>}
+                {dashboard.active_delivery.status === "delivered" && dashboard.active_delivery.driver_payment_status === "due" && <p className="driver-notice" role="status">Entrega realizada. Esperando que el cliente confirme el pago de la tarifa.</p>}
+                {dashboard.active_delivery.status === "delivered" && dashboard.active_delivery.driver_payment_status === "reported_paid" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "payment_received")}>CONFIRMAR PAGO RECIBIDO Y CERRAR ENTREGA</button>}
+                {dashboard.active_delivery.status === "delivered" && dashboard.active_delivery.driver_payment_status === "disputed" && <p className="driver-notice" role="status">El pago está en revisión. Contacta con soporte antes de cerrar la entrega.</p>}
               </div>
             </article>}
             {!!dashboard.available_deliveries.length && <section className="driver-rides">
