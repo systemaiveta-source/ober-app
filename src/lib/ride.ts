@@ -94,7 +94,7 @@ export async function createRideFromQuote(input: {
   pickup: SelectedLocation;
   destination: SelectedLocation;
   passengerCount?: number;
-  paymentMethod?: "cash" | "bank_transfer";
+  paymentMethod?: "cash" | "bank_transfer" | "millas";
 }): Promise<RideBookingResult> {
   const result = await invoke<RideBookingResult>("create-ride", input.session, {
     fare_quote_id: input.quoteId,
@@ -233,7 +233,7 @@ export type DriverRide = {
   id: string;
   status: string;
   service_code: string;
-  payment_method?: "cash" | "bank_transfer";
+  payment_method?: "cash" | "bank_transfer" | "millas";
   payment_method_id?: string | null;
   payment_method_details?: { id: string; name: string; payment_type: string; account_name: string | null; account_number: string | null; instructions: string | null } | null;
   payment_status?: "unpaid" | "pending_review" | "rejected" | "paid";
