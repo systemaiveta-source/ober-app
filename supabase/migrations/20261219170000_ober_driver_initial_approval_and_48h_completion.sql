@@ -163,6 +163,7 @@ declare
   v_deadline timestamptz;
 begin
   if v_user_id is null then raise exception 'Debes iniciar sesión para enviar tu expediente.' using errcode = '42501'; end if;
+  perform public.ober_enforce_driver_completion_deadlines();
   select * into v_application from public.driver_applications
   where user_id = v_user_id order by submitted_at desc limit 1 for update;
   if not found then raise exception 'No encontramos una solicitud de conductor para esta cuenta.' using errcode = 'P0002'; end if;
@@ -199,8 +200,44 @@ language plpgsql
 security definer
 set search_path = public, auth
 as $$
-declare v_count integer;
+declare
+  v_suspended integer := 0;
+  v_restored integer := 0;
 begin
+  -- If a driver completes the file after suspension, restore the approved
+  -- account automatically but keep it offline until the driver reconnects.
+  with restored as (
+    update public.driver_profiles dp
+       set onboarding_status = 'approved',
+           availability_status = 'offline',
+           moderation_reason = null,
+           suspended_at = null,
+           suspended_by = null,
+           completion_completed_at = coalesce(dp.completion_completed_at, now()),
+           updated_at = now()
+     where dp.onboarding_status = 'suspended'
+       and dp.moderation_reason = 'Plazo de 48 horas vencido: expediente documental incompleto.'
+       and dp.archived_at is null
+       and dp.completion_deadline_at is not null
+       and public.ober_driver_completion_is_complete(dp.user_id)
+     returning dp.user_id
+  )
+  update public.driver_applications a
+     set status = 'approved', reviewed_at = now(), reviewed_by = null
+   where a.user_id in (select user_id from restored)
+     and a.id = (select latest.id from public.driver_applications latest
+                 where latest.user_id = a.user_id order by latest.submitted_at desc limit 1);
+  get diagnostics v_restored = row_count;
+
+  -- Mark an on-time completed file so the app can remove the deadline notice.
+  update public.driver_profiles dp
+     set completion_completed_at = coalesce(dp.completion_completed_at, now()),
+         updated_at = now()
+   where dp.onboarding_status = 'approved'
+     and dp.completion_deadline_at is not null
+     and dp.completion_completed_at is null
+     and public.ober_driver_completion_is_complete(dp.user_id);
+
   with expired as (
     update public.driver_profiles dp
        set onboarding_status = 'suspended',
@@ -222,8 +259,8 @@ begin
    where a.user_id in (select user_id from expired)
      and a.id = (select latest.id from public.driver_applications latest
                  where latest.user_id = a.user_id order by latest.submitted_at desc limit 1);
-  get diagnostics v_count = row_count;
-  return v_count;
+  get diagnostics v_suspended = row_count;
+  return v_suspended + v_restored;
 end;
 $$;
 revoke all on function public.ober_enforce_driver_completion_deadlines() from public, anon, authenticated;
