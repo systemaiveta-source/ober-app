@@ -55,11 +55,19 @@
 
 Ober calculates the delivery fee server-side from an active country/city/currency pricing rule; the partner must not submit or override the fee. The quote currently uses Haversine straight-line distance, not road routing. The API validates coordinates, currency, method, approval timestamp, payload size and idempotency. Do not expose this schema as a public endpoint until Edge Function authentication, partner provisioning, driver offer inbox, webhook retries and end-to-end tests are deployed.
 
+## Live tracking additions (draft implementation)
+- External delivery GPS is stored in `external_delivery_live_locations`, keyed by Ober's external delivery UUID. It does not read or write `driver_live_locations`, which remains reserved for normal rides.
+- `driver-update-external-delivery-location` accepts authenticated driver GPS only when the signed driver session is valid and that driver is assigned to the active external delivery.
+- `partner-get-external-delivery-tracking` authenticates the WhatsShop partner key and returns only delivery status, timestamps, GPS coordinates, and event types. It does not return customer phone, private addresses, driver contact details, or another partner's orders.
+- The tracking endpoint uses the existing Ober external delivery UUID saved by WhatsShop as `external_delivery_id`; no new customer tracking secret is exposed.
+- This backend draft does not yet wire the driver app's GPS publisher or Ober's customer tracking screen. Those UI connections and an end-to-end test are still required before deployment.
+- Partner tracking function uses header-key authentication with gateway JWT verification disabled only for that endpoint; driver GPS function retains JWT verification and validates the current driver session.
+
 ## Current implementation and production gate
 - The partner API, server-side tariff engine, driver offer inbox, delivery status actions and signed webhook outbox are present on this development branch.
 - Ober's `/delivery` route currently hands off to WhatsShop with a first-party navigation; a fully native in-Ober marketplace screen is still pending.
 - Driver offer alerts currently use the driver's open app (sound/vibration and browser notifications when permitted); this is not a guaranteed background push notification when the app is closed.
-- Production backend migrations and Edge Functions are deployed. The WhatsShop partner record and API/HMAC/worker secrets are provisioned in Supabase Vault.
-- A pg_cron worker runs every minute; the latest observed dispatch call returned HTTP 200 with zero pending events.
-- Real tariff rules and store pickup coordinates are still missing, so no real delivery can be quoted or dispatched yet.
-- The checkout/dashboard frontend changes remain in the development PR and cannot be published until the frontend validation/deployment path is healthy.
+- Production backend migrations and Edge Functions were previously documented as deployed. The WhatsShop partner record and API/HMAC/worker secrets are provisioned in Supabase Vault.
+- A pg_cron worker was previously observed returning HTTP 200 with zero pending events.
+- Real tariff rules and store pickup coordinates still need market-by-market verification before real delivery can be quoted and dispatched.
+- The checkout/dashboard frontend changes remain gated on build validation and an end-to-end test.
