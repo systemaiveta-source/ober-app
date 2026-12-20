@@ -106,6 +106,10 @@ function DriverAppPage() {
   const [vehiclePlate, setVehiclePlate] = useState("");
   const [vehicleFrontPhoto, setVehicleFrontPhoto] = useState<File | null>(null);
   const [vehicleSidePhoto, setVehicleSidePhoto] = useState<File | null>(null);
+  const [driverLicenseNumber, setDriverLicenseNumber] = useState("");
+  const [driverLicensePhoto, setDriverLicensePhoto] = useState<File | null>(null);
+  const [driverProfilePhoto, setDriverProfilePhoto] = useState<File | null>(null);
+  const [requestedTaxiCategory, setRequestedTaxiCategory] = useState<"economico" | "premium">("economico");
   const [signupPromotion, setSignupPromotion] = useState<{enabled:boolean;amount_minor:number;currency_code:string;banner_title:string;banner_body:string}|null>(null);
   const [countries, setCountries] = useState<DriverCountry[]>([]);
   const [cities, setCities] = useState<DriverCity[]>([]);
@@ -300,8 +304,9 @@ function DriverAppPage() {
     if (!vehicleMake.trim() || !vehicleModel.trim() || !vehicleColor.trim() || !vehiclePlate.trim()) throw new Error("Completa placa, marca, modelo y color del vehículo.");
     const parsedVehicleYear = Number(vehicleYear);
     if (!Number.isInteger(parsedVehicleYear) || parsedVehicleYear < 1900 || parsedVehicleYear > new Date().getFullYear() + 1) throw new Error("Escribe un año válido para el vehículo.");
-    if (!vehicleFrontPhoto || !vehicleSidePhoto) throw new Error("Adjunta las fotografías frontal y lateral del vehículo.");
-    for (const photo of [vehicleFrontPhoto, vehicleSidePhoto]) {
+    if (driverLicenseNumber.trim().length < 4) throw new Error("Escribe el número de tu licencia de conducir.");
+    if (!driverLicensePhoto || !driverProfilePhoto || !vehicleFrontPhoto || !vehicleSidePhoto) throw new Error("Adjunta la foto de tu licencia, tu foto de perfil y las fotos frontal y lateral del vehículo.");
+    for (const photo of [driverLicensePhoto, driverProfilePhoto, vehicleFrontPhoto, vehicleSidePhoto]) {
       if (!["image/jpeg","image/png","image/webp"].includes(photo.type) || photo.size <= 0 || photo.size > 12 * 1024 * 1024) throw new Error("Las fotos del vehículo deben ser JPG, PNG o WebP de hasta 12 MB.");
     }
     const { url, key } = supabaseConfig();
@@ -322,7 +327,7 @@ function DriverAppPage() {
     const existingVehicles = await vehicleLookup.json() as Array<{id:string;verification_status:string}>;
     let vehicleId = existingVehicles[0]?.id;
     const vehicleDetails = {
-      service_code: serviceCode, vehicle_category: serviceCode === "taxi" ? "economico" : null,
+      service_code: serviceCode, vehicle_category: serviceCode === "taxi" ? requestedTaxiCategory : null,
       vehicle_type: serviceCode === "moto_taxi" ? "motorcycle" : "car",
       make: vehicleMake.trim(), model: vehicleModel.trim(), model_year: parsedVehicleYear,
       color: vehicleColor.trim(), registration_country: countryCode, registration_number: vehiclePlate.trim(),
@@ -347,11 +352,13 @@ function DriverAppPage() {
       });
       if (!updateVehicle.ok) throw new Error("No se pudieron actualizar los datos del vehículo registrado.");
     }
-    const documentLookup = await fetch(`${url}/rest/v1/driver_documents?select=document_type,status&driver_user_id=eq.${activeSession.user.id}&document_type=in.(vehicle_front,vehicle_side)`, {
+    const saveLicense = await fetch(`${url}/rest/v1/rpc/ober_driver_save_initial_license_number`, { method: "POST", headers: { apikey: key, Authorization: `Bearer ${activeSession.access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_license_number: driverLicenseNumber.trim() }) });
+    if (!saveLicense.ok) throw new Error("No se pudo guardar el número de licencia.");
+    const documentLookup = await fetch(`${url}/rest/v1/driver_documents?select=document_type,status&driver_user_id=eq.${activeSession.user.id}&document_type=in.(vehicle_front,vehicle_side,driver_license,driver_profile_photo)`,  {
       headers: { apikey: key, Authorization: `Bearer ${activeSession.access_token}` },
     });
     const existingTypes = documentLookup.ok ? (await documentLookup.json() as Array<{document_type:string;status:string}>).filter(row => ["pending","approved"].includes(row.status)).map(row => row.document_type) : [];
-    for (const [documentType, photo] of [["vehicle_front", vehicleFrontPhoto], ["vehicle_side", vehicleSidePhoto]] as const) {
+    for (const [documentType, photo] of [["driver_license", driverLicensePhoto], ["driver_profile_photo", driverProfilePhoto], ["vehicle_front", vehicleFrontPhoto], ["vehicle_side", vehicleSidePhoto]] as const) {
       if (existingTypes.includes(documentType)) continue;
       const safeName = photo.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-80) || "foto.webp";
       const storagePath = `${activeSession.user.id}/${documentType}-${crypto.randomUUID()}-${safeName}`;
@@ -371,7 +378,7 @@ function DriverAppPage() {
     window.localStorage.removeItem("ober_driver_referral_code");
     setReferralCode("");
     setApplicationSent(true);
-    setNotice("Solicitud enviada con los datos y las dos fotos exteriores del vehículo. Administración revisará la solicitud.");
+    setNotice("Solicitud enviada con licencia, foto de perfil y datos del vehículo. Los demás documentos se completan dentro de las 48 horas posteriores a la aprobación inicial.");
   }
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
@@ -959,6 +966,10 @@ function DriverAppPage() {
                 <label>Ciudad (opcional)<select value={cityId} onChange={(event) => setCityId(event.target.value)}><option value="">Selecciona tu ciudad</option>{availableCities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
               </div>
               <label>Servicio principal<select value={serviceCode} onChange={(event) => setServiceCode(event.target.value as OberServiceCode)}>{services.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+              {serviceCode === "taxi" && <label>Categoría Taxi solicitada<select value={requestedTaxiCategory} onChange={(event) => setRequestedTaxiCategory(event.target.value as "economico" | "premium")}><option value="economico">Económico</option><option value="premium">Premium</option></select></label>}
+              <label>Número de licencia de conducir<input required minLength={4} maxLength={40} value={driverLicenseNumber} onChange={(event) => setDriverLicenseNumber(event.target.value)} /></label>
+              <label>Foto de licencia de conducir<input required type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setDriverLicensePhoto(event.target.files?.[0] ?? null)} /></label>
+              <label>Foto de perfil del chofer<input required type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setDriverProfilePhoto(event.target.files?.[0] ?? null)} /></label>
               <div className="driver-form-grid">
                 <label>Placa del vehículo<input required maxLength={32} value={vehiclePlate} onChange={(event) => setVehiclePlate(event.target.value)} /></label>
                 <label>Marca<input required maxLength={80} value={vehicleMake} onChange={(event) => setVehicleMake(event.target.value)} /></label>
