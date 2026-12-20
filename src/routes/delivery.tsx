@@ -28,8 +28,8 @@ const STATUS_STEPS = [
 
 function statusLabel(status?: string) {
   const labels: Record<string, string> = {
-    pending: "Buscando conductor",
-    offered: "Buscando conductor",
+    searching: "Buscando conductor",
+    no_driver: "No hay conductor disponible en este momento",
     accepted: "Conductor asignado",
     at_pickup: "En camino al comercio",
     picked_up: "Compra recogida",
