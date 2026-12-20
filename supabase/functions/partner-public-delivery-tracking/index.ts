@@ -12,10 +12,15 @@ Deno.serve(async (req: Request) => {
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !service) return json({ error: "Server configuration incomplete." }, 503);
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: storedKey, error: keyError } = await admin.rpc("get_ober_integration_secret", { p_name: "OBER_PARTNER_API_KEY" });
-  const expectedKey = Deno.env.get("OBER_PARTNER_API_KEY") || String(storedKey || "");
   const suppliedKey = req.headers.get("x-ober-partner-key") || "";
-  if (keyError || !expectedKey || !safeEqual(suppliedKey, expectedKey)) return json({ error: "Unauthorized partner." }, 401);
+  if (suppliedKey.length < 32 || suppliedKey.length > 256) return json({ error: "Unauthorized partner." }, 401);
+  const keyHash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(suppliedKey)))]
+    .map((part) => part.toString(16).padStart(2, "0")).join("");
+  const { data: partners, error: partnerError } = await admin.from("delivery_partners")
+    .select("id,api_key_hash").eq("is_active", true).limit(100);
+  if (partnerError) return json({ error: "Unable to authenticate partner." }, 500);
+  const partner = (partners ?? []).find((row) => safeEqual(String(row.api_key_hash), keyHash));
+  if (!partner) return json({ error: "Unauthorized partner." }, 401);
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON." }, 400); }
   const externalOrderId = String(body.external_order_id || "").trim();
@@ -28,6 +33,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: delivery, error } = await admin.from("external_delivery_orders")
     .select("id,status,store_name,customer_name,external_order_id,external_store_id,assigned_driver_user_id,assigned_vehicle_id,pickup_address,delivery_address")
+    .eq("partner_id", partner.id)
     .eq("external_order_id", externalOrderId)
     .eq("external_store_id", externalStoreId)
     .maybeSingle();
