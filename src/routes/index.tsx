@@ -108,6 +108,7 @@ function OberHome() {
   const [authPassword, setAuthPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
+  const [accountDisplayName, setAccountDisplayName] = useState("");
   const [marketCatalog, setMarketCatalog] = useState<MarketCatalog>({ countries: [], cities: [], currencies: [] });
   const [marketLoading, setMarketLoading] = useState(true);
   const [marketContext, setMarketContext] = useState<MarketContext | null>(null);
@@ -154,6 +155,32 @@ function OberHome() {
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [customerRide, setCustomerRide] = useState<import("../lib/ride").DriverRide | null>(null);
   useRideStatusEmails(session, customerRide);
+  useEffect(() => {
+    if (!session) {
+      setAccountDisplayName("");
+      return;
+    }
+    let active = true;
+    const metadataName = String(
+      session.user.user_metadata?.display_name ||
+      session.user.user_metadata?.full_name ||
+      session.user.user_metadata?.name ||
+      "",
+    ).trim();
+    setAccountDisplayName(metadataName || "usuario");
+    const { url, key } = supabaseConfig();
+    void fetch(
+      url + "/rest/v1/profiles?select=display_name&id=eq." + encodeURIComponent(session.user.id) + "&limit=1",
+      { headers: { apikey: key, Authorization: "Bearer " + session.access_token } },
+    ).then(async (response) => {
+      if (!response.ok) return;
+      const rows = await response.json() as Array<{ display_name?: string | null }>;
+      const profileName = String(rows[0]?.display_name || "").trim();
+      if (active && profileName) setAccountDisplayName(profileName);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [session?.user.id, session?.access_token]);
+
   useDriverOfferEmails(session, driverDashboard?.available_rides.map((ride) => ride.id) ?? []);
   const [pendingDriverRating, setPendingDriverRating] = useState<PendingDriverRating | null>(null);
   const [ratingStars, setRatingStars] = useState(0);
@@ -1104,6 +1131,7 @@ function OberHome() {
       {session && <PassengerPermissionOnboarding session={session} enabled={adminStatus === "none" && activeView === "rider" && !customerRide} onComplete={(message) => setNotice(message)} />}
       <section className={activeView === "admin" ? "hero-section admin-mode" : "hero-section"}>
         <div className="hero-content">
+          {session && activeView === "rider" && accountDisplayName && <p aria-live="polite" style={{ margin: "0 0 12px", color: "#d5dfce", fontSize: 16, fontWeight: 750 }}>Hola, {accountDisplayName}</p>}
           <div className="overline"><span className="overline-line"></span> MOVILIDAD SIN LÍMITES</div>
           <h1>Tu mundo.<br></br><em>En movimiento.</em></h1>
           <p className="hero-lede">Llega a tu destino, envía lo que necesites o acércalo a quien quieras. Una experiencia para cada viaje y cada entrega.</p>
