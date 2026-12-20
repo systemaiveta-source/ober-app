@@ -27,10 +27,12 @@ Deno.serve(async (req: Request) => {
 
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const keyHash = await sha256(apiKey);
-  const { data: partners, error: partnerError } = await admin.from("delivery_partners")
-    .select("id,api_key_hash").eq("is_active", true).limit(100);
+  // Match the submitted key hash directly. Loading a capped list of active
+  // partners would reject valid integrations once the partner directory grows
+  // beyond that cap.
+  const { data: partner, error: partnerError } = await admin.from("delivery_partners")
+    .select("id").eq("api_key_hash", keyHash).eq("is_active", true).maybeSingle();
   if (partnerError) return json({ error: "Unable to authenticate partner." }, 500);
-  const partner = (partners ?? []).find((row) => safeEqual(String(row.api_key_hash), keyHash));
   if (!partner) return json({ error: "Invalid partner credentials." }, 401);
 
   let body: Record<string, unknown>;
