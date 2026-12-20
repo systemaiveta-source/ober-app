@@ -5,6 +5,26 @@ import { LiveMap, type MapLocation } from "../components/LiveMap";
 const WHATSShop_MARKETPLACE_URL = "https://whatsshop.app/?source=ober&delivery=1";
 const WHATSShop_SUPABASE_URL = "https://uozukxwezkqpfhjlzwjz.supabase.co";
 const WHATSShop_PUBLISHABLE_KEY = "sb_publishable_HMSqQOlYtofYn2LRufUrbw_iYlnrVMO";
+const WHATSShop_MARKETPLACE_API = `${WHATSShop_SUPABASE_URL}/functions/v1/get-ober-public-marketplace`;
+
+type PublicMarketplaceStore = {
+  id: string; name: string; slug: string; category?: string | null;
+  logo_url?: string | null; tagline?: string | null; city?: string | null; region?: string | null;
+};
+type PublicMarketplaceProduct = {
+  id: string; name: string; category?: string | null; price: number;
+  compare_at_price?: number | null; description?: string | null;
+  image_url?: string | null; gallery_urls?: string[] | null; variants?: string[] | null;
+  featured?: boolean; stock_quantity?: number | null;
+};
+type PublicMarketplaceResponse = {
+  stores?: PublicMarketplaceStore[];
+  store?: PublicMarketplaceStore;
+  settings?: { currency?: string; show_prices?: boolean; announcement_text?: string; show_announcement?: boolean };
+  categories?: Array<{ id: string; name: string; sort_order?: number }>;
+  products?: PublicMarketplaceProduct[];
+  error?: string;
+};
 const TRACKING_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type ExternalTracking = {
@@ -48,9 +68,12 @@ function formatTime(value?: string | null) {
 }
 
 export const Route = createFileRoute("/delivery")({
-  validateSearch: (search: Record<string, unknown>): { tracking_code?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { tracking_code?: string; store?: string } => ({
     ...(typeof search["tracking_code"] === "string" && TRACKING_UUID.test(search["tracking_code"])
       ? { tracking_code: search["tracking_code"] }
+      : {}),
+    ...(typeof search["store"] === "string" && /^[a-z0-9-]{3,60}$/i.test(search["store"])
+      ? { store: search["store"].toLowerCase() }
       : {}),
   }),
   head: () => ({
@@ -63,22 +86,135 @@ export const Route = createFileRoute("/delivery")({
 });
 
 function OberDeliveryMarketplace() {
-  const { tracking_code: trackingCode } = Route.useSearch();
+  const { tracking_code: trackingCode, store: storeSlug } = Route.useSearch();
+  if (trackingCode) return <OberExternalDeliveryTracking trackingCode={trackingCode} />;
+  return <OberMarketplaceBrowser storeSlug={storeSlug} />;
+}
+
+function OberMarketplaceBrowser({ storeSlug }: { storeSlug?: string }) {
+  const [data, setData] = useState<PublicMarketplaceResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!trackingCode) {
-      // Preserve the existing WhatsShop marketplace handoff for ordinary visits.
-      window.location.replace(WHATSShop_MARKETPLACE_URL);
-    }
-  }, [trackingCode]);
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const url = new URL(WHATSShop_MARKETPLACE_API);
+        if (storeSlug) url.searchParams.set("slug", storeSlug);
+        const response = await fetch(url.toString(), {
+          method: "GET",
+          headers: {
+            apikey: WHATSShop_PUBLISHABLE_KEY,
+            Authorization: `Bearer ${WHATSShop_PUBLISHABLE_KEY}`,
+          },
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000),
+        });
+        const result = await response.json().catch(() => ({})) as PublicMarketplaceResponse;
+        if (!response.ok) throw new Error(result.error || "No se pudo cargar el catálogo.");
+        if (active) setData(result);
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "No se pudo conectar con WhatsShop.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [storeSlug]);
 
-  if (trackingCode) return <OberExternalDeliveryTracking trackingCode={trackingCode} />;
+  const currency = data?.settings?.currency || "NIO";
+  const formatPrice = (value: number) => {
+    try {
+      return new Intl.NumberFormat("es-NI", { style: "currency", currency }).format(value);
+    } catch {
+      return `${currency} ${Number(value || 0).toFixed(2)}`;
+    }
+  };
 
   return (
-    <main className="ober-delivery-handoff">
-      <p>Abriendo WhatsShop Delivery…</p>
-      <a href={WHATSShop_MARKETPLACE_URL}>Si no se abre automáticamente, toca aquí para continuar.</a>
-      <Link to="/">Volver a Ober</Link>
+    <main style={{ minHeight: "100vh", background: "var(--background, #f6f7f5)", color: "var(--foreground, #182018)", padding: "18px 14px 40px" }}>
+      <div style={{ maxWidth: 1040, margin: "0 auto", display: "grid", gap: 18 }}>
+        <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <Link to="/" style={{ color: "inherit", textDecoration: "none", fontWeight: 800 }}>← Ober</Link>
+          <span style={{ fontSize: 11, letterSpacing: 1, opacity: 0.65 }}>DELIVERY · COMERCIOS</span>
+        </header>
+
+        <section style={{ borderRadius: 22, padding: "24px 20px", background: "linear-gradient(130deg,#172516,#304b25)", color: "white" }}>
+          <div style={{ color: "#c8f28b", fontSize: 11, fontWeight: 800, letterSpacing: 1.5 }}>COMPRA Y RECIBE CON OBER</div>
+          <h1 style={{ margin: "8px 0", fontSize: 28, lineHeight: 1.12 }}>¿Qué necesitas hoy?</h1>
+          <p style={{ margin: 0, maxWidth: 620, color: "#e1eadb", fontSize: 14 }}>Explora comercios y sus catálogos de WhatsShop desde tu recorrido de Delivery en Ober.</p>
+        </section>
+
+        {loading && <section style={{ background: "white", borderRadius: 16, padding: 24, textAlign: "center", color: "#526052" }}>Cargando comercios y catálogo…</section>}
+        {error && <section role="alert" style={{ background: "#fff2ed", color: "#873d26", borderRadius: 14, padding: 16 }}>{error}<p style={{ margin: "10px 0 0" }}><a href={WHATSShop_MARKETPLACE_URL} style={{ color: "inherit", fontWeight: 700 }}>Abrir el marketplace de respaldo</a></p></section>}
+
+        {!loading && !error && !storeSlug && (
+          <>
+            <div>
+              <h2 style={{ margin: "0 0 4px", fontSize: 19 }}>Comercios disponibles</h2>
+              <p style={{ margin: 0, color: "#687268", fontSize: 13 }}>Selecciona una tienda para ver su catálogo.</p>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,260px),1fr))", gap: 13 }}>
+              {(data?.stores || []).map((store) => (
+                <Link key={store.id} to="/delivery" search={{ store: store.slug }} style={{ display: "flex", alignItems: "center", gap: 13, minWidth: 0, padding: 14, borderRadius: 16, background: "white", color: "#182018", textDecoration: "none", boxShadow: "0 5px 20px #1420140d" }}>
+                  {store.logo_url
+                    ? <img src={store.logo_url} alt="" loading="lazy" style={{ width: 58, height: 58, borderRadius: 13, objectFit: "cover", background: "#f0f2ed" }} />
+                    : <div style={{ width: 58, height: 58, borderRadius: 13, display: "grid", placeItems: "center", background: "#e9f2df", color: "#39702e", fontSize: 23, fontWeight: 800 }}>{store.name.slice(0,1).toUpperCase()}</div>}
+                  <span style={{ minWidth: 0 }}>
+                    <strong style={{ display: "block", fontSize: 15 }}>{store.name}</strong>
+                    <span style={{ display: "block", marginTop: 3, color: "#687268", fontSize: 12 }}>{[store.category, store.city, store.region].filter(Boolean).join(" · ") || "Ver catálogo"}</span>
+                    {store.tagline && <span style={{ display: "block", marginTop: 4, color: "#596452", fontSize: 12 }}>{store.tagline}</span>}
+                  </span>
+                </Link>
+              ))}
+              {(!data?.stores || data.stores.length === 0) && <p style={{ color: "#687268" }}>No hay comercios publicados disponibles en este momento.</p>}
+            </div>
+          </>
+        )}
+
+        {!loading && !error && storeSlug && data?.store && (
+          <>
+            <button type="button" onClick={() => window.location.assign("/delivery")} style={{ justifySelf: "start", border: 0, background: "transparent", color: "#39702e", fontWeight: 750, padding: 0 }}>← Todos los comercios</button>
+            <section style={{ display: "flex", alignItems: "center", gap: 14, padding: 18, borderRadius: 18, background: "white" }}>
+              {data.store.logo_url && <img src={data.store.logo_url} alt="" style={{ width: 68, height: 68, borderRadius: 14, objectFit: "cover" }} />}
+              <div>
+                <h2 style={{ margin: 0, fontSize: 22 }}>{data.store.name}</h2>
+                <p style={{ margin: "4px 0 0", color: "#687268", fontSize: 13 }}>{[data.store.category, data.store.city, data.store.region].filter(Boolean).join(" · ")}</p>
+                {data.store.tagline && <p style={{ margin: "6px 0 0", color: "#526052", fontSize: 13 }}>{data.store.tagline}</p>}
+              </div>
+            </section>
+            {data.settings?.show_announcement && data.settings.announcement_text && <div style={{ padding: 13, borderRadius: 12, background: "#edf5e5", color: "#304b25", fontSize: 13 }}>{data.settings.announcement_text}</div>}
+            <div>
+              <h3 style={{ margin: "0 0 12px", fontSize: 18 }}>Catálogo</h3>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,210px),1fr))", gap: 13 }}>
+                {(data.products || []).map((product) => (
+                  <article key={product.id} style={{ overflow: "hidden", borderRadius: 16, background: "white", color: "#182018", boxShadow: "0 5px 20px #1420140d" }}>
+                    {product.image_url && <img src={product.image_url} alt={product.name} loading="lazy" style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", background: "#f0f2ed" }} />}
+                    <div style={{ padding: 13 }}>
+                      <strong style={{ display: "block", fontSize: 14 }}>{product.name}</strong>
+                      {product.description && <p style={{ margin: "5px 0", color: "#687268", fontSize: 12 }}>{product.description}</p>}
+                      {data.settings?.show_prices !== false && <strong style={{ display: "block", marginTop: 8, color: "#39702e", fontSize: 15 }}>{formatPrice(Number(product.price || 0))}</strong>}
+                      {Array.isArray(product.variants) && product.variants.length > 0 && <p style={{ margin: "6px 0 0", color: "#687268", fontSize: 11 }}>Opciones: {product.variants.join(", ")}</p>}
+                    </div>
+                  </article>
+                ))}
+                {(!data.products || data.products.length === 0) && <p style={{ color: "#687268" }}>Este comercio todavía no tiene productos publicados.</p>}
+              </div>
+            </div>
+            <section style={{ padding: 17, borderRadius: 16, background: "white", color: "#526052", fontSize: 13 }}>
+              El catálogo se consulta directamente desde WhatsShop. La confirmación de compra y el pago al comercio siguen gestionándose en su sistema seguro.
+              <a href={`https://whatsshop.app/tienda/${encodeURIComponent(data.store.slug)}?source=ober&delivery=1`} target="_blank" rel="noopener noreferrer" style={{ display: "block", marginTop: 12, padding: "13px 16px", borderRadius: 11, background: "#b7f52c", color: "#17210f", textAlign: "center", textDecoration: "none", fontWeight: 850 }}>Continuar compra</a>
+            </section>
+          </>
+        )}
+
+        {!loading && !error && storeSlug && !data?.store && <section style={{ background: "white", borderRadius: 16, padding: 22 }}>No encontramos este comercio o ya no está disponible. <Link to="/delivery" search={{}}>Ver comercios</Link></section>}
+        <footer style={{ textAlign: "center", color: "#748074", fontSize: 11 }}>Catálogo de WhatsShop · Experiencia de Delivery en Ober</footer>
+      </div>
     </main>
   );
 }
