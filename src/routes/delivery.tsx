@@ -181,6 +181,7 @@ type OberDeliveryTracking = {
   currency_exponent?: number;
   driver_payment_method?: "cash" | "bank_transfer";
   driver_payment_status?: "due" | "reported_paid" | "confirmed" | "disputed";
+  payment_details?: { name?: string | null; account_name?: string | null; account_number?: string | null; instructions?: string | null } | null;
   rating_submitted?: boolean;
   driver?: {
     name: string;
@@ -302,7 +303,7 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
           <span style={{ fontSize: 11, letterSpacing: ".08em", color: "#657165" }}>SEGUIMIENTO DE TU PEDIDO</span>
         </header>
         <section style={{ background: "white", borderRadius: 18, padding: 20, boxShadow: "0 8px 28px #14201412" }}>
-          <p style={{ margin: "0 0 6px", color: "#627062", fontSize: 12 }}>Tu compra está en manos de Ober</p>
+          <p style={{ margin: "0 0 6px", color: "#627062", fontSize: 12 }}>Tu compra está en manos de Ober{delivery?.store_name ? " · " + delivery.store_name : ""}</p>
           <h1 style={{ margin: 0, fontSize: 25 }}>{statusLabels[delivery?.status || ""] || (loading ? "Conectando con Ober…" : "Actualizando entrega")}</h1>
           <p style={{ margin: "8px 0 0", color: "#657165", fontSize: 13 }}>{delivery?.status === "delivered" ? "Tu pedido llegó a tu domicilio." : "Sigue el recorrido del conductor hasta la puerta de tu casa."}</p>
           {location && <p style={{ margin: "10px 0 0", fontSize: 12, color: "#287a43" }}>● GPS del conductor actualizado {new Date(location.recorded_at).toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit" })}</p>}
@@ -343,6 +344,13 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
           {delivery.status === "delivered" && <section style={{ background: "white", borderRadius: 18, padding: 18, display: "grid", gap: 12 }}>
             <h2 style={{ margin: 0, fontSize: 16 }}>Pago del servicio de entrega</h2>
             <p style={{ margin: 0, fontSize: 14 }}>Tarifa: <strong>{new Intl.NumberFormat("es-NI", { style: "currency", currency }).format(fee)}</strong> · {delivery.driver_payment_method === "bank_transfer" ? "Transferencia bancaria" : "Efectivo"}</p>
+            {delivery.driver_payment_method === "bank_transfer" && delivery.payment_details && <div style={{ background: "#f5f7f4", borderRadius: 12, padding: 12, display: "grid", gap: 5, fontSize: 13 }}>
+              <strong>{delivery.payment_details.name || "Cuenta de transferencia"}</strong>
+              {delivery.payment_details.account_name && <span>Titular: {delivery.payment_details.account_name}</span>}
+              {delivery.payment_details.account_number && <span>Cuenta: {delivery.payment_details.account_number}</span>}
+              {delivery.payment_details.instructions && <span>{delivery.payment_details.instructions}</span>}
+            </div>}
+            {delivery.driver_payment_method === "bank_transfer" && !delivery.payment_details && <p style={{ margin: 0, color: "#8a651e", fontSize: 12 }}>Solicita al conductor los datos de transferencia antes de enviar el pago.</p>}
             {paymentStatus === "due" && <><p style={{ margin: 0, color: "#687268", fontSize: 13 }}>Cuando hayas pagado al conductor, confirma aquí para que él pueda cerrar la entrega.</p><button disabled={actionBusy} onClick={() => void callCustomerAction("report_payment")} style={{ minHeight: 46, border: 0, borderRadius: 12, background: "#246c35", color: "white", fontWeight: 700 }}>{actionBusy ? "Registrando…" : "YA PAGUÉ AL CONDUCTOR"}</button></>}
             {paymentStatus === "reported_paid" && <p style={{ margin: 0, color: "#8a651e", fontSize: 13 }}>Pago reportado. Esperando que el conductor confirme la recepción.</p>}
             {paymentStatus === "confirmed" && <p style={{ margin: 0, color: "#287a43", fontSize: 14, fontWeight: 700 }}>✓ Pago confirmado. Gracias por usar Ober.</p>}
