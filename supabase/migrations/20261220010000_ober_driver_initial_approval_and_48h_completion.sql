@@ -106,6 +106,11 @@ begin
     select v.id into v_vehicle_id
     from public.driver_vehicles v
     where v.driver_user_id = v_application.user_id
+      and nullif(btrim(v.make), '') is not null
+      and nullif(btrim(v.model), '') is not null
+      and v.model_year between 1900 and extract(year from now())::integer + 1
+      and nullif(btrim(v.color), '') is not null
+      and nullif(btrim(v.registration_number), '') is not null
     order by v.created_at desc limit 1 for update;
     if v_vehicle_id is null then
       raise exception 'El conductor todavía no ha registrado su vehículo.' using errcode = '23514';
