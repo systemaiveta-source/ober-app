@@ -35,8 +35,8 @@ begin
   if auth.uid() is null or not public.ober_is_admin() then
     raise exception 'Solo administración autorizada puede asignar la categoría.' using errcode='42501';
   end if;
-  if p_vehicle_category not in ('economico','premium') then
-    raise exception 'La categoría Taxi debe ser Económico o Premium.' using errcode='22023';
+  if p_vehicle_category not in ('economico','estandar','comfort','xl','premium') then
+    raise exception 'La categoría Taxi no es válida.' using errcode='22023';
   end if;
   update public.driver_vehicles
      set vehicle_category = p_vehicle_category, updated_at = now()
