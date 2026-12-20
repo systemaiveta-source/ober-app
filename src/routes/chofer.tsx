@@ -338,7 +338,7 @@ function DriverAppPage() {
       if (!vehicleResponse.ok || !vehicleRows?.[0]?.id) throw new Error("No se pudo guardar el vehículo. Revisa sus datos e inténtalo nuevamente.");
       vehicleId = vehicleRows[0].id;
     }
-    const documentLookup = await fetch(`${url}/rest/v1/driver_documents?select=document_type&driver_user_id=eq.${activeSession.user.id}&in.(document_type).in.(vehicle_front,vehicle_side)`, {
+    const documentLookup = await fetch(`${url}/rest/v1/driver_documents?select=document_type&driver_user_id=eq.${activeSession.user.id}&document_type=in.(vehicle_front,vehicle_side)`, {
       headers: { apikey: key, Authorization: `Bearer ${activeSession.access_token}` },
     });
     const existingTypes = documentLookup.ok ? (await documentLookup.json() as Array<{document_type:string}>).map(row => row.document_type) : [];
