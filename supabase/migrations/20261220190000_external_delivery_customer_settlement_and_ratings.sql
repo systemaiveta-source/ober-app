@@ -1,0 +1,191 @@
+-- Customer settlement and ratings for WhatsShop-originated Ober deliveries.
+-- Additive only: existing ride ratings and delivery records remain intact.
+
+create table if not exists public.external_delivery_ratings (
+  id uuid primary key default gen_random_uuid(),
+  delivery_order_id uuid not null references public.external_delivery_orders(id) on delete cascade,
+  driver_user_id uuid not null references public.driver_profiles(user_id),
+  rating smallint not null check (rating between 1 and 5),
+  comment text check (comment is null or char_length(comment) <= 500),
+  created_at timestamptz not null default now(),
+  constraint external_delivery_ratings_delivery_order_id_key unique (delivery_order_id)
+);
+
+alter table public.external_delivery_ratings enable row level security;
+revoke all on table public.external_delivery_ratings from public, anon, authenticated;
+grant select, insert on table public.external_delivery_ratings to service_role;
+
+create or replace function public.ober_refresh_driver_rating(p_driver_user_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_average numeric(3,2);
+  v_count integer;
+begin
+  if p_driver_user_id is null then
+    raise exception 'Driver is required.' using errcode = '22023';
+  end if;
+
+  select round(avg(rating)::numeric, 2), count(*)::integer
+    into v_average, v_count
+  from (
+    select rating from public.driver_ratings where driver_user_id = p_driver_user_id
+    union all
+    select rating from public.external_delivery_ratings where driver_user_id = p_driver_user_id
+  ) all_ratings;
+
+  update public.driver_profiles
+     set rating = v_average, updated_at = now()
+   where user_id = p_driver_user_id;
+
+  return jsonb_build_object('driver_rating', v_average, 'rating_count', coalesce(v_count, 0));
+end;
+$function$;
+
+revoke all on function public.ober_refresh_driver_rating(uuid) from public, anon, authenticated;
+grant execute on function public.ober_refresh_driver_rating(uuid) to service_role;
+
+create or replace function public.ober_report_external_delivery_payment(
+  p_delivery_id uuid,
+  p_partner_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_order public.external_delivery_orders%rowtype;
+begin
+  select * into v_order
+    from public.external_delivery_orders
+   where id = p_delivery_id and partner_id = p_partner_id
+   for update;
+
+  if not found then
+    raise exception 'Delivery not found for this partner.' using errcode = '42501';
+  end if;
+  if v_order.status <> 'delivered' or v_order.assigned_driver_user_id is null then
+    raise exception 'Payment can only be reported after the delivery is completed.' using errcode = '22023';
+  end if;
+  if v_order.driver_payment_status = 'confirmed' then
+    return jsonb_build_object('success', true, 'driver_payment_status', 'confirmed');
+  end if;
+  if v_order.driver_payment_status = 'reported_paid' then
+    return jsonb_build_object('success', true, 'driver_payment_status', 'reported_paid');
+  end if;
+  if v_order.driver_payment_status <> 'due' then
+    raise exception 'This payment requires support review.' using errcode = '22023';
+  end if;
+
+  update public.external_delivery_orders
+     set driver_payment_status = 'reported_paid', updated_at = now()
+   where id = p_delivery_id;
+
+  insert into public.external_delivery_events(delivery_order_id, event_type, details)
+  values (p_delivery_id, 'customer_reported_payment', jsonb_build_object('payment_method', v_order.driver_payment_method));
+
+  return jsonb_build_object('success', true, 'driver_payment_status', 'reported_paid');
+end;
+$function$;
+
+revoke all on function public.ober_report_external_delivery_payment(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.ober_report_external_delivery_payment(uuid, uuid) to service_role;
+
+create or replace function public.ober_confirm_external_delivery_payment(
+  p_delivery_id uuid,
+  p_driver_user_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_order public.external_delivery_orders%rowtype;
+begin
+  select * into v_order
+    from public.external_delivery_orders
+   where id = p_delivery_id and assigned_driver_user_id = p_driver_user_id
+   for update;
+
+  if not found then
+    raise exception 'Assigned delivery not found.' using errcode = '42501';
+  end if;
+  if v_order.status <> 'delivered' then
+    raise exception 'Confirm payment only after delivery is completed.' using errcode = '22023';
+  end if;
+  if v_order.driver_payment_status = 'confirmed' then
+    return jsonb_build_object('success', true, 'driver_payment_status', 'confirmed');
+  end if;
+  if v_order.driver_payment_status <> 'reported_paid' then
+    raise exception 'The customer has not reported payment yet.' using errcode = '22023';
+  end if;
+
+  update public.external_delivery_orders
+     set driver_payment_status = 'confirmed', updated_at = now()
+   where id = p_delivery_id;
+
+  insert into public.external_delivery_events(delivery_order_id, actor_driver_user_id, event_type)
+  values (p_delivery_id, p_driver_user_id, 'driver_payment_confirmed');
+
+  return jsonb_build_object('success', true, 'driver_payment_status', 'confirmed');
+end;
+$function$;
+
+revoke all on function public.ober_confirm_external_delivery_payment(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.ober_confirm_external_delivery_payment(uuid, uuid) to service_role;
+
+create or replace function public.ober_submit_driver_rating(
+  p_ride_id uuid,
+  p_rating integer,
+  p_comment text default null::text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public', 'auth'
+as $function$
+declare
+  v_ride public.ride_requests%rowtype;
+  v_comment text := nullif(trim(coalesce(p_comment, '')), '');
+  v_aggregate jsonb;
+begin
+  if auth.uid() is null then
+    raise exception 'Debes iniciar sesión para calificar.' using errcode = '42501';
+  end if;
+  if p_rating is null or p_rating < 1 or p_rating > 5 then
+    raise exception 'Selecciona una calificación de 1 a 5 estrellas.' using errcode = '22023';
+  end if;
+  if v_comment is not null and char_length(v_comment) > 500 then
+    raise exception 'El comentario no puede superar 500 caracteres.' using errcode = '22023';
+  end if;
+
+  select * into v_ride
+    from public.ride_requests
+   where id = p_ride_id
+   for update;
+
+  if not found or v_ride.customer_user_id <> auth.uid() then
+    raise exception 'No se encontró un viaje que puedas calificar.' using errcode = '42501';
+  end if;
+  if v_ride.status <> 'completed' or v_ride.completed_at is null or v_ride.driver_user_id is null then
+    raise exception 'Solo puedes calificar un viaje completado con conductor asignado.' using errcode = '22023';
+  end if;
+
+  insert into public.driver_ratings (
+    ride_id, customer_user_id, driver_user_id, service_code, rating, comment
+  ) values (
+    v_ride.id, auth.uid(), v_ride.driver_user_id, v_ride.service_code, p_rating, v_comment
+  );
+
+  v_aggregate := public.ober_refresh_driver_rating(v_ride.driver_user_id);
+  return v_aggregate || jsonb_build_object('success', true, 'rating', p_rating);
+exception
+  when unique_violation then
+    raise exception 'Este viaje ya fue calificado.' using errcode = '23505';
+end;
+$function$;
