@@ -17,6 +17,7 @@ type Props = {
   driver?: MapLocation | null;
   onlineDrivers?: MapLocation[];
   autoTrack?: boolean;
+  trackingMode?: boolean;
 };
 
 const OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
@@ -57,7 +58,7 @@ function bearingBetween(lat1: number, lon1: number, lat2: number, lon2: number):
   return degrees(Math.atan2(y, x));
 }
 
-export function LiveMap({ origin = null, destination = null, driver = null, onlineDrivers = [], autoTrack = false }: Props) {
+export function LiveMap({ origin = null, destination = null, driver = null, onlineDrivers = [], autoTrack = false, trackingMode = false }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
@@ -376,7 +377,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
   return (
     <section className="live-map-shell" aria-label="Mapa interactivo de Ober">
       <div className="live-map-heading">
-        <span className="live-map-kicker"><i></i> MAPA DE NAVEGACIÓN · {onlineDrivers.length} CONECTADOS</span>
+        <span className="live-map-kicker"><i></i> {trackingMode ? "SEGUIMIENTO EN VIVO · CONDUCTOR" : `MAPA DE NAVEGACIÓN · ${onlineDrivers.length} CONECTADOS`}</span>
       </div>
       <div className="live-map-canvas" ref={containerRef}>
         {!mapReady && <div className="live-map-loading">{mapError || "Cargando mapa de calles…"}</div>}
