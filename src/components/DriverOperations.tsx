@@ -259,7 +259,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     setBusy(true); setNotice(""); setUploadingDocumentType(type); setDocumentUploadProgress(0);
     setUploadedDocumentNames(current => ({ ...current, [type]: "" }));
     try {
-      const imageOnlyTypes = ["driver_profile_photo", "driver_cover_photo", "vehicle_front", "vehicle_side"];
+      const imageOnlyTypes = ["driver_cover_photo", "vehicle_front", "vehicle_side"];
       const imageTypes = ["image/jpeg", "image/png", "image/webp"];
       const allowedTypes = [...imageTypes, "application/pdf"];
       const mimeType = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
@@ -645,9 +645,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
   </section>;
 
   const allRequiredDocsApproved = requiredDocs.every(([type]) => { const latest = ownDocs.find(d => d["document_type"] === type); return Boolean(latest && latest["status"] === "approved" && (!latest["expires_at"] || latest["expires_at"] >= new Date().toISOString().slice(0, 10))); });
+  const allRequiredDocsSubmitted = requiredDocs.every(([type]) => { const latest = ownDocs.find(d => d["document_type"] === type); return Boolean(latest && ["pending","approved"].includes(latest["status"]) && (!latest["expires_at"] || latest["expires_at"] >= new Date().toISOString().slice(0, 10))); });
   const approvedVehicle = vehicles.some(v => v["verification_status"] === "approved" && v["is_active"] === true);
   const completionDeadline = driverProfile?.["completion_deadline_at"] ? new Date(driverProfile["completion_deadline_at"]) : null;
-  const completionExpired = Boolean(completionDeadline && completionDeadline.getTime() <= Date.now() && !driverProfile?.["completion_completed_at"] && !allRequiredDocsApproved);
+  const completionExpired = Boolean(completionDeadline && completionDeadline.getTime() <= Date.now() && !driverProfile?.["completion_completed_at"] && !allRequiredDocsSubmitted);
   const canTopup = driverProfile?.["onboarding_status"] === "approved" && approvedVehicle && !completionExpired;
 
   if (mode === "driver") {
@@ -727,7 +728,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           {vehicles.map(v=><p key={v["id"]} className="inline-notice">{v["make"]} {v["model"]} · {v["registration_number"]} · {statusLabel(v["verification_status"])}</p>)}
         </>}
         {onboardingStep===1 && <>
-          <h3>2. Identidad y datos personales</h3><p>Adjunta tus documentos personales y fotografías de perfil.</p>
+          <h3>2. Identidad y datos personales</h3><p>Adjunta tus documentos personales y la portada que se conserva en tu expediente.</p>
           <div style={{display:"grid",gap:9}}>{docGroup(personalDocs)}</div>
         </>}
         {onboardingStep===2 && <>
