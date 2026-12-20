@@ -109,7 +109,7 @@ function DriverAppPage() {
   const [driverLicenseNumber, setDriverLicenseNumber] = useState("");
   const [driverLicensePhoto, setDriverLicensePhoto] = useState<File | null>(null);
   const [driverProfilePhoto, setDriverProfilePhoto] = useState<File | null>(null);
-  const [requestedTaxiCategory, setRequestedTaxiCategory] = useState<"economico" | "premium">("economico");
+  const [requestedTaxiCategory, setRequestedTaxiCategory] = useState<"economico" | "estandar" | "comfort" | "xl" | "premium">("economico");
   const [signupPromotion, setSignupPromotion] = useState<{enabled:boolean;amount_minor:number;currency_code:string;banner_title:string;banner_body:string}|null>(null);
   const [countries, setCountries] = useState<DriverCountry[]>([]);
   const [cities, setCities] = useState<DriverCity[]>([]);
@@ -966,7 +966,7 @@ function DriverAppPage() {
                 <label>Ciudad (opcional)<select value={cityId} onChange={(event) => setCityId(event.target.value)}><option value="">Selecciona tu ciudad</option>{availableCities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
               </div>
               <label>Servicio principal<select value={serviceCode} onChange={(event) => setServiceCode(event.target.value as OberServiceCode)}>{services.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-              {serviceCode === "taxi" && <label>Categoría Taxi solicitada<select value={requestedTaxiCategory} onChange={(event) => setRequestedTaxiCategory(event.target.value as "economico" | "premium")}><option value="economico">Económico</option><option value="premium">Premium</option></select></label>}
+              {serviceCode === "taxi" && <label>Categoría Taxi solicitada<select value={requestedTaxiCategory} onChange={(event) => setRequestedTaxiCategory(event.target.value as "economico" | "estandar" | "comfort" | "xl" | "premium")}><option value="economico">Económico</option><option value="estandar">Estándar</option><option value="comfort">Comfort</option><option value="xl">XL</option><option value="premium">Premium</option></select></label>}
               <label>Número de licencia de conducir<input required minLength={4} maxLength={40} value={driverLicenseNumber} onChange={(event) => setDriverLicenseNumber(event.target.value)} /></label>
               <label>Foto de licencia de conducir<input required type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setDriverLicensePhoto(event.target.files?.[0] ?? null)} /></label>
               <label>Foto de perfil del chofer<input required type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setDriverProfilePhoto(event.target.files?.[0] ?? null)} /></label>
