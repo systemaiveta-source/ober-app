@@ -80,7 +80,7 @@ export function OberMillasAdmin({ session }: { session: OberSession }) {
           <label style={{display:"grid",gap:6}}>Moneda <input value={draft.currency_code} onChange={e=>setDraft(d=>d?{...d,currency_code:e.target.value.toUpperCase()}:d)} /></label>
           <label style={{display:"grid",gap:6}}>Millas por unidad de moneda <input type="number" min="0.00000001" step="0.00000001" value={draft.units_per_currency} onChange={e=>setDraft(d=>d?{...d,units_per_currency:Number(e.target.value)}:d)} /></label>
           <label style={{display:"grid",gap:6}}>Valor de millas por unidad monetaria <input type="number" min="0.00000001" step="0.00000001" value={draft.miles_per_currency_value} onChange={e=>setDraft(d=>d?{...d,miles_per_currency_value:Number(e.target.value)}:d)} /></label>
-          <label style={{display:"grid",gap:6}>Recompensa de referidos (%) <input type="number" min="0" max="100" step="0.01" value={draft.referral_reward_percent} onChange={e=>setDraft(d=>d?{...d,referral_reward_percent:Number(e.target.value)}:d)} /></label>
+          <label style={{display:"grid",gap:6}}>Recompensa de referidos (%) <input type="number" min="0" max="100" step="0.01" value={draft.referral_reward_percent} onChange={e=>setDraft(d=>d?{...d,referral_reward_percent:Number(e.target.value)}:d)} /></label>
         </div>
         <div style={{marginTop:14}}>
           {toggle("is_program_enabled","Programa activo","Interruptor general del programa.")}

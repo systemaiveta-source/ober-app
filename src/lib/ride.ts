@@ -466,7 +466,8 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
     }
     session.access_token = refreshed.access_token;
     session.refresh_token = refreshed.refresh_token;
-    session.expires_at = refreshed.expires_at;
+    if (refreshed.expires_at === undefined) delete session.expires_at;
+    else session.expires_at = refreshed.expires_at;
     session.user = refreshed.user;
     response = await requestDashboard(refreshed.access_token);
     if (response.status === 401) {
