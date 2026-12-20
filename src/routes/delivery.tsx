@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap, type MapLocation } from "../components/LiveMap";
 
@@ -204,6 +204,7 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
   const [comment, setComment] = useState("");
   const [etaMinutes, setEtaMinutes] = useState<number | null>(null);
   const [etaDistanceKm, setEtaDistanceKm] = useState<number | null>(null);
+  const lastEtaQueryAtRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -242,6 +243,8 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
     if (!location || !Number.isFinite(lat) || !Number.isFinite(lon)) { setEtaMinutes(null); setEtaDistanceKm(null); return; }
     let active = true;
     const loadEta = async () => {
+      if (Date.now() - lastEtaQueryAtRef.current < 20000) return;
+      lastEtaQueryAtRef.current = Date.now();
       try {
         const url = "https://router.project-osrm.org/route/v1/driving/" + location.longitude + "," + location.latitude + ";" + lon + "," + lat + "?overview=false";
         const response = await fetch(url, { cache: "no-store" });
