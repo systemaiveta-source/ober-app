@@ -75,7 +75,24 @@ Deno.serve(async (req: Request) => {
     admin.from("external_delivery_orders").select("id", { count: "exact", head: true })
       .eq("assigned_driver_user_id", delivery.assigned_driver_user_id).eq("status", "delivered"),
   ]);
-  const locationAgeMs = location?.recorded_at ? Date.now() - new Date(location.recorded_at).getTime() : Number.POSITIVE_INFINITY;
+  let trackingLocation = location;
+  // Older driver clients may omit external_delivery_order_id in GPS updates.
+  // Fall back only when there is exactly one active delivery and no active ride.
+  if (!trackingLocation && activeStatuses.includes(delivery.status)) {
+    const [{ count: activeDeliveryCount }, { count: activeRideCount }] = await Promise.all([
+      admin.from("external_delivery_orders").select("id", { count: "exact", head: true })
+        .eq("assigned_driver_user_id", delivery.assigned_driver_user_id).in("status", activeStatuses),
+      admin.from("ride_requests").select("id", { count: "exact", head: true })
+        .eq("driver_user_id", delivery.assigned_driver_user_id).in("status", ["accepted", "driver_arriving", "in_progress"]),
+    ]);
+    if (activeDeliveryCount === 1 && activeRideCount === 0) {
+      const { data: fallbackLocation } = await admin.from("driver_live_locations")
+        .select("latitude,longitude,heading_degrees,speed_mps,recorded_at")
+        .eq("driver_user_id", delivery.assigned_driver_user_id).maybeSingle();
+      trackingLocation = fallbackLocation;
+    }
+  }
+  const locationAgeMs = trackingLocation?.recorded_at ? Date.now() - new Date(trackingLocation.recorded_at).getTime() : Number.POSITIVE_INFINITY;
   const locationIsFresh = Boolean((activeStatuses.includes(delivery.status) && locationAgeMs >= -30000 && locationAgeMs <= 90000) || (delivery.status === "delivered" && locationAgeMs >= -30000 && locationAgeMs <= 24 * 60 * 60 * 1000));
   return json({
     delivery: {
@@ -105,9 +122,9 @@ Deno.serve(async (req: Request) => {
         } : null,
       },
       location: locationIsFresh ? {
-        latitude: Number(location.latitude), longitude: Number(location.longitude),
-        heading_degrees: location.heading_degrees == null ? null : Number(location.heading_degrees),
-        recorded_at: location.recorded_at,
+        latitude: Number(trackingLocation.latitude), longitude: Number(trackingLocation.longitude),
+        heading_degrees: trackingLocation.heading_degrees == null ? null : Number(trackingLocation.heading_degrees),
+        recorded_at: trackingLocation.recorded_at,
       } : null,
     },
   });
