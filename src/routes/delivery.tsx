@@ -90,7 +90,13 @@ function OberExternalDeliveryTracking({ trackingCode }: { trackingCode: string }
 
   useEffect(() => {
     let active = true;
+    let requestInFlight = false;
     const refresh = async () => {
+      // The request timeout is longer than the refresh interval. Skip a tick
+      // while the previous request is pending so slow connections never stack
+      // duplicate tracking calls or let older responses overwrite newer ones.
+      if (!active || requestInFlight) return;
+      requestInFlight = true;
       try {
         const response = await fetch(`${WHATSShop_SUPABASE_URL}/functions/v1/get-ober-delivery-tracking`, {
           method: "POST",
@@ -115,6 +121,8 @@ function OberExternalDeliveryTracking({ trackingCode }: { trackingCode: string }
           setError("No pudimos actualizar el seguimiento. Comprueba tu conexión; volveremos a intentarlo automáticamente.");
           setLoading(false);
         }
+      } finally {
+        requestInFlight = false;
       }
     };
     void refresh();
