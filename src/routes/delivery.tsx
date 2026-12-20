@@ -51,7 +51,7 @@ function OberDeliveryMarketplace() {
   }, []);
 
   const visibleStores = useMemo(() => category === "todos" ? stores : stores.filter((store) => store.category === category), [stores, category]);
-  const categories = useMemo(() => ["todos", ...Array.from(new Set(stores.map((store) => store.category).filter(Boolean)))], [stores, category]);
+  const categories = useMemo(() => ["todos", ...Array.from(new Set(stores.map((store) => store.category).filter(Boolean)))], [stores]);
   const selectedStore = stores.find((store) => store.slug === selectedSlug);
 
   const openStore = (slug: string) => {
