@@ -174,6 +174,7 @@ declare
   v_settings public.ober_millas_country_settings%rowtype;
   v_wallet public.driver_wallets%rowtype;
   v_credit_minor bigint;
+  v_inserted integer := 0;
 begin
   if new.status='completed' and old.status<>'completed' and new.payment_method='millas' then
     select * into v_redemption from public.ober_millas_ledger
@@ -206,10 +207,13 @@ begin
       'Pago del pasajero con Ober Millas · acreditado automáticamente',
       v_credit_minor,new.currency_code,new.currency_code
     ) on conflict(ride_id,type) do nothing;
+    get diagnostics v_inserted = row_count;
 
-    update public.driver_wallets
-       set balance_minor=balance_minor+v_credit_minor,updated_at=now()
-     where driver_user_id=new.driver_user_id;
+    if v_inserted > 0 then
+      update public.driver_wallets
+         set balance_minor=balance_minor+v_credit_minor,updated_at=now()
+       where driver_user_id=new.driver_user_id;
+    end if;
   end if;
   return new;
 end;
