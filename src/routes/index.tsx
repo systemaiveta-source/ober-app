@@ -1153,10 +1153,28 @@ function OberHome() {
               </button>)}
               {!availableServiceItems.length && <p className="inline-notice">{marketContext?.detected ? "Ober todavía no tiene servicios habilitados en este país." : "Detectando los servicios disponibles…"}</p>}
             </div>
+            {service === "delivery" && (
+              <div aria-label="Opciones de Ober Delivery" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10, margin: "14px 0" }}>
+                <Link to="/delivery" style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0, padding: 14, borderRadius: 13, border: "1px solid rgba(183,245,44,.55)", background: "rgba(183,245,44,.09)", color: "#f5f7fa", textDecoration: "none" }}>
+                  <span style={{ color: "#b7f52c", flexShrink: 0 }}><Icon name="bag" size={22} /></span>
+                  <span style={{ display: "grid", gap: 4 }}>
+                    <strong style={{ fontSize: 13, lineHeight: 1.3 }}>Comprar en WhatsShop</strong>
+                    <small style={{ color: "#cbd5e1", fontSize: 11, lineHeight: 1.45 }}>Explora tiendas y realiza tu compra sin salir de la experiencia Ober.</small>
+                  </span>
+                </Link>
+                <button type="button" onClick={() => { setNotice("Indica el comercio y los puntos de recogida y entrega en el formulario."); document.getElementById("ober-delivery-pickup-fields")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0, padding: 14, borderRadius: 13, border: "1px solid rgba(139,211,255,.45)", background: "rgba(139,211,255,.08)", color: "#f5f7fa", textAlign: "left", cursor: "pointer" }}>
+                  <span style={{ color: "#8bd3ff", flexShrink: 0 }}><Icon name="pin" size={22} /></span>
+                  <span style={{ display: "grid", gap: 4 }}>
+                    <strong style={{ fontSize: 13, lineHeight: 1.3 }}>Recoger en otro comercio</strong>
+                    <small style={{ color: "#cbd5e1", fontSize: 11, lineHeight: 1.45 }}>Solicita un conductor para recoger una compra o encargo y llevarlo a tu destino.</small>
+                  </span>
+                </button>
+              </div>
+            )}
             <div className="market-detected" role="status" aria-live="polite">
               <Icon name="globe" size={14}></Icon> {marketLoading ? "Detectando tu mercado…" : [marketCatalog.cities.find((city) => city.id === cityId)?.name, marketContext?.country?.name || marketCatalog.countries.find((country) => country.code === countryCode)?.name, selectedCurrency ? selectedCurrency.code : currencyCode].filter(Boolean).join(" · ") || "Mercado automático"}
             </div>
-            <div className="location-fields">
+            <div className="location-fields" id="ober-delivery-pickup-fields">
               <AddressSearch
                 key="ober-pickup-address"
                 label="Lugar de recogida"
