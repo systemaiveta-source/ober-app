@@ -8,7 +8,7 @@ const WHATSShop_PUBLISHABLE_KEY = "sb_publishable_HMSqQOlYtofYn2LRufUrbw_iYlnrVM
 const WHATSShop_MARKETPLACE_API = `${WHATSShop_SUPABASE_URL}/functions/v1/get-ober-public-marketplace`;
 
 type PublicMarketplaceStore = {
-  id: string; name: string; slug: string; category?: string | null;
+  name: string; slug: string; category?: string | null;
   logo_url?: string | null; tagline?: string | null; city?: string | null; region?: string | null;
 };
 type PublicMarketplaceProduct = {
@@ -160,7 +160,7 @@ function OberMarketplaceBrowser({ storeSlug }: { storeSlug?: string }) {
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,260px),1fr))", gap: 13 }}>
               {(data?.stores || []).map((store) => (
-                <Link key={store.id} to="/delivery" search={{ store: store.slug }} style={{ display: "flex", alignItems: "center", gap: 13, minWidth: 0, padding: 14, borderRadius: 16, background: "white", color: "#182018", textDecoration: "none", boxShadow: "0 5px 20px #1420140d" }}>
+                <Link key={store.slug} to="/delivery" search={{ store: store.slug }} style={{ display: "flex", alignItems: "center", gap: 13, minWidth: 0, padding: 14, borderRadius: 16, background: "white", color: "#182018", textDecoration: "none", boxShadow: "0 5px 20px #1420140d" }}>
                   {store.logo_url
                     ? <img src={store.logo_url} alt="" loading="lazy" style={{ width: 58, height: 58, borderRadius: 13, objectFit: "cover", background: "#f0f2ed" }} />
                     : <div style={{ width: 58, height: 58, borderRadius: 13, display: "grid", placeItems: "center", background: "#e9f2df", color: "#39702e", fontSize: 23, fontWeight: 800 }}>{store.name.slice(0,1).toUpperCase()}</div>}
