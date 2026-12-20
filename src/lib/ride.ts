@@ -412,7 +412,7 @@ export type ExternalDelivery = {
   currency_exponent: number;
   driver_payment_method: "cash" | "bank_transfer";
   driver_payment_status?: string;
-  status?: "accepted" | "at_pickup" | "picked_up" | "in_transit";
+  status?: "accepted" | "at_pickup" | "picked_up" | "in_transit" | "delivered";
   pickup_distance_km?: number;
   assigned_vehicle_id?: string | null;
   created_at: string;
@@ -503,7 +503,7 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
 }
 
 
-export type ExternalDeliveryAction = "accept" | "decline" | "arrive" | "picked_up" | "start_delivery" | "delivered";
+export type ExternalDeliveryAction = "accept" | "decline" | "arrive" | "picked_up" | "start_delivery" | "delivered" | "payment_received";
 export async function actOnExternalDelivery(input: {
   session: OberSession;
   orderId: string;

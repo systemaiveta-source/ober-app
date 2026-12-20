@@ -1,7 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const safeEqual = (a: string, b: string) => { if (a.length !== b.length) return false; let diff = 0; for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i); return diff === 0; };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
@@ -17,9 +16,9 @@ Deno.serve(async (req: Request) => {
   const keyHash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(suppliedKey)))]
     .map((part) => part.toString(16).padStart(2, "0")).join("");
   const { data: partners, error: partnerError } = await admin.from("delivery_partners")
-    .select("id,api_key_hash").eq("is_active", true).limit(100);
+    .select("id").eq("is_active", true).eq("api_key_hash", keyHash).limit(1).maybeSingle();
   if (partnerError) return json({ error: "Unable to authenticate partner." }, 500);
-  const partner = (partners ?? []).find((row) => safeEqual(String(row.api_key_hash), keyHash));
+  const partner = partners;
   if (!partner) return json({ error: "Unauthorized partner." }, 401);
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON." }, 400); }
@@ -32,7 +31,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: delivery, error } = await admin.from("external_delivery_orders")
-    .select("id,status,store_name,customer_name,external_order_id,external_store_id,assigned_driver_user_id,assigned_vehicle_id,pickup_address,delivery_address")
+    .select("id,status,store_name,customer_name,external_order_id,external_store_id,assigned_driver_user_id,assigned_vehicle_id,pickup_address,delivery_address,delivery_latitude,delivery_longitude,delivery_fee_minor,currency_code,currency_exponent,driver_payment_method,driver_payment_status")
     .eq("partner_id", partner.id)
     .eq("external_order_id", externalOrderId)
     .eq("external_store_id", externalStoreId)
@@ -40,11 +39,11 @@ Deno.serve(async (req: Request) => {
   if (error) return json({ error: "Unable to load delivery tracking." }, 500);
   if (!delivery) return json({ delivery: null });
   const activeStatuses = ["accepted", "at_pickup", "picked_up", "in_transit"];
-  if (!delivery.assigned_driver_user_id || !activeStatuses.includes(delivery.status)) {
+  if (!delivery.assigned_driver_user_id || (!activeStatuses.includes(delivery.status) && delivery.status !== "delivered")) {
     return json({ delivery: { status: delivery.status, driver: null, location: null } });
   }
 
-  const [{ data: driver }, { data: application }, { data: vehicle }, { data: location }] = await Promise.all([
+  const [{ data: driver }, { data: application }, { data: vehicle }, { data: location }, { data: rating }, { data: paymentMethod }, { count: completedDeliveries }] = await Promise.all([
     admin.from("driver_profiles").select("rating,completed_trips,phone_number").eq("user_id", delivery.assigned_driver_user_id).maybeSingle(),
     admin.from("driver_applications").select("legal_name").eq("user_id", delivery.assigned_driver_user_id).order("submitted_at", { ascending: false }).limit(1).maybeSingle(),
     delivery.assigned_vehicle_id
@@ -53,19 +52,34 @@ Deno.serve(async (req: Request) => {
     admin.from("driver_live_locations").select("latitude,longitude,heading_degrees,speed_mps,recorded_at")
       .eq("driver_user_id", delivery.assigned_driver_user_id)
       .eq("external_delivery_order_id", delivery.id).maybeSingle(),
+    admin.from("external_delivery_ratings").select("id,rating").eq("delivery_order_id", delivery.id).maybeSingle(),
+    delivery.driver_payment_method === "bank_transfer"
+      ? admin.from("driver_payment_methods").select("name,account_name,account_number,instructions").eq("driver_user_id", delivery.assigned_driver_user_id).eq("payment_type", "bank_transfer").eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle()
+      : Promise.resolve({ data: null }),
+    admin.from("external_delivery_orders").select("id", { count: "exact", head: true })
+      .eq("assigned_driver_user_id", delivery.assigned_driver_user_id).eq("status", "delivered"),
   ]);
-  const locationIsFresh = Boolean(location?.recorded_at && Date.now() - new Date(location.recorded_at).getTime() <= 90000);
+  const locationIsFresh = Boolean(activeStatuses.includes(delivery.status) && location?.recorded_at && Date.now() - new Date(location.recorded_at).getTime() <= 90000);
   return json({
     delivery: {
       status: delivery.status,
       store_name: delivery.store_name,
       pickup_address: delivery.pickup_address,
       delivery_address: delivery.delivery_address,
+      delivery_latitude: Number(delivery.delivery_latitude),
+      delivery_longitude: Number(delivery.delivery_longitude),
+      delivery_fee_minor: Number(delivery.delivery_fee_minor),
+      currency_code: delivery.currency_code,
+      currency_exponent: Number(delivery.currency_exponent),
+      driver_payment_method: delivery.driver_payment_method,
+      driver_payment_status: delivery.driver_payment_status,
+      payment_details: paymentMethod ? { name: paymentMethod.name, account_name: paymentMethod.account_name, account_number: paymentMethod.account_number, instructions: paymentMethod.instructions } : null,
+      rating_submitted: Boolean(rating),
       driver: {
         name: String(application?.legal_name || "Conductor Ober"),
         phone: driver?.phone_number || null,
         rating: driver?.rating ?? null,
-        completed_trips: driver?.completed_trips ?? 0,
+        completed_trips: Number(driver?.completed_trips ?? 0) + Number(completedDeliveries ?? 0),
         vehicle: vehicle ? {
           type: vehicle.vehicle_type, make: vehicle.make, model: vehicle.model,
           year: vehicle.model_year, color: vehicle.color, plate: vehicle.registration_number,
