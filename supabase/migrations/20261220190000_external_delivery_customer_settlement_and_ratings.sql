@@ -11,6 +11,8 @@ create table if not exists public.external_delivery_ratings (
   constraint external_delivery_ratings_delivery_order_id_key unique (delivery_order_id)
 );
 
+create index if not exists external_delivery_ratings_driver_user_id_idx on public.external_delivery_ratings(driver_user_id);
+
 alter table public.external_delivery_ratings enable row level security;
 revoke all on table public.external_delivery_ratings from public, anon, authenticated;
 grant select, insert on table public.external_delivery_ratings to service_role;
