@@ -681,7 +681,7 @@ function DriverAppPage() {
         await updateDriverLocation(session, {
           latitude: position.coords.latitude, longitude: position.coords.longitude,
           headingDegrees: position.coords.heading, speedMps: position.coords.speed,
-        }, dashboard.active_ride?.id ?? null);
+        }, dashboard.active_ride?.id ?? null, dashboard.active_delivery?.id ?? null);
         // Automatically register arrival at the merchant using the live GPS.
         // The driver no longer has to press a separate "Ya llegué" button.
         const delivery = dashboard.active_delivery;
