@@ -386,6 +386,9 @@ export type DriverProfile = {
   rating: number | null;
   payout_currency_code?: string | null;
   accepted_currency_codes?: string[];
+  initial_approved_at?: string | null;
+  completion_deadline_at?: string | null;
+  completion_completed_at?: string | null;
 };
 
 export type ExternalDelivery = {
