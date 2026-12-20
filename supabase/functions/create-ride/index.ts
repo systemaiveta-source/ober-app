@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const passengerCount = Number(body.passenger_count ?? 1);
     const paymentMethod = String(body.payment_method ?? "cash");
-    if (!["cash", "bank_transfer"].includes(paymentMethod)) return json({ error: "Unsupported ride payment method." }, 400);
+    if (!["cash", "bank_transfer", "millas"].includes(paymentMethod)) return json({ error: "Unsupported ride payment method." }, 400);
     if (!Number.isInteger(passengerCount) || passengerCount < 1 || passengerCount > 8) {
       return json({ error: "Passenger count must be between 1 and 8." }, 400);
     }
