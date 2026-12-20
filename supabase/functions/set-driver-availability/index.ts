@@ -44,6 +44,8 @@ Deno.serve(async (req: Request) => {
       if (speed !== null && (!Number.isFinite(speed) || speed < 0 || speed > 150)) return json({ error: "Invalid speed." }, 400);
 
       const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { error: deadlineError } = await admin.rpc("ober_enforce_driver_completion_deadlines");
+      if (deadlineError) console.error("Driver completion deadline enforcement failed", deadlineError.message);
       const { data: driver, error: driverError } = await admin.from("driver_profiles")
         .select("onboarding_status,archived_at").eq("user_id", user.id).maybeSingle();
       if (driverError) return json({ error: "Could not validate driver profile." }, 500);
