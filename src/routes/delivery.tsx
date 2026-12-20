@@ -296,12 +296,14 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
     : null;
   const destination = delivery?.status === "accepted" || delivery?.status === "at_pickup" ? pickupDestination : homeDestination;
   const statusLabels: Record<string, string> = {
-    awaiting_merchant: "Esperando validación de la tienda", searching: "Esperando confirmación del chofer",
+    awaiting_merchant: "Esperando validación de la tienda",
+    awaiting_dispatch: "Comprobante aprobado · esperando solicitud de conductor",
+    searching: "Buscando conductor de Ober",
     accepted: "Chofer confirmado y asignado", at_pickup: "Chofer llegó a recoger el pedido",
     picked_up: "Pedido recogido", in_transit: "Chofer en camino a tu domicilio", delivered: "Pedido entregado",
     no_driver: "Buscando otro chofer", cancelled: "Entrega cancelada",
   };
-  const steps = [["searching", "Esperando confirmación del chofer"], ["accepted", "Chofer confirmó y aceptó"], ["at_pickup", "Chofer llegó al comercio"], ["picked_up", "Pedido recogido"], ["in_transit", "En camino a tu domicilio"], ["delivered", "Pedido entregado"]];
+  const steps = [["awaiting_merchant", "Comprobante recibido · validación de tienda"], ["awaiting_dispatch", "Comprobante aprobado · esperando conductor"], ["searching", "Buscando conductor"], ["accepted", "Chofer confirmó y aceptó"], ["at_pickup", "Chofer llegó al comercio"], ["picked_up", "Pedido recogido"], ["in_transit", "En camino a tu domicilio"], ["delivered", "Pedido entregado"]];
   const statusIndex = steps.findIndex(([id]) => id === delivery?.status);
   const currency = delivery?.currency_code || "NIO";
   const exponent = Number(delivery?.currency_exponent ?? 2);
@@ -318,7 +320,7 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
         <section style={{ background: "white", borderRadius: 18, padding: 20, boxShadow: "0 8px 28px #14201412" }}>
           <p style={{ margin: "0 0 6px", color: "#627062", fontSize: 12 }}>Tu compra está en manos de Ober{delivery?.store_name ? " · " + delivery.store_name : ""}</p>
           <h1 style={{ margin: 0, fontSize: 25 }}>{statusLabels[delivery?.status || ""] || (loading ? "Conectando con Ober…" : "Actualizando entrega")}</h1>
-          <p style={{ margin: "8px 0 0", color: "#657165", fontSize: 13 }}>{delivery?.status === "awaiting_merchant" ? "Recibimos tu pedido. La tienda está revisando el comprobante; después solicitaremos la confirmación del chofer." : delivery?.status === "searching" ? "La tienda aprobó el pedido. Estamos esperando que un chofer de Ober lo acepte." : delivery?.status === "delivered" ? "Tu pedido llegó a tu domicilio." : "Sigue el recorrido del conductor desde la tienda hasta la puerta de tu casa."}</p>
+          <p style={{ margin: "8px 0 0", color: "#657165", fontSize: 13 }}>{delivery?.status === "awaiting_merchant" ? "Recibimos tu pedido. La tienda está revisando el comprobante." : delivery?.status === "awaiting_dispatch" ? "La tienda aprobó tu comprobante. Estamos esperando que solicite un conductor de Ober." : delivery?.status === "searching" ? "La tienda solicitó un conductor. Ober está buscando quién acepte la entrega." : delivery?.status === "delivered" ? "Tu pedido llegó a tu domicilio." : "Sigue el recorrido del conductor desde la tienda hasta la puerta de tu casa."}</p>
           {location && <p style={{ margin: "10px 0 0", fontSize: 12, color: "#287a43" }}>● GPS del conductor actualizado {new Date(location.recorded_at).toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit" })}</p>}
         </section>
         {error && <p role="alert" style={{ background: "#fff5e5", padding: 12, borderRadius: 12, color: "#76521a", fontSize: 13 }}>{error}</p>}
@@ -332,7 +334,7 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
           <section style={{ background: "white", borderRadius: 18, overflow: "hidden" }}>
             {driverLocation && destination
               ? <div style={{ height: 330 }}><LiveMap origin={driverLocation} destination={destination} driver={driverLocation} /></div>
-              : <div style={{ minHeight: 190, display: "grid", placeItems: "center", textAlign: "center", padding: 24, color: "#687268" }}>{delivery.status === "awaiting_merchant" ? "Esperando que la tienda valide tu comprobante." : delivery.status === "searching" ? "Esperando que un chofer acepte tu pedido. El mapa se activará al asignarlo." : delivery.status === "delivered" ? "Entrega completada." : "El mapa mostrará la ubicación cuando el chofer comparta su GPS."}</div>}
+              : <div style={{ minHeight: 190, display: "grid", placeItems: "center", textAlign: "center", padding: 24, color: "#687268" }}>{delivery.status === "awaiting_merchant" ? "Esperando que la tienda valide tu comprobante." : delivery.status === "awaiting_dispatch" ? "Comprobante aprobado. La tienda debe solicitar el conductor para iniciar la búsqueda." : delivery.status === "searching" ? "Ober está buscando un conductor. El mapa se activará cuando acepte y comparta su GPS." : delivery.status === "delivered" ? "Entrega completada." : "El mapa mostrará la ubicación cuando el chofer comparta su GPS."}</div>}
             {etaMinutes != null && delivery.status !== "delivered" && <div style={{ padding: "12px 16px", borderTop: "1px solid #edf0eb", display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13 }}><strong>Tiempo estimado: {etaMinutes} min</strong><span style={{ color: "#687268" }}>{etaDistanceKm != null ? etaDistanceKm + " km restantes" : ""}</span></div>}
           </section>
           {delivery.driver && <section style={{ background: "white", borderRadius: 18, padding: 18, display: "grid", gap: 8 }}>
