@@ -18,7 +18,7 @@ as $$
     from (values
       ('identity_front'), ('identity_back'), ('driver_license'),
       ('vehicle_registration'), ('vehicle_insurance'), ('vehicle_inspection'),
-      ('vehicle_back'), ('driver_cover_photo')
+      ('vehicle_front'), ('vehicle_back'), ('vehicle_side'), ('driver_cover_photo')
     ) required(document_type)
     left join lateral (
       select d.status, d.expires_at
