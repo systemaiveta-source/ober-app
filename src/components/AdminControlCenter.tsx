@@ -248,7 +248,7 @@ export function AdminControlCenter({ session, initialSection = "overview", hideN
           vehicle["driver_user_id"] === driver["user_id"] &&
           Boolean(String(vehicle["make"] || "").trim()) &&
           Boolean(String(vehicle["model"] || "").trim()) &&
-          Number(vehicle["model_year"]) >= 1900 &&
+          Number(vehicle["model_year"]) >= 1900 && Number(vehicle["model_year"]) <= new Date().getFullYear() + 1 &&
           Boolean(String(vehicle["color"] || "").trim()) &&
           Boolean(String(vehicle["registration_number"] || "").trim())
         );
