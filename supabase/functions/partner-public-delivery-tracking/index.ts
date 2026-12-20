@@ -43,7 +43,7 @@ Deno.serve(async (req: Request) => {
     return json({ delivery: { status: delivery.status, driver: null, location: null } });
   }
 
-  const [{ data: driver }, { data: application }, { data: vehicle }, { data: location }, { data: rating }, { data: paymentMethod }] = await Promise.all([
+  const [{ data: driver }, { data: application }, { data: vehicle }, { data: location }, { data: rating }, { data: paymentMethod }, { count: completedDeliveries }] = await Promise.all([
     admin.from("driver_profiles").select("rating,completed_trips,phone_number").eq("user_id", delivery.assigned_driver_user_id).maybeSingle(),
     admin.from("driver_applications").select("legal_name").eq("user_id", delivery.assigned_driver_user_id).order("submitted_at", { ascending: false }).limit(1).maybeSingle(),
     delivery.assigned_vehicle_id
@@ -56,6 +56,8 @@ Deno.serve(async (req: Request) => {
     delivery.driver_payment_method === "bank_transfer"
       ? admin.from("driver_payment_methods").select("name,account_name,account_number,instructions").eq("driver_user_id", delivery.assigned_driver_user_id).eq("payment_type", "bank_transfer").eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle()
       : Promise.resolve({ data: null }),
+    admin.from("external_delivery_orders").select("id", { count: "exact", head: true })
+      .eq("assigned_driver_user_id", delivery.assigned_driver_user_id).eq("status", "delivered"),
   ]);
   const locationIsFresh = Boolean(activeStatuses.includes(delivery.status) && location?.recorded_at && Date.now() - new Date(location.recorded_at).getTime() <= 90000);
   return json({
