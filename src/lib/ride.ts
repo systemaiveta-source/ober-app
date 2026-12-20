@@ -535,9 +535,11 @@ export async function updateDriverLocation(
   session: OberSession,
   location: { latitude: number; longitude: number; headingDegrees?: number | null; speedMps?: number | null },
   rideId?: string | null,
+  deliveryOrderId?: string | null,
 ): Promise<void> {
   await invoke("update-driver-location", session, {
     ride_id: rideId ?? null,
+    delivery_order_id: deliveryOrderId ?? null,
     latitude: location.latitude,
     longitude: location.longitude,
     heading_degrees: location.headingDegrees ?? null,

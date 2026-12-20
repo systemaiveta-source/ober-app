@@ -31,12 +31,15 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json();
     const rideId = body.ride_id == null || body.ride_id === "" ? null : String(body.ride_id).trim();
+    const deliveryOrderId = body.delivery_order_id == null || body.delivery_order_id === "" ? null : String(body.delivery_order_id).trim();
     const latitude = Number(body.latitude);
     const longitude = Number(body.longitude);
     const heading = body.heading_degrees == null ? null : Number(body.heading_degrees);
     const speed = body.speed_mps == null ? null : Number(body.speed_mps);
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (rideId && !uuidPattern.test(rideId)) return json({ error: "Invalid ride_id." }, 400);
+    if (deliveryOrderId && !uuidPattern.test(deliveryOrderId)) return json({ error: "Invalid delivery_order_id." }, 400);
+    if (rideId && deliveryOrderId) return json({ error: "Only one active service can own this GPS update." }, 400);
     if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
         !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
       return json({ error: "Invalid GPS coordinates." }, 400);
@@ -63,6 +66,14 @@ Deno.serve(async (req: Request) => {
       if (!ride || !["accepted", "driver_arriving", "in_progress"].includes(ride.status)) {
         return json({ error: "This ride is not assigned and active for this driver." }, 403);
       }
+    } else if (deliveryOrderId) {
+      const { data: delivery, error: deliveryError } = await admin.from("external_delivery_orders")
+        .select("id,status,assigned_driver_user_id")
+        .eq("id", deliveryOrderId).eq("assigned_driver_user_id", user.id).maybeSingle();
+      if (deliveryError) return json({ error: "Could not validate active delivery." }, 500);
+      if (!delivery || !["accepted", "at_pickup", "picked_up", "in_transit"].includes(delivery.status)) {
+        return json({ error: "This delivery is not assigned and active for this driver." }, 403);
+      }
     } else if (driver.availability_status !== "available") {
       return json({ error: "Only an approved online driver can publish an idle location." }, 403);
     }
@@ -77,6 +88,7 @@ Deno.serve(async (req: Request) => {
     const { error: writeError } = await admin.from("driver_live_locations").upsert({
       driver_user_id: user.id,
       ride_id: rideId,
+      external_delivery_order_id: deliveryOrderId,
       latitude,
       longitude,
       heading_degrees: heading,
