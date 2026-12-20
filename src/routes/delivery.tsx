@@ -32,6 +32,7 @@ function OberDeliveryMarketplace() {
   const [category, setCategory] = useState("todos");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,7 +40,6 @@ function OberDeliveryMarketplace() {
     setError("");
     const params = new URLSearchParams({ limit: "100" });
     if (search.trim()) params.set("q", search.trim());
-    if (category !== "todos") params.set("category", category);
     fetch(`${DIRECTORY_URL}?${params.toString()}`, {
       method: "GET",
       headers: { Accept: "application/json" },
@@ -58,7 +58,9 @@ function OberDeliveryMarketplace() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [search, category]);
+  }, [search, retry]);
+
+  const visibleStores = useMemo(() => category === "todos" ? stores : stores.filter((store) => store.category === category), [stores, category]);
 
   const categories = useMemo(
     () => ["todos", ...Array.from(new Set(stores.map((store) => store.category).filter(Boolean)))],
@@ -87,7 +89,7 @@ function OberDeliveryMarketplace() {
       <section className="ober-delivery-results" aria-live="polite">
         <div className="ober-delivery-section-head">
           <div><p>DIRECTORIO</p><h2>Tiendas disponibles</h2></div>
-          <span>{loading ? "Cargando…" : stores.length + (stores.length === 1 ? " tienda" : " tiendas")}</span>
+          <span>{loading ? "Cargando…" : visibleStores.length + (visibleStores.length === 1 ? " tienda" : " tiendas")}</span>
         </div>
         {categories.length > 1 && (
           <nav className="ober-delivery-categories" aria-label="Categorías de tiendas">
@@ -98,12 +100,12 @@ function OberDeliveryMarketplace() {
             ))}
           </nav>
         )}
-        {error && <div className="ober-delivery-message" role="alert"><strong>No pudimos cargar las tiendas.</strong><span>{error}</span><button type="button" onClick={() => { setSearch((value) => value + " "); setSearch((value) => value.trim()); }}>Reintentar</button></div>}
-        {!loading && !error && stores.length === 0 && (
+        {error && <div className="ober-delivery-message" role="alert"><strong>No pudimos cargar las tiendas.</strong><span>{error}</span><button type="button" onClick={() => { setRetry((value) => value + 1); }}>Reintentar</button></div>}
+        {!loading && !error && visibleStores.length === 0 && (
           <div className="ober-delivery-empty"><span>⌂</span><strong>No encontramos tiendas</strong><p>Prueba con otro nombre o revisa más tarde.</p></div>
         )}
         <div className="ober-delivery-store-grid">
-          {stores.map((store) => (
+          {visibleStores.map((store) => (
             <article className="ober-delivery-store" key={store.id}>
               <div className="ober-delivery-store-logo">
                 {store.logoUrl ? <img src={store.logoUrl} alt={`Logo de ${store.name}`} loading="lazy" /> : <span>{store.name.slice(0, 1).toUpperCase()}</span>}
