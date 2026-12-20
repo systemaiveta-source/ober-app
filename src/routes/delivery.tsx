@@ -132,7 +132,7 @@ function OberExternalDeliveryTracking({ trackingCode }: { trackingCode: string }
   const status = tracking?.status ?? "";
   const currentIndex = STATUS_STEPS.findIndex((step) => step.id === status);
   const completed = status === "delivered";
-  const cancelled = status === "cancelled" || status === "expired";
+  const cancelled = status === "cancelled" || status === "expired" || status === "no_driver";
 
   return (
     <main style={{ minHeight: "100vh", background: "var(--background, #f6f7f5)", color: "var(--foreground, #182018)", padding: "20px 14px 40px" }}>
@@ -165,7 +165,7 @@ function OberExternalDeliveryTracking({ trackingCode }: { trackingCode: string }
         {tracking?.available !== false && tracking && <>
           <section style={{ background: "white", borderRadius: 18, overflow: "hidden", boxShadow: "0 8px 28px #14201412" }}>
             {driver
-              ? <LiveMap driver={driver} />
+              ? <LiveMap driver={driver} trackingMode />
               : <div style={{ minHeight: 170, display: "grid", placeItems: "center", padding: 24, textAlign: "center", color: "#667066", fontSize: 14 }}>
                   {completed ? "La entrega fue completada." : "El mapa mostrará la ubicación cuando el conductor comience a compartir su GPS."}
                 </div>}
