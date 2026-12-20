@@ -189,3 +189,90 @@ exception
     raise exception 'Este viaje ya fue calificado.' using errcode = '23505';
 end;
 $function$;
+
+
+-- A delivered order is still an active driver assignment until payment is confirmed.
+create or replace function public.ober_accept_external_delivery(p_order_id uuid, p_driver_user_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  o public.external_delivery_orders%rowtype;
+  m public.market_settings%rowtype;
+  vid uuid;
+  vservice text;
+begin
+  select * into o from public.external_delivery_orders where id = p_order_id for update;
+  if not found or o.status <> 'searching' or o.assigned_driver_user_id is not null then
+    raise exception 'Delivery offer is no longer available' using errcode = '40001';
+  end if;
+
+  select * into m from public.market_settings where country_code = o.country_code and is_enabled;
+  if not found or not (m.enabled_service_codes @> array['delivery']::text[]) then
+    raise exception 'Delivery is disabled in this market' using errcode = '42501';
+  end if;
+
+  select dv.id, dv.service_code into vid, vservice
+  from public.driver_profiles dp
+  join public.driver_vehicles dv on dv.driver_user_id = dp.user_id
+  join public.driver_live_locations dl on dl.driver_user_id = dp.user_id
+  join public.driver_wallets dw on dw.driver_user_id = dp.user_id
+  where dp.user_id = p_driver_user_id
+    and dp.country_code = o.country_code
+    and dp.onboarding_status = 'approved'
+    and dp.availability_status = 'available'
+    and dp.archived_at is null
+    and dv.service_code in ('delivery', 'moto_taxi', 'taxi')
+    and dv.verification_status = 'approved'
+    and dv.is_active
+    and (coalesce(dw.balance_minor, 0) > 0 or coalesce(dw.balance_usdt_micro, 0) > 0)
+    and dl.recorded_at >= now() - interval '90 seconds'
+    and dl.recorded_at <= now() + interval '30 seconds'
+    and (
+      dv.service_code = 'delivery'
+      or (dv.service_code = 'moto_taxi' and m.enabled_service_codes @> array['moto_taxi']::text[]
+        and not public.ober_has_available_delivery_driver_near(o.country_code, o.pickup_latitude::double precision, o.pickup_longitude::double precision))
+      or (dv.service_code = 'taxi' and m.enabled_service_codes @> array['taxi']::text[]
+        and not public.ober_has_available_delivery_driver_near(o.country_code, o.pickup_latitude::double precision, o.pickup_longitude::double precision))
+    )
+    and 6371.0088 * 2 * asin(sqrt(
+      power(sin(radians(o.pickup_latitude::double precision - dl.latitude) / 2), 2)
+      + cos(radians(dl.latitude)) * cos(radians(o.pickup_latitude::double precision))
+      * power(sin(radians(o.pickup_longitude::double precision - dl.longitude) / 2), 2)
+    )) <= least(100, greatest(1, coalesce(m.driver_dispatch_radius_km, 25)))
+    and not exists (
+      select 1 from public.ride_requests rr
+      where rr.driver_user_id = p_driver_user_id
+        and rr.status in ('accepted', 'driver_arriving', 'in_progress')
+    )
+    and not exists (
+      select 1 from public.external_delivery_orders eo
+      where eo.assigned_driver_user_id = p_driver_user_id
+        and (
+          eo.status in ('accepted', 'at_pickup', 'picked_up', 'in_transit')
+          or (eo.status = 'delivered' and eo.driver_payment_status <> 'confirmed')
+        )
+    )
+  order by case when dv.service_code = 'delivery' then 0 else 1 end, dv.created_at desc
+  limit 1;
+
+  if vid is null then
+    raise exception 'Driver is not eligible for delivery at this time' using errcode = '42501';
+  end if;
+
+  update public.external_delivery_orders
+     set assigned_driver_user_id = p_driver_user_id,
+         assigned_vehicle_id = vid,
+         status = 'accepted',
+         accepted_at = now(),
+         updated_at = now()
+   where id = p_order_id;
+
+  insert into public.external_delivery_events(delivery_order_id, actor_driver_user_id, event_type)
+  values (p_order_id, p_driver_user_id, 'driver_accepted');
+
+  return jsonb_build_object('order_id', p_order_id, 'status', 'accepted', 'vehicle_service_code', vservice);
+end;
+$function$;
