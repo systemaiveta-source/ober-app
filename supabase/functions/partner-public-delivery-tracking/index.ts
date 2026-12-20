@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
         name: String(application?.legal_name || "Conductor Ober"),
         phone: driver?.phone_number || null,
         rating: driver?.rating ?? null,
-        completed_trips: driver?.completed_trips ?? 0,
+        completed_trips: Number(driver?.completed_trips ?? 0) + Number(completedDeliveries ?? 0),
         vehicle: vehicle ? {
           type: vehicle.vehicle_type, make: vehicle.make, model: vehicle.model,
           year: vehicle.model_year, color: vehicle.color, plate: vehicle.registration_number,
