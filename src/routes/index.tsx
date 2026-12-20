@@ -9,6 +9,7 @@ import { PassengerProfileEditor } from "../components/PassengerProfileEditor";
 import { getPreferredLocale, statusLabel, toSpanishMessage } from "../lib/locale";
 import { sendWelcomeEmail } from "../lib/email-templates/email.functions";
 import { useDriverOfferEmails, useRideStatusEmails } from "../lib/email-events";
+import { canCustomerCancelRide, canDriverCancelRide, withoutCancelledRide } from "../lib/ride-cancel";
 import { OberAdminDashboard } from "../components/OberAdminDashboard";
 import { DriverOperations } from "../components/DriverOperations";
 import { AddressSearch, type SelectedLocation } from "../components/AddressSearch";
@@ -139,6 +140,8 @@ function OberHome() {
   const [rateVersion, setRateVersion] = useState(0);
   const quoteScopeRef = useRef<{ countryCode: string; cityId: string | null; serviceCode: string; currencyCode: string; open: boolean }>({ countryCode: "", cityId: null, serviceCode: "", currencyCode: "", open: false });
   const lastRateRefreshRef = useRef(0);
+  // Rides the server confirmed as cancelled; a refresh already in flight must not show them again.
+  const cancelledRideIdsRef = useRef<Set<string>>(new Set());
   const [bookingBusy, setBookingBusy] = useState(false);
   const [driverLegalName, setDriverLegalName] = useState("");
   const [driverService, setDriverService] = useState<OberServiceCode>("taxi");
@@ -728,7 +731,7 @@ function OberHome() {
     let delay = 1000;
     const refresh = async () => {
       try {
-        const ride = await loadCustomerActiveRide(session);
+        const ride = withoutCancelledRide(await loadCustomerActiveRide(session), cancelledRideIdsRef.current);
         // Always check for an unrated completed trip, even if an older no-driver
         // request is still returned by the active-ride query.
         const pendingRating = await loadPendingDriverRating(session);
@@ -1268,6 +1271,7 @@ function OberHome() {
                   setNotice("");
                   try {
                     await transitionRide({ session, rideId: customerRide.id, action: "cancel" });
+                    cancelledRideIdsRef.current.add(customerRide.id);
                     setCustomerRide(null);
                     setFareQuote(null);
                     setDestination("");
@@ -1365,7 +1369,7 @@ function OberHome() {
                 {customerRide.status !== "in_progress" && customerRide.payment_status !== "paid" && <small style={{ color: "#cbd5e1" }}>Podrás adjuntar el comprobante cuando el viaje esté en curso.</small>}
               </section>}
               <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, Ober vuelve a consultar automáticamente.</small>
-              {["requested", "searching", "accepted", "driver_arriving"].includes(customerRide.status) && <div style={{ marginTop: 14, padding: 12, borderRadius: 10, border: "1px solid rgba(248,113,113,.35)", background: "rgba(127,29,29,.12)" }}>
+              {canCustomerCancelRide(customerRide.status) && customerRide.status !== "no_driver" && <div style={{ marginTop: 14, padding: 12, borderRadius: 10, border: "1px solid rgba(248,113,113,.35)", background: "rgba(127,29,29,.12)" }}>
                 <button type="button" className="sign-in cancel-trip-button" disabled={driverActionBusy} aria-label="Cancelar viaje" onClick={async () => {
                   if (!session || !window.confirm("¿Deseas cancelar este viaje? Se notificará al conductor y el viaje dejará de estar activo.")) return;
                   setDriverActionBusy(true);
@@ -1378,8 +1382,13 @@ function OberHome() {
                     } else {
                       setNotice("Tu viaje fue cancelado correctamente. Puedes solicitar otro cuando quieras.");
                     }
+                    cancelledRideIdsRef.current.add(customerRide.id);
                     setCustomerRide(null);
-                  } catch (error) { setNotice(toSpanishMessage(error, "No se pudo cancelar el viaje. Inténtalo nuevamente.")); }
+                  } catch (error) {
+                    // Keep the ride on screen and show its real state (for example, already started).
+                    setNotice(toSpanishMessage(error, "No se pudo cancelar el viaje. Inténtalo nuevamente."));
+                    void loadCustomerActiveRide(session).then((ride) => setCustomerRide(withoutCancelledRide(ride, cancelledRideIdsRef.current))).catch(() => undefined);
+                  }
                   finally { setDriverActionBusy(false); }
                 }}>{driverActionBusy ? "Cancelando viaje…" : "Cancelar viaje"}</button>
                 <small style={{ display: "block", marginTop: 7, color: "#fecaca", fontSize: 12, lineHeight: 1.45 }}>
@@ -1510,7 +1519,7 @@ function OberHome() {
                     {driverDashboard.active_ride.status === "accepted" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "arrive")}>{driverActionBusy ? "Actualizando…" : "Ya llegué, estoy afuera"}</button>}
                     {driverDashboard.active_ride.status === "driver_arriving" && <><p role="status" style={{ flexBasis: "100%", margin: "4px 0", color: "#86efac", fontSize: 13 }}>✓ Avisamos al pasajero que ya estás afuera. Cuando esté listo, inicia el viaje.</p><button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "start")}>Iniciar viaje</button></>}
                     {driverDashboard.active_ride.status === "in_progress" && <button className="main-cta" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "complete")}>Completar viaje</button>}
-                    {["accepted", "driver_arriving"].includes(driverDashboard.active_ride.status) && <button className="sign-in" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "cancel")}>Cancelar</button>}
+                    {canDriverCancelRide(driverDashboard.active_ride.status) && <button className="sign-in" disabled={driverActionBusy} onClick={() => runDriverAction(driverDashboard.active_ride!.id, "cancel")}>Cancelar</button>}
                   </div>
                 </article> : <div>
                   <strong>Viajes disponibles ({driverDashboard.available_rides.length})</strong>

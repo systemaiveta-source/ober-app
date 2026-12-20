@@ -1,3 +1,4 @@
+import { isCancellationConfirmed } from "./ride-cancel";
 import { getCurrentSession, signOut, supabaseConfig, type OberSession } from "./auth";
 import type { SelectedLocation } from "../components/AddressSearch";
 import { toSpanishMessage } from "./locale";
@@ -546,11 +547,16 @@ export async function transitionRide(input: {
   action: RideAction;
   vehicleId?: string | null;
 }): Promise<{ result?: unknown }> {
-  return invoke<{ result?: unknown }>("transition-ride", input.session, {
+  const response = await invoke<{ result?: unknown }>("transition-ride", input.session, {
     ride_id: input.rideId,
     action: input.action,
     vehicle_id: input.vehicleId ?? null,
   });
+  // A cancellation counts only when the server says this ride is cancelled.
+  if (input.action === "cancel" && !isCancellationConfirmed(response, input.rideId)) {
+    throw new Error("No pudimos confirmar la cancelación del viaje. Inténtalo nuevamente.");
+  }
+  return response;
 }
 
 export async function uploadRidePaymentProof(input: { session: OberSession; rideId: string; file: File }): Promise<string> {
