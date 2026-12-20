@@ -60,7 +60,7 @@ Ober calculates the delivery fee server-side from an active country/city/currenc
 - `driver-update-external-delivery-location` accepts authenticated driver GPS only when the signed driver session is valid and that driver is assigned to the active external delivery.
 - `partner-get-external-delivery-tracking` authenticates the WhatsShop partner key and returns only delivery status, timestamps, GPS coordinates, and event types. It does not return customer phone, private addresses, driver contact details, or another partner's orders.
 - The tracking endpoint uses the existing Ober external delivery UUID saved by WhatsShop as `external_delivery_id`; no new customer tracking secret is exposed.
-- This backend draft does not yet wire the driver app's GPS publisher or Ober's customer tracking screen. Those UI connections and an end-to-end test are still required before deployment.
+- The driver app's existing GPS watcher now publishes partner-delivery coordinates to the isolated endpoint, and Ober's `/delivery?tracking_code=<UUID>` screen polls the WhatsShop proxy to show delivery status and the live driver marker. WhatsShop's order tracker exposes the Ober map link only after the proxy confirms the order is an Ober delivery. End-to-end verification and successful CI remain required before deployment.
 - Partner tracking function uses header-key authentication with gateway JWT verification disabled only for that endpoint; driver GPS function retains JWT verification and validates the current driver session.
 
 ## Current implementation and production gate
