@@ -88,7 +88,7 @@ Deno.serve(async (req: Request) => {
     // resume the same open application instead of hitting the unique index.
     const { data: openApplication, error: openApplicationError } = await client
       .from("driver_applications")
-      .select("id,status,submitted_at")
+      .select("id,status,submitted_at,legal_name")
       .eq("user_id", user.id)
       .in("status", ["pending", "under_review"])
       .order("submitted_at", { ascending: false })
@@ -98,7 +98,32 @@ Deno.serve(async (req: Request) => {
       console.error("Open driver application lookup failed", openApplicationError.message);
       return json({ error: "Could not verify your existing application. Please retry." }, 500);
     }
-    if (openApplication) return json({ application: openApplication, resumed: true, referral: referralRegistration ?? null }, 200);
+    if (openApplication) {
+      // A previous partial/legacy application may have an empty legal_name.
+      // Repair only that missing field while preserving the same application,
+      // status, documents, and submission timestamp.
+      if (!String(openApplication.legal_name ?? "").trim()) {
+        const { error: nameRepairError } = await client
+          .from("driver_applications")
+          .update({ legal_name: legalName })
+          .eq("id", openApplication.id)
+          .eq("user_id", user.id)
+          .in("status", ["pending", "under_review"]);
+        if (nameRepairError) {
+          console.error("Existing driver application name repair failed", nameRepairError.message);
+          return json({ error: "Could not update the name on your existing application. Please retry." }, 500);
+        }
+      }
+      return json({
+        application: {
+          id: openApplication.id,
+          status: openApplication.status,
+          submitted_at: openApplication.submitted_at,
+        },
+        resumed: true,
+        referral: referralRegistration ?? null,
+      }, 200);
+    }
 
     const { data, error } = await client.from("driver_applications").insert({
       user_id: user.id,
