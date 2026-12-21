@@ -17,7 +17,7 @@ import { normalizePlaceName, resolveCityId } from "../lib/fare-scope";
 import { fareChangeAffectsQuote, subscribeFareRateChanges } from "../lib/fare-rate-events";
 import { createRideFromQuote, changeRidePaymentMethod, retryRideWithCash, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadPendingDriverRating, submitDriverRating, type PendingDriverRating, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, getGoogleMapsNavigationUri, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, loadOnlineDrivers, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode, type TaxiVehicleCategory } from "../lib/ride";
 
-type Service = "taxi" | "moto" | "delivery" | "parcel";
+type Service = "taxi" | "moto" | "delivery" | "parcel" | "directory";
 type View = "rider" | "driver" | "admin";
 
 const fareFieldLabels: { key: "base_fare_minor" | "booking_fee_minor" | "per_kilometer_minor" | "per_minute_minor" | "minimum_fare_minor" | "rounding_increment_minor"; label: string }[] = [
@@ -32,7 +32,8 @@ const fareFieldLabels: { key: "base_fare_minor" | "booking_fee_minor" | "per_kil
 const serviceItems: { id: Service; name: string; subtitle: string; icon: string; badge: string }[] = [
   { id: "taxi", name: "Ober Taxi", subtitle: "Viajes en automóvil", icon: "car", badge: "Todos los días" },
   { id: "moto", name: "Ober Moto", subtitle: "Viajes en motocicleta", icon: "bike", badge: "Trayectos rápidos" },
-  { id: "delivery", name: "Directorio", subtitle: "Tiendas WhatsShop y comercios afiliados", icon: "store", badge: "Compra o solicita Ober" },
+  { id: "delivery", name: "Ober Delivery", subtitle: "Comida y compras", icon: "bag", badge: "Hasta tu puerta" },
+  { id: "directory", name: "Directorio", subtitle: "Encuentra comercios y sus direcciones", icon: "store", badge: "Contacta o solicita Ober" },
   { id: "parcel", name: "Ober Envíos", subtitle: "Paquetes y documentos", icon: "truck", badge: "Envía lo que necesites" },
 ];
 
@@ -569,8 +570,8 @@ function OberHome() {
   const availableServiceItems = !marketContext?.detected
     ? serviceItems
     : marketContext.market_enabled
-      ? serviceItems.filter((item) => (marketContext.enabled_service_codes ?? ["taxi"]).includes(item.id === "moto" ? "moto_taxi" : item.id === "parcel" ? "package" : item.id as OberServiceCode))
-      : [];
+      ? serviceItems.filter((item) => item.id === "directory" || (marketContext.enabled_service_codes ?? ["taxi"]).includes(item.id === "moto" ? "moto_taxi" : item.id === "parcel" ? "package" : item.id as OberServiceCode))
+      : serviceItems.filter((item) => item.id === "directory");
   useEffect(() => {
     if (!availableServiceItems.length) { setFareQuote(null); return; }
     const firstAvailable = availableServiceItems[0];
@@ -1157,7 +1158,7 @@ function OberHome() {
           {activeView === "rider" && <div className="action-panel" id="services">
             <div className="panel-top"><div><span className="panel-eyebrow">COMIENZA CON Ober</span><h2>¿A dónde vamos hoy?</h2></div><span className="availability"><i></i> Listo para tu ciudad</span></div>
             <div className="service-options">
-              {availableServiceItems.map((item) => <button key={item.id} onClick={() => { if (item.id === "delivery") { window.location.assign("/delivery"); return; } setService(item.id); setFareQuote(null); setNotice(""); }} className={service === item.id ? "service-card chosen" : "service-card"}>
+              {availableServiceItems.map((item) => <button key={item.id} onClick={() => { if (item.id === "directory") { window.location.assign("/directorio"); return; } if (item.id === "delivery") { window.location.assign("/delivery"); return; } setService(item.id); setFareQuote(null); setNotice(""); }} className={service === item.id ? "service-card chosen" : "service-card"}>
                 <span className="service-symbol"><Icon name={item.icon} size={21}></Icon></span><span className="service-copy"><strong>{item.name}</strong><small>{item.subtitle}</small></span>{service === item.id && <span className="selected-check"><Icon name="check" size={13}></Icon></span>}
               </button>)}
               {!availableServiceItems.length && <p className="inline-notice">{marketContext?.detected ? "Ober todavía no tiene servicios habilitados en este país." : "Detectando los servicios disponibles…"}</p>}
