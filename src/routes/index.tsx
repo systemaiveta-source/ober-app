@@ -17,7 +17,7 @@ import { normalizePlaceName, resolveCityId } from "../lib/fare-scope";
 import { fareChangeAffectsQuote, subscribeFareRateChanges } from "../lib/fare-rate-events";
 import { createRideFromQuote, changeRidePaymentMethod, retryRideWithCash, uploadRidePaymentProof, submitRidePaymentProof, loadMarketCatalog, loadMarketContext, loadDriverDashboard, loadCustomerActiveRide, loadPendingDriverRating, submitDriverRating, type PendingDriverRating, loadAdminFareRates, saveAdminFareRate, requestFareQuote, transitionRide, getGoogleMapsNavigationUrl, getGoogleMapsNavigationUri, loadAdminMarketSettings, saveAdminMarketSettings, createAdminFareRate, setDriverCurrency, setDriverAvailability, updateDriverLocation, loadOnlineDrivers, type AdminFareRate, type DriverDashboard, type FareQuote, type MarketCatalog, type MarketContext, type AdminMarketSettings, type OberServiceCode, type TaxiVehicleCategory } from "../lib/ride";
 
-type Service = "taxi" | "moto" | "delivery" | "parcel";
+type Service = "taxi" | "moto" | "delivery" | "parcel" | "directory";
 type View = "rider" | "driver" | "admin";
 
 const fareFieldLabels: { key: "base_fare_minor" | "booking_fee_minor" | "per_kilometer_minor" | "per_minute_minor" | "minimum_fare_minor" | "rounding_increment_minor"; label: string }[] = [
@@ -570,7 +570,7 @@ function OberHome() {
   const availableServiceItems = !marketContext?.detected
     ? serviceItems
     : marketContext.market_enabled
-      ? serviceItems.filter((item) => (marketContext.enabled_service_codes ?? ["taxi"]).includes(item.id === "moto" ? "moto_taxi" : item.id === "parcel" ? "package" : item.id as OberServiceCode))
+      ? serviceItems.filter((item) => item.id === "directory" || (marketContext.enabled_service_codes ?? ["taxi"]).includes(item.id === "moto" ? "moto_taxi" : item.id === "parcel" ? "package" : item.id as OberServiceCode))
       : [];
   useEffect(() => {
     if (!availableServiceItems.length) { setFareQuote(null); return; }
