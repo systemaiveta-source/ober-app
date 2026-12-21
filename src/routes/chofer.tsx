@@ -209,10 +209,14 @@ function DriverAppPage() {
     void sync();
     const onVisible = () => { if (document.visibilityState === "visible") void sync(); };
     window.addEventListener("focus", onVisible);
+    window.addEventListener("pageshow", onVisible);
+    window.addEventListener("online", onVisible);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       active = false;
       window.removeEventListener("focus", onVisible);
+      window.removeEventListener("pageshow", onVisible);
+      window.removeEventListener("online", onVisible);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
@@ -220,6 +224,8 @@ function DriverAppPage() {
   const availableCities = cities.filter((city) => city.country_code === countryCode);
   const approvedVehicles = dashboard?.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved") ?? [];
   const online = dashboard?.profile?.availability_status === "available";
+  const serviceInProgress = Boolean(dashboard?.active_ride || (dashboard?.active_delivery && dashboard.active_delivery.status !== "delivered"));
+  const shouldKeepDriverAwake = online || serviceInProgress;
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
 
   // Keep the driver's screen awake while available. Browsers may release the
@@ -245,7 +251,7 @@ function DriverAppPage() {
   }
 
   useEffect(() => {
-    if (!online || inspection || !session) {
+    if (!shouldKeepDriverAwake || inspection || !session) {
       releaseDriverScreenWakeLock();
       return;
     }
@@ -255,12 +261,14 @@ function DriverAppPage() {
     };
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("focus", resume);
+    window.addEventListener("pageshow", resume);
     return () => {
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("focus", resume);
+      window.removeEventListener("pageshow", resume);
       releaseDriverScreenWakeLock();
     };
-  }, [online, inspection, session?.user.id]);
+  }, [shouldKeepDriverAwake, inspection, session?.user.id]);
 
   const driverDisplayName = dashboard?.driver_name?.trim() || String(session?.user.user_metadata?.display_name || session?.user.user_metadata?.full_name || session?.user.user_metadata?.name || "").trim() || "conductor";
   const walletBalance = Number(dashboard?.wallet_balance_minor ?? 0);
@@ -541,12 +549,16 @@ function DriverAppPage() {
     };
     document.addEventListener("visibilitychange", onResume);
     window.addEventListener("focus", onResume);
+    window.addEventListener("pageshow", onResume);
+    window.addEventListener("online", onResume);
     const timer = window.setInterval(() => void refresh(), 3000);
     return () => {
       active = false;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onResume);
       window.removeEventListener("focus", onResume);
+      window.removeEventListener("pageshow", onResume);
+      window.removeEventListener("online", onResume);
     };
   }, [session?.user.id, session?.access_token, adminStatus]);
 
@@ -715,30 +727,51 @@ function DriverAppPage() {
     const onPositionError = () => {
       if (active) setNotice("No se pudo obtener tu GPS en tiempo real. Activa la ubicación precisa y permite el acceso a Ober.");
     };
-    const watchId = navigator.geolocation.watchPosition(onPosition, onPositionError, {
-      enableHighAccuracy: true, maximumAge: 0, timeout: 15000,
-    });
+    let watchId: number | null = null;
+    const startLocationWatch = () => {
+      if (!active || document.visibilityState !== "visible" || watchId !== null) return;
+      watchId = navigator.geolocation.watchPosition(onPosition, onPositionError, {
+        enableHighAccuracy: true, maximumAge: 0, timeout: 20000,
+      });
+    };
+    const restartLocationWatch = () => {
+      if (!active || document.visibilityState !== "visible") return;
+      // Android may suspend a long-lived GPS watch while Google Maps is in
+      // front. Recreate it on return instead of requiring an app restart.
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+      startLocationWatch();
+      requestFreshPosition();
+    };
     // Force an initial GPS fix and a fresh heartbeat even when watchPosition
     // does not emit another event while the driver is stationary.
-    const requestFreshPosition = () => navigator.geolocation.getCurrentPosition(
-      onPosition, onPositionError, { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 },
-    );
+    const requestFreshPosition = () => {
+      if (!active || document.visibilityState !== "visible") return;
+      navigator.geolocation.getCurrentPosition(
+        onPosition, onPositionError, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+      );
+    };
+    startLocationWatch();
     requestFreshPosition();
     const timer = window.setInterval(() => {
-      if (!active || sending) return;
+      if (!active || sending || document.visibilityState !== "visible") return;
       requestFreshPosition();
     }, 12000);
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") requestFreshPosition();
+      if (document.visibilityState === "visible") restartLocationWatch();
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("focus", requestFreshPosition);
+    window.addEventListener("focus", restartLocationWatch);
+    window.addEventListener("pageshow", restartLocationWatch);
+    window.addEventListener("online", restartLocationWatch);
     return () => {
       active = false;
       window.clearInterval(timer);
-      navigator.geolocation.clearWatch(watchId);
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("focus", requestFreshPosition);
+      window.removeEventListener("focus", restartLocationWatch);
+      window.removeEventListener("pageshow", restartLocationWatch);
+      window.removeEventListener("online", restartLocationWatch);
     };
   }, [session?.user.id, dashboard?.profile?.onboarding_status, online, dashboard?.active_ride?.id, dashboard?.active_delivery?.id, dashboard?.active_delivery?.status, adminStatus]);
 
