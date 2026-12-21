@@ -191,6 +191,9 @@ type OberDeliveryTracking = {
     phone: string | null;
     rating: number | null;
     completed_trips: number;
+    profile_photo_url?: string | null;
+    vehicle_photo_url?: string | null;
+    vehicle_side_photo_url?: string | null;
     vehicle: { type?: string; make?: string; model?: string; year?: number; color?: string; plate?: string } | null;
   } | null;
   location?: { latitude: number; longitude: number; heading_degrees?: number | null; recorded_at: string } | null;
@@ -341,13 +344,19 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
           {delivery.driver && <section style={{ background: "white", borderRadius: 18, padding: 18, display: "grid", gap: 8 }}>
             <p style={{ margin: 0, fontSize: 11, color: "#687268", letterSpacing: ".08em" }}>TU CONDUCTOR</p>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
-              <div><h2 style={{ margin: 0, fontSize: 20 }}>{delivery.driver.name}</h2>
-                <p style={{ margin: "4px 0 0", color: "#687268", fontSize: 13 }}>{[delivery.driver.vehicle?.color, delivery.driver.vehicle?.make, delivery.driver.vehicle?.model].filter(Boolean).join(" · ")}</p>
-                {delivery.driver.vehicle?.plate && <p style={{ margin: "3px 0 0", fontSize: 13, fontWeight: 700 }}>Placa: {delivery.driver.vehicle.plate}</p>}
-                {delivery.driver.rating != null && <p style={{ margin: "4px 0 0", color: "#687268", fontSize: 12 }}>★ {Number(delivery.driver.rating).toFixed(1)} · {delivery.driver.completed_trips} viajes/entregas</p>}
+              <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+                {delivery.driver.profile_photo_url
+                  ? <img src={delivery.driver.profile_photo_url} alt={"Foto de " + delivery.driver.name} referrerPolicy="no-referrer" style={{ width: 68, height: 68, borderRadius: "50%", objectFit: "cover", flexShrink: 0, border: "2px solid #e6eee2" }} />
+                  : <div aria-label="Foto del conductor no disponible" style={{ width: 68, height: 68, borderRadius: "50%", flexShrink: 0, background: "#eaf3e4", display: "grid", placeItems: "center", color: "#245e2e", fontSize: 25, fontWeight: 800 }}>{delivery.driver.name.slice(0, 1).toUpperCase()}</div>}
+                <div style={{ minWidth: 0 }}><h2 style={{ margin: 0, fontSize: 20 }}>{delivery.driver.name}</h2>
+                  <p style={{ margin: "4px 0 0", color: "#687268", fontSize: 13 }}>{[delivery.driver.vehicle?.color, delivery.driver.vehicle?.make, delivery.driver.vehicle?.model].filter(Boolean).join(" · ")}</p>
+                  {delivery.driver.vehicle?.plate && <p style={{ margin: "3px 0 0", fontSize: 13, fontWeight: 700 }}>Placa: {delivery.driver.vehicle.plate}</p>}
+                  {delivery.driver.rating != null && <p style={{ margin: "4px 0 0", color: "#687268", fontSize: 12 }}>★ {Number(delivery.driver.rating).toFixed(1)} · {delivery.driver.completed_trips} viajes/entregas</p>}
+                </div>
               </div>
-              {delivery.driver.phone && <a href={"tel:" + delivery.driver.phone} style={{ padding: "10px 14px", borderRadius: 10, background: "#eaf3e4", color: "#245e2e", fontWeight: 700, textDecoration: "none", fontSize: 13 }}>Llamar</a>}
+              {delivery.driver.phone && <a href={"tel:" + delivery.driver.phone} style={{ padding: "10px 14px", borderRadius: 10, background: "#eaf3e4", color: "#245e2e", fontWeight: 700, textDecoration: "none", fontSize: 13, flexShrink: 0 }}>Llamar</a>}
             </div>
+            {delivery.driver.vehicle_photo_url && <img src={delivery.driver.vehicle_side_photo_url || delivery.driver.vehicle_photo_url} alt="Vehículo asignado a tu entrega" referrerPolicy="no-referrer" style={{ width: "100%", maxHeight: 190, objectFit: "cover", borderRadius: 12, background: "#f5f7f4" }} />}
           </section>}
           <section style={{ background: "white", borderRadius: 18, padding: 18 }}>
             <h2 style={{ margin: "0 0 14px", fontSize: 16 }}>Progreso de la entrega</h2>
