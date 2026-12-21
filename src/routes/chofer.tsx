@@ -1065,15 +1065,28 @@ function DriverAppPage() {
             </section>
 
             {dashboard.active_ride ? <article className="driver-ride-card active-trip">
-              <span className="driver-kicker">VIAJE EN CURSO · {statusLabel(dashboard.active_ride.status).toUpperCase()}</span>
+              <span className="driver-kicker">SEGUIMIENTO DEL VIAJE</span>
+              <div className={"driver-stage-banner ride-stage-"+dashboard.active_ride.status} role="status" aria-live="polite">
+                <span className="driver-stage-eyebrow">ESTADO ACTUAL DEL VIAJE</span>
+                <strong>{dashboard.active_ride.status === "accepted" ? "1. VIAJE ACEPTADO" : dashboard.active_ride.status === "driver_arriving" ? "2. LLEGASTE AL PUNTO DE RECOGIDA" : "3. VIAJE EN CURSO"}</strong>
+                <span>{dashboard.active_ride.status === "accepted" ? "Dirígete al lugar donde espera el pasajero." : dashboard.active_ride.status === "driver_arriving" ? "Confirma cuando estés listo para iniciar el viaje." : "Lleva al pasajero hasta su destino. Al terminar, confirma el cierre."}</span>
+              </div>
+              <div className="driver-trip-steps" aria-label="Etapas del viaje">
+                {["Viaje aceptado","Llegada al pasajero","Viaje iniciado","Viaje finalizado"].map((label,index)=>{
+                  const current=dashboard.active_ride.status==="accepted"?0:dashboard.active_ride.status==="driver_arriving"?1:2;
+                  return <div key={label} className={"driver-trip-step"+(index<current?" is-done":index===current?" is-current":"")}>
+                    <span>{index<current?"✓":index+1}</span><b>{label}</b>
+                  </div>;
+                })}
+              </div>
               <h2>{dashboard.active_ride.service_code === "moto_taxi" ? "Ober Moto" : dashboard.active_ride.service_code === "taxi" ? "Ober Taxi" : dashboard.active_ride.service_code === "delivery" ? "Ober Entregas" : "Ober Envíos"}</h2>
               <p><b>Recogida:</b> {dashboard.active_ride.pickup_label}</p><p><b>Destino:</b> {dashboard.active_ride.destination_label}</p>
               {dashboard.active_ride.payment_method !== "cash" && dashboard.active_ride.payment_method_details && <div className="driver-notice" style={{ margin: "12px 0" }}><b>Método elegido por el pasajero: {dashboard.active_ride.payment_method_details.name}</b>{dashboard.active_ride.payment_method_details.account_name && <p style={{ margin: "5px 0 0" }}>Titular: {dashboard.active_ride.payment_method_details.account_name}</p>}{dashboard.active_ride.payment_method_details.account_number && <p style={{ margin: "5px 0 0" }}>Cuenta: {dashboard.active_ride.payment_method_details.account_number}</p>}{dashboard.active_ride.payment_method_details.instructions && <p style={{ margin: "5px 0 0" }}>{dashboard.active_ride.payment_method_details.instructions}</p>}</div>}
               <div className="driver-actions">
                 {["accepted", "driver_arriving", "in_progress"].includes(dashboard.active_ride.status) && <button className="driver-secondary" onClick={() => { try { const mapsUrl = getGoogleMapsNavigationUrl(dashboard.active_ride!); const destination = new URL(mapsUrl).searchParams.get("destination"); if (!destination) throw new Error("Destino no disponible"); const target = /Android/i.test(navigator.userAgent) ? getGoogleMapsNavigationUri(dashboard.active_ride!) : mapsUrl; const mapsWindow = window.open("about:blank", "_blank"); if (mapsWindow) mapsWindow.location.replace(target); else setNotice("Ober sigue abierto. Permite las ventanas emergentes para abrir Google Maps sin cerrar la aplicación."); } catch { setNotice("No se pudo abrir Google Maps. Verifica que Google Maps esté instalado y vuelve a tocar Navegar."); } }}>{dashboard.active_ride.status === "in_progress" ? "Navegar al destino" : "Navegar a recogida"}</button>}
-                {dashboard.active_ride.status === "accepted" && <button onClick={() => void rideAction(dashboard.active_ride!, "arrive")} disabled={rideBusy}>Llegué al punto</button>}
-                {dashboard.active_ride.status === "driver_arriving" && <button onClick={() => void rideAction(dashboard.active_ride!, "start")} disabled={rideBusy}>Iniciar viaje</button>}
-                {dashboard.active_ride.status === "in_progress" && dashboard.active_ride.payment_method === "cash" && <button onClick={() => void rideAction(dashboard.active_ride!, "complete")} disabled={rideBusy}>FINALIZAR VIAJE · EFECTIVO RECIBIDO</button>}
+                {dashboard.active_ride.status === "accepted" && <button className="driver-action-arrive" onClick={() => void rideAction(dashboard.active_ride!, "arrive")} disabled={rideBusy}>{rideBusy ? "REGISTRANDO LLEGADA…" : "2 · YA LLEGUÉ AL PUNTO DE RECOGIDA"}</button>}
+                {dashboard.active_ride.status === "driver_arriving" && <button className="driver-action-start" onClick={() => void rideAction(dashboard.active_ride!, "start")} disabled={rideBusy}>{rideBusy ? "INICIANDO VIAJE…" : "3 · INICIAR VIAJE CON EL PASAJERO"}</button>}
+                {dashboard.active_ride.status === "in_progress" && dashboard.active_ride.payment_method === "cash" && <button className="driver-action-finish" onClick={() => void rideAction(dashboard.active_ride!, "complete")} disabled={rideBusy}>{rideBusy ? "CERRANDO VIAJE…" : "4 · FINALIZAR VIAJE · CONFIRMAR EFECTIVO RECIBIDO"}</button>}
                 {dashboard.active_ride.payment_method !== "cash" && <>
                   {dashboard.active_ride.payment_status === "pending_review" && dashboard.active_ride.payment_proof_path && <section className="driver-notice" aria-label="Comprobante de pago del pasajero" style={{ margin: "12px 0", padding: 14 }}>
                     <b style={{ display: "block", marginBottom: 10 }}>COMPROBANTE ENVIADO POR EL PASAJERO</b>
@@ -1086,7 +1099,7 @@ function DriverAppPage() {
                       <a href={dashboard.active_ride.payment_proof_url} target="_blank" rel="noreferrer" className="driver-secondary" style={{ display: "inline-flex", alignItems: "center", minHeight: 42, marginTop: 10, padding: "0 16px", borderRadius: 9, color: "#fff", textDecoration: "none", fontSize: 11, fontWeight: 850 }}>ABRIR COMPROBANTE COMPLETO</a>
                     </> : <p role="alert" style={{ margin: 0 }}>El comprobante fue recibido, pero no se pudo generar su enlace de visualización. {dashboard.active_ride.payment_proof_error || "Actualiza el panel o contacta soporte."}</p>}
                   </section>}
-                  {dashboard.active_ride.payment_status === "pending_review" && <><button onClick={() => void reviewPayment(dashboard.active_ride!, true)} disabled={rideBusy}>APROBAR PAGO Y FINALIZAR</button><button className="driver-secondary" onClick={() => void reviewPayment(dashboard.active_ride!, false)} disabled={rideBusy}>RECHAZAR COMPROBANTE</button></>}
+                  {dashboard.active_ride.payment_status === "pending_review" && <><button className="driver-action-finish" onClick={() => void reviewPayment(dashboard.active_ride!, true)} disabled={rideBusy}>{rideBusy ? "VALIDANDO PAGO…" : "APROBAR PAGO Y FINALIZAR VIAJE"}</button><button className="driver-action-danger" onClick={() => void reviewPayment(dashboard.active_ride!, false)} disabled={rideBusy}>RECHAZAR COMPROBANTE</button></>}
                   {dashboard.active_ride.payment_status === "rejected" && <p role="status">Comprobante rechazado. Esperando que el pasajero envíe uno nuevo.</p>}
                   {(!dashboard.active_ride.payment_status || dashboard.active_ride.payment_status === "unpaid") && <p role="status">Esperando el comprobante del pago bancario o financiero del pasajero. El viaje no se cerrará hasta que lo valides.</p>}
                 </>}
@@ -1108,13 +1121,24 @@ function DriverAppPage() {
                 {ride.offer_expires_at && <p><b>Responder antes de:</b> {new Date(ride.offer_expires_at).toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>}
                 <p><b>Recogida:</b> {ride.pickup_label}</p><p><b>Destino:</b> {ride.destination_label}</p>
                 <div className="driver-actions">
-                  <button className="driver-action-primary" disabled={rideBusy || !approvedVehicles.some((vehicle) => vehicle.service_code === ride.service_code)} onClick={() => void rideAction(ride, "accept")}>ACEPTAR VIAJE</button>
+                  <button className="driver-action-accept" disabled={rideBusy || !approvedVehicles.some((vehicle) => vehicle.service_code === ride.service_code)} onClick={() => void rideAction(ride, "accept")}>{rideBusy ? "PROCESANDO SOLICITUD…" : "ACEPTAR NUEVO VIAJE"}</button>
                   <button className="driver-action-danger" disabled={rideBusy} onClick={() => void rideAction(ride, "decline")}>RECHAZAR</button>
                 </div>
               </article>)}
             </section>}
             {dashboard.active_delivery && <article className="driver-ride-card active-trip">
-              <span className="driver-kicker">ENTREGA ACTIVA · {dashboard.active_delivery.status?.toUpperCase().replace("_", " ")}</span>
+              <span className="driver-kicker">SEGUIMIENTO DE LA ENTREGA</span>
+              <div className={"driver-stage-banner delivery-stage-"+dashboard.active_delivery.status} role="status" aria-live="polite">
+                <span className="driver-stage-eyebrow">ESTADO ACTUAL DEL PEDIDO</span>
+                <strong>{dashboard.active_delivery.status==="accepted"?"1. ENTREGA ACEPTADA":dashboard.active_delivery.status==="at_pickup"?"2. LLEGASTE AL COMERCIO":dashboard.active_delivery.status==="picked_up"?"2. PEDIDO RECOGIDO":dashboard.active_delivery.status==="in_transit"?"3. PEDIDO EN CAMINO AL CLIENTE":"4. PEDIDO ENTREGADO"}</strong>
+                <span>{dashboard.active_delivery.status==="accepted"?"Dirígete al comercio. La llegada se registra automáticamente por GPS.":dashboard.active_delivery.status==="at_pickup"?"Confirma únicamente cuando tengas el pedido contigo.":dashboard.active_delivery.status==="picked_up"?"Pedido recogido. La ruta al cliente se inicia automáticamente.":dashboard.active_delivery.status==="in_transit"?"Dirígete al cliente. Confirma la entrega cuando hayas entregado el pedido.":dashboard.active_delivery.driver_payment_status==="disputed"?"El pago está en revisión; contacta con soporte.": "Entrega realizada. Confirma el pago recibido para cerrar el servicio."}</span>
+              </div>
+              <div className="driver-trip-steps" aria-label="Etapas de la entrega">
+                {["Aceptada","Llegada al comercio","Pedido recogido","Entregado","Pago confirmado"].map((label,index)=>{
+                  const current=dashboard.active_delivery.status==="accepted"?0:dashboard.active_delivery.status==="at_pickup"?1:["picked_up","in_transit"].includes(dashboard.active_delivery.status||"")?2:dashboard.active_delivery.driver_payment_status==="paid"?4:3;
+                  return <div key={label} className={"driver-trip-step"+(index<current?" is-done":index===current?" is-current":"")}><span>{index<current?"✓":index+1}</span><b>{label}</b></div>;
+                })}
+              </div>
               <h2>{dashboard.active_delivery.store_name}</h2>
               <p><b>Cliente:</b> {dashboard.active_delivery.customer_name}</p>
               <p><b>Recoger en:</b> {dashboard.active_delivery.pickup_address}</p>
@@ -1124,12 +1148,12 @@ function DriverAppPage() {
               <div className="driver-actions">
                 {dashboard.active_delivery.status !== "delivered" && <button className="driver-secondary" onClick={() => { const destination = ["picked_up", "in_transit"].includes(dashboard.active_delivery!.status || "") ? dashboard.active_delivery!.delivery_latitude + "," + dashboard.active_delivery!.delivery_longitude : dashboard.active_delivery!.pickup_latitude + "," + dashboard.active_delivery!.pickup_longitude; const mapsWindow = window.open("about:blank", "_blank"); if (mapsWindow) mapsWindow.location.replace("https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(destination) + "&travelmode=driving&dir_action=navigate"); else setNotice("Ober sigue abierto. Permite las ventanas emergentes para abrir Google Maps sin cerrar la aplicación."); }}>{["picked_up", "in_transit"].includes(dashboard.active_delivery.status || "") ? "Navegar al cliente" : "Navegar al comercio"}</button>}
                 {dashboard.active_delivery.status === "accepted" && <p className="driver-notice" role="status">En ruta al comercio. Ober detectará tu llegada automáticamente por GPS.</p>}
-                {dashboard.active_delivery.status === "at_pickup" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "picked_up")}>✓ PEDIDO RECOGIDO · ABRIR RUTA AL CLIENTE</button>}
+                {dashboard.active_delivery.status === "at_pickup" && <button className="driver-action-picked" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "picked_up")}>{rideBusy ? "REGISTRANDO PEDIDO RECOGIDO…" : "2 · CONFIRMAR: YA TENGO EL PEDIDO"}</button>}
                 {dashboard.active_delivery.status === "picked_up" && <p className="driver-notice" role="status">Ruta al cliente iniciada automáticamente. Google Maps está abriendo el destino.</p>}
-                {dashboard.active_delivery.status === "in_transit" && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "delivered")}>CONFIRMAR PEDIDO ENTREGADO</button>}
+                {dashboard.active_delivery.status === "in_transit" && <button className="driver-action-delivered" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "delivered")}>{rideBusy ? "REGISTRANDO ENTREGA…" : "3 · CONFIRMAR QUE ENTREGUÉ EL PEDIDO"}</button>}
                 {dashboard.active_delivery.status === "delivered" && dashboard.active_delivery.driver_payment_status === "due" && <p className="driver-notice" role="status">Entrega realizada. Cuando recibas el pago del cliente, confirma aquí para cerrar la entrega.</p>}
                 {dashboard.active_delivery.status === "delivered" && dashboard.active_delivery.driver_payment_status === "reported_paid" && <p className="driver-notice" role="status">El cliente reportó el pago. Verifica que recibiste el dinero antes de confirmar.</p>}
-                {dashboard.active_delivery.status === "delivered" && ["due", "reported_paid"].includes(dashboard.active_delivery.driver_payment_status || "") && <button className="driver-action-primary" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "payment_received")}>CONFIRMAR PAGO RECIBIDO Y CERRAR ENTREGA</button>}
+                {dashboard.active_delivery.status === "delivered" && ["due", "reported_paid"].includes(dashboard.active_delivery.driver_payment_status || "") && <button className="driver-action-finish" disabled={rideBusy} onClick={() => void externalDeliveryAction(dashboard.active_delivery!, "payment_received")}>{rideBusy ? "CERRANDO ENTREGA…" : "4 · CONFIRMAR PAGO Y FINALIZAR ENTREGA"}</button>}
                 {dashboard.active_delivery.status === "delivered" && dashboard.active_delivery.driver_payment_status === "disputed" && <p className="driver-notice" role="status">El pago está en revisión. Contacta con soporte antes de cerrar la entrega.</p>}
               </div>
             </article>}
@@ -1144,7 +1168,7 @@ function DriverAppPage() {
                 <p><b>Tarifa total al cliente:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: order.currency_code || "NIO" }).format(order.delivery_fee_minor / Math.pow(10, order.currency_exponent ?? 2))}</p>{order.driver_payout_minor != null && <p><b>Tu parte calculada:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: order.currency_code || "NIO" }).format(order.driver_payout_minor / Math.pow(10, order.currency_exponent ?? 2))} · OBER: {new Intl.NumberFormat("es-NI", { style: "currency", currency: order.currency_code || "NIO" }).format(Number(order.platform_fee_minor || 0) / Math.pow(10, order.currency_exponent ?? 2))}</p>}
                 <p><b>El cliente te paga:</b> {order.driver_payment_method === "cash" ? "En efectivo" : "Por transferencia bancaria"}. No cobres los productos: el cliente los paga directamente al comercio.</p>
                 <div className="driver-actions">
-                  <button type="button" className="driver-action-primary" disabled={rideBusy || Boolean(dashboard.active_ride) || Boolean(dashboard.active_delivery)} onClick={() => void externalDeliveryAction(order, "accept")} style={{ flex: "1 1 180px", minHeight: 54, padding: "14px 18px", borderRadius: 12, border: "2px solid #a3e635", background: "linear-gradient(135deg,#a3e635,#d9ff54)", color: "#14210b", fontSize: 14, fontWeight: 950, letterSpacing: ".5px", boxShadow: "0 7px 20px #84cc1633", cursor: "pointer" }}>✓ ACEPTAR DELIVERY</button>
+                  <button type="button" className="driver-action-accept" disabled={rideBusy || Boolean(dashboard.active_ride) || Boolean(dashboard.active_delivery)} onClick={() => void externalDeliveryAction(order, "accept")}>{rideBusy ? "PROCESANDO SOLICITUD…" : "ACEPTAR NUEVA ENTREGA"}</button>
                   <button type="button" className="driver-action-danger" disabled={rideBusy} onClick={() => void externalDeliveryAction(order, "decline")} style={{ flex: "1 1 150px", minHeight: 54, padding: "14px 18px", borderRadius: 12, border: "2px solid #f87171", background: "linear-gradient(135deg,#dc2626,#ef4444)", color: "#fff", fontSize: 14, fontWeight: 950, letterSpacing: ".5px", boxShadow: "0 7px 20px #ef444433", cursor: "pointer" }}>✕ RECHAZAR</button>
                 </div>
               </article>)}
@@ -1269,4 +1293,40 @@ html[data-theme="light"] .ober-driver-app .driver-section-tab{background:linear-
 html[data-theme="light"] .ober-driver-app .driver-section-tab.is-active{background:linear-gradient(145deg,#eaffc5,#dff3b9);border-color:#78a82d;color:#233414!important}
 html[data-theme="light"] .ober-driver-app .driver-section-tab-icon{background:#e7f2d8;color:#527b1e}
 html[data-theme="light"] .ober-driver-app .driver-section-tab-indicator{color:#527b1e}
+
+/* High-contrast, sequential driver trip actions */
+.ober-driver-app .driver-stage-banner{display:grid;gap:7px;margin:12px 0;padding:16px;border:2px solid #4b83cf;border-left-width:8px;border-radius:13px;background:#122b49;color:#fff;box-shadow:0 5px 16px #0003}
+.ober-driver-app .driver-stage-banner strong{font-size:19px;line-height:1.3;font-weight:950;color:#fff!important}
+.ober-driver-app .driver-stage-banner>span:last-child{font-size:15px;line-height:1.5;color:#f0f6ff!important}
+.ober-driver-app .driver-stage-eyebrow{font-size:11px;font-weight:900;letter-spacing:.9px;color:#b9d8ff!important}
+.ober-driver-app .ride-stage-accepted{background:#173c2a;border-color:#35c779}
+.ober-driver-app .ride-stage-driver_arriving{background:#17345b;border-color:#55a5ff}
+.ober-driver-app .ride-stage-in_progress{background:#3a2862;border-color:#b18aff}
+.ober-driver-app .delivery-stage-accepted{background:#173c2a;border-color:#35c779}
+.ober-driver-app .delivery-stage-at_pickup{background:#17345b;border-color:#55a5ff}
+.ober-driver-app .delivery-stage-picked_up,.ober-driver-app .delivery-stage-in_transit{background:#3a2862;border-color:#b18aff}
+.ober-driver-app .delivery-stage-delivered{background:#174735;border-color:#42d69a}
+.ober-driver-app .driver-trip-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 18px}
+.ober-driver-app .driver-trip-step{display:flex;align-items:center;gap:9px;min-height:48px;padding:8px 10px;border:1px solid #687568;border-radius:10px;background:#222b25;color:#e7eee4}
+.ober-driver-app .driver-trip-step>span{display:grid;place-items:center;flex:0 0 29px;width:29px;height:29px;border-radius:50%;background:#59645a;color:#fff;font-size:14px;font-weight:950}
+.ober-driver-app .driver-trip-step b{font-size:12px;line-height:1.3;color:inherit}
+.ober-driver-app .driver-trip-step.is-done{border-color:#36bd78;background:#123c29;color:#e7ffef}
+.ober-driver-app .driver-trip-step.is-done>span{background:#20a45e;color:#fff}
+.ober-driver-app .driver-trip-step.is-current{border:2px solid #ffcf55;background:#493713;color:#fff}
+.ober-driver-app .driver-trip-step.is-current>span{background:#ffcf55;color:#241800}
+.ober-driver-app .driver-actions button:is(.driver-action-accept,.driver-action-arrive,.driver-action-start,.driver-action-picked,.driver-action-delivered,.driver-action-finish){display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:68px;padding:14px 16px;border:2px solid transparent;border-radius:13px;font-size:16px;line-height:1.3;font-weight:950;letter-spacing:.25px;text-align:center;white-space:normal;box-shadow:0 5px 15px #0003;cursor:pointer}
+.ober-driver-app .driver-actions button.driver-action-accept{background:#087b45!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#48df91!important}
+.ober-driver-app .driver-actions button.driver-action-arrive{background:#1458a6!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#83bdff!important}
+.ober-driver-app .driver-actions button.driver-action-start{background:#6532a8!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#c39aff!important}
+.ober-driver-app .driver-actions button.driver-action-picked{background:#1458a6!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#83bdff!important}
+.ober-driver-app .driver-actions button.driver-action-delivered{background:#9a4b08!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#ffd08a!important}
+.ober-driver-app .driver-actions button.driver-action-finish{background:#087047!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#55dfa0!important}
+.ober-driver-app .driver-actions button.driver-action-danger{min-height:54px;font-size:14px;font-weight:900}
+.ober-driver-app .driver-actions button:is(.driver-action-accept,.driver-action-arrive,.driver-action-start,.driver-action-picked,.driver-action-delivered,.driver-action-finish):disabled{opacity:.58;filter:saturate(.55);cursor:wait;box-shadow:none}
+.ober-driver-app .driver-actions button:is(.driver-action-accept,.driver-action-arrive,.driver-action-start,.driver-action-picked,.driver-action-delivered,.driver-action-finish):focus-visible{outline:4px solid #fff;outline-offset:3px}
+@media(max-width:600px){.ober-driver-app .driver-stage-banner{padding:14px}.ober-driver-app .driver-stage-banner strong{font-size:18px}.ober-driver-app .driver-stage-banner>span:last-child{font-size:14px}.ober-driver-app .driver-trip-step{min-height:54px;padding:8px}.ober-driver-app .driver-trip-step b{font-size:11px}.ober-driver-app .driver-actions button:is(.driver-action-accept,.driver-action-arrive,.driver-action-start,.driver-action-picked,.driver-action-delivered,.driver-action-finish){min-height:74px;font-size:16px}}
+html[data-theme="light"] .ober-driver-app .driver-trip-step{background:#f0f3ed;border-color:#c5d0c0;color:#263326}
+html[data-theme="light"] .ober-driver-app .driver-trip-step.is-done{background:#e2f8eb;border-color:#36a96a;color:#174a2c}
+html[data-theme="light"] .ober-driver-app .driver-trip-step.is-current{background:#fff0c7;border-color:#c58b12;color:#382700}
+
 `;
