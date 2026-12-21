@@ -18,7 +18,7 @@ export const Route = createFileRoute("/directorio")({
     { title: "Ober · Directorio de comercios" },
     { name: "description", content: "Encuentra comercios afiliados, consulta sus direcciones y contáctalos o solicita recogida con Ober." },
   ] }),
-  component: OberDeliveryMarketplace,
+  component: OberBusinessDirectory,
 });
 
 function OberBusinessDirectory() {
@@ -177,7 +177,7 @@ function OberBusinessDirectory() {
         </>
       ) : selectedDirectoryId ? (
         selectedDirectoryEntry ? <section className="ober-delivery-results"><button type="button" className="ober-delivery-back" onClick={backToStores}>← Volver al directorio</button><article className="ober-delivery-store" style={{ cursor: "default" }}><div className="ober-delivery-store-logo">{selectedDirectoryEntry.logoUrl ? <img src={selectedDirectoryEntry.logoUrl} alt={`Logo de ${selectedDirectoryEntry.name}`} /> : <span>{selectedDirectoryEntry.name.slice(0,1).toUpperCase()}</span>}</div><div className="ober-delivery-store-copy"><span className="ober-delivery-store-category">Comercio afiliado al directorio</span><h2>{selectedDirectoryEntry.name}</h2><p>{selectedDirectoryEntry.description || selectedDirectoryEntry.category}</p><small>{selectedDirectoryEntry.address}{selectedDirectoryEntry.city ? `, ${selectedDirectoryEntry.city}` : ""}{selectedDirectoryEntry.region ? `, ${selectedDirectoryEntry.region}` : ""}</small></div></article><div className="ober-delivery-categories">{(selectedDirectoryEntry.googleMapsUrl || (selectedDirectoryEntry.latitude != null && selectedDirectoryEntry.longitude != null) || selectedDirectoryEntry.address) && <a className="ober-delivery-store-status" href={selectedDirectoryEntry.googleMapsUrl || (selectedDirectoryEntry.latitude != null && selectedDirectoryEntry.longitude != null ? `https://www.google.com/maps/search/?api=1&query=${selectedDirectoryEntry.latitude},${selectedDirectoryEntry.longitude}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedDirectoryEntry.address + ", " + selectedDirectoryEntry.city)}`)} target="_blank" rel="noreferrer">Ver ubicación en Google Maps</a>}{selectedDirectoryEntry.whatsappNumber && <a className="ober-delivery-store-status" href={`https://wa.me/${selectedDirectoryEntry.whatsappNumber.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">Contactar por WhatsApp</a>}{selectedDirectoryEntry.phone && <a className="ober-delivery-store-status" href={`tel:${selectedDirectoryEntry.phone}`}>Llamar al comercio</a>}<button type="button" className="ober-delivery-store-status" onClick={() => requestPickupWithOber(selectedDirectoryEntry)}>Solicitar recogida con Ober</button></div></section> : <section className="ober-delivery-empty"><strong>Este comercio ya no está disponible.</strong><button type="button" onClick={backToStores}>Volver al directorio</button></section>
-
+      )}
     </main>
   );
 }
