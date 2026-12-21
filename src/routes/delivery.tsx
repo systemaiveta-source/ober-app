@@ -15,7 +15,7 @@ type DirectoryResponse = { stores?: MarketplaceStore[]; error?: string };
 
 export const Route = createFileRoute("/delivery")({
   head: () => ({ meta: [
-    { title: "Ober Delivery · Comercios" },
+    { title: "Ober · Directorio nacional" },
     { name: "description", content: "Explora comercios y productos disponibles en Ober Delivery." },
   ] }),
   component: OberDeliveryMarketplace,
@@ -148,7 +148,7 @@ function OberDeliveryMarketplace() {
     <main className={`ober-delivery-page${selectedSlug || selectedDirectoryId ? " ober-delivery-page--embedded" : ""}`}>
       <header className="ober-delivery-header">
         <button type="button" className="ober-delivery-back" onClick={selectedSlug || selectedDirectoryId ? backToStores : () => window.location.assign("/")} aria-label={selectedSlug || selectedDirectoryId ? "Volver al directorio" : "Volver a Ober"}>←</button>
-        <div className="ober-delivery-brand"><span className="ober-delivery-mark">O</span><span>Ober <b>Delivery</b></span></div>
+        <div className="ober-delivery-brand"><span className="ober-delivery-mark">O</span><span>Ober <b>Directorio</b></span></div>
         <span className="ober-delivery-live"><i /> {selectedSlug ? "Catálogo" : selectedDirectoryId ? "Comercio" : "Directorio"}</span>
       </header>
 
