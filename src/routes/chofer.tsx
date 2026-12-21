@@ -1130,12 +1130,12 @@ function DriverAppPage() {
               <span className="driver-kicker">SEGUIMIENTO DE LA ENTREGA</span>
               <div className={"driver-stage-banner delivery-stage-"+dashboard.active_delivery.status} role="status" aria-live="polite">
                 <span className="driver-stage-eyebrow">ESTADO ACTUAL DEL PEDIDO</span>
-                <strong>{dashboard.active_delivery.status==="accepted"?"1. ENTREGA ACEPTADA":dashboard.active_delivery.status==="at_pickup"?"2. LLEGASTE AL COMERCIO":dashboard.active_delivery.status==="picked_up"?"2. PEDIDO RECOGIDO":dashboard.active_delivery.status==="in_transit"?"3. PEDIDO EN CAMINO AL CLIENTE":"4. PEDIDO ENTREGADO"}</strong>
+                <strong>{dashboard.active_delivery.status==="accepted"?"1. ENTREGA ACEPTADA":dashboard.active_delivery.status==="at_pickup"?"2. LLEGASTE AL COMERCIO":dashboard.active_delivery.status==="picked_up"?"2. PEDIDO RECOGIDO":dashboard.active_delivery.status==="in_transit"?"3. PEDIDO EN CAMINO AL CLIENTE":dashboard.active_delivery.driver_payment_status==="disputed"?"4. ENTREGA REALIZADA · PAGO EN REVISIÓN":"4. ENTREGA REALIZADA · FALTA CERRAR EL PAGO"}</strong>
                 <span>{dashboard.active_delivery.status==="accepted"?"Dirígete al comercio. La llegada se registra automáticamente por GPS.":dashboard.active_delivery.status==="at_pickup"?"Confirma únicamente cuando tengas el pedido contigo.":dashboard.active_delivery.status==="picked_up"?"Pedido recogido. La ruta al cliente se inicia automáticamente.":dashboard.active_delivery.status==="in_transit"?"Dirígete al cliente. Confirma la entrega cuando hayas entregado el pedido.":dashboard.active_delivery.driver_payment_status==="disputed"?"El pago está en revisión; contacta con soporte.": "Entrega realizada. Confirma el pago recibido para cerrar el servicio."}</span>
               </div>
               <div className="driver-trip-steps" aria-label="Etapas de la entrega">
-                {["Aceptada","Llegada al comercio","Pedido recogido","Entregado","Pago confirmado"].map((label,index)=>{
-                  const current=dashboard.active_delivery.status==="accepted"?0:dashboard.active_delivery.status==="at_pickup"?1:["picked_up","in_transit"].includes(dashboard.active_delivery.status||"")?2:dashboard.active_delivery.driver_payment_status==="paid"?4:3;
+                {["Aceptada","Llegada al comercio","Pedido recogido","Entregado","Cerrar entrega"].map((label,index)=>{
+                  const current=dashboard.active_delivery.status==="accepted"?0:dashboard.active_delivery.status==="at_pickup"?1:["picked_up","in_transit"].includes(dashboard.active_delivery.status||"")?2:4;
                   return <div key={label} className={"driver-trip-step"+(index<current?" is-done":index===current?" is-current":"")}><span>{index<current?"✓":index+1}</span><b>{label}</b></div>;
                 })}
               </div>
