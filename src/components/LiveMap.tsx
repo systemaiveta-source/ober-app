@@ -205,11 +205,7 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
       if (!cancelled) setMapError(error.code === error.PERMISSION_DENIED
         ? "Permite el acceso a tu ubicación para activar la navegación en vivo."
         : "No se pudo actualizar tu ubicación. Comprueba que el GPS esté activo.");
-      }, (error) => {
-        if (!cancelled) setMapError(error.code === error.PERMISSION_DENIED
-          ? "Permite el acceso a tu ubicación para activar la navegación en vivo."
-          : "No se pudo actualizar tu ubicación. Comprueba que el GPS esté activo.");
-      }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+    }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
     };
     startMapLocationWatch();
     const refreshMapLocation = () => {
