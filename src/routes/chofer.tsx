@@ -1103,7 +1103,7 @@ function DriverAppPage() {
                   {dashboard.active_ride.payment_status === "rejected" && <p role="status">Comprobante rechazado. Esperando que el pasajero envíe uno nuevo.</p>}
                   {(!dashboard.active_ride.payment_status || dashboard.active_ride.payment_status === "unpaid") && <p role="status">Esperando el comprobante del pago bancario o financiero del pasajero. El viaje no se cerrará hasta que lo valides.</p>}
                 </>}
-                {canDriverCancelRide(dashboard.active_ride.status) && <button className="driver-secondary" onClick={() => void rideAction(dashboard.active_ride!, "cancel")} disabled={rideBusy}>Cancelar</button>}
+                {canDriverCancelRide(dashboard.active_ride.status) && <button className="driver-action-danger driver-cancel-ride" onClick={() => void rideAction(dashboard.active_ride!, "cancel")} disabled={rideBusy}>{rideBusy ? "CANCELANDO VIAJE…" : "CANCELAR VIAJE"}</button>}
               </div>
             </article> : <section className="driver-rides">
               <div className="driver-rides-heading"><h2>Solicitudes de viaje</h2><span>{dashboard.available_rides.length} disponibles</span></div>

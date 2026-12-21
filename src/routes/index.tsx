@@ -1323,7 +1323,7 @@ function OberHome() {
                     setNotice(toSpanishMessage(error, "No se pudo cambiar el método de pago. Inténtalo nuevamente."));
                   } finally { setPaymentMethodSwitchBusy(false); }
                 }}>{paymentMethodSwitchBusy ? "Cambiando método…" : "Cambiar a efectivo y conservar mi viaje"}</button>}
-                <button type="button" className="sign-in cancel-trip-button" disabled={driverActionBusy || paymentMethodSwitchBusy} onClick={async () => {
+                <button type="button" className="sign-in cancel-trip-button ride-cancel-action" disabled={driverActionBusy || paymentMethodSwitchBusy} onClick={async () => {
                   if (!session) return;
                   setDriverActionBusy(true);
                   setNotice("");
@@ -1339,7 +1339,7 @@ function OberHome() {
                   } catch (error) {
                     setNotice(toSpanishMessage(error, "No se pudo cerrar la solicitud. Inténtalo nuevamente."));
                   } finally { setDriverActionBusy(false); }
-                }}>{driverActionBusy ? "Cerrando solicitud…" : "Intentar más tarde"}</button>
+                }}>{driverActionBusy ? "CERRANDO SOLICITUD…" : "CERRAR SOLICITUD"}</button>
               </section>}
               {customerRide.status === "driver_arriving" && <div role="alert" aria-live="assertive" style={{ margin: "12px 0", padding: 15, borderRadius: 12, border: "1px solid rgba(134,239,172,.55)", background: "rgba(20,83,45,.28)", color: "#dcfce7" }}>
                 <strong style={{ display: "block", fontSize: 16 }}>¡Tu conductor ya llegó!</strong>
@@ -1428,7 +1428,7 @@ function OberHome() {
               </section>}
               <small style={{ color: "#b9c4d0" }}>El estado y la ubicación del conductor se sincronizan en vivo. Si la conexión se interrumpe, Ober vuelve a consultar automáticamente.</small>
               {canCustomerCancelRide(customerRide.status) && customerRide.status !== "no_driver" && <div style={{ marginTop: 14, padding: 12, borderRadius: 10, border: "1px solid rgba(248,113,113,.35)", background: "rgba(127,29,29,.12)" }}>
-                <button type="button" className="sign-in cancel-trip-button" disabled={driverActionBusy} aria-label="Cancelar viaje" onClick={async () => {
+                <button type="button" className="sign-in cancel-trip-button ride-cancel-action" disabled={driverActionBusy} aria-label="Cancelar viaje" onClick={async () => {
                   if (!session || !window.confirm("¿Deseas cancelar este viaje? Se notificará al conductor y el viaje dejará de estar activo.")) return;
                   setDriverActionBusy(true);
                   setNotice("");

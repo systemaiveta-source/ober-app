@@ -885,7 +885,10 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
                 <small style={{display:"block",marginTop:3}}>{method["payment_type"]==="cash"?"Efectivo":method["payment_type"]==="bank"?"Transferencia bancaria":method["payment_type"]==="mobile_wallet"?"Billetera móvil":method["payment_type"]==="crypto"?"Cripto":"Otro"}{method["account_number"]?" · "+method["account_number"]:""}</small>
                 <small style={{display:"block",color:method["is_active"]===false?"#fca5a5":"#86efac"}}>{method["is_active"]===false?"Inactivo":"Activo para pasajeros"}</small>
               </div>
-              <button type="button" className="sign-in" disabled={readOnly || busy} onClick={()=>void togglePayoutMethod(method)}>{method["is_active"]===false?"Activar":"Desactivar"}</button>
+              <div className="driver-payout-control">
+                <small>{method["is_active"]===false?"Está desactivado: los pasajeros no pueden elegir este método.":"Está activo: los pasajeros pueden elegir este método para pagarte."}</small>
+                <button type="button" className="driver-payout-toggle" aria-pressed={method["is_active"]!==false} disabled={readOnly || busy} onClick={()=>void togglePayoutMethod(method)}>{method["is_active"]===false?"ACTIVAR PARA RECIBIR PAGOS":"DESACTIVAR MÉTODO DE COBRO"}</button>
+              </div>
             </article>)}
           </section>
         </>}
