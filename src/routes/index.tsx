@@ -96,6 +96,11 @@ function OberHome() {
   const [pickupSearchBias, setPickupSearchBias] = useState<{ latitude: number; longitude: number } | null>(null);
   const [destinationSearchBias, setDestinationSearchBias] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locatingPickup, setLocatingPickup] = useState(false);
+  const [packageDescription, setPackageDescription] = useState("");
+  const [pickupInstructions, setPickupInstructions] = useState("");
+  const [deliveryInstructions, setDeliveryInstructions] = useState("");
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
   const [notice, setNotice] = useState("");
   const [session, setSession] = useState<OberSession | null>(null);
   const adminStatus = currentAdminStatus(session, checkedCredential, roleStatus);
@@ -1194,6 +1199,13 @@ function OberHome() {
                 countryCode={countryCode || "NI"}
                 municipalityOptions={marketCatalog.cities.filter((city) => city.country_code === (countryCode || "NI")).map((city) => city.name)}></AddressSearch>
             </div>
+            {service === "parcel" && <section className="taxi-category-picker taxi-booking-options" aria-label="Detalles del envío"><div className="taxi-booking-heading"><strong>Detalles de tu envío</strong><small>Indica qué vamos a recoger y cómo encontrar cada punto.</small></div><div className="location-fields">
+              <label>¿Qué vas a enviar?<textarea value={packageDescription} onChange={e=>setPackageDescription(e.target.value)} maxLength={1000} rows={3} placeholder="Ej. documentos, caja pequeña, repuesto…"/></label>
+              <label>Referencia para recoger<textarea value={pickupInstructions} onChange={e=>setPickupInstructions(e.target.value)} maxLength={500} rows={2} placeholder="Casa, portón, edificio, color de fachada…"/></label>
+              <label>Referencia para entregar<textarea value={deliveryInstructions} onChange={e=>setDeliveryInstructions(e.target.value)} maxLength={500} rows={2} placeholder="Piso, oficina, punto de encuentro…"/></label>
+              <label>Nombre de quien recibe<input value={recipientName} onChange={e=>setRecipientName(e.target.value)} maxLength={120} placeholder="Nombre del destinatario"/></label>
+              <label>Teléfono de quien recibe<input type="tel" value={recipientPhone} onChange={e=>setRecipientPhone(e.target.value)} maxLength={40} placeholder="Número de contacto"/></label>
+            </div></section>}
             {service === "taxi" && pickupCoordinates && destinationCoordinates && <section aria-label="Categorías de automóvil" className="taxi-category-picker taxi-booking-options">
               <div className="taxi-booking-heading">
                 <strong>Elige tu viaje</strong>
@@ -1239,12 +1251,14 @@ function OberHome() {
                     setNotice("La cotización venció. Espera a que Ober calcule el precio actualizado.");
                     return;
                   }
+                  if (service === "parcel" && (!packageDescription.trim() || !recipientName.trim() || !recipientPhone.trim())) { setNotice("Completa qué vas a enviar y el nombre y teléfono de quien recibe."); return; }
                   setBookingBusy(true); setNotice("");
                   try {
-                    await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates, destination: destinationCoordinates, paymentMethod });
+                    await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates, destination: destinationCoordinates, paymentMethod, ...(service === "parcel" ? { packageDetails: { description: packageDescription.trim(), pickup_instructions: pickupInstructions.trim(), delivery_instructions: deliveryInstructions.trim(), recipient_name: recipientName.trim(), recipient_phone: recipientPhone.trim() } } : {}) });
                     setNotice("Estamos buscando al conductor disponible más cercano. Te avisaremos cuando acepte.");
                     setCustomerRide(await loadCustomerActiveRide(session));
                     setFareQuote(null);
+                    if (service === "parcel") { setPackageDescription(""); setPickupInstructions(""); setDeliveryInstructions(""); setRecipientName(""); setRecipientPhone(""); }
                   } catch (error) { setNotice(toSpanishMessage(error, "No se pudo solicitar este viaje.")); }
                   finally { setBookingBusy(false); }
                 }}>{bookingBusy ? "Buscando conductor…" : "Confirmar y solicitar"}<Icon name="arrow" size={18}></Icon></button>

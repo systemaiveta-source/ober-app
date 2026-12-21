@@ -95,6 +95,7 @@ export async function createRideFromQuote(input: {
   destination: SelectedLocation;
   passengerCount?: number;
   paymentMethod?: "cash" | "bank_transfer" | "millas";
+  packageDetails?: { description: string; pickup_instructions?: string; delivery_instructions?: string; recipient_name: string; recipient_phone: string };
 }): Promise<RideBookingResult> {
   const result = await invoke<RideBookingResult>("create-ride", input.session, {
     fare_quote_id: input.quoteId,
@@ -104,6 +105,7 @@ export async function createRideFromQuote(input: {
     destination: { latitude: input.destination.latitude, longitude: input.destination.longitude },
     passenger_count: input.passengerCount ?? 1,
     payment_method: input.paymentMethod ?? "cash",
+    ...(input.packageDetails ? { package_details: input.packageDetails } : {}),
   });
   if (!result.ride_id || result.status !== "requested") {
     throw new Error("La reserva no devolvió un viaje válido.");
@@ -241,6 +243,7 @@ export type DriverRide = {
   payment_proof_url?: string | null;
   payment_proof_error?: string | null;
   pickup_label: string;
+  package_details?: { description?: string; pickup_instructions?: string; delivery_instructions?: string; recipient_name?: string; recipient_phone?: string } | null;
   pickup_latitude: number;
   pickup_longitude: number;
   destination_label: string;

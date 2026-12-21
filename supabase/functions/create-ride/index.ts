@@ -56,6 +56,13 @@ Deno.serve(async (req: Request) => {
     if (!pickupLabel || !destinationLabel || pickupLabel.length > 500 || destinationLabel.length > 500) {
       return json({ error: "Pickup and destination labels are required (maximum 500 characters)." }, 400);
     }
+    const packageDetails = body.package_details && typeof body.package_details === "object" && !Array.isArray(body.package_details) ? body.package_details as Record<string, unknown> : null;
+    if (packageDetails) {
+      for (const [key, max] of [["description",1000],["pickup_instructions",500],["delivery_instructions",500],["recipient_name",120],["recipient_phone",40]] as const) {
+        if (String(packageDetails[key] ?? "").trim().length > max) return json({ error: "Package details exceed the allowed length." }, 400);
+      }
+      if (!String(packageDetails.description ?? "").trim() || !String(packageDetails.recipient_name ?? "").trim() || !String(packageDetails.recipient_phone ?? "").trim()) return json({ error: "Package description and recipient contact are required." }, 400);
+    }
     const args = {
       p_customer_user_id: user.id,
       p_fare_quote_id: String(body.fare_quote_id ?? ""),
@@ -67,6 +74,7 @@ Deno.serve(async (req: Request) => {
       p_destination_longitude: coordinate(body.destination?.longitude, "destination.longitude", -180, 180),
       p_passenger_count: passengerCount,
       p_payment_method: paymentMethod,
+      p_package_details: packageDetails,
     };
     if (!args.p_fare_quote_id) return json({ error: "A fare quote is required." }, 400);
 
