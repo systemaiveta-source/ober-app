@@ -71,6 +71,31 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
   const routeMetricsRef = useRef<{ coordinates: [number, number][]; cumulativeMeters: number[]; totalMeters: number; totalSeconds: number } | null>(null);
   const lastCameraFixRef = useRef<{ longitude: number; latitude: number; at: number } | null>(null);
 
+  // Android may pause the map renderer and geolocation while an external
+  // navigation app is foregrounded. Restore the existing map on return;
+  // do not destroy/recreate it or reload the Ober route.
+  useEffect(() => {
+    const restoreMap = () => {
+      if (document.visibilityState !== "visible") return;
+      const map = mapRef.current;
+      if (map) {
+        window.requestAnimationFrame(() => {
+          try { map.resize(); } catch { /* Map can still be initializing. */ }
+        });
+      }
+    };
+    document.addEventListener("visibilitychange", restoreMap);
+    window.addEventListener("focus", restoreMap);
+    window.addEventListener("pageshow", restoreMap);
+    window.addEventListener("online", restoreMap);
+    return () => {
+      document.removeEventListener("visibilitychange", restoreMap);
+      window.removeEventListener("focus", restoreMap);
+      window.removeEventListener("pageshow", restoreMap);
+      window.removeEventListener("online", restoreMap);
+    };
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     let map: MapLibreMap | null = null;
@@ -141,7 +166,9 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
     void import("maplibre-gl").then((module) => {
       if (!cancelled) maplibreModule = module;
     }).catch(() => undefined);
-    watchId = navigator.geolocation.watchPosition(async (position) => {
+    const startMapLocationWatch = () => {
+      if (cancelled || document.visibilityState !== "visible" || watchId !== null) return;
+      watchId = navigator.geolocation.watchPosition(async (position) => {
       if (cancelled || !mapRef.current || mapRef.current !== map) return;
       const { latitude, longitude, heading, accuracy, speed } = position.coords;
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || (Number.isFinite(accuracy) && accuracy > 65)) return;
@@ -178,10 +205,38 @@ export function LiveMap({ origin = null, destination = null, driver = null, onli
       if (!cancelled) setMapError(error.code === error.PERMISSION_DENIED
         ? "Permite el acceso a tu ubicación para activar la navegación en vivo."
         : "No se pudo actualizar tu ubicación. Comprueba que el GPS esté activo.");
-    }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
+      }, (error) => {
+        if (!cancelled) setMapError(error.code === error.PERMISSION_DENIED
+          ? "Permite el acceso a tu ubicación para activar la navegación en vivo."
+          : "No se pudo actualizar tu ubicación. Comprueba que el GPS esté activo.");
+      }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+    };
+    startMapLocationWatch();
+    const refreshMapLocation = () => {
+      if (cancelled || document.visibilityState !== "visible") return;
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+      startMapLocationWatch();
+      navigator.geolocation.getCurrentPosition((position) => {
+        if (cancelled || !mapRef.current || mapRef.current !== map) return;
+        const { latitude, longitude } = position.coords;
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+        map.resize();
+        map.easeTo({ center: [longitude, latitude], zoom: Math.max(map.getZoom(), 17), duration: 500, essential: true });
+      }, () => undefined, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+    };
+    const onMapVisibility = () => { if (document.visibilityState === "visible") refreshMapLocation(); };
+    document.addEventListener("visibilitychange", onMapVisibility);
+    window.addEventListener("focus", refreshMapLocation);
+    window.addEventListener("pageshow", refreshMapLocation);
+    window.addEventListener("online", refreshMapLocation);
     return () => {
       cancelled = true;
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      document.removeEventListener("visibilitychange", onMapVisibility);
+      window.removeEventListener("focus", refreshMapLocation);
+      window.removeEventListener("pageshow", refreshMapLocation);
+      window.removeEventListener("online", refreshMapLocation);
       marker?.remove();
       if (userMarkerRef.current === marker) userMarkerRef.current = null;
     };
