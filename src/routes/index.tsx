@@ -37,9 +37,13 @@ const serviceItems: { id: Service; name: string; subtitle: string; icon: string;
 ];
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): { view?: "rider" | "admin"; mode?: "usuario" } => ({
+  validateSearch: (search: Record<string, unknown>): { view?: "rider" | "admin"; mode?: "usuario"; service?: "parcel"; pickup?: string; pickup_lat?: number; pickup_lon?: number } => ({
     ...(search["view"] === "rider" || search["view"] === "admin" ? { view: search["view"] } : {}),
     ...(search["mode"] === "usuario" ? { mode: "usuario" as const } : {}),
+    ...(search["service"] === "parcel" ? { service: "parcel" as const } : {}),
+    ...(typeof search["pickup"] === "string" ? { pickup: search["pickup"].slice(0, 240) } : {}),
+    ...(Number.isFinite(Number(search["pickup_lat"])) ? { pickup_lat: Number(search["pickup_lat"]) } : {}),
+    ...(Number.isFinite(Number(search["pickup_lon"])) ? { pickup_lon: Number(search["pickup_lon"]) } : {}),
   }),
   head: () => ({
     meta: [
@@ -87,10 +91,10 @@ function OberHome() {
   const [checkedCredential, setCheckedCredential] = useState("");
   const [adminPreview, setAdminPreview] = useState(false);
 
-  const [service, setService] = useState<Service>("taxi");
-  const [pickup, setPickup] = useState("");
+  const [service, setService] = useState<Service>(search.service === "parcel" ? "parcel" : "taxi");
+  const [pickup, setPickup] = useState(search.pickup || "");
   const [destination, setDestination] = useState("");
-  const [pickupCoordinates, setPickupCoordinates] = useState<SelectedLocation | null>(null);
+  const [pickupCoordinates, setPickupCoordinates] = useState<SelectedLocation | null>(() => search.pickup && Number.isFinite(search.pickup_lat) && Number.isFinite(search.pickup_lon) ? { label: search.pickup, latitude: search.pickup_lat as number, longitude: search.pickup_lon as number } : null);
   const [destinationCoordinates, setDestinationCoordinates] = useState<SelectedLocation | null>(null);
   // Separate search biases keep pickup and destination inputs independent.
   const [pickupSearchBias, setPickupSearchBias] = useState<{ latitude: number; longitude: number } | null>(null);
