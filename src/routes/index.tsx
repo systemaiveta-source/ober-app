@@ -32,7 +32,7 @@ const fareFieldLabels: { key: "base_fare_minor" | "booking_fee_minor" | "per_kil
 const serviceItems: { id: Service; name: string; subtitle: string; icon: string; badge: string }[] = [
   { id: "taxi", name: "Ober Taxi", subtitle: "Viajes en automóvil", icon: "car", badge: "Todos los días" },
   { id: "moto", name: "Ober Moto", subtitle: "Viajes en motocicleta", icon: "bike", badge: "Trayectos rápidos" },
-  { id: "delivery", name: "Directorio", subtitle: "Tiendas WhatsShop y comercios afiliados", icon: "store", badge: "Compra o solicita Ober" },
+  { id: "delivery", name: "Ober Eats", subtitle: "Tiendas WhatsShop y comercios afiliados", icon: "store", badge: "Compra o solicita Ober" },
   { id: "parcel", name: "Ober Envíos", subtitle: "Paquetes y documentos", icon: "truck", badge: "Envía lo que necesites" },
 ];
 
