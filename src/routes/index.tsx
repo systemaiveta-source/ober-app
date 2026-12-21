@@ -38,11 +38,12 @@ const serviceItems: { id: Service; name: string; subtitle: string; icon: string;
 ];
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): { view?: "rider" | "admin"; mode?: "usuario"; service?: "parcel"; pickup?: string; pickup_lat?: number; pickup_lon?: number } => ({
+  validateSearch: (search: Record<string, unknown>): { view?: "rider" | "admin"; mode?: "usuario"; service?: "parcel"; pickup?: string; pickup_instructions?: string; pickup_lat?: number; pickup_lon?: number } => ({
     ...(search["view"] === "rider" || search["view"] === "admin" ? { view: search["view"] } : {}),
     ...(search["mode"] === "usuario" ? { mode: "usuario" as const } : {}),
     ...(search["service"] === "parcel" ? { service: "parcel" as const } : {}),
     ...(typeof search["pickup"] === "string" ? { pickup: search["pickup"].slice(0, 240) } : {}),
+    ...(typeof search["pickup_instructions"] === "string" ? { pickup_instructions: search["pickup_instructions"].slice(0, 500) } : {}),
     ...(Number.isFinite(Number(search["pickup_lat"])) ? { pickup_lat: Number(search["pickup_lat"]) } : {}),
     ...(Number.isFinite(Number(search["pickup_lon"])) ? { pickup_lon: Number(search["pickup_lon"]) } : {}),
   }),
@@ -102,7 +103,7 @@ function OberHome() {
   const [destinationSearchBias, setDestinationSearchBias] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locatingPickup, setLocatingPickup] = useState(false);
   const [packageDescription, setPackageDescription] = useState("");
-  const [pickupInstructions, setPickupInstructions] = useState("");
+  const [pickupInstructions, setPickupInstructions] = useState(search.pickup_instructions || "");
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [recipientName, setRecipientName] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
