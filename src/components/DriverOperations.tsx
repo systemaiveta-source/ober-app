@@ -857,7 +857,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
               <b style={{fontSize:17,lineHeight:1.35,color:"#f4ffe9"}}>{methods.find(m=>m["id"]===paymentMethod)?.["payment_type"] === "crypto" ? "1. Adjunta el comprobante de la transacción" : "1. Adjunta tu comprobante de pago"}</b>
               <span style={{fontSize:13,lineHeight:1.5,color:"#d0dfca"}}>Toca el botón de abajo para elegir una foto o un archivo PDF desde tu teléfono.</span>
             </div>
-            <button type="button" disabled={readOnly || busy} onClick={()=>proofInputRef.current?.click()} style={{display:"flex",alignItems:"center",justifyContent:"center",gap:12,width:"100%",minHeight:82,padding:"14px 16px",border:"2px dashed #b9e66a",borderRadius:12,background:"#203b25",color:"#f3ffd9",fontSize:17,lineHeight:1.3,fontWeight:900,textAlign:"center",whiteSpace:"normal",cursor:"pointer",opacity:busy?.7:1}}>
+            <button type="button" disabled={readOnly || busy} onClick={()=>proofInputRef.current?.click()} style={{display:"flex",alignItems:"center",justifyContent:"center",gap:12,width:"100%",minHeight:82,padding:"14px 16px",border:"2px dashed #b9e66a",borderRadius:12,background:"#203b25",color:"#f3ffd9",fontSize:17,lineHeight:1.3,fontWeight:900,textAlign:"center",whiteSpace:"normal",cursor:"pointer",opacity:busy ? 0.7 : 1}}>
               <span aria-hidden="true" style={{display:"grid",placeItems:"center",flexShrink:0,width:40,height:40,borderRadius:10,background:"#d9ff54",color:"#17230e",fontSize:27}}>↑</span>
               <span>{busy ? "Cargando comprobante…" : proofPath ? "Cambiar comprobante" : "TOCA AQUÍ PARA SUBIR EL COMPROBANTE"}</span>
             </button>
