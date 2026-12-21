@@ -571,7 +571,7 @@ function OberHome() {
     ? serviceItems
     : marketContext.market_enabled
       ? serviceItems.filter((item) => item.id === "directory" || (marketContext.enabled_service_codes ?? ["taxi"]).includes(item.id === "moto" ? "moto_taxi" : item.id === "parcel" ? "package" : item.id as OberServiceCode))
-      : [];
+      : serviceItems.filter((item) => item.id === "directory");
   useEffect(() => {
     if (!availableServiceItems.length) { setFareQuote(null); return; }
     const firstAvailable = availableServiceItems[0];
