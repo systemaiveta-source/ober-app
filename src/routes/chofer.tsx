@@ -1253,4 +1253,20 @@ html[data-theme="light"] .ober-driver-app .driver-actions button.driver-action-d
 html[data-theme="dark"] .ober-driver-app .driver-actions button.driver-action-primary,
 html[data-theme="light"] .ober-driver-app .driver-actions button.driver-action-primary{background:#d9ff54!important;color:#15180f!important;-webkit-text-fill-color:#15180f!important;border-color:#b8e64a!important}
 
+
+/* Clear, touch-friendly conductor section navigation */
+.driver-section-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px 0 18px;margin:4px 0 18px;border-bottom:1px solid #ffffff18}
+.driver-section-tab{position:relative;display:flex;min-width:0;min-height:94px;flex-direction:column;align-items:flex-start;justify-content:center;gap:7px;padding:13px 12px;border:1px solid #354638;border-radius:14px;background:linear-gradient(145deg,#19251c,#111a14);color:#edf5e8!important;text-align:left;white-space:normal;cursor:pointer;box-shadow:0 4px 12px #0002;transition:transform .15s,border-color .15s,background .15s}
+.driver-section-tab:active{transform:scale(.98)}
+.driver-section-tab:focus-visible{outline:3px solid #9bdcff;outline-offset:3px}
+.driver-section-tab.is-active{border:2px solid #b7ed43;background:linear-gradient(145deg,#2a401b,#1c2d16);color:#f5ffd9!important;box-shadow:0 7px 18px #9bdc3420}
+.driver-section-tab-icon{display:grid;place-items:center;width:31px;height:31px;border-radius:9px;background:#ffffff12;color:#d9ff54;font-size:22px;line-height:1;font-weight:900}
+.driver-section-tab-label{font-size:14px;line-height:1.25;font-weight:850;overflow-wrap:anywhere}
+.driver-section-tab-indicator{font-size:10px;line-height:1;color:#d9ff54;font-weight:800;letter-spacing:.2px}
+@media(min-width:760px){.driver-section-nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.driver-section-tab{min-height:100px;padding:14px}}
+@media(max-width:600px){.driver-section-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:10px 0 16px}.driver-section-tab{min-height:88px;padding:12px 11px;border-radius:12px}.driver-section-tab-label{font-size:14px}}
+html[data-theme="light"] .ober-driver-app .driver-section-tab{background:linear-gradient(145deg,#fff,#f2f7ed);border-color:#cbd8c3;color:#263522!important}
+html[data-theme="light"] .ober-driver-app .driver-section-tab.is-active{background:linear-gradient(145deg,#eaffc5,#dff3b9);border-color:#78a82d;color:#233414!important}
+html[data-theme="light"] .ober-driver-app .driver-section-tab-icon{background:#e7f2d8;color:#527b1e}
+html[data-theme="light"] .ober-driver-app .driver-section-tab-indicator{color:#527b1e}
 `;

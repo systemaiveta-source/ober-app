@@ -701,7 +701,7 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     const hasAnyWalletFunds = localWalletBalance > 0 || usdtWalletBalance > 0;
     const lowBalance = localWalletCurrency === "NIO" && localWalletBalance <= 5000 && usdtWalletBalance <= 0;
     const tabs = [
-      ["dashboard","Dashboard"],["earnings","Ganancias e historial"],["referrals","Referidos"],["profile","Mi información"],["documents","Documentos"],["category","Categoría"],["wallet","Saldo y recargas"]
+      ["dashboard","Inicio","⌂"],["earnings","Ganancias","＄"],["referrals","Referidos","↗"],["profile","Mi perfil","●"],["documents","Documentos","▤"],["category","Categoría","◇"],["wallet","Saldo y recargas","◉"]
     ] as const;
     return <section className="action-panel" style={{marginTop:18,padding:18}}>
       <span className="panel-eyebrow">Ober · {approved ? "PANEL DEL CONDUCTOR" : "SOLICITUD DE REGISTRO"}</span>
@@ -760,8 +760,12 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
         <p className="inline-notice">Estado de tu solicitud: {statusLabel(driverProfile?.["onboarding_status"] || applicationStatus || "pending")}. Después de la aprobación inicial podrás trabajar durante 48 horas mientras completas los documentos restantes.</p>
         </>}
       </> : <>
-        <nav aria-label="Menú del conductor" style={{display:"flex",gap:7,overflowX:"auto",padding:"8px 0 14px"}}>
-          {tabs.map(([id,label])=><button key={id} type="button" onClick={()=>setDriverTab(id)} style={{whiteSpace:"nowrap",padding:"10px 13px",borderRadius:9,border:"1px solid "+(driverTab===id?"#60a5fa":"#334155"),background:driverTab===id?"#1d4ed833":"#0b1420",color:"#fff",fontWeight:800}}>{label}</button>)}
+        <nav className="driver-section-nav" aria-label="Secciones del conductor">
+          {tabs.map(([id,label,icon])=><button key={id} type="button" className={"driver-section-tab"+(driverTab===id?" is-active":"")} aria-current={driverTab===id?"page":undefined} onClick={()=>setDriverTab(id)}>
+            <span className="driver-section-tab-icon" aria-hidden="true">{icon}</span>
+            <span className="driver-section-tab-label">{label}</span>
+            {driverTab===id && <span className="driver-section-tab-indicator" aria-hidden="true">Estás aquí</span>}
+          </button>)}
         </nav>
         {driverTab==="dashboard" && <>
           <h2>Tu dashboard de conductor</h2>
