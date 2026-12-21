@@ -136,9 +136,9 @@ function OberDeliveryMarketplace() {
   }
 
   return (
-    <main className={`ober-delivery-page${selectedSlug ? " ober-delivery-page--embedded" : ""}`}>
+    <main className={`ober-delivery-page${selectedSlug || selectedDirectoryId ? " ober-delivery-page--embedded" : ""}`}>
       <header className="ober-delivery-header">
-        <button type="button" className="ober-delivery-back" onClick={selectedSlug ? backToStores : () => window.location.assign("/")} aria-label={selectedSlug ? "Volver a tiendas" : "Volver a Ober"}>←</button>
+        <button type="button" className="ober-delivery-back" onClick={selectedSlug || selectedDirectoryId ? backToStores : () => window.location.assign("/")} aria-label={selectedSlug || selectedDirectoryId ? "Volver al directorio" : "Volver a Ober"}>←</button>
         <div className="ober-delivery-brand"><span className="ober-delivery-mark">O</span><span>Ober <b>Delivery</b></span></div>
         <span className="ober-delivery-live"><i /> {selectedSlug ? "Catálogo" : selectedDirectoryId ? "Comercio" : "Directorio"}</span>
       </header>
@@ -148,11 +148,11 @@ function OberDeliveryMarketplace() {
           <section className="ober-delivery-intro">
             <p className="ober-delivery-kicker">COMPRA LOCAL · RECIBE EN TU PUERTA</p>
             <h1>Todo lo que buscas,<br /><em>en un solo lugar.</em></h1>
-            <p>Explora tiendas disponibles y descubre productos de comercios cercanos.</p>
-            <label className="ober-delivery-search"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar una tienda..." aria-label="Buscar una tienda" />{search && <button type="button" onClick={() => setSearch("")} aria-label="Limpiar búsqueda">×</button>}</label>
+            <p>Encuentra tiendas con catálogo y comercios afiliados cerca de ti.</p>
+            <label className="ober-delivery-search"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar comercios, tiendas o productos..." aria-label="Buscar en el directorio" />{search && <button type="button" onClick={() => setSearch("")} aria-label="Limpiar búsqueda">×</button>}</label>
           </section>
           <section className="ober-delivery-results" aria-live="polite">
-            <div className="ober-delivery-section-head"><div><p>DIRECTORIO</p><h2>Tiendas disponibles</h2></div><span>{loading ? "Cargando…" : visibleStores.length + (visibleStores.length === 1 ? " tienda" : " tiendas")}</span></div>
+            <div className="ober-delivery-section-head"><div><p>DIRECTORIO</p><h2>Comercios afiliados</h2></div><span>{loading ? "Cargando…" : visibleStores.length + (visibleStores.length === 1 ? " tienda" : " tiendas")}</span></div>
             {categories.length > 1 && <nav className="ober-delivery-categories" aria-label="Categorías de tiendas">{categories.map((item) => <button key={item} type="button" className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item === "todos" ? "Todas" : item}</button>)}</nav>}
             {error && <div className="ober-delivery-message" role="alert"><strong>No pudimos cargar las tiendas.</strong><span>{error}</span><button type="button" onClick={() => setRetry((value) => value + 1)}>Reintentar</button></div>}
             {!loading && !error && visibleStores.length === 0 && <div className="ober-delivery-empty"><span>⌂</span><strong>No encontramos tiendas</strong><p>Prueba con otro nombre o revisa más tarde.</p></div>}
