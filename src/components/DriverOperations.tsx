@@ -331,6 +331,17 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
     finally { setBusy(false); }
   }
 
+  async function copyPaymentDetail(value: string, label: string) {
+    const text = String(value || "").trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice(label + " copiado correctamente.");
+    } catch {
+      setNotice("No se pudo copiar automáticamente. Mantén presionado el dato para seleccionarlo y copiarlo.");
+    }
+  }
+
   async function uploadProof(file?: File) {
     if (readOnly) return;
     if (!session || !file || busy) return;
@@ -792,7 +803,49 @@ export function DriverOperations({ mode, session, adminView = "all", readOnly = 
           <h3>Recargar crédito · {driverProfile?.["country_code"] || "País no asignado"}</h3>
           {walletSettings?.["enabled"] && <p className="inline-notice">Tienes dos billeteras independientes: {walletSettings["local_currency_code"]} y USDT. Una transferencia en moneda local se acredita solo en {walletSettings["local_currency_code"]}; una recarga cripto se acredita solo en USDT. Tipo de cambio informativo: 1 USDT = {Number(walletSettings["usdt_to_local_rate"]).toFixed(4)} {walletSettings["local_currency_code"]}. No se convierten ni se duplican los saldos.</p>}
           <label>Método de pago<select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);setTransactionHash("");const selected=methods.find(m=>m["id"]===e.target.value);if(selected)setCurrency(selected["currency_code"]);}} style={fieldStyle}><option value="">Selecciona método</option>{methods.map(m=><option key={m["id"]} value={m["id"]}>{m["name"]} · {m["currency_code"]}</option>)}</select></label>
-          {methods.filter(m=>m["id"]===paymentMethod).map(m=><p key={m["id"]} className="inline-notice">{m["instructions"]} {m["payment_type"] === "crypto" ? ` · Criptomoneda: ${m["account_name"] || "—"} · Dirección de billetera: ${m["account_number"] || "—"}` : `${m["account_name"] ? " · Titular: "+m["account_name"]:""} ${m["account_number"] ? " · Cuenta: "+m["account_number"]:""}`}</p>)}
+          {methods.filter(m=>m["id"]===paymentMethod).map(m=>{
+            const isCrypto = m["payment_type"] === "crypto";
+            const instructions = String(m["instructions"] || "");
+            const networkMatch = instructions.match(/^Red:\s*([^\n]+)/i);
+            const paymentInstructions = isCrypto ? instructions.replace(/^Red:\s*[^\n]*\n?/i, "").trim() : instructions;
+            const accountValue = String(m["account_number"] || "").trim();
+            return <article key={m["id"]} aria-label="Datos para realizar la recarga" style={{display:"grid",gap:12,margin:"14px 0 18px",padding:18,border:"2px solid #22c55e",borderRadius:14,background:"linear-gradient(145deg,#10251d,#0b1722)",color:"#fff",boxShadow:"0 8px 24px rgba(0,0,0,.2)"}}>
+              <div>
+                <small style={{display:"block",fontSize:12,fontWeight:800,letterSpacing:".08em",color:"#86efac",textTransform:"uppercase"}}>{isCrypto ? "TRANSFERENCIA CRIPTO · DATOS DE ENVÍO" : "DATOS PARA REALIZAR EL DEPÓSITO"}</small>
+                <h3 style={{fontSize:21,lineHeight:1.25,margin:"5px 0 0",overflowWrap:"anywhere"}}>{m["name"]}</h3>
+                <span style={{display:"inline-block",marginTop:7,padding:"5px 9px",borderRadius:7,background:"#1e3a2d",color:"#bbf7d0",fontSize:14,fontWeight:800}}>{m["currency_code"]}</span>
+              </div>
+              {isCrypto ? <>
+                <div style={{display:"grid",gap:5}}>
+                  <small style={{fontSize:13,color:"#cbd5e1",fontWeight:700}}>RED BLOCKCHAIN</small>
+                  <strong style={{fontSize:20,lineHeight:1.3,color:"#fff"}}>{networkMatch?.[1]?.trim() || "Consulta la red en las instrucciones"}</strong>
+                </div>
+                <div style={{display:"grid",gap:7}}>
+                  <small style={{fontSize:13,color:"#cbd5e1",fontWeight:700}}>CRIPTO / TOKEN</small>
+                  <strong style={{fontSize:20,lineHeight:1.3,overflowWrap:"anywhere"}}>{m["account_name"] || m["currency_code"] || "—"}</strong>
+                </div>
+                <div style={{display:"grid",gap:8,padding:13,borderRadius:10,background:"#07111b",border:"1px solid #36516a"}}>
+                  <small style={{fontSize:13,color:"#cbd5e1",fontWeight:700}}>DIRECCIÓN DE LA BILLETERA RECEPTORA</small>
+                  <strong style={{fontSize:17,lineHeight:1.5,letterSpacing:".02em",overflowWrap:"anywhere",wordBreak:"break-word",userSelect:"text"}}>{accountValue || "No configurada"}</strong>
+                  <button type="button" className="main-cta" disabled={!accountValue} onClick={()=>void copyPaymentDetail(accountValue,"Dirección de billetera")} style={{width:"100%",minHeight:48,fontSize:16,fontWeight:800}}>Copiar dirección</button>
+                </div>
+              </> : <>
+                {m["account_name"] && <div style={{display:"grid",gap:5}}>
+                  <small style={{fontSize:13,color:"#cbd5e1",fontWeight:700}}>TITULAR DE LA CUENTA</small>
+                  <strong style={{fontSize:21,lineHeight:1.35,overflowWrap:"anywhere"}}>{m["account_name"]}</strong>
+                </div>}
+                {accountValue && <div style={{display:"grid",gap:8,padding:13,borderRadius:10,background:"#07111b",border:"1px solid #36516a"}}>
+                  <small style={{fontSize:13,color:"#cbd5e1",fontWeight:700}}>NÚMERO DE CUENTA / REFERENCIA</small>
+                  <strong style={{fontSize:25,lineHeight:1.35,letterSpacing:".025em",overflowWrap:"anywhere",wordBreak:"break-word",userSelect:"text"}}>{accountValue}</strong>
+                  <button type="button" className="main-cta" onClick={()=>void copyPaymentDetail(accountValue,"Número de cuenta")} style={{width:"100%",minHeight:48,fontSize:16,fontWeight:800}}>Copiar número de cuenta</button>
+                </div>}
+              </>}
+              {paymentInstructions && <div style={{paddingTop:10,borderTop:"1px solid #36516a"}}>
+                <small style={{display:"block",fontSize:13,color:"#cbd5e1",fontWeight:700,marginBottom:5}}>INSTRUCCIONES DE PAGO</small>
+                <p style={{margin:0,fontSize:15,lineHeight:1.65,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{paymentInstructions}</p>
+              </div>}
+            </article>;
+          })}
           <label>Moneda<input value={currency} readOnly style={fieldStyle}/></label><label>Monto a recargar<input type="number" min={methods.find(m=>m["id"]===paymentMethod)?.["payment_type"]==="crypto"?Number(walletSettings?.["minimum_topup_usdt"]??1):1} step={methods.find(m=>m["id"]===paymentMethod)?.["payment_type"]==="crypto"?"0.000001":"0.01"} value={amount} onChange={e=>setAmount(e.target.value)} style={fieldStyle}/></label>
           {methods.find(m=>m["id"]===paymentMethod)?.["payment_type"] === "crypto" && <label>Hash / ID de transacción (obligatorio)<input value={transactionHash} onChange={e=>setTransactionHash(e.target.value)} placeholder="Pega aquí el TXID de la blockchain" maxLength={200} style={fieldStyle} required /></label>}
           <b>{methods.find(m=>m["id"]===paymentMethod)?.["payment_type"] === "crypto" ? "Comprobante de la transacción" : "Comprobante de pago"}</b><button type="button" className="sign-in" disabled={readOnly || busy} onClick={()=>proofInputRef.current?.click()}>Adjuntar comprobante</button>
