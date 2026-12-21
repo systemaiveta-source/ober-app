@@ -61,6 +61,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/chofer': typeof ChoferRoute
   '/delivery': typeof DeliveryRoute
+  '/directorio': typeof DirectorioRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRouteTypes {
@@ -68,7 +69,7 @@ export interface FileRouteTypes {
   fullPaths:
     '/' | '/chofer' | '/delivery' | '/directorio' | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/chofer' | '/delivery' | '/lovable/email/transactional/preview'
+  to: '/' | '/chofer' | '/delivery' | '/directorio' | '/lovable/email/transactional/preview'
   id:
     | '__root__'
     | '/'
