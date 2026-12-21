@@ -10,12 +10,12 @@ const WHATSShop_TRACKING_URL = `${WHATSShop_SUPABASE_URL}/functions/v1/get-ober-
 const TRACKING_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TRACKING_STORE_ID = /^[a-zA-Z0-9_-]{1,120}$/;
 
-type MarketplaceStore = { id: string; name: string; slug: string; category: string; tagline: string; description?: string; logoUrl: string; city: string; region?: string; countryCode: string; address?: string; latitude?: number | null; longitude?: number | null; phone?: string; whatsappNumber?: string; googleMapsUrl?: string; hasStore?: boolean; source?: string };
+type MarketplaceStore = { id: string; name: string; slug: string; category: string; tagline: string; logoUrl: string; city: string; countryCode: string };
 type DirectoryResponse = { stores?: MarketplaceStore[]; error?: string };
 
 export const Route = createFileRoute("/delivery")({
   head: () => ({ meta: [
-    { title: "Ober · Directorio nacional" },
+    { title: "Ober Delivery · Comercios" },
     { name: "description", content: "Explora comercios y productos disponibles en Ober Delivery." },
   ] }),
   component: OberDeliveryMarketplace,
@@ -31,7 +31,6 @@ function OberDeliveryMarketplace() {
   const [trackingCode, setTrackingCode] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("tracking_code") || "");
   const [trackingStoreId, setTrackingStoreId] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("store_id") || "");
   const [selectedSlug, setSelectedSlug] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("store") || "");
-  const [selectedDirectoryId, setSelectedDirectoryId] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("business") || "");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,7 +53,7 @@ function OberDeliveryMarketplace() {
   }, [search, retry]);
 
   useEffect(() => {
-    const onPopState = () => { const params = new URLSearchParams(window.location.search); setSelectedSlug(params.get("store") || ""); setSelectedDirectoryId(params.get("business") || ""); };
+    const onPopState = () => setSelectedSlug(new URLSearchParams(window.location.search).get("store") || "");
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
@@ -92,41 +91,19 @@ function OberDeliveryMarketplace() {
   const visibleStores = useMemo(() => category === "todos" ? stores : stores.filter((store) => store.category === category), [stores, category]);
   const categories = useMemo(() => ["todos", ...Array.from(new Set(stores.map((store) => store.category).filter(Boolean)))], [stores]);
   const selectedStore = stores.find((store) => store.slug === selectedSlug);
-  const selectedDirectoryEntry = stores.find((store) => store.id === selectedDirectoryId && store.hasStore === false);
-  const requestPickupWithOber = (business: MarketplaceStore) => {
-    const address = [business.address, business.city, business.region].filter(Boolean).join(", ");
-    const params = new URLSearchParams({ service: "parcel", pickup: address || business.name });
-    if (business.latitude != null && business.longitude != null) {
-      params.set("pickup_lat", String(business.latitude));
-      params.set("pickup_lon", String(business.longitude));
-    }
-    window.location.assign("/?" + params.toString());
-  };
 
   const openStore = (slug: string) => {
     const url = new URL(window.location.href);
-    url.searchParams.delete("business");
     url.searchParams.set("store", slug);
     window.history.pushState({}, "", url);
     setSelectedSlug(slug);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const openDirectoryEntry = (id: string) => {
-    const url = new URL(window.location.href);
-    url.searchParams.delete("store");
-    url.searchParams.set("business", id);
-    window.history.pushState({}, "", url);
-    setSelectedSlug("");
-    setSelectedDirectoryId(id);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
   const backToStores = () => {
     const url = new URL(window.location.href);
     url.searchParams.delete("store");
-    url.searchParams.delete("business");
     window.history.pushState({}, "", url);
     setSelectedSlug("");
-    setSelectedDirectoryId("");
   };
 
   if (trackingCode && trackingStoreId) {
@@ -145,38 +122,36 @@ function OberDeliveryMarketplace() {
   }
 
   return (
-    <main className={`ober-delivery-page${selectedSlug || selectedDirectoryId ? " ober-delivery-page--embedded" : ""}`}>
+    <main className={`ober-delivery-page${selectedSlug ? " ober-delivery-page--embedded" : ""}`}>
       <header className="ober-delivery-header">
-        <button type="button" className="ober-delivery-back" onClick={selectedSlug || selectedDirectoryId ? backToStores : () => window.location.assign("/")} aria-label={selectedSlug || selectedDirectoryId ? "Volver al directorio" : "Volver a Ober"}>←</button>
-        <div className="ober-delivery-brand"><span className="ober-delivery-mark">O</span><span>Ober <b>Directorio</b></span></div>
-        <span className="ober-delivery-live"><i /> {selectedSlug ? "Catálogo" : selectedDirectoryId ? "Comercio" : "Directorio"}</span>
+        <button type="button" className="ober-delivery-back" onClick={selectedSlug ? backToStores : () => window.location.assign("/")} aria-label={selectedSlug ? "Volver a tiendas" : "Volver a Ober"}>←</button>
+        <div className="ober-delivery-brand"><span className="ober-delivery-mark">O</span><span>Ober <b>Delivery</b></span></div>
+        <span className="ober-delivery-live"><i /> {selectedSlug ? "Catálogo" : "Comercios"}</span>
       </header>
 
-      {!selectedSlug && !selectedDirectoryId ? (
+      {!selectedSlug ? (
         <>
           <section className="ober-delivery-intro">
             <p className="ober-delivery-kicker">COMPRA LOCAL · RECIBE EN TU PUERTA</p>
             <h1>Todo lo que buscas,<br /><em>en un solo lugar.</em></h1>
-            <p>Encuentra tiendas con catálogo y comercios afiliados cerca de ti.</p>
-            <label className="ober-delivery-search"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar comercios, tiendas o productos..." aria-label="Buscar en el directorio" />{search && <button type="button" onClick={() => setSearch("")} aria-label="Limpiar búsqueda">×</button>}</label>
+            <p>Explora tiendas disponibles y descubre productos de comercios cercanos.</p>
+            <label className="ober-delivery-search"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar una tienda..." aria-label="Buscar una tienda" />{search && <button type="button" onClick={() => setSearch("")} aria-label="Limpiar búsqueda">×</button>}</label>
           </section>
           <section className="ober-delivery-results" aria-live="polite">
-            <div className="ober-delivery-section-head"><div><p>DIRECTORIO</p><h2>Comercios afiliados</h2></div><span>{loading ? "Cargando…" : visibleStores.length + (visibleStores.length === 1 ? " tienda" : " tiendas")}</span></div>
+            <div className="ober-delivery-section-head"><div><p>DIRECTORIO</p><h2>Tiendas disponibles</h2></div><span>{loading ? "Cargando…" : visibleStores.length + (visibleStores.length === 1 ? " tienda" : " tiendas")}</span></div>
             {categories.length > 1 && <nav className="ober-delivery-categories" aria-label="Categorías de tiendas">{categories.map((item) => <button key={item} type="button" className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item === "todos" ? "Todas" : item}</button>)}</nav>}
             {error && <div className="ober-delivery-message" role="alert"><strong>No pudimos cargar las tiendas.</strong><span>{error}</span><button type="button" onClick={() => setRetry((value) => value + 1)}>Reintentar</button></div>}
             {!loading && !error && visibleStores.length === 0 && <div className="ober-delivery-empty"><span>⌂</span><strong>No encontramos tiendas</strong><p>Prueba con otro nombre o revisa más tarde.</p></div>}
             <div className="ober-delivery-store-grid">{visibleStores.map((store) => (
-              <button type="button" className="ober-delivery-store ober-delivery-store-button" key={store.id} onClick={() => store.hasStore === false ? openDirectoryEntry(store.id) : openStore(store.slug)}>
+              <button type="button" className="ober-delivery-store ober-delivery-store-button" key={store.id} onClick={() => openStore(store.slug)}>
                 <div className="ober-delivery-store-logo">{store.logoUrl ? <img src={store.logoUrl} alt={`Logo de ${store.name}`} loading="lazy" /> : <span>{store.name.slice(0, 1).toUpperCase()}</span>}</div>
-                <div className="ober-delivery-store-copy"><span className="ober-delivery-store-category">{store.category || "Comercio"}</span><h3>{store.name}</h3>{(store.tagline || store.description) && <p>{store.tagline || store.description}</p>}{store.city && <small>⌖ {store.city}{store.region ? `, ${store.region}` : ""}</small>}</div>
-                <span className="ober-delivery-store-status">{store.hasStore === false ? "Ver comercio" : "Ver tienda"}</span>
+                <div className="ober-delivery-store-copy"><span className="ober-delivery-store-category">{store.category || "Tienda"}</span><h3>{store.name}</h3>{store.tagline && <p>{store.tagline}</p>}{store.city && <small>⌖ {store.city}</small>}</div>
+                <span className="ober-delivery-store-status">Disponible</span>
               </button>
             ))}</div>
             <p className="ober-delivery-powered">Comercios de <strong>WhatsShop</strong>, integrados en Ober.</p>
           </section>
         </>
-      ) : selectedDirectoryId ? (
-        selectedDirectoryEntry ? <section className="ober-delivery-results"><button type="button" className="ober-delivery-back" onClick={backToStores}>← Volver al directorio</button><article className="ober-delivery-store" style={{ cursor: "default" }}><div className="ober-delivery-store-logo">{selectedDirectoryEntry.logoUrl ? <img src={selectedDirectoryEntry.logoUrl} alt={`Logo de ${selectedDirectoryEntry.name}`} /> : <span>{selectedDirectoryEntry.name.slice(0,1).toUpperCase()}</span>}</div><div className="ober-delivery-store-copy"><span className="ober-delivery-store-category">Comercio afiliado al directorio</span><h2>{selectedDirectoryEntry.name}</h2><p>{selectedDirectoryEntry.description || selectedDirectoryEntry.category}</p><small>{selectedDirectoryEntry.address}{selectedDirectoryEntry.city ? `, ${selectedDirectoryEntry.city}` : ""}{selectedDirectoryEntry.region ? `, ${selectedDirectoryEntry.region}` : ""}</small></div></article><div className="ober-delivery-categories">{(selectedDirectoryEntry.googleMapsUrl || (selectedDirectoryEntry.latitude != null && selectedDirectoryEntry.longitude != null) || selectedDirectoryEntry.address) && <a className="ober-delivery-store-status" href={selectedDirectoryEntry.googleMapsUrl || (selectedDirectoryEntry.latitude != null && selectedDirectoryEntry.longitude != null ? `https://www.google.com/maps/search/?api=1&query=${selectedDirectoryEntry.latitude},${selectedDirectoryEntry.longitude}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedDirectoryEntry.address + ", " + selectedDirectoryEntry.city)}`)} target="_blank" rel="noreferrer">Ver ubicación en Google Maps</a>}{selectedDirectoryEntry.whatsappNumber && <a className="ober-delivery-store-status" href={`https://wa.me/${selectedDirectoryEntry.whatsappNumber.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">Contactar por WhatsApp</a>}{selectedDirectoryEntry.phone && <a className="ober-delivery-store-status" href={`tel:${selectedDirectoryEntry.phone}`}>Llamar al comercio</a>}<button type="button" className="ober-delivery-store-status" onClick={() => requestPickupWithOber(selectedDirectoryEntry)}>Solicitar recogida con Ober</button></div></section> : <section className="ober-delivery-empty"><strong>Este comercio ya no está disponible.</strong><button type="button" onClick={backToStores}>Volver al directorio</button></section>
       ) : (
         <section className="ober-delivery-catalog-frame">
           <iframe
