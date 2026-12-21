@@ -59,7 +59,7 @@ Deno.serve(async (req: Request) => {
     } });
   }
 
-  const [{ data: driver }, { data: application }, { data: vehicle }, { data: location }, { data: rating }, { data: paymentMethod }, { count: completedDeliveries }] = await Promise.all([
+  const [{ data: driver }, { data: application }, { data: vehicle }, { data: location }, { data: rating }, { data: paymentMethod }, { count: completedDeliveries }, { data: driverDocuments }] = await Promise.all([
     admin.from("driver_profiles").select("rating,completed_trips,phone_number").eq("user_id", delivery.assigned_driver_user_id).maybeSingle(),
     admin.from("driver_applications").select("legal_name").eq("user_id", delivery.assigned_driver_user_id).order("submitted_at", { ascending: false }).limit(1).maybeSingle(),
     delivery.assigned_vehicle_id
@@ -74,6 +74,22 @@ Deno.serve(async (req: Request) => {
       : Promise.resolve({ data: null }),
     admin.from("external_delivery_orders").select("id", { count: "exact", head: true })
       .eq("assigned_driver_user_id", delivery.assigned_driver_user_id).eq("status", "delivered"),
+    admin.from("driver_documents").select("document_type,storage_path,status")
+      .eq("driver_user_id", delivery.assigned_driver_user_id)
+      .in("document_type", ["driver_profile_photo", "vehicle_front", "vehicle_side"])
+      .eq("status", "approved").order("created_at", { ascending: false }),
+  ]);
+  // Match the taxi-request screen: signed URLs from approved private driver documents.
+  const signedDriverImage = async (type: string) => {
+    const document = (driverDocuments ?? []).find((item) => item.document_type === type);
+    if (!document) return null;
+    const { data } = await admin.storage.from("ober-driver-private").createSignedUrl(document.storage_path, 900);
+    return data?.signedUrl ?? null;
+  };
+  const [driverPhotoUrl, vehiclePhotoUrl, vehicleSidePhotoUrl] = await Promise.all([
+    signedDriverImage("driver_profile_photo"),
+    signedDriverImage("vehicle_front"),
+    signedDriverImage("vehicle_side"),
   ]);
   let trackingLocation = location;
   // Older driver clients may omit external_delivery_order_id in GPS updates.
@@ -116,6 +132,9 @@ Deno.serve(async (req: Request) => {
         phone: driver?.phone_number || null,
         rating: driver?.rating ?? null,
         completed_trips: Number(driver?.completed_trips ?? 0) + Number(completedDeliveries ?? 0),
+        profile_photo_url: driverPhotoUrl,
+        vehicle_photo_url: vehiclePhotoUrl,
+        vehicle_side_photo_url: vehicleSidePhotoUrl,
         vehicle: vehicle ? {
           type: vehicle.vehicle_type, make: vehicle.make, model: vehicle.model,
           year: vehicle.model_year, color: vehicle.color, plate: vehicle.registration_number,
