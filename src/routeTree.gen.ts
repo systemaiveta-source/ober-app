@@ -53,6 +53,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/chofer': typeof ChoferRoute
   '/delivery': typeof DeliveryRoute
+  '/directorio': typeof DirectorioRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesById {
@@ -65,7 +66,7 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/chofer' | '/delivery' | '/lovable/email/transactional/preview'
+    '/' | '/chofer' | '/delivery' | '/directorio' | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
   to: '/' | '/chofer' | '/delivery' | '/lovable/email/transactional/preview'
   id:
@@ -73,6 +74,7 @@ export interface FileRouteTypes {
     | '/'
     | '/chofer'
     | '/delivery'
+    | '/directorio'
     | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
@@ -128,6 +130,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChoferRoute: ChoferRoute,
   DeliveryRoute: DeliveryRoute,
+  DirectorioRoute: DirectorioRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
