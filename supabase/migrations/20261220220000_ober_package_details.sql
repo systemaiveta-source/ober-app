@@ -6,7 +6,7 @@ create or replace function public.create_ride_from_fare_quote(
 ) returns uuid language plpgsql security definer set search_path='' as $function$
 declare
  v_quote public.fare_quotes%rowtype; v_ride_id uuid; v_settings public.ober_millas_country_settings%rowtype;
- v_balance numeric(20,8); v_required_miles numeric(20,8); v_fare_major numeric; v_package jsonb:=coalesce(p_package_details,'{}'::jsonb);
+ v_account public.ober_millas_accounts%rowtype; v_balance numeric(20,8); v_required_miles numeric(20,8); v_fare_major numeric; v_package jsonb:=coalesce(p_package_details,'{}'::jsonb);
 begin
  if p_customer_user_id is null then raise exception 'Customer identity is required' using errcode='28000'; end if;
  if p_payment_method not in ('cash','bank_transfer','millas') then raise exception 'Unsupported ride payment method' using errcode='22023'; end if;
@@ -27,6 +27,7 @@ begin
   if not found then raise exception 'El pago con millas no está habilitado en este país.' using errcode='22023'; end if;
   if upper(v_settings.currency_code)<>upper(v_quote.currency_code) then raise exception 'La moneda del viaje no coincide con la moneda del programa de millas.' using errcode='22023'; end if;
   insert into public.ober_millas_accounts(passenger_user_id,referral_code) values(p_customer_user_id,'OM-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,10))) on conflict(passenger_user_id) do nothing;
+  select * into v_account from public.ober_millas_accounts where passenger_user_id=p_customer_user_id for update;
   select coalesce(sum(miles),0) into v_balance from public.ober_millas_ledger where passenger_user_id=p_customer_user_id;
   v_fare_major:=v_quote.amount_minor::numeric/power(10::numeric,v_quote.currency_exponent); v_required_miles:=round(v_fare_major*v_settings.miles_per_currency_value,8);
   if v_required_miles<=0 or v_balance<v_required_miles then raise exception 'No tienes millas suficientes para pagar este viaje.' using errcode='22023'; end if;
@@ -39,3 +40,5 @@ begin
 end; $function$;
 revoke all on function public.create_ride_from_fare_quote(uuid,uuid,text,numeric,numeric,text,numeric,numeric,smallint,text,jsonb) from public,anon,authenticated;
 grant execute on function public.create_ride_from_fare_quote(uuid,uuid,text,numeric,numeric,text,numeric,numeric,smallint,text,jsonb) to service_role;
+
+notify pgrst, 'reload schema';
