@@ -1203,12 +1203,12 @@ function OberHome() {
                 countryCode={countryCode || "NI"}
                 municipalityOptions={marketCatalog.cities.filter((city) => city.country_code === (countryCode || "NI")).map((city) => city.name)}></AddressSearch>
             </div>
-            {service === "parcel" && <section className="taxi-category-picker taxi-booking-options" aria-label="Detalles del envío"><div className="taxi-booking-heading"><strong>Detalles de tu envío</strong><small>Indica qué vamos a recoger y cómo encontrar cada punto.</small></div><div className="location-fields">
-              <label>¿Qué vas a enviar?<textarea value={packageDescription} onChange={e=>setPackageDescription(e.target.value)} maxLength={1000} rows={3} placeholder="Ej. documentos, caja pequeña, repuesto…"/></label>
-              <label>Referencia para recoger<textarea value={pickupInstructions} onChange={e=>setPickupInstructions(e.target.value)} maxLength={500} rows={2} placeholder="Casa, portón, edificio, color de fachada…"/></label>
-              <label>Referencia para entregar<textarea value={deliveryInstructions} onChange={e=>setDeliveryInstructions(e.target.value)} maxLength={500} rows={2} placeholder="Piso, oficina, punto de encuentro…"/></label>
-              <label>Nombre de quien recibe<input value={recipientName} onChange={e=>setRecipientName(e.target.value)} maxLength={120} placeholder="Nombre del destinatario"/></label>
-              <label>Teléfono de quien recibe<input type="tel" value={recipientPhone} onChange={e=>setRecipientPhone(e.target.value)} maxLength={40} placeholder="Número de contacto"/></label>
+            {service === "parcel" && <section className="taxi-category-picker taxi-booking-options parcel-shipment-card" aria-label="Detalles del envío"><div className="taxi-booking-heading"><strong>Detalles de tu envío</strong><small>Completa los datos del paquete y de la persona que lo recibirá.</small></div><div className="parcel-shipment-grid">
+              <label className="parcel-field parcel-field-wide"><span>¿Qué vas a enviar?</span><textarea value={packageDescription} onChange={e=>setPackageDescription(e.target.value)} maxLength={1000} rows={3} placeholder="Ej. documentos, caja pequeña, repuesto…"/></label>
+              <label className="parcel-field"><span>Referencia para recoger</span><textarea value={pickupInstructions} onChange={e=>setPickupInstructions(e.target.value)} maxLength={500} rows={3} placeholder="Casa, portón, edificio, color de fachada…"/></label>
+              <label className="parcel-field"><span>Referencia para entregar</span><textarea value={deliveryInstructions} onChange={e=>setDeliveryInstructions(e.target.value)} maxLength={500} rows={3} placeholder="Piso, oficina, punto de encuentro…"/></label>
+              <label className="parcel-field"><span>Nombre de quien recibe</span><input value={recipientName} onChange={e=>setRecipientName(e.target.value)} maxLength={120} placeholder="Nombre del destinatario"/></label>
+              <label className="parcel-field"><span>Teléfono de quien recibe</span><input type="tel" value={recipientPhone} onChange={e=>setRecipientPhone(e.target.value)} maxLength={40} placeholder="Número de contacto"/></label>
             </div></section>}
             {service === "taxi" && pickupCoordinates && destinationCoordinates && <section aria-label="Categorías de automóvil" className="taxi-category-picker taxi-booking-options">
               <div className="taxi-booking-heading">

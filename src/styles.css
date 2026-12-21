@@ -730,3 +730,18 @@ html[data-theme="light"] .ober-delivery-product{background:#fff;border-color:#d8
 html[data-theme="light"] .ober-driver-app .driver-payout-control>small{color:#465440}
 html[data-theme="light"] .ober-driver-app .driver-payout-toggle[aria-pressed="true"]{background:#e0f8e9;color:#15532f}
 html[data-theme="light"] .ober-driver-app .driver-payout-toggle[aria-pressed="false"]{background:#e9f1ff;color:#183b69}
+
+
+/* Ober Envíos: responsive shipment details, isolated from the legacy location form styles. */
+.parcel-shipment-card{width:100%;min-width:0;box-sizing:border-box;align-self:stretch;overflow:hidden}
+.parcel-shipment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:100%;min-width:0}
+.parcel-shipment-grid .parcel-field{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:7px;width:100%;height:auto;min-width:0;margin:0;color:var(--ober-text,#f4f7f1);font-size:12px;font-weight:750;line-height:1.4}
+.parcel-shipment-grid .parcel-field-wide{grid-column:1/-1}
+.parcel-shipment-grid .parcel-field input,.parcel-shipment-grid .parcel-field textarea{display:block;width:100%;min-width:0;max-width:100%;height:auto;min-height:48px;box-sizing:border-box;margin:0;padding:12px 13px;border:1px solid rgba(255,255,255,.16);border-radius:12px;outline:none;background:rgba(255,255,255,.055);color:var(--ober-text,#f4f7f1);font:500 14px/1.45 inherit;resize:vertical}
+.parcel-shipment-grid .parcel-field textarea{min-height:88px}
+.parcel-shipment-grid .parcel-field input:focus,.parcel-shipment-grid .parcel-field textarea:focus{border-color:#d9ff54;box-shadow:0 0 0 3px rgba(217,255,84,.12)}
+.parcel-shipment-grid .parcel-field input::placeholder,.parcel-shipment-grid .parcel-field textarea::placeholder{color:var(--ober-muted,#aab5a5);opacity:1}
+html[data-theme="light"] .parcel-shipment-grid .parcel-field{color:#26351d}
+html[data-theme="light"] .parcel-shipment-grid .parcel-field input,html[data-theme="light"] .parcel-shipment-grid .parcel-field textarea{background:#fff;border-color:#d4dfcb;color:#202b1c}
+html[data-theme="light"] .parcel-shipment-grid .parcel-field input::placeholder,html[data-theme="light"] .parcel-shipment-grid .parcel-field textarea::placeholder{color:#7b8575}
+@media(max-width:640px){.parcel-shipment-card{padding:14px}.parcel-shipment-grid{grid-template-columns:minmax(0,1fr);gap:12px}.parcel-shipment-grid .parcel-field-wide{grid-column:auto}.parcel-shipment-grid .parcel-field textarea{min-height:82px}}
