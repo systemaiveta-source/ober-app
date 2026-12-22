@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -168,7 +168,7 @@ export function CorporateFleetDashboard({ session, onSignOut }: { session: OberS
     return { total, online, busy, available, offline: total - online };
   }, [snapshot.drivers]);
 
-  async function registerCompany(event: React.FormEvent<HTMLFormElement>) {
+  async function registerCompany(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
     try {
