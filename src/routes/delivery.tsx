@@ -148,7 +148,7 @@ function OberDeliveryMarketplace() {
     <main className={`ober-delivery-page${selectedSlug || selectedDirectoryId ? " ober-delivery-page--embedded" : ""}`}>
       <header className="ober-delivery-header">
         <button type="button" className="ober-delivery-back" onClick={selectedSlug || selectedDirectoryId ? backToStores : () => window.location.assign("/")} aria-label={selectedSlug || selectedDirectoryId ? "Volver al directorio" : "Volver a Ober"}>←</button>
-        <div className="ober-delivery-brand"><span className="ober-delivery-mark">O</span><span>Ober <b>Directorio</b></span></div>
+        <div className="ober-delivery-brand" aria-label="Ober Eats"><img className="ober-eats-official-logo" src="/ober-eats-logo.webp" alt="Ober Eats" /></div>
         <span className="ober-delivery-live"><i /> {selectedSlug ? "Catálogo" : selectedDirectoryId ? "Comercio" : "Directorio"}</span>
       </header>
 
