@@ -70,7 +70,7 @@ function CorporateRoute() {
       <section style={{ width: "min(100%,430px)", padding: 28, border: "1px solid #2b4358", borderRadius: 18, background: "#112238", boxShadow: "0 24px 70px #0005" }}>
         <a href="/" style={{ color: "#f6fbff", textDecoration: "none", fontSize: 22, fontWeight: 900 }}>Ober <span style={{ color: "#a7d66f", fontSize: 11, letterSpacing: 1 }}>CORPORATIVO</span></a>
         <h1 style={{ margin: "22px 0 7px", fontSize: 25 }}>{mode === "signin" ? "Acceso empresarial" : "Crear cuenta empresarial"}</h1>
-        <p style={{ margin: "0 0 20px", color: "#aebfd0", fontSize: 13, lineHeight: 1.6 }}>Administra y monitorea únicamente los conductores vinculados a tu empresa.</p>
+        <p style={{ margin: "0 0 20px", color: "#aebfd0", fontSize: 13, lineHeight: 1.6 }}>Accede al espacio privado de administración de tu empresa. La incorporación y el monitoreo de conductores se habilitarán en una etapa posterior.</p>
         <form onSubmit={submit} style={{ display: "grid", gap: 13 }}>
           {mode === "signup" && <label style={{ display: "grid", gap: 6, color: "#c6d5e3", fontSize: 12 }}>Nombre del administrador<input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" style={fieldStyle} /></label>}
           <label style={{ display: "grid", gap: 6, color: "#c6d5e3", fontSize: 12 }}>Correo electrónico<input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} style={fieldStyle} /></label>
