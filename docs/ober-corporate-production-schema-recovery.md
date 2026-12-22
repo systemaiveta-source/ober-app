@@ -26,7 +26,7 @@ Las tres tienen Row Level Security habilitado y `FORCE ROW LEVEL SECURITY` desha
 | company_name | text | No | — |
 | legal_name | text | Sí | — |
 | tax_id | text | Sí | — |
-| country_code | character(1) | No | — |
+| country_code | character (bpchar; longitud no confirmada en la consulta) | No | — |
 | admin_user_id | uuid | No | — |
 | admin_email | text | No | — |
 | admin_name | text | Sí | — |
