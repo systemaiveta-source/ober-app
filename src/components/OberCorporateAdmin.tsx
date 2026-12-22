@@ -96,7 +96,7 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
       setError("Selecciona un país habilitado.");
       return;
     }
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanAdminEmail) || cleanAdminEmail.length > 254) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanAdminEmail) || cleanAdminEmail.length > 254) {
       setError("Introduce un correo válido para el administrador corporativo.");
       return;
     }
