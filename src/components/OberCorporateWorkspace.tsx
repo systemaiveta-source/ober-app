@@ -53,8 +53,11 @@ export function OberCorporateWorkspace({ session }: { session: OberSession }) {
   }, [session.user.id, session.access_token]);
 
   const logout = async () => {
-    await signOut();
-    window.location.assign("/");
+    try {
+      await signOut();
+    } finally {
+      window.location.assign("/");
+    }
   };
 
   return <main className="ober-app" style={{ minHeight: "100vh", padding: "24px 16px 48px" }}>
