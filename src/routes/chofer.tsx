@@ -1101,7 +1101,7 @@ function DriverAppPage() {
       ) : (
         <section className="driver-workspace">
 
-          {dashboardLoading || dashboardLoadFailed ? <div className="driver-quiet-loading" aria-busy="true" aria-label={dashboardLoadFailed ? "No se pudo sincronizar" : "Cargando"}>{dashboardLoadFailed && <button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button>}</div> : <>
+          {(!dashboard && (dashboardLoading || dashboardLoadFailed)) ? <div className="driver-quiet-loading" aria-busy="true" aria-label={dashboardLoadFailed ? "No se pudo sincronizar" : "Cargando"}>{dashboardLoadFailed && <button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button>}</div> : <>
           <div className="driver-welcome"><div><span className="driver-kicker">CONDUCTOR Ober</span><h1>Hola, {driverDisplayName}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
 
           {dashboard && !dashboard.profile && !applicationSent && <div className="driver-approval">
