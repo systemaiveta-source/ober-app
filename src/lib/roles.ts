@@ -3,6 +3,15 @@ import { supabaseConfig, type OberSession } from "./auth";
 export type AdminStatus = "none" | "loading" | "admin" | "error";
 export type AppView = "rider" | "driver" | "admin";
 
+// Role lookups must never hold the whole application on its startup logo.
+// A failed/slow authorization lookup resolves as an error in the caller, which
+// can show the regular app (or a clear restricted state) instead of hanging.
+const ROLE_CHECK_TIMEOUT_MS = 8000;
+
+function roleCheckSignal(): AbortSignal {
+  return AbortSignal.timeout(ROLE_CHECK_TIMEOUT_MS);
+}
+
 /** Fresh query to public.user_roles for the signed-in user ID (RLS limits it to the caller's own rows). */
 export async function fetchIsSuperAdmin(session: OberSession, fetcher: typeof fetch = fetch): Promise<boolean> {
   const { url, key } = supabaseConfig();
@@ -10,6 +19,7 @@ export async function fetchIsSuperAdmin(session: OberSession, fetcher: typeof fe
   const response = await fetcher(`${url}/rest/v1/user_roles?${query.toString()}`, {
     headers: { apikey: key, Authorization: `Bearer ${session.access_token}` },
     cache: "no-store",
+    signal: roleCheckSignal(),
   });
   if (!response.ok) throw new Error("No se pudo verificar los permisos de la cuenta.");
   const rows = (await response.json()) as { role?: string }[];
@@ -31,7 +41,6 @@ export function isAdminInspection(status: AdminStatus, view: AppView): boolean {
   return status === "admin" && view !== "admin";
 }
 
-
 /** Checks corporate membership through the database-owned authorization function. */
 export async function fetchIsCorporateAdmin(session: OberSession, fetcher: typeof fetch = fetch): Promise<boolean> {
   const { url, key } = supabaseConfig();
@@ -44,6 +53,7 @@ export async function fetchIsCorporateAdmin(session: OberSession, fetcher: typeo
     },
     body: JSON.stringify({ p_company_id: null }),
     cache: "no-store",
+    signal: roleCheckSignal(),
   });
   if (!response.ok) throw new Error("No se pudo verificar la asignación corporativa.");
   const result: unknown = await response.json();
