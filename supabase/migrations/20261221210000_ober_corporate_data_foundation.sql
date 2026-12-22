@@ -98,67 +98,8 @@ create policy "corporate admins read all audit"
   on public.ober_corporate_audit for select to authenticated
   using (public.ober_is_admin());
 
-create or replace function public.ober_admin_set_corporate_company_status(
-  p_company_id uuid,
-  p_new_status text,
-  p_reason text default null
-)
-returns void
-language plpgsql
-security definer
-set search_path = public, auth
-as $function$
-declare
-  v_company public.ober_corporate_companies%rowtype;
-begin
-  if auth.uid() is null or not public.ober_is_admin() then
-    raise exception 'Not authorized' using errcode = '42501';
-  end if;
-
-  if p_new_status is null or p_new_status not in ('under_review', 'approved', 'rejected', 'suspended') then
-    raise exception 'Invalid corporate status' using errcode = '22023';
-  end if;
-
-  if p_reason is not null and char_length(p_reason) > 2000 then
-    raise exception 'Review reason is too long' using errcode = '22023';
-  end if;
-
-  select * into v_company
-  from public.ober_corporate_companies
-  where id = p_company_id
-  for update;
-
-  if not found then
-    raise exception 'Corporate company not found' using errcode = 'P0002';
-  end if;
-
-  if not (
-    (v_company.status = 'pending' and p_new_status in ('under_review', 'approved', 'rejected'))
-    or (v_company.status = 'under_review' and p_new_status in ('approved', 'rejected'))
-    or (v_company.status = 'approved' and p_new_status = 'suspended')
-    or (v_company.status = 'suspended' and p_new_status = 'approved')
-  ) then
-    raise exception 'Invalid corporate status transition' using errcode = '22023';
-  end if;
-
-  update public.ober_corporate_companies
-  set status = p_new_status,
-      review_notes = p_reason,
-      reviewed_at = now(),
-      reviewed_by = auth.uid(),
-      updated_at = now()
-  where id = p_company_id;
-
-  insert into public.ober_corporate_audit (
-    company_id, actor_user_id, previous_status, new_status, reason
-  ) values (
-    p_company_id, auth.uid(), v_company.status, p_new_status, p_reason
-  );
-end;
-$function$;
-
-revoke all on function public.ober_admin_set_corporate_company_status(uuid, text, text) from public;
-grant execute on function public.ober_admin_set_corporate_company_status(uuid, text, text) to authenticated;
+-- Las decisiones administrativas de estado se conectarán en una etapa posterior
+-- mediante un backend autenticado; esta migración no expone RPC SECURITY DEFINER.
 
 comment on table public.ober_corporate_companies is
   'Company affiliation requests and approved corporate accounts for Ober; approval is required before corporate access.';
