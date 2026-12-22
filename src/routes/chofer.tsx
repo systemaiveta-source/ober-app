@@ -561,15 +561,12 @@ function DriverAppPage() {
         }
       } catch (error) {
         if (active) {
-          if (/sesión de conductor venció/i.test(error instanceof Error ? error.message : String(error))) {
-            setSession(null);
-            setDashboard(null);
-            setDashboardLoadFailed(false);
-            setNotice("Tu sesión expiró. Inicia sesión nuevamente para continuar.");
-          } else {
-            setDashboardLoadFailed(true);
-            setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor."));
-          }
+          // A dashboard refresh is background synchronization, never a reason
+          // to sign the driver out or replace an already working driver screen.
+          // Keep the last known dashboard visible and retry on the next poll.
+          setDashboardLoadFailed(false);
+          if (!dashboard) setDashboardLoading(true);
+          setNotice(toSpanishMessage(error, "Conexión inestable. Ober conservará tu sesión y volverá a sincronizar automáticamente."));
         }
       } finally {
         requestInFlight = false;
