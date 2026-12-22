@@ -146,7 +146,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     setBusy(true);
     setNotice("");
     try {
-      const quote = fareQuote ?? await (async () => {
+      const quote = (fareQuote && new Date(fareQuote.expires_at).getTime() > Date.now() + 15000) ? fareQuote : await (async () => {
         const catalog = await loadMarketCatalog();
         const country = catalog.countries.find((item) => item.code === fleet.company?.country_code);
         const currencyCode = country?.default_currency_code;
