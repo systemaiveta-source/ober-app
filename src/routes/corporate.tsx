@@ -40,9 +40,6 @@ function CorporateRoute() {
       } else {
         const result = await signUpWithPassword(email, password, {
           display_name: name.trim(),
-          username: name.trim().replace(/\s+/g, "_").slice(0, 32),
-          country_code: "NI",
-          preferred_currency_code: "NIO",
           locale: "es",
         });
         if (result.session) {
