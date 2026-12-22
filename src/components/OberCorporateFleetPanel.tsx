@@ -88,12 +88,16 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
 
   const names = new Map(fleet.drivers.map((driver) => [driver.id, driver]));
   const profiles = new Map(fleet.driverProfiles.map((profile) => [profile.user_id, profile]));
-  const onlineDrivers: MapLocation[] = fleet.locations.filter((location) => Date.now() - new Date(location.recorded_at).getTime() <= 90000).map((location) => ({
+  const assignedVehicleFor = (driverUserId: string) => {
+    const assignment = fleet.assignments.find((item) => item.driver_user_id === driverUserId && item.status === "active");
+    return assignment ? fleet.vehicles.find((vehicle) => vehicle.id === assignment.vehicle_id && vehicle.driver_user_id === driverUserId) : undefined;
+  };
+  const onlineDrivers: MapLocation[] = fleet.locations.filter((location) => Date.now() - new Date(location.recorded_at).getTime() <= 90000 && Boolean(assignedVehicleFor(location.driver_user_id))).map((location) => ({
     id: location.driver_user_id,
     label: names.get(location.driver_user_id)?.display_name || "Chofer de la empresa",
     latitude: Number(location.latitude),
     longitude: Number(location.longitude),
-    vehicleType: fleet.vehicles.find((vehicle) => vehicle.driver_user_id === location.driver_user_id)?.service_code || "taxi",
+    vehicleType: assignedVehicleFor(location.driver_user_id)?.service_code || "taxi",
   })).filter((location) => Number.isFinite(location.latitude) && Number.isFinite(location.longitude));
   const selectedLocation = fleet.locations.find((location) => location.driver_user_id === selectedDriverId);
   const selectedRide = fleet.rides.find((ride) => ride.driver_user_id === selectedDriverId);
@@ -104,14 +108,15 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
       ? { kind: "delivery" as const, phase: ["picked_up", "in_transit"].includes(selectedDelivery.status) ? "En camino al cliente" : "En camino al comercio", label: ["picked_up", "in_transit"].includes(selectedDelivery.status) ? selectedDelivery.delivery_address : selectedDelivery.pickup_address, latitude: ["picked_up", "in_transit"].includes(selectedDelivery.status) ? selectedDelivery.delivery_latitude : selectedDelivery.pickup_latitude, longitude: ["picked_up", "in_transit"].includes(selectedDelivery.status) ? selectedDelivery.delivery_longitude : selectedDelivery.pickup_longitude }
       : null;
   const selectedMapDriver: MapLocation | null = selectedLocation && Date.now() - new Date(selectedLocation.recorded_at).getTime() <= 90000
-    ? { id: selectedDriverId, label: names.get(selectedDriverId)?.display_name || "Chofer", latitude: Number(selectedLocation.latitude), longitude: Number(selectedLocation.longitude), vehicleType: fleet.vehicles.find((vehicle) => vehicle.driver_user_id === selectedDriverId)?.service_code || "taxi" }
+    ? { id: selectedDriverId, label: names.get(selectedDriverId)?.display_name || "Chofer", latitude: Number(selectedLocation.latitude), longitude: Number(selectedLocation.longitude), vehicleType: assignedVehicleFor(selectedDriverId)?.service_code || "taxi" }
     : null;
   const selectedMapTarget: MapLocation | null = selectedService && selectedService.latitude != null && selectedService.longitude != null
     ? { label: selectedService.label || "Destino del servicio", latitude: Number(selectedService.latitude), longitude: Number(selectedService.longitude) }
     : null;
   const fleetStatus = (member: Member) => {
     const profile = profiles.get(member.driver_user_id);
-    const vehicle = fleet.vehicles.find((item) => item.driver_user_id === member.driver_user_id && item.is_active && item.verification_status === "approved");
+    const assignedVehicle = assignedVehicleFor(member.driver_user_id);
+    const vehicle = assignedVehicle?.is_active && assignedVehicle.verification_status === "approved" ? assignedVehicle : undefined;
     const location = fleet.locations.find((item) => item.driver_user_id === member.driver_user_id);
     const fresh = Boolean(location && Date.now() - new Date(location.recorded_at).getTime() <= 90000);
     const ride = fleet.rides.find((item) => item.driver_user_id === member.driver_user_id);
