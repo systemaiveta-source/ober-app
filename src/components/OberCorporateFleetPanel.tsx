@@ -89,6 +89,10 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
       setNotice("Selecciona el punto de recogida y el destino en el buscador de ubicaciones.");
       return;
     }
+    if (dispatchMode === "fleet" && packageEligibleDrivers.length === 0) {
+      setNotice("No hay choferes disponibles con vehículo de Envíos asignado a esta flota. Verifica disponibilidad, GPS y asignaciones.");
+      return;
+    }
     if (dispatchMode === "driver" && !packageEligibleDrivers.some((member) => member.driver_user_id === dispatchDriverId)) {
       setNotice("Selecciona un chofer disponible y con vehículo de Envíos asignado a esta flota.");
       return;
@@ -249,8 +253,8 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
         <p style={{ margin: 0 }}>Registra el encargo de una persona que llamó a la cooperativa. Ober calculará la tarifa y enviará la solicitud a tu flota.</p></div>
       <form onSubmit={dispatchManualPackage} style={{ display: "grid", gap: 12 }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,260px),1fr))", gap: 12 }}>
-          <div><b>Punto de recogida</b><AddressSearch label="Punto de recogida" placeholder="Busca el comercio o ubicación" value={pickupText} onChange={setPickupText} onSelect={(point) => { setPickupPoint(point); setPickupText(point.label); }} marker="start" countryCode={fleet.company?.country_code ?? null} /></div>
-          <div><b>Destino</b><AddressSearch label="Destino" placeholder="Busca la dirección de entrega" value={destinationText} onChange={setDestinationText} onSelect={(point) => { setDestinationPoint(point); setDestinationText(point.label); }} marker="end" countryCode={fleet.company?.country_code ?? null} /></div>
+          <div><b>Punto de recogida</b><AddressSearch label="Punto de recogida" placeholder="Busca el comercio o ubicación" value={pickupText} onChange={(value) => { setPickupText(value); if (value !== pickupPoint?.label) setPickupPoint(null); }} onSelect={(point) => { setPickupPoint(point); setPickupText(point.label); }} marker="start" countryCode={fleet.company?.country_code ?? null} /></div>
+          <div><b>Destino</b><AddressSearch label="Destino" placeholder="Busca la dirección de entrega" value={destinationText} onChange={(value) => { setDestinationText(value); if (value !== destinationPoint?.label) setDestinationPoint(null); }} onSelect={(point) => { setDestinationPoint(point); setDestinationText(point.label); }} marker="end" countryCode={fleet.company?.country_code ?? null} /></div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 10 }}>
           <label>Nombre de quien solicita<input required maxLength={120} value={callerName} onChange={event => setCallerName(event.target.value)} /></label>
