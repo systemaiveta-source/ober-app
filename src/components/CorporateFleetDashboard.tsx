@@ -28,12 +28,14 @@ type FleetDriver = {
   } | null;
   location: { latitude: number; longitude: number; recorded_at: string } | null;
   active_ride: { id: string; status: string; service_code: string; pickup_label: string; destination_label: string } | null;
+  active_delivery: { id: string; status: string; store_name: string; pickup_address: string; delivery_address: string } | null;
 };
 type Snapshot = { company: Company | null; drivers: FleetDriver[]; updated_at?: string };
 type ActionResult = { error?: string; message?: string; success?: boolean } & Partial<Snapshot>;
 
 const statusText = (driver: FleetDriver) => {
   if (driver.active_ride) return "En viaje";
+  if (driver.active_delivery) return "En pedido";
   if (driver.is_online) return "Disponible";
   return "Desconectado";
 };
@@ -143,8 +145,8 @@ export function CorporateFleetDashboard({ session, onSignOut }: { session: OberS
     for (const driver of located) {
       const location = driver.location!;
       const element = document.createElement("div");
-      element.className = "ocf-pin" + (driver.active_ride ? " is-busy" : "");
-      element.textContent = driver.active_ride ? "●" : "✓";
+      element.className = "ocf-pin" + (driver.active_ride || driver.active_delivery ? " is-busy" : "");
+      element.textContent = driver.active_ride || driver.active_delivery ? "●" : "✓";
       element.title = driver.display_name;
       const popup = new maplibregl.Popup({ offset: 20 }).setText(
         driver.display_name + " · " + statusText(driver),
@@ -163,8 +165,8 @@ export function CorporateFleetDashboard({ session, onSignOut }: { session: OberS
   const counts = useMemo(() => {
     const total = snapshot.drivers.length;
     const online = snapshot.drivers.filter((driver) => driver.is_online).length;
-    const busy = snapshot.drivers.filter((driver) => !!driver.active_ride).length;
-    const available = snapshot.drivers.filter((driver) => driver.is_online && !driver.active_ride).length;
+    const busy = snapshot.drivers.filter((driver) => !!driver.active_ride || !!driver.active_delivery).length;
+    const available = snapshot.drivers.filter((driver) => driver.is_online && !driver.active_ride && !driver.active_delivery).length;
     return { total, online, busy, available, offline: total - online };
   }, [snapshot.drivers]);
 
@@ -276,8 +278,9 @@ export function CorporateFleetDashboard({ session, onSignOut }: { session: OberS
                     <b>{driver.display_name}</b>
                     <span>{driver.phone_e164 || "Teléfono no disponible"} · {driver.vehicle ? [driver.vehicle.make, driver.vehicle.model, serviceText[driver.vehicle.service_code] || driver.vehicle.service_code].filter(Boolean).join(" · ") : "Vehículo aprobado no disponible"}</span>
                     {driver.active_ride && <small>Viaje: {driver.active_ride.pickup_label} → {driver.active_ride.destination_label}</small>}
+                    {driver.active_delivery && <small>Pedido: {driver.active_delivery.store_name} · {driver.active_delivery.pickup_address} → {driver.active_delivery.delivery_address}</small>}
                   </div>
-                  <span className={"ocf-status " + (driver.active_ride ? "is-busy" : driver.is_online ? "is-online" : "is-offline")}>{statusText(driver)}</span>
+                  <span className={"ocf-status " + (driver.active_ride || driver.active_delivery ? "is-busy" : driver.is_online ? "is-online" : "is-offline")}>{statusText(driver)}</span>
                   <button type="button" className="ocf-remove" disabled={busy} onClick={() => void removeDriver(driver)}>Retirar</button>
                 </article>
               ))}
