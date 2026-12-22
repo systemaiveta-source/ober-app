@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type CSSProperties } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { CorporateFleetDashboard } from "../components/CorporateFleetDashboard";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, type OberSession } from "../lib/auth";
@@ -90,7 +90,7 @@ function CorporateRoute() {
   );
 }
 
-const fieldStyle: React.CSSProperties = {
+const fieldStyle: CSSProperties = {
   boxSizing: "border-box",
   width: "100%",
   padding: "12px 13px",
