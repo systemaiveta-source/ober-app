@@ -10,8 +10,7 @@ create table if not exists public.ober_places (
   is_active boolean not null default true,
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-
+  updated_at timestamptz not null default now()
 );
 
 create unique index if not exists ober_places_unique_name_market_idx
