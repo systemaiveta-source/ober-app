@@ -31,7 +31,7 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  const request = useCallback(async (method: "GET" | "POST", payload?: Record<string, string>) => {
+  const request = useCallback(async (method: "GET" | "POST" | "PATCH", payload?: Record<string, string>) => {
     const { url, key } = supabaseConfig();
     const current = await getCurrentSession();
     const token = current?.access_token ?? session.access_token;
@@ -68,6 +68,23 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
   }, [request]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const toggleCompanyStatus = async (company: Company) => {
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const status = company.status === "active" ? "suspended" : "active";
+      await request("PATCH", { id: company.id, status });
+      setNotice(status === "active" ? "Empresa reactivada correctamente." : "Empresa suspendida correctamente.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo actualizar el estado de la empresa.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const createCompany = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -142,13 +159,14 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
       </div>
       {loading ? <div className="ober-admin-empty">Cargando empresas…</div> : companies.length === 0
         ? <div className="ober-admin-empty">Todavía no se han creado empresas corporativas.</div>
-        : <div className="ober-admin-table-wrap"><table><thead><tr><th>Empresa</th><th>País</th><th>Administrador</th><th>Estado</th><th>Creación</th></tr></thead><tbody>
+        : <div className="ober-admin-table-wrap"><table><thead><tr><th>Empresa</th><th>País</th><th>Administrador</th><th>Estado</th><th>Creación</th><th>Acciones</th></tr></thead><tbody>
           {companies.map(company => <tr key={company.id}>
             <td><b>{company.company_name}</b><small>{company.legal_name || company.tax_id || company.id}</small></td>
             <td>{company.country_code}</td>
             <td><b>{company.admin_name || "Administrador corporativo"}</b><small>{company.admin_email}</small></td>
             <td><span className={company.status === "active" ? "ober-status is-good" : "ober-status is-bad"}>{company.status === "active" ? "Activa" : "Suspendida"}</span></td>
             <td>{new Date(company.created_at).toLocaleDateString("es-NI")}</td>
+            <td><button type="button" disabled={saving} onClick={() => void toggleCompanyStatus(company)}>{company.status === "active" ? "Suspender" : "Reactivar"}</button></td>
           </tr>)}
         </tbody></table></div>}
     </article>
