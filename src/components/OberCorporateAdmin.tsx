@@ -184,7 +184,7 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
     <article className="ober-admin-card">
       <div className="ober-admin-card-head">
         <div><span className="ober-admin-kicker">DIRECTORIO</span><h3>Empresas corporativas</h3></div>
-        <button type="button" onClick={() => void load()} disabled={loading}>↻ Actualizar</button>
+        <button type="button" className="ober-corporate-action" onClick={() => void load()} disabled={loading}>↻ Actualizar lista</button>
       </div>
       {loading ? <div className="ober-admin-empty">Cargando empresas…</div> : companies.length === 0
         ? <div className="ober-admin-empty">Todavía no se han creado empresas corporativas.</div>
@@ -195,7 +195,7 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
             <td><b>{company.admin_name || "Administrador corporativo"}</b><small>{company.admin_email}</small></td>
             <td><span className={company.status === "active" ? "ober-status is-good" : "ober-status is-bad"}>{company.status === "active" ? "Activa" : "Suspendida"}</span></td>
             <td>{new Date(company.created_at).toLocaleDateString("es-NI")}</td>
-            <td><button type="button" disabled={saving} onClick={() => void toggleCompanyStatus(company)}>{company.status === "active" ? "Suspender" : "Reactivar"}</button></td>
+            <td><button type="button" className={`ober-corporate-action ${company.status === "active" ? "is-danger" : "is-primary"}`} disabled={saving} onClick={() => void toggleCompanyStatus(company)}>{company.status === "active" ? "Suspender" : "Reactivar"}</button></td>
           </tr>)}
         </tbody></table></div>}
     </article>
