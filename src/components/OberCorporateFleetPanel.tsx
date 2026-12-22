@@ -24,7 +24,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [dispatchMode, setDispatchMode] = useState<"fleet" | "driver">("fleet");
+  const dispatchMode = "driver" as const;
   const [dispatchDriverId, setDispatchDriverId] = useState("");
   const [pickupText, setPickupText] = useState("");
   const [destinationText, setDestinationText] = useState("");
@@ -89,11 +89,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
       setNotice("Selecciona el punto de recogida y el destino en el buscador de ubicaciones.");
       return;
     }
-    if (dispatchMode === "fleet" && packageEligibleDrivers.length === 0) {
-      setNotice("No hay choferes disponibles con vehículo de Envíos asignado a esta flota. Verifica disponibilidad, GPS y asignaciones.");
-      return;
-    }
-    if (dispatchMode === "driver" && !packageEligibleDrivers.some((member) => member.driver_user_id === dispatchDriverId)) {
+    if (!packageEligibleDrivers.some((member) => member.driver_user_id === dispatchDriverId)) {
       setNotice("Selecciona un chofer disponible y con vehículo de Envíos asignado a esta flota.");
       return;
     }
@@ -120,8 +116,8 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
           pickup: { latitude: pickupPoint.latitude, longitude: pickupPoint.longitude },
           destination_label: destinationPoint.label,
           destination: { latitude: destinationPoint.latitude, longitude: destinationPoint.longitude },
-          dispatch_mode: dispatchMode,
-          selected_driver_user_id: dispatchMode === "driver" ? dispatchDriverId : null,
+          dispatch_mode: "driver",
+          selected_driver_user_id: dispatchDriverId,
           package_details: {
             description: packageDescription.trim(),
             pickup_instructions: pickupInstructions.trim(),
@@ -249,8 +245,8 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     </form>
     {notice && <p role="status" aria-live="polite">{notice}</p>}
     <article style={{ marginTop: 18, padding: 16, border: "1px solid var(--border, #475569)", borderRadius: 14, display: "grid", gap: 12 }}>
-      <div><span className="ober-admin-kicker">DESPACHO MANUAL</span><h3 style={{ margin: "4px 0" }}>Crear entrega para un tercero</h3>
-        <p style={{ margin: 0 }}>Registra el encargo de una persona que llamó a la cooperativa. Ober calculará la tarifa y enviará la solicitud a tu flota.</p></div>
+      <div><span className="ober-admin-kicker">DESPACHO MANUAL</span><h3 style={{ margin: "4px 0" }}>Crear viaje manual</h3>
+        <p style={{ margin: 0 }}>Registra el encargo de una persona que llamó a la cooperativa. Ober calculará la tarifa y enviará el viaje al chofer que selecciones.</p></div>
       <form onSubmit={dispatchManualPackage} style={{ display: "grid", gap: 12 }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,260px),1fr))", gap: 12 }}>
           <div><b>Punto de recogida</b><AddressSearch label="Punto de recogida" placeholder="Busca el comercio o ubicación" value={pickupText} onChange={(value) => { setPickupText(value); if (value !== pickupPoint?.label) setPickupPoint(null); }} onSelect={(point) => { setPickupPoint(point); setPickupText(point.label); }} marker="start" countryCode={fleet.company?.country_code ?? null} /></div>
@@ -268,12 +264,11 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
           <label>Indicaciones de entrega (opcional)<input maxLength={500} value={deliveryInstructions} onChange={event => setDeliveryInstructions(event.target.value)} /></label>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 10 }}>
-          <label>Enviar solicitud a<select value={dispatchMode} onChange={event => setDispatchMode(event.target.value as "fleet" | "driver")}><option value="fleet">Todos los choferes elegibles de mi flota (por turnos)</option><option value="driver">Un chofer específico</option></select></label>
-          {dispatchMode === "driver" && <label>Chofer disponible<select required value={dispatchDriverId} onChange={event => setDispatchDriverId(event.target.value)}><option value="">Selecciona un chofer</option>{packageEligibleDrivers.map(member => <option key={member.driver_user_id} value={member.driver_user_id}>{names.get(member.driver_user_id)?.display_name || "Chofer"} · {names.get(member.driver_user_id)?.phone_e164 || "Sin teléfono"}</option>)}</select></label>}
+          <label>Asignar a un chofer de mi flota<select required value={dispatchDriverId} onChange={event => setDispatchDriverId(event.target.value)}><option value="">Selecciona un chofer disponible</option>{packageEligibleDrivers.map(member => <option key={member.driver_user_id} value={member.driver_user_id}>{names.get(member.driver_user_id)?.display_name || "Chofer"} · {names.get(member.driver_user_id)?.phone_e164 || "Sin teléfono"}</option>)}</select></label>
         </div>
         {farePreview && <p role="status" style={{ margin: 0 }}>{farePreview}</p>}
-        <button type="submit" className="ober-corporate-action is-primary" disabled={busy || !enabled || !pickupPoint || !destinationPoint || (dispatchMode === "driver" && !dispatchDriverId)}>{busy ? "Calculando tarifa y enviando…" : "Crear y despachar entrega"}</button>
-        <small>El envío a la flota se realiza por turnos: cada chofer elegible recibe una oferta y, si la rechaza o vence, Ober continúa con el siguiente. La tarifa se calcula con las reglas activas de Ober.</small>
+        <button type="submit" className="ober-corporate-action is-primary" disabled={busy || !enabled || !pickupPoint || !destinationPoint || !dispatchDriverId}>{busy ? "Calculando tarifa…" : "Crear viaje y asignar chofer"}</button>
+        <small>El viaje se enviará únicamente al chofer seleccionado. La tarifa se calcula con las reglas activas de Ober.</small>
       </form>
     </article>
     <article style={{ marginTop: 16, padding: 16, border: "1px solid var(--border, #475569)", borderRadius: 14 }}>
