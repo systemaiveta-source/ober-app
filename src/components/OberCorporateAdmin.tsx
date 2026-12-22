@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { CSSProperties, FormEvent } from "react";
 import type { OberSession } from "../lib/auth";
 import { getCurrentSession, supabaseConfig } from "../lib/auth";
 
@@ -56,17 +57,19 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
       const body = await request("GET");
       setCompanies(body.companies ?? []);
       setCountries(body.countries ?? []);
-      if (!countryCode && body.countries?.length) setCountryCode(body.countries[0].code);
+      setCountryCode(current => body.countries?.some((country: Country) => country.code === current)
+        ? current
+        : (body.countries?.[0]?.code ?? ""));
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo cargar el directorio corporativo.");
     } finally {
       setLoading(false);
     }
-  }, [request, countryCode]);
+  }, [request]);
 
   useEffect(() => { void load(); }, [load]);
 
-  const createCompany = async (event: React.FormEvent<HTMLFormElement>) => {
+  const createCompany = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
     setSaving(true);
@@ -154,7 +157,7 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
   </section>;
 }
 
-const fieldStyle: React.CSSProperties = {
+const fieldStyle: CSSProperties = {
   display: "grid", gap: 6, color: "var(--ober-text, #dbe6f2)", fontSize: 12, fontWeight: 650,
 };
 function Metric({ label, value, detail }: { label: string; value: number; detail: string }) {
