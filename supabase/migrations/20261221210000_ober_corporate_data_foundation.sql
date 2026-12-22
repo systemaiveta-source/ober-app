@@ -59,7 +59,9 @@ revoke all on table public.ober_corporate_audit from anon, authenticated;
 grant select, insert on table public.ober_corporate_companies to authenticated;
 grant select on table public.ober_corporate_audit to authenticated;
 grant all on table public.ober_corporate_companies to service_role;
-grant all on table public.ober_corporate_audit to service_role;
+-- La auditoría es de solo lectura e inserción incluso para el backend privilegiado.
+revoke all on table public.ober_corporate_audit from service_role;
+grant select, insert on table public.ober_corporate_audit to service_role;
 
 drop policy if exists "corporate owners read own companies" on public.ober_corporate_companies;
 create policy "corporate owners read own companies"
