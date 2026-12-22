@@ -185,3 +185,54 @@ El último job consultado para el PR #122 terminó sin pasos ejecutados, con `ru
 Las Edge Functions `manage-ober-corporate-companies` (producción versión 3) y `manage-ober-corporate-fleet` (producción versión 5) fueron comparadas byte por byte con los archivos de la rama de recuperación y coincidieron exactamente en esa revisión.
 
 **Este archivo no autoriza ni realiza un despliegue, una migración ni cambios en producción.**
+
+## Auditoría adicional de invitaciones — 22 de diciembre de 2026
+
+Se repitieron consultas de solo lectura al mismo proyecto de producción después de incorporar el flujo de respuesta en la rama de trabajo. Esta comprobación no escribió datos ni modificó permisos.
+
+### Estado de datos
+
+En el momento de la consulta, las tablas corporativas estaban vacías:
+
+- Empresas: 0.
+- Membresías: 0 (pendientes: 0; activas: 0).
+
+Por tanto, no hay invitaciones ni empresas reales que deban migrarse o preservarse durante la validación inicial. Esta cifra es una fotografía temporal, no una garantía sobre cambios posteriores.
+
+### Privilegios efectivos de membresías
+
+La consulta de `information_schema.role_table_grants` confirmó:
+
+- `authenticated`: SELECT.
+- `authenticated` no tiene INSERT, UPDATE ni DELETE directos.
+- `service_role` y `postgres` conservan privilegios administrativos.
+
+Las dos políticas UPDATE observadas siguen definidas para que el conductor responda su propia invitación y el administrador revoque invitaciones pendientes, pero la ausencia de grant UPDATE directo a `authenticated` significa que esas políticas no habilitan por sí solas una escritura desde PostgREST.
+
+### RPC de invitaciones y funciones corporativas
+
+Se verificaron los ACL efectivos de las funciones:
+
+- `ober_get_my_corporate_invitations()`: EXECUTE para `authenticated`, `service_role` y `postgres`; sin EXECUTE para `anon`.
+- `ober_corporate_revoke_driver_membership(uuid)`: EXECUTE para `authenticated`, `service_role` y `postgres`; sin EXECUTE para `anon`.
+- `ober_is_corporate_admin(uuid)`: EXECUTE para `authenticated`, `service_role` y `postgres`; sin EXECUTE para `anon`.
+- `ober_validate_corporate_company_vehicle()`: no expuesta a `anon` ni `authenticated`; EXECUTE solo para roles administrativos.
+
+Las tres funciones SECURITY DEFINER consultadas fijan `search_path` a `public, auth`. La RPC de invitaciones filtra por `auth.uid()`, conductor propio, estado `pending` y empresa activa.
+
+### Revalidación al aceptar
+
+La Edge Function nueva en la rama de trabajo ahora vuelve a comprobar, antes de aceptar:
+
+1. Que la empresa siga activa.
+2. Que exista el perfil de conductor.
+3. Que el conductor siga aprobado y no archivado.
+4. Que el país del conductor coincida con el país de la empresa.
+
+El rechazo no exige que el perfil siga aprobado. La actualización final continúa condicionada al ID de membresía, al usuario autenticado y al estado `pending`; no permite cambiar `company_id`, `driver_user_id` ni `invited_by`.
+
+Esta validación adicional está en GitHub, no en producción: la Edge Function todavía no está desplegada.
+
+### Migraciones
+
+La consulta actual de migraciones confirma que Supabase registra las siete migraciones corporativas (la primera versionada y las seis faltantes descritas arriba). No se ha creado otra base, rama de Supabase ni plan, y no se ha aplicado ninguna migración durante esta auditoría.
