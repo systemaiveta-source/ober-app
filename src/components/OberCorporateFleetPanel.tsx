@@ -14,7 +14,7 @@ type ActiveRide = { id: string; driver_user_id: string; status: string; pickup_l
 type ActiveDelivery = { id: string; assigned_driver_user_id: string; status: string; store_name: string | null; pickup_address: string | null; pickup_latitude: number | null; pickup_longitude: number | null; delivery_address: string | null; delivery_latitude: number | null; delivery_longitude: number | null; created_at: string };
 type Assignment = { id: string; driver_user_id: string; vehicle_id: string; status: string };
 type Company = { id: string; company_name: string; country_code: string; status: string };
-type CorporateRide = { id: string; status: string; pickup_label: string; destination_label: string; requested_at: string; estimated_fare_minor: number | null; currency_code: string | null; currency_exponent: number | null; package_details: Record<string, unknown> };
+type CorporateRide = { id: string; status: string; pickup_label: string; destination_label: string; requested_at: string; estimated_fare_minor: number | null; currency_code: string | null; currency_exponent: number | null; package_details: Record<string, unknown>; driver_user_id: string | null };
 type Fleet = { company: Company | null; memberships: Member[]; drivers: Driver[]; vehicles: Vehicle[]; locations: Location[]; assignments: Assignment[]; driverProfiles: DriverProfile[]; rides: ActiveRide[]; deliveries: ActiveDelivery[]; corporateRides: CorporateRide[] };
 
 export function OberCorporateFleetPanel({ session, enabled }: { session: OberSession; enabled: boolean }) {
@@ -271,6 +271,33 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
         <button type="submit" className="ober-corporate-action is-primary" disabled={busy || !enabled || !pickupPoint || !destinationPoint || (dispatchMode === "driver" && !dispatchDriverId)}>{busy ? "Calculando tarifa y enviando…" : "Crear y despachar entrega"}</button>
         <small>El envío a la flota se realiza por turnos: cada chofer elegible recibe una oferta y, si la rechaza o vence, Ober continúa con el siguiente. La tarifa se calcula con las reglas activas de Ober.</small>
       </form>
+    </article>
+    <article style={{ marginTop: 16, padding: 16, border: "1px solid var(--border, #475569)", borderRadius: 14 }}>
+      <div className="ober-admin-card-head"><div><span className="ober-admin-kicker">REGISTRO OPERATIVO</span><h3>Historial de entregas manuales</h3></div><span>{fleet.corporateRides.length} solicitudes</span></div>
+      {fleet.corporateRides.length === 0 ? <p>No hay entregas manuales registradas todavía.</p> : <div style={{ display: "grid", gap: 9 }}>
+        {fleet.corporateRides.map((ride) => {
+          const statusLabels: Record<string, string> = {
+            requested: "Solicitud creada", searching: "Buscando chofer", no_driver: "Sin chofer disponible",
+            accepted: "Chofer asignado", driver_arriving: "En camino a recoger", in_progress: "Paquete en camino",
+            completed: "Entregado", cancelled: "Cancelado",
+          };
+          const details = ride.package_details ?? {};
+          const dispatch = (details.corporate_dispatch ?? {}) as Record<string, unknown>;
+          const driver = ride.driver_user_id ? names.get(ride.driver_user_id)?.display_name : null;
+          return <div key={ride.id} style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border, #475569)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <b>{statusLabels[ride.status] || ride.status}</b>
+              <small>{new Date(ride.requested_at).toLocaleString("es-NI")}</small>
+            </div>
+            <p style={{ margin: "7px 0 3px" }}><b>Recogida:</b> {ride.pickup_label}</p>
+            <p style={{ margin: "3px 0" }}><b>Destino:</b> {ride.destination_label}</p>
+            <p style={{ margin: "3px 0" }}><b>Solicitó:</b> {String(details.caller_name || "—")} · {String(details.caller_phone || "—")}</p>
+            <p style={{ margin: "3px 0" }}><b>Recibe:</b> {String(details.recipient_name || "—")} · {String(details.recipient_phone || "—")}</p>
+            <p style={{ margin: "3px 0" }}><b>Chofer:</b> {driver || (dispatch.dispatch_mode === "driver" ? "Esperando al chofer seleccionado" : "Pendiente de aceptación")}</p>
+            {ride.estimated_fare_minor != null && <small>Tarifa Ober: {new Intl.NumberFormat("es-NI", { style: "currency", currency: ride.currency_code || "NIO" }).format(ride.estimated_fare_minor / Math.pow(10, ride.currency_exponent ?? 2))}</small>}
+          </div>;
+        })}
+      </div>}
     </article>
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18 }}>
       {["Libre", "Con pasajero", "Recogiendo pasajero", "En servicio de entrega", "Desconectado", "Desactivado"].map((label) => <span key={label} style={{ padding: "6px 9px", borderRadius: 20, border: "1px solid var(--border, #475569)", fontSize: 11 }}>{label}: {fleet.memberships.filter((member) => fleetStatus(member) === label).length}</span>)}
