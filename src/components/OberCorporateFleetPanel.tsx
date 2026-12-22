@@ -99,7 +99,8 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     </form>
     {notice && <p role="status" aria-live="polite">{notice}</p>}
     <h3 style={{ marginTop: 18 }}>Ubicación en vivo de la flota</h3>
-    {onlineDrivers.length > 0 ? <div style={{ height: 360, minHeight: 300, overflow: "hidden", borderRadius: 14 }}><LiveMap onlineDrivers={onlineDrivers} /></div> : <p>No hay ubicaciones recientes de choferes vinculados. El mapa se actualizará cuando sus aplicaciones envíen GPS.</p>}
+    <div style={{ width: "100%", height: 600, minHeight: 440, overflow: "hidden", borderRadius: 14 }}><LiveMap onlineDrivers={onlineDrivers} /></div>
+    {onlineDrivers.length === 0 && <p>No hay ubicaciones recientes de choferes vinculados. El mapa de calles permanece visible y mostrará sus vehículos cuando las aplicaciones envíen GPS.</p>}
     {loading && fleet.memberships.length === 0 ? <p>Cargando flota…</p> : fleet.memberships.length === 0 ? <p>No hay choferes vinculados todavía.</p> : <div style={{ display: "grid", gap: 10, marginTop: 14 }}>
       {fleet.memberships.map((member) => {
         const driver = names.get(member.driver_user_id);
