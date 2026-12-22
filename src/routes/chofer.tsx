@@ -82,6 +82,9 @@ function DriverAppPage() {
   const [checkedCredential, setCheckedCredential] = useState("");
   const adminStatus = currentAdminStatus(session, checkedCredential, roleStatus);
   const [corporateStatus, setCorporateStatus] = useState<"none" | "loading" | "corporate" | "error">("loading");
+  const [corporateCheckedCredential, setCorporateCheckedCredential] = useState("");
+  const corporateCredential = session ? session.user.id + ":" + session.access_token : "";
+  const corporateRoleResolved = Boolean(session && corporateCheckedCredential === corporateCredential);
   const inspection = adminStatus === "admin";
   useEffect(() => {
     if (!session) { setRoleStatus("none"); setCheckedCredential(""); return; }
@@ -94,16 +97,31 @@ function DriverAppPage() {
   }, [session?.user.id, session?.access_token]);
 
   useEffect(() => {
-    if (!session) { setCorporateStatus("none"); return; }
-    if (adminStatus === "admin") { setCorporateStatus("none"); return; }
+    if (!session) { setCorporateStatus("none"); setCorporateCheckedCredential(""); return; }
+    if (adminStatus === "admin") {
+      setCorporateStatus("none");
+      setCorporateCheckedCredential(session.user.id + ":" + session.access_token);
+      return;
+    }
     if (adminStatus === "loading") { setCorporateStatus("loading"); return; }
-    if (adminStatus === "error") { setCorporateStatus("error"); return; }
+    if (adminStatus === "error") {
+      setCorporateStatus("error");
+      setCorporateCheckedCredential(session.user.id + ":" + session.access_token);
+      return;
+    }
     let active = true;
     setCorporateStatus("loading");
+    setCorporateCheckedCredential("");
     fetchIsCorporateAdmin(session).then((isCorporateAdmin) => {
-      if (active) setCorporateStatus(isCorporateAdmin ? "corporate" : "none");
+      if (active) {
+        setCorporateStatus(isCorporateAdmin ? "corporate" : "none");
+        setCorporateCheckedCredential(session.user.id + ":" + session.access_token);
+      }
     }).catch(() => {
-      if (active) setCorporateStatus("error");
+      if (active) {
+        setCorporateStatus("error");
+        setCorporateCheckedCredential(session.user.id + ":" + session.access_token);
+      }
     });
     return () => { active = false; };
   }, [session?.user.id, session?.access_token, adminStatus]);
@@ -527,6 +545,13 @@ function DriverAppPage() {
   useEffect(() => {
     // Load the driver dashboard while the independent admin-role check runs.
     // This removes the serial network wait when Android restores the app after Maps.
+    // Never start the regular driver dashboard until the corporate role has
+    // been resolved for this exact session. Corporate drivers must stay in
+    // their corporate workspace and must not briefly mount the standard app.
+    if (session && (!corporateRoleResolved || corporateStatus === "loading" || corporateStatus === "error" || corporateStatus === "corporate")) {
+      setDashboardLoading(true);
+      return;
+    }
     if (!session || adminStatus === "admin") {
       setDashboard(null);
       setDashboardLoading(false);
@@ -579,7 +604,7 @@ function DriverAppPage() {
       window.removeEventListener("pageshow", onResume);
       window.removeEventListener("online", onResume);
     };
-  }, [session?.user.id, session?.access_token, adminStatus]);
+  }, [session?.user.id, session?.access_token, adminStatus, corporateRoleResolved, corporateStatus]);
 
   useEffect(() => {
     if (!dashboard?.approved) { lowWalletNotified.current = false; return; }
@@ -1006,13 +1031,14 @@ function DriverAppPage() {
     }
   }
 
-  if (session && adminStatus === "none" && corporateStatus === "corporate") {
+  const roleCheckPending = Boolean(session && (checkedCredential !== session.user.id + ":" + session.access_token || !corporateRoleResolved));
+  if (session && adminStatus === "none" && corporateRoleResolved && corporateStatus === "corporate") {
     return <OberCorporateWorkspace session={session} />;
   }
-  const roleCheckPending = Boolean(session && checkedCredential !== session.user.id + ":" + session.access_token);
   if (session && (roleCheckPending || adminStatus === "loading" || adminStatus === "error" || corporateStatus === "loading" || corporateStatus === "error")) {
     const failed = adminStatus === "error" || corporateStatus === "error";
     return <main className="ober-driver-app">
+      <style>{driverStyles}</style>
       <section className="driver-refresh-splash" role={failed ? "alert" : "status"} aria-busy={!failed} aria-label={failed ? "No se pudo verificar la cuenta" : "Cargando Ober"}>
         <div className="driver-refresh-emblem">
           <span className="driver-refresh-glow"></span>
