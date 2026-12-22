@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { CSSProperties } from "react";
 
 type CorporateView = "overview" | "applications" | "companies";
 
@@ -8,7 +9,7 @@ const tabs: { id: CorporateView; label: string; icon: string }[] = [
   { id: "companies", label: "Empresas", icon: "▣" },
 ];
 
-const cardStyle: React.CSSProperties = {
+const cardStyle: CSSProperties = {
   display: "grid", gap: 8, minWidth: 0, padding: 18,
   border: "1px solid #26384e", borderRadius: 14,
   background: "linear-gradient(145deg,#142238,#101b2c)",
