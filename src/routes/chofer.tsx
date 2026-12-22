@@ -483,7 +483,7 @@ function DriverAppPage() {
   }
 
   async function refreshDashboard() {
-    if (!session || adminStatus !== "none" || corporateStatus !== "none") return;
+    if (!session || adminStatus === "admin") return;
     try {
       const result = await loadDriverDashboard(session);
       setDashboard(result);
@@ -527,7 +527,7 @@ function DriverAppPage() {
   useEffect(() => {
     // Load the driver dashboard while the independent admin-role check runs.
     // This removes the serial network wait when Android restores the app after Maps.
-    if (!session || adminStatus !== "none" || corporateStatus !== "none") {
+    if (!session || adminStatus === "admin") {
       setDashboard(null);
       setDashboardLoading(false);
       setDashboardLoadFailed(false);
@@ -1085,7 +1085,7 @@ function DriverAppPage() {
           {dashboardLoading || dashboardLoadFailed ? <div className="driver-quiet-loading" aria-busy="true" aria-label={dashboardLoadFailed ? "No se pudo sincronizar" : "Cargando"}>{dashboardLoadFailed && <button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button>}</div> : <>
           <div className="driver-welcome"><div><span className="driver-kicker">CONDUCTOR Ober</span><h1>Hola, {driverDisplayName}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
 
-          {!dashboard?.profile && !applicationSent && <div className="driver-approval">
+          {dashboard && !dashboard.profile && !applicationSent && <div className="driver-approval">
             <h2>Completa tu solicitud</h2><p>Registra tus datos para que Ober pueda verificar tu cuenta.</p>
             {countryCode === "NI" && <aside className="driver-promo-banner"><strong>{signupPromotion?.banner_title || "¡Recibe C$300 de saldo promocional!"}</strong><p>{signupPromotion?.banner_body || "Cuando administración apruebe tu registro como chofer, recibirás C$300 una sola vez en tu back office para pagar comisiones. Al agotarse, deberás realizar una recarga para seguir operando."}</p></aside>}
             <form className="driver-form" onFocusCapture={(event) => { const label = (event.target as HTMLElement).closest("label")?.innerText?.trim(); publishDriverAssistantContext(label); }} onSubmit={async (event) => { event.preventDefault(); setBusy(true); try { await submitApplication(session); await refreshDashboard(); } catch (error) { setNotice(toSpanishMessage(error, "No se pudo enviar la solicitud.")); } finally { setBusy(false); } }}>
