@@ -523,13 +523,34 @@ begin
     v_quote.minimum_commission_minor_snapshot,v_package
   ) returning id into v_ride_id;
 
-  insert into public.ride_status_events(ride_id,actor_user_id,previous_status,new_status,note)
-  values(v_ride_id,p_actor_user_id,null,'requested','Corporate administrator created a manual package delivery for a third-party caller.');
   return v_ride_id;
 end;
 $function$;
 
 revoke all on function public.create_corporate_manual_package_ride(uuid,uuid,uuid,text,numeric,numeric,text,numeric,numeric,jsonb,text,uuid) from public,anon,authenticated;
 grant execute on function public.create_corporate_manual_package_ride(uuid,uuid,uuid,text,numeric,numeric,text,numeric,numeric,jsonb,text,uuid) to service_role;
+
+create or replace function private.ober_dispatch_new_ride()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if new.fare_quote_id is not null and new.status = 'requested' then
+    if new.package_details ? 'corporate_dispatch' then
+      insert into public.ride_status_events
+        (ride_id, actor_user_id, previous_status, new_status, note)
+      values
+        (new.id, (new.package_details->'corporate_dispatch'->>'created_by')::uuid,
+         null, 'requested', 'Corporate administrator created a manual package delivery for a third-party caller.');
+    end if;
+    perform private.ober_offer_next_driver(new.id);
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function private.ober_dispatch_new_ride() from public, anon, authenticated;
 
 notify pgrst, 'reload schema';
