@@ -75,18 +75,15 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Escribe el teléfono del conductor con código de país, por ejemplo +505XXXXXXXX." }, 400);
       }
 
-      let candidateIds: string[] = [];
-      const { data: profiles, error: profileError } = await admin
-        .from("profiles").select("id").eq("phone_e164", phone).limit(10);
-      if (profileError) throw profileError;
-      candidateIds = (profiles || []).map((row: { id: string }) => row.id);
-
-      if (candidateIds.length === 0) {
-        const { data: byDriverPhone, error: phoneError } = await admin
-          .from("driver_profiles").select("user_id").eq("phone_number", phone).limit(10);
-        if (phoneError) throw phoneError;
-        candidateIds = (byDriverPhone || []).map((row: { user_id: string }) => row.user_id);
-      }
+      const [{ data: profiles, error: profileError }, { data: byDriverPhone, error: phoneError }] = await Promise.all([
+        admin.from("profiles").select("id").eq("phone_e164", phone).limit(10),
+        admin.from("driver_profiles").select("user_id").eq("phone_number", phone).limit(10),
+      ]);
+      if (profileError || phoneError) throw profileError || phoneError;
+      const candidateIds = [...new Set([
+        ...(profiles || []).map((row: { id: string }) => row.id),
+        ...(byDriverPhone || []).map((row: { user_id: string }) => row.user_id),
+      ])];
       if (candidateIds.length === 0) return json({ error: "No encontramos una cuenta Ober con ese teléfono." }, 404);
 
       const { data: approvedDrivers, error: driverError } = await admin
