@@ -745,3 +745,9 @@ html[data-theme="light"] .parcel-shipment-grid .parcel-field{color:#26351d}
 html[data-theme="light"] .parcel-shipment-grid .parcel-field input,html[data-theme="light"] .parcel-shipment-grid .parcel-field textarea{background:#fff;border-color:#d4dfcb;color:#202b1c}
 html[data-theme="light"] .parcel-shipment-grid .parcel-field input::placeholder,html[data-theme="light"] .parcel-shipment-grid .parcel-field textarea::placeholder{color:#7b8575}
 @media(max-width:640px){.parcel-shipment-card{padding:14px}.parcel-shipment-grid{grid-template-columns:minmax(0,1fr);gap:12px}.parcel-shipment-grid .parcel-field-wide{grid-column:auto}.parcel-shipment-grid .parcel-field textarea{min-height:82px}}
+
+
+/* Official Ober Eats brand lockup */
+.ober-delivery-brand{min-width:0}
+.ober-eats-official-logo{display:block;width:clamp(174px,22vw,246px);max-width:48vw;height:auto;object-fit:contain}
+@media(max-width:600px){.ober-eats-official-logo{width:clamp(150px,42vw,196px);max-width:45vw}}
