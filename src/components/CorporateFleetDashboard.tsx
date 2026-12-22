@@ -79,7 +79,7 @@ export function CorporateFleetDashboard({ session, onSignOut }: { session: OberS
 
   const refresh = useCallback(async () => {
     const result = await call("get");
-    setSnapshot({ company: result.company || null, drivers: result.drivers || [], updated_at: result.updated_at });
+    setSnapshot({ company: result.company || null, drivers: result.drivers || [], ...(result.updated_at ? { updated_at: result.updated_at } : {}) });
     setError("");
   }, [call]);
 
