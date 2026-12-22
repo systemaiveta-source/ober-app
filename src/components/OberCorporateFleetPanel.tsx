@@ -72,8 +72,8 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     return () => window.clearInterval(timer);
   }, [refresh]);
 
-  const packageEligibleDrivers = fleet.memberships.filter((member) => {
-    if (member.status !== "active") return false;
+  const registeredFleetDrivers = fleet.memberships.filter((member) => member.status === "active");
+  const packageEligibleDrivers = registeredFleetDrivers.filter((member) => {
     const profile = fleet.driverProfiles.find((item) => item.user_id === member.driver_user_id);
     const fresh = fleet.locations.some((item) => item.driver_user_id === member.driver_user_id && Date.now() - new Date(item.recorded_at).getTime() <= 90000);
     const assignedPackageVehicle = fleet.assignments.some((assignment) => assignment.driver_user_id === member.driver_user_id && assignment.status === "active" &&
@@ -81,6 +81,18 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
         vehicle.service_code === "package" && vehicle.is_active && vehicle.verification_status === "approved"));
     return profile?.onboarding_status === "approved" && !profile.archived_at && profile.availability_status === "available" && fresh && assignedPackageVehicle;
   });
+  const packageDriverReadiness = (driverUserId: string) => {
+    const profile = fleet.driverProfiles.find((item) => item.user_id === driverUserId);
+    const fresh = fleet.locations.some((item) => item.driver_user_id === driverUserId && Date.now() - new Date(item.recorded_at).getTime() <= 90000);
+    const assignedPackageVehicle = fleet.assignments.some((assignment) => assignment.driver_user_id === driverUserId && assignment.status === "active" &&
+      fleet.vehicles.some((vehicle) => vehicle.id === assignment.vehicle_id && vehicle.driver_user_id === driverUserId &&
+        vehicle.service_code === "package" && vehicle.is_active && vehicle.verification_status === "approved"));
+    if (!profile || profile.archived_at || profile.onboarding_status !== "approved") return "Cuenta pendiente de aprobación";
+    if (!assignedPackageVehicle) return "Sin vehículo de Envíos asignado y aprobado";
+    if (profile.availability_status !== "available") return "No disponible";
+    if (!fresh) return "GPS sin actualizar";
+    return "Disponible para recibir";
+  };
 
   async function dispatchManualPackage(event: FormEvent) {
     event.preventDefault();
@@ -90,7 +102,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
       return;
     }
     if (!packageEligibleDrivers.some((member) => member.driver_user_id === dispatchDriverId)) {
-      setNotice("Selecciona un chofer disponible y con vehículo de Envíos asignado a esta flota.");
+      setNotice("El chofer seleccionado debe estar aprobado, disponible, con GPS reciente y con un vehículo de Envíos aprobado asignado en esta flota.");
       return;
     }
     setBusy(true);
@@ -264,7 +276,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
           <label>Indicaciones de entrega (opcional)<input maxLength={500} value={deliveryInstructions} onChange={event => setDeliveryInstructions(event.target.value)} /></label>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 10 }}>
-          <label>Asignar a un chofer de mi flota<select required value={dispatchDriverId} onChange={event => setDispatchDriverId(event.target.value)}><option value="">Selecciona un chofer disponible</option>{packageEligibleDrivers.map(member => <option key={member.driver_user_id} value={member.driver_user_id}>{names.get(member.driver_user_id)?.display_name || "Chofer"} · {names.get(member.driver_user_id)?.phone_e164 || "Sin teléfono"}</option>)}</select></label>
+          <label>Asignar a un chofer de mi flota<select required value={dispatchDriverId} onChange={event => setDispatchDriverId(event.target.value)}><option value="">Selecciona un chofer registrado</option>{registeredFleetDrivers.map(member => <option key={member.driver_user_id} value={member.driver_user_id}>{names.get(member.driver_user_id)?.display_name || "Chofer Ober"} · {names.get(member.driver_user_id)?.phone_e164 || "Sin teléfono"} · {packageDriverReadiness(member.driver_user_id)}</option>)}</select><small>{registeredFleetDrivers.length} chofer(es) vinculado(s) a esta flota. Solo podrán recibir el viaje quienes estén disponibles, con GPS reciente y vehículo de Envíos aprobado asignado.</small></label>
         </div>
         {farePreview && <p role="status" style={{ margin: 0 }}>{farePreview}</p>}
         <button type="submit" className="ober-corporate-action is-primary" disabled={busy || !enabled || !pickupPoint || !destinationPoint || !dispatchDriverId}>{busy ? "Calculando tarifa…" : "Crear viaje y asignar chofer"}</button>
