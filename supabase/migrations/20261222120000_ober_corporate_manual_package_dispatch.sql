@@ -337,6 +337,14 @@ begin
   end if;
 
   if p_action = 'accept' then
+    -- Lock the ride before locking an individual offer. Broadcast offers may
+    -- be accepted simultaneously; this lock order prevents cross-offer deadlocks.
+    select * into v_ride
+    from public.ride_requests
+    where id = p_ride_id
+    for update;
+    if not found then raise exception 'Ride not found' using errcode = 'P0002'; end if;
+
     select * into v_offer
     from public.ride_dispatch_offers
     where ride_id = p_ride_id
