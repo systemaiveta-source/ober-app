@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { OberSession } from "../lib/auth";
 import { getCurrentSession, signOut, supabaseConfig } from "../lib/auth";
 import { OberCorporateFleetPanel } from "./OberCorporateFleetPanel";
+import "./OberCorporateDashboard.css";
 
 type CorporateCompany = {
   id: string;
@@ -60,13 +61,13 @@ export function OberCorporateWorkspace({ session }: { session: OberSession }) {
     }
   };
 
-  return <main className="ober-app" style={{ minHeight: "100vh", padding: "24px 16px 48px" }}>
+  return <main className="ober-app ober-corporate-workspace" style={{ minHeight: "100vh", padding: "24px 16px 48px" }}>
     <div style={{ width: "min(100%, 960px)", margin: "0 auto" }}>
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 28 }}>
         <a href="/" aria-label="Ober" style={{ display: "inline-flex", alignItems: "center" }}>
           <img src="/over-logo-dark.svg" alt="Ober" style={{ width: 132, maxHeight: 44, objectFit: "contain" }} />
         </a>
-        <button type="button" className="sign-in" onClick={() => void logout()}>Cerrar sesión</button>
+        <button type="button" className="ober-corporate-action" onClick={() => void logout()}>Cerrar sesión</button>
       </header>
       <section className="ober-admin-welcome">
         <div>
