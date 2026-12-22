@@ -30,3 +30,22 @@ export function currentAdminStatus(session: OberSession | null, checkedCredentia
 export function isAdminInspection(status: AdminStatus, view: AppView): boolean {
   return status === "admin" && view !== "admin";
 }
+
+
+/** Checks corporate membership through the database-owned authorization function. */
+export async function fetchIsCorporateAdmin(session: OberSession, fetcher: typeof fetch = fetch): Promise<boolean> {
+  const { url, key } = supabaseConfig();
+  const response = await fetcher(`${url}/rest/v1/rpc/ober_is_corporate_admin`, {
+    method: "POST",
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${session.access_token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ p_company_id: null }),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("No se pudo verificar la asignación corporativa.");
+  const result: unknown = await response.json();
+  return result === true;
+}
