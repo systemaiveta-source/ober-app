@@ -320,7 +320,7 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
 
   const location = delivery?.location;
   const driverLocation: MapLocation | null = location && Number.isFinite(Number(location.latitude)) && Number.isFinite(Number(location.longitude))
-    ? { label: "Tu conductor Ober", latitude: Number(location.latitude), longitude: Number(location.longitude), vehicleType: "delivery" }
+    ? { label: "Tu conductor Ober", latitude: Number(location.latitude), longitude: Number(location.longitude), vehicleType: delivery?.driver?.vehicle?.type || "taxi" }
     : null;
   const homeDestination: MapLocation | null = delivery && Number.isFinite(Number(delivery.delivery_latitude)) && Number.isFinite(Number(delivery.delivery_longitude))
     ? { label: delivery.delivery_address || "Tu domicilio", latitude: Number(delivery.delivery_latitude), longitude: Number(delivery.delivery_longitude) }
@@ -343,6 +343,20 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
   const exponent = Number(delivery?.currency_exponent ?? 2);
   const fee = Number(delivery?.delivery_fee_minor ?? 0) / Math.pow(10, exponent);
   const paymentStatus = delivery?.driver_payment_status || "due";
+
+  const mapOnlyEmbed = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("embed") === "map";
+
+  if (mapOnlyEmbed) {
+    return (
+      <main aria-label="Mapa de seguimiento Ober" style={{ width: "100%", height: "100%", minHeight: 320, background: "#202820" }}>
+        {driverLocation && destination
+          ? <div style={{ width: "100%", height: "100%", minHeight: 320 }}><LiveMap origin={driverLocation} destination={destination} driver={driverLocation} /></div>
+          : <div style={{ minHeight: 320, display: "grid", placeItems: "center", padding: 24, color: "#d8e3c4", textAlign: "center", fontSize: 13 }}>
+              {delivery?.status === "delivered" ? "Entrega completada." : "El mapa de navegación se activará cuando el conductor comparta su ubicación GPS."}
+            </div>}
+      </main>
+    );
+  }
 
   return (
     <main style={{ minHeight: "100vh", background: "#f5f7f4", color: "#182018", padding: "18px 14px 40px" }}>
