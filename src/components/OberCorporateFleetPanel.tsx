@@ -202,7 +202,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
   const selectedRide = fleet.rides.find((ride) => ride.driver_user_id === selectedDriverId);
   const selectedDelivery = fleet.deliveries.find((delivery) => delivery.assigned_driver_user_id === selectedDriverId);
   const selectedService = selectedRide
-    ? { kind: "ride" as const, phase: selectedRide.status === "in_progress" ? "En camino al destino" : "En camino a recoger al pasajero", label: selectedRide.status === "in_progress" ? selectedRide.destination_label : selectedRide.pickup_label, latitude: selectedRide.status === "in_progress" ? selectedRide.destination_latitude : selectedRide.pickup_latitude, longitude: selectedRide.status === "in_progress" ? selectedRide.destination_longitude : selectedRide.pickup_longitude }
+    ? { kind: "ride" as const, phase: selectedRide.status === "in_progress" ? (selectedRide.service_code === "package" ? "En camino a entregar el paquete" : "En camino al destino") : (selectedRide.service_code === "package" ? "En camino a recoger el paquete" : "En camino a recoger al pasajero"), label: selectedRide.status === "in_progress" ? selectedRide.destination_label : selectedRide.pickup_label, latitude: selectedRide.status === "in_progress" ? selectedRide.destination_latitude : selectedRide.pickup_latitude, longitude: selectedRide.status === "in_progress" ? selectedRide.destination_longitude : selectedRide.pickup_longitude }
     : selectedDelivery
       ? { kind: "delivery" as const, phase: ["picked_up", "in_transit"].includes(selectedDelivery.status) ? "En camino al cliente" : "En camino al comercio", label: ["picked_up", "in_transit"].includes(selectedDelivery.status) ? selectedDelivery.delivery_address : selectedDelivery.pickup_address, latitude: ["picked_up", "in_transit"].includes(selectedDelivery.status) ? selectedDelivery.delivery_latitude : selectedDelivery.pickup_latitude, longitude: ["picked_up", "in_transit"].includes(selectedDelivery.status) ? selectedDelivery.delivery_longitude : selectedDelivery.pickup_longitude }
       : null;
@@ -222,8 +222,8 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     const delivery = fleet.deliveries.find((item) => item.assigned_driver_user_id === member.driver_user_id);
     if (member.status !== "active") return member.status === "pending" ? "Invitación pendiente" : "Vinculación inactiva";
     if (!profile || profile.archived_at || profile.onboarding_status !== "approved" || !vehicle) return "Desactivado";
-    if (ride?.status === "in_progress") return "Con pasajero";
-    if (ride) return "Recogiendo pasajero";
+    if (ride?.status === "in_progress") return ride.service_code === "package" ? "Envío en camino" : "Con pasajero";
+    if (ride) return ride.service_code === "package" ? "Recogiendo paquete" : "Recogiendo pasajero";
     if (delivery) return "En servicio de entrega";
     if (profile.availability_status === "paused") return "Pausado";
     if (profile.availability_status !== "available" || !fresh) return "Desconectado";
@@ -304,7 +304,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
       </div>}
     </article>
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18 }}>
-      {["Libre", "Con pasajero", "Recogiendo pasajero", "En servicio de entrega", "Desconectado", "Desactivado"].map((label) => <span key={label} style={{ padding: "6px 9px", borderRadius: 20, border: "1px solid var(--border, #475569)", fontSize: 11 }}>{label}: {fleet.memberships.filter((member) => fleetStatus(member) === label).length}</span>)}
+      {["Libre", "Con pasajero", "Recogiendo pasajero", "Envío en camino", "Recogiendo paquete", "En servicio de entrega", "Desconectado", "Desactivado"].map((label) => <span key={label} style={{ padding: "6px 9px", borderRadius: 20, border: "1px solid var(--border, #475569)", fontSize: 11 }}>{label}: {fleet.memberships.filter((member) => fleetStatus(member) === label).length}</span>)}
     </div>
     <h3 style={{ marginTop: 18 }}>Mapa y seguimiento de rutas</h3>
     <p>El mapa sigue automáticamente al primer vehículo corporativo conectado. Selecciona otro chofer para consultar su posición y ruta; solo aparecen vehículos asignados a esta empresa.</p>
