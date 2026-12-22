@@ -1154,13 +1154,11 @@ function OberHome() {
   const isParcelService = service === "parcel";
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
 
-  // The passenger experience should render immediately on refresh. Session and
-  // role restoration continue in the background; only an explicitly requested
-  // admin route waits for its access check before rendering privileged content.
-  if (search.view === "admin" && session && (corporateAdmin === null || checkedCredential !== session.user.id + ":" + session.access_token)) {
-    return <main role="status" aria-busy="true" aria-label="Verificando acceso al panel" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#10120f" }}>
-      <p>Verificando acceso…</p>
-    </main>;
+  // Keep the app shell hidden until the stored session and account role are
+  // restored. This prevents the passenger/admin UI from flashing behind the
+  // corporate workspace during a full browser or PWA refresh.
+  if (!sessionResolved || (session && corporateAdmin === null)) {
+    return <main aria-busy="true" aria-label="Cargando Ober" style={{ minHeight: "100dvh", background: "#10120f" }} />;
   }
 
   if (session && corporateAdmin === true) return <OberCorporateWorkspace session={session} />;
