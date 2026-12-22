@@ -74,6 +74,9 @@ Deno.serve(async (req: Request) => {
       const { data: country } = await admin.from("countries").select("code").eq("code", countryCode).eq("is_enabled", true).maybeSingle();
       if (!country) return json({ error: "El país seleccionado no está habilitado." }, 400);
     }
+    if (!isCreate && Object.hasOwn(body, "is_active") && typeof body.is_active !== "boolean") {
+      return json({ error: "El estado del lugar debe ser activo o inactivo." }, 400);
+    }
     if (cityId && (isCreate || Object.hasOwn(body, "city_id") || Object.hasOwn(body, "country_code"))) {
       const { data: city } = await admin.from("cities").select("id").eq("id", cityId).eq("country_code", countryCode).eq("is_enabled", true).maybeSingle();
       if (!city) return json({ error: "La ciudad no pertenece al país seleccionado o no está habilitada." }, 400);
@@ -100,6 +103,8 @@ Deno.serve(async (req: Request) => {
     for (const key of ["name", "category", "address", "country_code", "city_id", "latitude", "longitude", "is_active"]) {
       if (Object.hasOwn(body, key)) updates[key] = key === "city_id" ? cityId : body[key];
     }
+    // Changing the country without selecting a new city must not retain a city from the old country.
+    if (Object.hasOwn(body, "country_code") && !Object.hasOwn(body, "city_id")) updates.city_id = null;
     const { data: place, error } = await admin.from("ober_places").update(updates).eq("id", id).select(selected).maybeSingle();
     if (error?.code === "23505") return json({ error: "Ya existe un lugar con ese nombre en ese mercado." }, 409);
     if (error) throw error;
