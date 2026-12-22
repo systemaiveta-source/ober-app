@@ -184,7 +184,7 @@ Deno.serve(async (req: Request) => {
         country_code: driver.country_code,
         city_id: driver.city_id,
         availability_status: driver.availability_status,
-        is_online: fresh && ["available", "on_trip"].includes(driver.availability_status),
+        is_online: fresh && driver.onboarding_status === "approved" && !driver.archived_at && !driver.suspended_at && ["available", "on_trip"].includes(driver.availability_status),
         vehicle: vehicleByDriver.get(driver.user_id) || null,
         location: fresh ? {
           latitude: Number(location.latitude),
