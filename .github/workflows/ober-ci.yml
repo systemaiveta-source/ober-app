@@ -6,9 +6,11 @@ on:
       - main
       - feature/ober-driver-realtime
       - feat/global-fleet-command-center
+      - feature/ober-corporate-driver-invitations
   pull_request:
     branches:
       - main
+      - feature/ober-corporate-company-registration
   workflow_dispatch:
 
 permissions:
