@@ -1,6 +1,6 @@
 import { AdminInspectionBanner } from "../components/AdminApplicationAccess";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { fetchIsSuperAdmin, resolveView, currentAdminStatus, isAdminInspection, type AdminStatus } from "../lib/roles";
+import { fetchIsSuperAdmin, fetchIsCorporateAdmin, resolveView, currentAdminStatus, isAdminInspection, type AdminStatus } from "../lib/roles";
 import { OberCorporateWorkspace } from "../components/OberCorporateWorkspace";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
