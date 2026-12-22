@@ -102,7 +102,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
         if (!currencyCode) throw new Error("La empresa no tiene una moneda predeterminada configurada.");
         const quote = await requestFareQuote({
           session, countryCode: fleet.company.country_code, cityId: null,
-          serviceCode: "package", currencyCode, pickup: pickupPoint, destination: destinationPoint,
+          serviceCode: "delivery", currencyCode, pickup: pickupPoint, destination: destinationPoint,
         });
         if (cancelled) return;
         setFareQuote(quote);
@@ -151,7 +151,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
         const country = catalog.countries.find((item) => item.code === fleet.company?.country_code);
         const currencyCode = country?.default_currency_code;
         if (!currencyCode) throw new Error("La empresa no tiene una moneda predeterminada configurada.");
-        return requestFareQuote({ session, countryCode: fleet.company!.country_code, cityId: null, serviceCode: "package", currencyCode, pickup: pickupPoint, destination: destinationPoint });
+        return requestFareQuote({ session, countryCode: fleet.company!.country_code, cityId: null, serviceCode: "delivery", currencyCode, pickup: pickupPoint, destination: destinationPoint });
       })();
       const { url, key } = supabaseConfig();
       const current = await getCurrentSession();
