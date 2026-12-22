@@ -19,6 +19,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  runner_probe:
+    name: Hosted runner allocation probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    steps:
+      - name: Confirm runner allocation
+        run: echo "OBER_RUNNER_ALLOCATED"
+
   validate:
     name: Install, test and build
     runs-on: ubuntu-latest
