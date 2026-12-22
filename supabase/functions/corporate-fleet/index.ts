@@ -13,6 +13,7 @@ const json = (body: unknown, status = 200) =>
   });
 
 const activeRideStatuses = ["accepted", "driver_arriving", "in_progress"];
+const activeDeliveryStatuses = ["accepted", "at_pickup", "picked_up", "in_transit"];
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -133,7 +134,7 @@ Deno.serve(async (req: Request) => {
     const ids = (memberships || []).map((row: { driver_user_id: string }) => row.driver_user_id);
     if (ids.length === 0) return json({ company, drivers: [], updated_at: new Date().toISOString() });
 
-    const [driverResult, profileResult, vehicleResult, locationResult, rideResult] = await Promise.all([
+    const [driverResult, profileResult, vehicleResult, locationResult, rideResult, deliveryResult] = await Promise.all([
       admin.from("driver_profiles")
         .select("user_id,country_code,city_id,onboarding_status,availability_status,archived_at,suspended_at")
         .in("user_id", ids),
@@ -150,8 +151,12 @@ Deno.serve(async (req: Request) => {
         .select("id,driver_user_id,status,service_code,pickup_label,destination_label,requested_at")
         .in("driver_user_id", ids).in("status", activeRideStatuses)
         .order("requested_at", { ascending: false }),
+      admin.from("external_delivery_orders")
+        .select("id,assigned_driver_user_id,status,store_name,pickup_address,delivery_address,created_at")
+        .in("assigned_driver_user_id", ids).in("status", activeDeliveryStatuses)
+        .order("created_at", { ascending: false }),
     ]);
-    for (const result of [driverResult, profileResult, vehicleResult, locationResult, rideResult]) {
+    for (const result of [driverResult, profileResult, vehicleResult, locationResult, rideResult, deliveryResult]) {
       if (result.error) throw result.error;
     }
 
@@ -168,11 +173,16 @@ Deno.serve(async (req: Request) => {
     for (const ride of rideResult.data || []) {
       if (!rideByDriver.has(ride.driver_user_id)) rideByDriver.set(ride.driver_user_id, ride);
     }
+    const deliveryByDriver = new Map<string, any>();
+    for (const delivery of deliveryResult.data || []) {
+      if (!deliveryByDriver.has(delivery.assigned_driver_user_id)) deliveryByDriver.set(delivery.assigned_driver_user_id, delivery);
+    }
 
     const drivers = (driverResult.data || []).map((driver: any) => {
       const profile: any = profilesById.get(driver.user_id) || {};
       const location: any = locationByDriver.get(driver.user_id) || null;
       const ride: any = rideByDriver.get(driver.user_id) || null;
+      const delivery: any = deliveryByDriver.get(driver.user_id) || null;
       const fresh = !!location && Date.now() - new Date(location.recorded_at).getTime() <= 90_000;
       return {
         driver_user_id: driver.user_id,
@@ -196,6 +206,13 @@ Deno.serve(async (req: Request) => {
           service_code: ride.service_code,
           pickup_label: ride.pickup_label,
           destination_label: ride.destination_label,
+        } : null,
+        active_delivery: delivery ? {
+          id: delivery.id,
+          status: delivery.status,
+          store_name: delivery.store_name,
+          pickup_address: delivery.pickup_address,
+          delivery_address: delivery.delivery_address,
         } : null,
       };
     });
