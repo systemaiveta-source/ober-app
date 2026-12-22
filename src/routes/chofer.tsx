@@ -142,6 +142,7 @@ function DriverAppPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [dashboard, setDashboard] = useState<DriverDashboard | null>(null);
+  const dashboardRef = useRef<DriverDashboard | null>(null);
   const offerAlarmKey = [...(dashboard?.available_rides.map((ride) => "ride:" + ride.id) ?? []), ...(dashboard?.available_deliveries.map((order) => "delivery:" + order.id) ?? [])].sort().join("|");
   useDriverOfferEmails(session, dashboard?.available_rides.map((ride) => ride.id) ?? []);
   const [dashboardLoading, setDashboardLoading] = useState(true);
@@ -207,6 +208,7 @@ function DriverAppPage() {
                 const parsed = JSON.parse(cached) as { userId?: string; dashboard?: DriverDashboard };
                 if (parsed.userId === value.user.id && parsed.dashboard && typeof parsed.dashboard === "object") {
                   setDashboard(parsed.dashboard);
+                  dashboardRef.current = parsed.dashboard;
                   setDashboardLoading(false);
                   setDashboardLoadFailed(false);
                 }
@@ -494,6 +496,8 @@ function DriverAppPage() {
     try {
       const result = await loadDriverDashboard(session);
       setDashboard(result);
+      dashboardRef.current = result;
+      setDashboardLoadFailed(false);
       try { window.sessionStorage.setItem("ober_driver_dashboard_cache", JSON.stringify({ userId: session.user.id, dashboard: result })); } catch { /* Cache is optional; live dashboard remains authoritative. */ }
     } catch (error) {
       if (/sesión de conductor venció/i.test(error instanceof Error ? error.message : String(error))) {
@@ -556,6 +560,7 @@ function DriverAppPage() {
         const result = await loadDriverDashboard(session);
         if (active) {
           setDashboard(result);
+          dashboardRef.current = result;
           setDashboardLoadFailed(false);
           try { window.sessionStorage.setItem("ober_driver_dashboard_cache", JSON.stringify({ userId: session.user.id, dashboard: result })); } catch { /* Cache is optional; live dashboard remains authoritative. */ }
         }
@@ -564,11 +569,18 @@ function DriverAppPage() {
           if (/sesión de conductor venció/i.test(error instanceof Error ? error.message : String(error))) {
             setSession(null);
             setDashboard(null);
+            dashboardRef.current = null;
             setDashboardLoadFailed(false);
             setNotice("Tu sesión expiró. Inicia sesión nuevamente para continuar.");
-          } else {
+          } else if (!dashboardRef.current) {
             setDashboardLoadFailed(true);
-            setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor."));
+            setNotice(toSpanishMessage(error, "No se pudo cargar el estado del conductor."));
+          } else {
+            // A temporary network/API failure must not hide a valid dashboard
+            // or make the driver appear signed out. Keep the last good data;
+            // the regular foreground refresh will retry automatically.
+            setDashboardLoadFailed(false);
+            setNotice("Conexión inestable. Conservamos tu panel y Ober volverá a sincronizar automáticamente.");
           }
         }
       } finally {
@@ -1102,7 +1114,7 @@ function DriverAppPage() {
       ) : (
         <section className="driver-workspace">
 
-          {dashboardLoading || dashboardLoadFailed ? <div className="driver-quiet-loading" aria-busy="true" aria-label={dashboardLoadFailed ? "No se pudo sincronizar" : "Cargando"}>{dashboardLoadFailed && <button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button>}</div> : <>
+          {(dashboardLoading || dashboardLoadFailed) && !dashboard ? <div className="driver-quiet-loading" aria-busy="true" aria-label={dashboardLoadFailed ? "No se pudo sincronizar" : "Cargando"}>{dashboardLoadFailed && <button type="button" className="driver-primary" onClick={() => { setDashboardLoadFailed(false); setDashboardLoading(true); void refreshDashboard().catch((error) => { setDashboardLoadFailed(true); setNotice(toSpanishMessage(error, "No se pudo actualizar el estado del conductor.")); }).finally(() => setDashboardLoading(false)); }}>Reintentar</button>}</div> : <>
           <div className="driver-welcome"><div><span className="driver-kicker">CONDUCTOR Ober</span><h1>Hola, {driverDisplayName}</h1></div><span className="driver-sync">{dashboardLoading ? "Sincronizando…" : "Conectado"}</span></div>
 
           {dashboard && !dashboard.profile && !applicationSent && <div className="driver-approval">
