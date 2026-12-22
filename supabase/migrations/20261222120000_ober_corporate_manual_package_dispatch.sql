@@ -1,7 +1,5 @@
--- Corporate manual package dispatch: preserve Ober's quote, offer, acceptance and trip lifecycle.
--- Corporate requests can be offered to every eligible member at once. The ride row lock
--- in private.transition_ober_ride guarantees that only the first acceptance wins.
-drop index if exists public.ride_dispatch_one_pending_offer_per_ride;
+-- Corporate admin manual trip: reuse Ober quotes, driver offers and ride lifecycle.
+-- Each request is sent only to the single driver selected by the company administrator.
 
 create or replace function private.ober_offer_next_corporate_driver(p_ride_id uuid)
 returns jsonb
@@ -132,7 +130,7 @@ begin
   where id = p_ride_id and status <> 'searching';
   insert into public.ride_status_events(ride_id,actor_user_id,previous_status,new_status,note)
   values(p_ride_id,null,v_previous_status,'searching',
-    'Corporate package offer broadcast to ' || v_offered_count || ' eligible company driver(s).');
+    'Corporate manual trip offer sent to ' || v_offered_count || ' eligible company driver(s).');
 
   return jsonb_build_object('offered', true, 'offer_count', v_offered_count);
 end;
@@ -434,10 +432,8 @@ begin
   where id = p_company_id and admin_user_id = p_actor_user_id and status = 'active'
   for share;
   if not found then raise exception 'Corporate company access denied' using errcode = '42501'; end if;
-  if p_dispatch_mode not in ('fleet','driver') then raise exception 'Invalid dispatch mode' using errcode = '22023'; end if;
-  if (p_dispatch_mode = 'driver' and p_selected_driver_user_id is null)
-     or (p_dispatch_mode = 'fleet' and p_selected_driver_user_id is not null) then
-    raise exception 'Dispatch target does not match dispatch mode' using errcode = '22023';
+  if p_dispatch_mode <> 'driver' or p_selected_driver_user_id is null then
+    raise exception 'Select exactly one company driver for this manual trip' using errcode = '22023';
   end if;
   if p_dispatch_mode = 'driver' and not exists (
     select 1 from public.ober_corporate_driver_memberships m
@@ -538,7 +534,7 @@ begin
         (ride_id, actor_user_id, previous_status, new_status, note)
       values
         (new.id, (new.package_details->'corporate_dispatch'->>'created_by')::uuid,
-         null, 'requested', 'Corporate administrator created a manual package delivery for a third-party caller.');
+         null, 'requested', 'Corporate administrator created a manual trip for a third-party caller.');
     end if;
     perform private.ober_offer_next_driver(new.id);
   end if;
