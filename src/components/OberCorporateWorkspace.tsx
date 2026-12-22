@@ -31,7 +31,6 @@ export function OberCorporateWorkspace({ session }: { session: OberSession }) {
         const query = new URLSearchParams({
           select: "id,company_name,legal_name,tax_id,country_code,admin_email,admin_name,status,created_at",
           admin_user_id: "eq." + session.user.id,
-          status: "eq.active",
           limit: "1",
         });
         const response = await fetch(`${url}/rest/v1/ober_corporate_companies?${query.toString()}`, {
@@ -72,7 +71,7 @@ export function OberCorporateWorkspace({ session }: { session: OberSession }) {
         <div>
           <span>ESPACIO EMPRESARIAL</span>
           <h1 style={{ margin: "8px 0" }}>Ober Corporativo</h1>
-          <p>Administración de la información básica de tu empresa.</p>
+          <p>Consulta de la información básica de tu empresa.</p>
         </div>
         <div className="ober-admin-welcome-icon">▣</div>
       </section>
@@ -81,8 +80,9 @@ export function OberCorporateWorkspace({ session }: { session: OberSession }) {
         : company && <article className="ober-admin-card" style={{ marginTop: 18 }}>
           <div className="ober-admin-card-head">
             <div><span className="ober-admin-kicker">EMPRESA ASIGNADA</span><h2>{company.company_name}</h2></div>
-            <span className="ober-status is-good">Activa</span>
+            <span className={company.status === "active" ? "ober-status is-good" : "ober-status is-bad"}>{company.status === "active" ? "Activa" : "Suspendida"}</span>
           </div>
+          {company.status === "suspended" && <p role="alert" className="ober-admin-alert">Esta empresa está suspendida. El espacio corporativo permanece en modo de consulta y no se habilita el acceso a las funciones de usuario o chofer.</p>}
           <div className="ober-admin-status-grid">
             <div><b>{company.legal_name || "No registrada"}</b><small>Razón social</small></div>
             <div><b>{company.tax_id || "No registrada"}</b><small>Identificación fiscal</small></div>
