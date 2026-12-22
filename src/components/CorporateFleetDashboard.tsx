@@ -249,7 +249,7 @@ export function CorporateFleetDashboard({ session, onSignOut }: { session: OberS
           <section className="ocf-metrics">
             <article><span>Conductores registrados</span><b>{counts.total}</b></article>
             <article><span>Conectados</span><b>{counts.online}</b></article>
-            <article><span>En viaje</span><b>{counts.busy}</b></article>
+            <article><span>En servicio o con pedido</span><b>{counts.busy}</b></article>
             <article><span>Disponibles</span><b>{counts.available}</b></article>
           </section>
 
@@ -285,7 +285,7 @@ export function CorporateFleetDashboard({ session, onSignOut }: { session: OberS
                 </article>
               ))}
             </div>
-            <div className="ocf-legend"><span>Desconectados: {counts.offline}</span><span>Disponibles: {counts.available}</span><span>En viaje: {counts.busy}</span></div>
+            <div className="ocf-legend"><span>Desconectados: {counts.offline}</span><span>Disponibles: {counts.available}</span><span>En servicio o con pedido: {counts.busy}</span></div>
           </section>
         </div>
       )}
