@@ -11,13 +11,11 @@ create table if not exists public.ober_places (
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint ober_places_city_country_match check (
-    city_id is null or exists (
-      select 1 from public.cities c
-      where c.id = city_id and c.country_code = country_code
-    )
-  )
+
 );
+
+create unique index if not exists ober_places_unique_name_market_idx
+  on public.ober_places (country_code, coalesce(city_id, '00000000-0000-0000-0000-000000000000'::uuid), lower(name));
 
 create index if not exists ober_places_active_country_city_idx
   on public.ober_places (country_code, city_id, is_active);
