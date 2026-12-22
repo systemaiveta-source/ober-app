@@ -92,13 +92,18 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     const assignment = fleet.assignments.find((item) => item.driver_user_id === driverUserId && item.status === "active");
     return assignment ? fleet.vehicles.find((vehicle) => vehicle.id === assignment.vehicle_id && vehicle.driver_user_id === driverUserId) : undefined;
   };
-  const onlineDrivers: MapLocation[] = fleet.locations.filter((location) => Date.now() - new Date(location.recorded_at).getTime() <= 90000 && Boolean(assignedVehicleFor(location.driver_user_id))).map((location) => ({
+  const onlineDrivers: MapLocation[] = fleet.locations.filter((location) => Date.now() - new Date(location.recorded_at).getTime() <= 90000 && (() => { const vehicle = assignedVehicleFor(location.driver_user_id); return Boolean(vehicle?.is_active && vehicle.verification_status === "approved"); })()).map((location) => ({
     id: location.driver_user_id,
     label: names.get(location.driver_user_id)?.display_name || "Chofer de la empresa",
     latitude: Number(location.latitude),
     longitude: Number(location.longitude),
     vehicleType: assignedVehicleFor(location.driver_user_id)?.service_code || "taxi",
   })).filter((location) => Number.isFinite(location.latitude) && Number.isFinite(location.longitude));
+  useEffect(() => {
+    const currentIsVisible = onlineDrivers.some((driver) => driver.id === selectedDriverId);
+    if (!currentIsVisible) setSelectedDriverId(onlineDrivers[0]?.id ?? "");
+  }, [onlineDrivers, selectedDriverId]);
+  const selectedVehicle = assignedVehicleFor(selectedDriverId);
   const selectedLocation = fleet.locations.find((location) => location.driver_user_id === selectedDriverId);
   const selectedRide = fleet.rides.find((ride) => ride.driver_user_id === selectedDriverId);
   const selectedDelivery = fleet.deliveries.find((delivery) => delivery.assigned_driver_user_id === selectedDriverId);
@@ -107,7 +112,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     : selectedDelivery
       ? { kind: "delivery" as const, phase: ["picked_up", "in_transit"].includes(selectedDelivery.status) ? "En camino al cliente" : "En camino al comercio", label: ["picked_up", "in_transit"].includes(selectedDelivery.status) ? selectedDelivery.delivery_address : selectedDelivery.pickup_address, latitude: ["picked_up", "in_transit"].includes(selectedDelivery.status) ? selectedDelivery.delivery_latitude : selectedDelivery.pickup_latitude, longitude: ["picked_up", "in_transit"].includes(selectedDelivery.status) ? selectedDelivery.delivery_longitude : selectedDelivery.pickup_longitude }
       : null;
-  const selectedMapDriver: MapLocation | null = selectedLocation && Date.now() - new Date(selectedLocation.recorded_at).getTime() <= 90000
+  const selectedMapDriver: MapLocation | null = selectedLocation && Date.now() - new Date(selectedLocation.recorded_at).getTime() <= 90000 && Number.isFinite(Number(selectedLocation.latitude)) && Number.isFinite(Number(selectedLocation.longitude))
     ? { id: selectedDriverId, label: names.get(selectedDriverId)?.display_name || "Chofer", latitude: Number(selectedLocation.latitude), longitude: Number(selectedLocation.longitude), vehicleType: assignedVehicleFor(selectedDriverId)?.service_code || "taxi" }
     : null;
   const selectedMapTarget: MapLocation | null = selectedService && selectedService.latitude != null && selectedService.longitude != null
@@ -142,9 +147,17 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
       {["Libre", "Con pasajero", "Recogiendo pasajero", "En servicio de entrega", "Desconectado", "Desactivado"].map((label) => <span key={label} style={{ padding: "6px 9px", borderRadius: 20, border: "1px solid var(--border, #475569)", fontSize: 11 }}>{label}: {fleet.memberships.filter((member) => fleetStatus(member) === label).length}</span>)}
     </div>
     <h3 style={{ marginTop: 18 }}>Mapa y seguimiento de rutas</h3>
-    <p>Selecciona un chofer de la lista para centrar el mapa en su vehículo y consultar la ruta de su servicio activo. Los demás vehículos conectados permanecen visibles.</p>
-    <div style={{ width: "100%", height: 600, minHeight: 440, overflow: "hidden", borderRadius: 14 }}>
-      <LiveMap origin={selectedMapDriver} driver={selectedMapDriver} destination={selectedMapTarget} onlineDrivers={onlineDrivers.filter((item) => item.id !== selectedDriverId)} />
+    <p>El mapa sigue automáticamente al primer vehículo corporativo conectado. Selecciona otro chofer para consultar su posición y ruta; solo aparecen vehículos asignados a esta empresa.</p>
+    <div style={{ position: "relative", width: "100%", height: 600, minHeight: 440, overflow: "hidden", borderRadius: 14 }}>
+      <LiveMap origin={selectedMapDriver} driver={selectedMapDriver} destination={selectedMapTarget} onlineDrivers={onlineDrivers} />
+      {selectedDriverId && <div style={{ position: "absolute", zIndex: 5, top: 12, left: 12, right: 64, maxWidth: 340, padding: 12, borderRadius: 12, border: "1px solid #d9ff5470", background: "#111a12ed", color: "#f4f7ed", boxShadow: "0 5px 18px #0008", pointerEvents: "none" }}>
+        <b style={{ display: "block", fontSize: 14 }}>{names.get(selectedDriverId)?.display_name || "Chofer Ober"}</b>
+        <span style={{ display: "block", marginTop: 3, fontSize: 11, color: "#d9ff75" }}>{fleetStatus(fleet.memberships.find((member) => member.driver_user_id === selectedDriverId) || { id: "", driver_user_id: selectedDriverId, status: "", invited_at: "" })}</span>
+        <span style={{ display: "block", marginTop: 4, fontSize: 11 }}>{[selectedVehicle?.make, selectedVehicle?.model].filter(Boolean).join(" ") || "Vehículo"} · {selectedVehicle?.registration_number || "Matrícula no disponible"}</span>
+        <span style={{ display: "block", marginTop: 3, fontSize: 10, color: "#c7cfbd" }}>{selectedMapDriver ? `${selectedMapDriver.latitude.toFixed(5)}, ${selectedMapDriver.longitude.toFixed(5)}` : "Esperando señal GPS reciente"}</span>
+        {selectedService && <span style={{ display: "block", marginTop: 3, fontSize: 10, color: "#c7cfbd" }}>{selectedService.phase}: {selectedService.label || "Destino del servicio"}</span>}
+        {selectedLocation && <span style={{ display: "block", marginTop: 3, fontSize: 9, color: "#aab39f" }}>GPS: {new Date(selectedLocation.recorded_at).toLocaleString("es-NI")}</span>}
+      </div>}
     </div>
     {selectedDriverId && <div style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border, #475569)" }}>
       <b>{names.get(selectedDriverId)?.display_name || "Chofer"} · {fleetStatus(fleet.memberships.find((member) => member.driver_user_id === selectedDriverId) || { id: "", driver_user_id: selectedDriverId, status: "", invited_at: "" })}</b>
