@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ChoferRouteImport } from './routes/chofer'
 import { Route as DeliveryRouteImport } from './routes/delivery'
+import { Route as CorporateRouteImport } from './routes/corporate'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const DeliveryRoute = DeliveryRouteImport.update({
   path: '/delivery',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CorporateRoute = CorporateRouteImport.update({
+  id: '/corporate',
+  path: '/corporate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
@@ -40,6 +46,8 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/chofer': typeof ChoferRoute
   '/delivery': typeof DeliveryRoute
+  '/corporate': typeof CorporateRoute
+  '/corporate': typeof CorporateRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesByTo {
@@ -66,6 +74,7 @@ export interface FileRouteTypes {
     | '/'
     | '/chofer'
     | '/delivery'
+    | '/corporate'
     | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
@@ -73,6 +82,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ChoferRoute: typeof ChoferRoute
   DeliveryRoute: typeof DeliveryRoute
+  CorporateRoute: typeof CorporateRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
@@ -99,6 +109,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeliveryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/corporate': {
+      id: '/corporate'
+      path: '/corporate'
+      fullPath: '/corporate'
+      preLoaderRoute: typeof CorporateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/transactional/preview': {
       id: '/lovable/email/transactional/preview'
       path: '/lovable/email/transactional/preview'
@@ -113,6 +130,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChoferRoute: ChoferRoute,
   DeliveryRoute: DeliveryRoute,
+  CorporateRoute: CorporateRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
