@@ -135,9 +135,20 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     if (profile.availability_status !== "available" || !fresh) return "Desconectado";
     return "Libre";
   };
-  return <section className="ober-admin-card" style={{ marginTop: 18 }}>
+  const activeMemberships = fleet.memberships.filter((member) => member.status === "active").length;
+  const activeVehicles = fleet.vehicles.filter((vehicle) => vehicle.is_active && vehicle.verification_status === "approved" && fleet.assignments.some((assignment) => assignment.vehicle_id === vehicle.id && assignment.status === "active")).length;
+  const activeServices = fleet.rides.length + fleet.deliveries.length;
+  const driverCount = fleet.memberships.length;
+
+  return <section className="ober-admin-card ober-corporate-fleet" style={{ marginTop: 18 }}>
     <div className="ober-admin-card-head"><div><span className="ober-admin-kicker">FLOTA CORPORATIVA</span><h2>Choferes y vehículos</h2></div><button type="button" className="ober-corporate-action" onClick={() => void refresh()} disabled={loading}>{loading ? "Actualizando…" : "Actualizar"}</button></div>
     <p>Vincula una cuenta de chofer existente. La invitación requiere aceptación desde la aplicación de ese chofer; sus billeteras, vehículos y actividad de Ober se conservan.</p>
+    <div className="ober-corporate-kpi-grid" aria-label="Resumen de la flota">
+      <article className="ober-corporate-kpi"><span>Choferes vinculados</span><strong>{driverCount}</strong><small>{activeMemberships} con vinculación activa</small></article>
+      <article className="ober-corporate-kpi"><span>Vehículos habilitados</span><strong>{activeVehicles}</strong><small>Aprobados y asignados a la flota</small></article>
+      <article className="ober-corporate-kpi"><span>Choferes conectados</span><strong>{onlineDrivers.length}</strong><small>Con señal GPS reciente</small></article>
+      <article className="ober-corporate-kpi"><span>Servicios activos</span><strong>{activeServices}</strong><small>Viajes y entregas en curso</small></article>
+    </div>
     <form onSubmit={invite} style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
       <input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Correo de la cuenta del chofer" aria-label="Correo del chofer" style={{ flex: "1 1 250px", minWidth: 0, padding: 12, borderRadius: 10, border: "1px solid #475569", background: "var(--card-bg, #111827)", color: "inherit" }} />
       <button type="submit" className="ober-corporate-action is-primary" disabled={busy || !enabled}>{busy ? "Procesando…" : "Enviar invitación"}</button>

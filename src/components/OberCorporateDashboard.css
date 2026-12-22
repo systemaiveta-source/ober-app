@@ -58,3 +58,40 @@ html[data-theme="light"] .ober-admin-shell .ober-status.is-bad{background:#fff0e
  .ober-corporate-workspace .ober-corporate-action,.ober-admin-shell .ober-corporate-action{min-height:44px;padding:11px 13px;font-size:12px}
  .ober-corporate-workspace .ober-admin-card-head{align-items:flex-start}
 }
+
+
+/* Dashboard corporativo: jerarquía visual, indicadores y adaptación por pantalla. */
+.ober-corporate-workspace{padding:clamp(14px,2.4vw,32px)!important;background:radial-gradient(ellipse at 12% 0%,rgba(166,220,74,.09),transparent 38%),var(--ober-page-bg,#101711)}
+.ober-corporate-workspace>div{width:min(100%,1440px)!important}
+.ober-corporate-workspace .ober-admin-welcome{padding:clamp(22px,3vw,38px);border:1px solid rgba(166,220,74,.2);border-radius:22px;background:linear-gradient(120deg,#1d2a20 0%,#17221c 55%,#1b2731 100%);box-shadow:0 18px 50px rgba(0,0,0,.18)}
+.ober-corporate-workspace .ober-admin-welcome h1{font-size:clamp(28px,4vw,42px);letter-spacing:-1.4px}
+.ober-corporate-workspace .ober-admin-welcome p{max-width:620px;color:#c0cbbb}
+.ober-corporate-workspace .ober-admin-card{padding:clamp(17px,2.2vw,28px);border-radius:18px;border:1px solid var(--ober-border,rgba(255,255,255,.12));background:linear-gradient(145deg,rgba(31,43,34,.97),rgba(22,31,27,.97));box-shadow:0 12px 34px rgba(0,0,0,.16)}
+.ober-corporate-workspace .ober-admin-card-head{gap:16px;margin-bottom:16px}
+.ober-corporate-workspace .ober-admin-card-head h2{margin:5px 0 0;font-size:clamp(20px,2.2vw,27px);letter-spacing:-.55px}
+.ober-corporate-workspace .ober-admin-status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+.ober-corporate-workspace .ober-admin-status-grid>div{min-width:0;padding:15px;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.035)}
+.ober-corporate-workspace .ober-admin-status-grid b{display:block;overflow-wrap:anywhere;font-size:13px;line-height:1.45}
+.ober-corporate-workspace .ober-admin-status-grid small{display:block;margin-top:6px;color:#aab7a7;font-size:11px}
+.ober-corporate-fleet>p{max-width:900px;color:var(--ober-muted,#aeb9aa)}
+.ober-corporate-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0 24px}
+.ober-corporate-kpi{display:flex;min-width:0;flex-direction:column;gap:7px;padding:17px;border:1px solid rgba(174,213,128,.18);border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.018))}
+.ober-corporate-kpi span{color:#b8c5b5;font-size:11px;font-weight:700;letter-spacing:.025em}
+.ober-corporate-kpi strong{font:800 clamp(25px,3vw,34px)/1.1 Inter,system-ui,sans-serif;color:#f4f8ef;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.ober-corporate-kpi small{color:#9eac9b;font-size:10px;line-height:1.45}
+.ober-corporate-fleet h3{font-size:18px;letter-spacing:-.3px}
+.ober-corporate-fleet form{margin:18px 0 8px}
+.ober-corporate-fleet form input{min-height:46px}
+.ober-corporate-fleet>div[style*="height: 600px"]{height:clamp(360px,55vw,620px)!important;min-height:360px!important;border:1px solid rgba(255,255,255,.13)}
+.ober-corporate-fleet article{background:rgba(255,255,255,.025)}
+html[data-theme="light"] .ober-corporate-workspace{background:radial-gradient(ellipse at 12% 0%,rgba(125,180,45,.08),transparent 38%),#f3f6f0}
+html[data-theme="light"] .ober-corporate-workspace .ober-admin-welcome{background:linear-gradient(120deg,#e8f3df,#f4f8ef 60%,#e9f0f5);border-color:#d5e4ca}
+html[data-theme="light"] .ober-corporate-workspace .ober-admin-welcome p{color:#566451}
+html[data-theme="light"] .ober-corporate-workspace .ober-admin-card{background:#fff;border-color:#dce5d7}
+html[data-theme="light"] .ober-corporate-workspace .ober-admin-status-grid>div{background:#f7faf5;border-color:#e4ebe0}
+html[data-theme="light"] .ober-corporate-workspace .ober-admin-status-grid small{color:#64725e}
+html[data-theme="light"] .ober-corporate-kpi{background:linear-gradient(145deg,#fbfdf9,#f1f6ed);border-color:#dfe9d7}
+html[data-theme="light"] .ober-corporate-kpi span,html[data-theme="light"] .ober-corporate-kpi small{color:#5f6e58}
+html[data-theme="light"] .ober-corporate-kpi strong{color:#1e2b1a}
+@media(max-width:900px){.ober-corporate-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ober-corporate-workspace .ober-admin-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.ober-corporate-workspace{padding:12px!important}.ober-corporate-workspace>div{width:100%!important}.ober-corporate-workspace .ober-admin-welcome{border-radius:16px}.ober-corporate-kpi-grid{gap:8px;margin:16px 0 20px}.ober-corporate-kpi{padding:13px 12px;gap:6px}.ober-corporate-kpi strong{font-size:27px}.ober-corporate-workspace .ober-admin-status-grid{gap:8px}.ober-corporate-workspace .ober-admin-status-grid>div{padding:11px}.ober-corporate-workspace .ober-admin-status-grid b{font-size:12px}}
