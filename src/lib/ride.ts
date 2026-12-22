@@ -1,5 +1,5 @@
 import { isCancellationConfirmed } from "./ride-cancel";
-import { getCurrentSession, signOut, supabaseConfig, type OberSession } from "./auth";
+import { getCurrentSession, supabaseConfig, type OberSession } from "./auth";
 import type { SelectedLocation } from "../components/AddressSearch";
 import { toSpanishMessage } from "./locale";
 
@@ -467,9 +467,9 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
   // another tab/device. Refresh once and retry instead of leaving the app on
   // the permanent "Reintentar" screen.
   if (response.status === 401) {
-    const refreshed = await getCurrentSession(true, session.access_token);
+    const refreshed = await getCurrentSession(true, session.access_token, true);
     if (!refreshed || refreshed.access_token === session.access_token) {
-      throw new Error("Tu sesión de conductor venció. Inicia sesión nuevamente para continuar.");
+      throw new Error("No se pudo renovar la conexión del conductor. Ober conservará tu sesión y volverá a intentarlo automáticamente.");
     }
     session.access_token = refreshed.access_token;
     session.refresh_token = refreshed.refresh_token;
@@ -478,8 +478,8 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
     session.user = refreshed.user;
     response = await requestDashboard(refreshed.access_token);
     if (response.status === 401) {
-      await signOut();
-      throw new Error("Tu sesión de conductor venció. Inicia sesión nuevamente para continuar.");
+      // Do not erase the driver's session because of a background dashboard 401.
+      throw new Error("No se pudo renovar la conexión del conductor. Ober conservará tu sesión y volverá a intentarlo automáticamente.");
     }
   }
 

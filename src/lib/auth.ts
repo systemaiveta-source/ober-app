@@ -120,7 +120,7 @@ export async function signUpWithPassword(email: string, password: string, market
   return { session, user: data.user ?? null };
 }
 
-export async function getCurrentSession(forceRefresh = false, rejectedAccessToken?: string): Promise<OberSession | null> {
+export async function getCurrentSession(forceRefresh = false, rejectedAccessToken?: string, preserveSessionOnRefreshFailure = false): Promise<OberSession | null> {
   const stored = readSession();
   if (!stored) return null;
   const needsRefresh = (session: OberSession) =>
@@ -145,6 +145,10 @@ export async function getCurrentSession(forceRefresh = false, rejectedAccessToke
       const invalidCredential = /invalid_grant|refresh_token_not_found|refresh_token_already_used|refresh_token_invalid|session_not_found/i.test(code);
       // Do not discard a valid local session for transient network, timeout, or server errors.
       if ((status === 400 || status === 401) && invalidCredential) {
+        // Driver dashboard polling must not erase the only local session after
+        // one rejected refresh. Keep it available for a later retry while the
+        // driver remains active; other callers retain the existing behavior.
+        if (preserveSessionOnRefreshFailure) return readSession() || latest;
         const current = readSession();
         if (current?.refresh_token === latest.refresh_token) saveSession(null);
         return readSession();
