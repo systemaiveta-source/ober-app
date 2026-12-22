@@ -1,6 +1,7 @@
 import { AdminInspectionBanner } from "../components/AdminApplicationAccess";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { fetchIsSuperAdmin, resolveView, currentAdminStatus, isAdminInspection, type AdminStatus } from "../lib/roles";
+import { fetchIsSuperAdmin, fetchIsCorporateAdmin, resolveView, currentAdminStatus, isAdminInspection, type AdminStatus } from "../lib/roles";
+import { OberCorporateWorkspace } from "../components/OberCorporateWorkspace";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
 import { LiveMap, type MapLocation } from "../components/LiveMap";
@@ -90,6 +91,7 @@ function OberHome() {
   const [roleStatus, setAdminStatus] = useState<AdminStatus>("none");
   const [checkedCredential, setCheckedCredential] = useState("");
   const [adminPreview, setAdminPreview] = useState(false);
+  const [corporateStatus, setCorporateStatus] = useState<"none" | "loading" | "corporate" | "error">("none");
 
   const [service, setService] = useState<Service>(search.service === "parcel" ? "parcel" : "taxi");
   const [pickup, setPickup] = useState(search.pickup || "");
@@ -233,9 +235,9 @@ function OberHome() {
   // Approved drivers use the dedicated, simplified driver application.
   // Keep the legacy partner panel out of the normal driver experience.
   useEffect(() => {
-    if (activeView !== "driver" || !session || adminStatus === "admin") return;
+    if (activeView !== "driver" || !session || adminStatus !== "none" || corporateStatus !== "none") return;
     window.location.replace("/chofer");
-  }, [activeView, session?.user.id, adminStatus]);
+  }, [activeView, session?.user.id, adminStatus, corporateStatus]);
 
   async function detectMarketFromCoordinates(latitude: number, longitude: number) {
     const resolutionId = ++marketResolutionRef.current;
@@ -358,26 +360,57 @@ function OberHome() {
 
   const sessionUserId = session?.user.id ?? "";
   useEffect(() => {
-    if (!session) { setAdminStatus("none"); setAdminPreview(false); setView((current) => current === "admin" ? "rider" : current); return; }
+    if (!session) {
+      setAdminStatus("none");
+      setCorporateStatus("none");
+      setAdminPreview(false);
+      setView((current) => current === "admin" ? "rider" : current);
+      return;
+    }
     let active = true;
     setAdminStatus("loading");
+    setCorporateStatus("loading");
     setCheckedCredential("");
     fetchIsSuperAdmin(session).then((isAdmin) => {
       if (!active) return;
       setCheckedCredential(session.user.id + ":" + session.access_token);
       setAdminStatus(isAdmin ? "admin" : "none");
-      if (isAdmin) { setView(search.view === "rider" ? "rider" : "admin"); setAdminPreview(search.view === "rider"); }
-      else setView((current) => current === "admin" ? "rider" : current);
+      if (isAdmin) {
+        setCorporateStatus("none");
+        setView(search.view === "rider" ? "rider" : "admin");
+        setAdminPreview(search.view === "rider");
+      } else {
+        setCorporateStatus("loading");
+        setView((current) => current === "admin" ? "rider" : current);
+      }
     }).catch(() => {
-      if (active) { setCheckedCredential(session.user.id + ":" + session.access_token); setAdminStatus("error"); setView((current) => current === "admin" ? "rider" : current); }
+      if (active) {
+        setCheckedCredential(session.user.id + ":" + session.access_token);
+        setAdminStatus("error");
+        setCorporateStatus("error");
+        setView((current) => current === "admin" ? "rider" : current);
+      }
     });
     return () => { active = false; };
   }, [sessionUserId, session?.access_token, search.view]);
 
+  // Run this after super-admin verification and before checking driver approval.
+  useEffect(() => {
+    if (!session || adminStatus !== "none") return;
+    let active = true;
+    setCorporateStatus("loading");
+    fetchIsCorporateAdmin(session).then((isCorporateAdmin) => {
+      if (active) setCorporateStatus(isCorporateAdmin ? "corporate" : "none");
+    }).catch(() => {
+      if (active) setCorporateStatus("error");
+    });
+    return () => { active = false; };
+  }, [sessionUserId, session?.access_token, adminStatus]);
+
   // Detect approved driver accounts on every sign-in/session restore.
   // Once approved, open the driver workspace automatically; the user can switch back.
   useEffect(() => {
-    if (!session || adminStatus !== "none") {
+    if (!session || adminStatus !== "none" || corporateStatus !== "none") {
       setHasDriverAccess(false);
       return;
     }
@@ -396,12 +429,12 @@ function OberHome() {
       if (active) setHasDriverAccess(false);
     });
     return () => { active = false; };
-  }, [session?.user.id, session?.access_token, adminStatus]);
+  }, [session?.user.id, session?.access_token, adminStatus, corporateStatus]);
 
   // Keep an open passenger session synchronized with admin approval.
   // The moment the account becomes approved, switch into the driver workspace.
   useEffect(() => {
-    if (!session || adminStatus !== "none" || hasDriverAccess || activeView === "admin") return;
+    if (!session || adminStatus !== "none" || corporateStatus !== "none" || hasDriverAccess || activeView === "admin") return;
     let active = true;
     let checking = false;
     const checkApproval = async () => {
@@ -428,7 +461,7 @@ function OberHome() {
     void checkApproval();
     const timer = window.setInterval(() => void checkApproval(), 6000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [session?.user.id, session?.access_token, hasDriverAccess, activeView, adminStatus]);
+  }, [session?.user.id, session?.access_token, hasDriverAccess, activeView, adminStatus, corporateStatus]);
 
   useEffect(() => {
     let active = true;
@@ -1113,6 +1146,20 @@ function OberHome() {
   const selectedCurrency = marketCatalog.currencies.find((currency) => currency.code === currencyCode);
   const isParcelService = service === "parcel";
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
+
+  if (session && adminStatus === "none" && corporateStatus === "corporate") {
+    return <OberCorporateWorkspace session={session} />;
+  }
+  if (session && (adminStatus === "loading" || adminStatus === "error" || corporateStatus === "loading" || corporateStatus === "error")) {
+    const accessCheckFailed = adminStatus === "error" || corporateStatus === "error";
+    return <main className="ober-app" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
+      <section className="ober-admin-card" role={accessCheckFailed ? "alert" : "status"} style={{ width: "min(100%, 520px)", textAlign: "center" }}>
+        <h1 style={{ marginTop: 0 }}>Ober Corporativo</h1>
+        <p>{accessCheckFailed ? "No se pudieron verificar todos los permisos de esta cuenta. Por seguridad, el acceso a las áreas de usuario, chofer y empresa permanece bloqueado. Cierra sesión e inténtalo nuevamente." : "Verificando los permisos de tu cuenta…"}</p>
+        {accessCheckFailed && <button type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>}
+      </section>
+    </main>;
+  }
 
   return (
     <main className={activeView === "admin" ? "ober-app ober-app-admin" : "ober-app"}>
