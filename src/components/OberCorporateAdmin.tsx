@@ -1,0 +1,169 @@
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import type { OberSession } from "../lib/auth";
+import { getCurrentSession, supabaseConfig } from "../lib/auth";
+
+type Company = {
+  id: string;
+  company_name: string;
+  legal_name: string | null;
+  tax_id: string | null;
+  country_code: string;
+  admin_email: string;
+  admin_name: string | null;
+  status: "active" | "suspended";
+  created_at: string;
+};
+type Country = { code: string; name: string };
+
+export function OberCorporateAdmin({ session }: { session: OberSession }) {
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [countries, setCountries] = useState<Country[]>([]);
+  const [companyName, setCompanyName] = useState("");
+  const [legalName, setLegalName] = useState("");
+  const [taxId, setTaxId] = useState("");
+  const [countryCode, setCountryCode] = useState("NI");
+  const [adminName, setAdminName] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  const request = useCallback(async (method: "GET" | "POST", payload?: Record<string, string>) => {
+    const { url, key } = supabaseConfig();
+    const current = await getCurrentSession();
+    const token = current?.access_token ?? session.access_token;
+    const response = await fetch(`${url}/functions/v1/manage-ober-corporate-companies`, {
+      method,
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      ...(payload ? { body: JSON.stringify(payload) } : {}),
+      cache: "no-store",
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || "No se pudo completar la operación.");
+    return body;
+  }, [session.access_token]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const body = await request("GET");
+      setCompanies(body.companies ?? []);
+      setCountries(body.countries ?? []);
+      setCountryCode(current => body.countries?.some((country: Country) => country.code === current)
+        ? current
+        : (body.countries?.[0]?.code ?? ""));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo cargar el registro corporativo.");
+    } finally {
+      setLoading(false);
+    }
+  }, [request]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const createCompany = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (saving || loading) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await request("POST", {
+        company_name: companyName.trim(),
+        legal_name: legalName.trim(),
+        tax_id: taxId.trim(),
+        country_code: countryCode,
+        admin_name: adminName.trim(),
+        admin_email: adminEmail.trim().toLowerCase(),
+      });
+      setNotice("Empresa registrada y vinculada a la cuenta Ober existente.");
+      setCompanyName("");
+      setLegalName("");
+      setTaxId("");
+      setAdminName("");
+      setAdminEmail("");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo registrar la empresa.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return <section aria-label="Registro de empresas corporativas" style={{ display: "grid", gap: 16, minWidth: 0 }}>
+    <header className="ober-admin-welcome">
+      <div>
+        <span>GESTIÓN EMPRESARIAL</span>
+        <h2>Ober Corporativo</h2>
+        <p>Registra una empresa y vincula una cuenta Ober existente como su administrador.</p>
+      </div>
+      <div className="ober-admin-welcome-icon">▣</div>
+    </header>
+
+    {notice && <div className="ober-admin-alert" role="status">{notice}</div>}
+    {error && <div className="ober-admin-alert" role="alert">{error}</div>}
+
+    <article className="ober-admin-card">
+      <div className="ober-admin-card-head">
+        <div><span className="ober-admin-kicker">NUEVA EMPRESA</span><h3>Registrar empresa corporativa</h3></div>
+      </div>
+      <form onSubmit={createCompany} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,230px),1fr))", gap: 12 }}>
+        <label style={fieldStyle}>Nombre comercial
+          <input required minLength={2} maxLength={160} value={companyName} onChange={e => setCompanyName(e.target.value)} placeholder="Nombre de la empresa" />
+        </label>
+        <label style={fieldStyle}>Razón social (opcional)
+          <input maxLength={200} value={legalName} onChange={e => setLegalName(e.target.value)} placeholder="Razón social" />
+        </label>
+        <label style={fieldStyle}>RUC / identificación fiscal (opcional)
+          <input maxLength={80} value={taxId} onChange={e => setTaxId(e.target.value)} placeholder="Identificación fiscal" />
+        </label>
+        <label style={fieldStyle}>País
+          <select required value={countryCode} onChange={e => setCountryCode(e.target.value)} disabled={loading || countries.length === 0}>
+            {countries.map(country => <option key={country.code} value={country.code}>{country.name} ({country.code})</option>)}
+          </select>
+        </label>
+        <label style={fieldStyle}>Nombre del administrador (opcional)
+          <input maxLength={160} value={adminName} onChange={e => setAdminName(e.target.value)} placeholder="Nombre completo" />
+        </label>
+        <label style={fieldStyle}>Correo de la cuenta Ober del administrador
+          <input required type="email" maxLength={254} value={adminEmail} onChange={e => setAdminEmail(e.target.value)} placeholder="admin@empresa.com" />
+        </label>
+        <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <button type="submit" disabled={saving || loading || countries.length === 0 || !countryCode}>
+            {saving ? "Registrando empresa…" : "Registrar empresa"}
+          </button>
+          <small className="ober-admin-muted">El administrador debe tener una cuenta Ober existente. No se crea ni modifica su contraseña.</small>
+        </div>
+      </form>
+    </article>
+
+    <article className="ober-admin-card">
+      <div className="ober-admin-card-head">
+        <div><span className="ober-admin-kicker">CONFIRMACIÓN</span><h3>Empresas registradas</h3></div>
+        <button type="button" onClick={() => void load()} disabled={loading}>↻ Actualizar</button>
+      </div>
+      {loading ? <div className="ober-admin-empty">Cargando empresas…</div> : companies.length === 0
+        ? <div className="ober-admin-empty">Todavía no hay empresas registradas.</div>
+        : <div className="ober-admin-table-wrap"><table><thead><tr><th>Empresa</th><th>País</th><th>Administrador</th><th>Estado</th><th>Registro</th></tr></thead><tbody>
+          {companies.map(company => <tr key={company.id}>
+            <td><b>{company.company_name}</b><small>{company.legal_name || company.tax_id || "—"}</small></td>
+            <td>{company.country_code}</td>
+            <td><b>{company.admin_name || "Administrador corporativo"}</b><small>{company.admin_email}</small></td>
+            <td><span className={company.status === "active" ? "ober-status is-good" : "ober-status is-bad"}>{company.status === "active" ? "Activa" : "Suspendida"}</span></td>
+            <td>{new Date(company.created_at).toLocaleDateString("es-NI")}</td>
+          </tr>)}
+        </tbody></table></div>}
+    </article>
+  </section>;
+}
+
+const fieldStyle = {
+  display: "grid", gap: 6, color: "var(--ober-text, #dbe6f2)", fontSize: 12, fontWeight: 650,
+} as const;
