@@ -163,7 +163,7 @@ export function CorporateFleetDashboard({ session, onSignOut }: { session: OberS
   const counts = useMemo(() => {
     const total = snapshot.drivers.length;
     const online = snapshot.drivers.filter((driver) => driver.is_online).length;
-    const busy = snapshot.drivers.filter((driver) => driver.is_online && !!driver.active_ride).length;
+    const busy = snapshot.drivers.filter((driver) => !!driver.active_ride).length;
     const available = snapshot.drivers.filter((driver) => driver.is_online && !driver.active_ride).length;
     return { total, online, busy, available, offline: total - online };
   }, [snapshot.drivers]);
