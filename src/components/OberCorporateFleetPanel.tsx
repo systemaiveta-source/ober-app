@@ -110,11 +110,18 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
         return <article key={member.id} style={{ padding: 13, border: "1px solid var(--border, #475569)", borderRadius: 12 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><b>{driver?.display_name || "Chofer Ober"}</b><span>{status}</span></div>
           <small>{driver?.phone_e164 || "Teléfono no disponible"}</small>
-          {vehicles.map((vehicle) => <div key={vehicle.id} style={{ marginTop: 6 }}><b>{[vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Vehículo"}</b><small> · {vehicle.registration_number || "Sin matrícula"} · {vehicle.verification_status === "approved" && vehicle.is_active ? "Aprobado y activo" : "En revisión o inactivo"}</small>
-            {(() => { const assignment = fleet.assignments.find((row) => row.vehicle_id === vehicle.id); const eligible = vehicle.verification_status === "approved" && vehicle.is_active; return assignment
-              ? <button type="button" className="sign-in" disabled={busy} onClick={async () => { setBusy(true); try { const result = await request("PATCH", { action: "unassign_vehicle", id: assignment.id }); setNotice(result.message || "Vehículo retirado."); await refresh(); } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo retirar el vehículo."); } finally { setBusy(false); } }}>Retirar de la flota</button>
-              : eligible ? <button type="button" className="sign-in" disabled={busy} onClick={async () => { setBusy(true); try { const result = await request("POST", { action: "assign_vehicle", driver_user_id: member.driver_user_id, vehicle_id: vehicle.id }); setNotice(result.message || "Vehículo asignado."); await refresh(); } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo asignar el vehículo."); } finally { setBusy(false); } }}>Asignar a la flota</button>
-              : <small> · Solo se asignan vehículos aprobados y activos.</small>; })()}</div></div>)}
+          {vehicles.map((vehicle) => {
+            const assignment = fleet.assignments.find((row) => row.vehicle_id === vehicle.id);
+            const eligible = vehicle.verification_status === "approved" && vehicle.is_active;
+            return <div key={vehicle.id} style={{ marginTop: 8 }}>
+              <div><b>{[vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Vehículo"}</b><small> · {vehicle.registration_number || "Sin matrícula"} · {eligible ? "Aprobado y activo" : "En revisión o inactivo"}</small></div>
+              {assignment
+                ? <button type="button" className="sign-in" disabled={busy} onClick={async () => { setBusy(true); try { const result = await request("PATCH", { action: "unassign_vehicle", id: assignment.id }); setNotice(result.message || "Vehículo retirado."); await refresh(); } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo retirar el vehículo."); } finally { setBusy(false); } }}>Retirar de la flota</button>
+                : eligible
+                  ? <button type="button" className="sign-in" disabled={busy} onClick={async () => { setBusy(true); try { const result = await request("POST", { action: "assign_vehicle", driver_user_id: member.driver_user_id, vehicle_id: vehicle.id }); setNotice(result.message || "Vehículo asignado."); await refresh(); } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo asignar el vehículo."); } finally { setBusy(false); } }}>Asignar a la flota</button>
+                  : <small> · Solo se asignan vehículos aprobados y activos.</small>}
+            </div>;
+          })}
           {member.status === "active" && <small style={{ display: "block", marginTop: 6 }}>GPS: {gpsFresh ? "Ubicación reciente" : "Sin ubicación reciente"}</small>}
           {(member.status === "active" || member.status === "pending") && <button type="button" className="sign-in" disabled={busy} onClick={() => void revoke(member.id)} style={{ marginTop: 9 }}>{member.status === "pending" ? "Cancelar invitación" : "Finalizar vinculación"}</button>}
         </article>;
