@@ -37,7 +37,7 @@ create policy "corporate admins read only assigned company"
   on public.ober_corporate_companies for select to authenticated
   using (admin_user_id = (select auth.uid()));
 create or replace function public.ober_is_corporate_admin(p_company_id uuid default null)
-returns boolean language sql stable security definer set search_path = public, auth
+returns boolean language sql stable set search_path = public, auth
 as $function$
   select exists (
     select 1 from public.ober_corporate_companies c
@@ -50,4 +50,4 @@ grant execute on function public.ober_is_corporate_admin(uuid) to authenticated,
 comment on table public.ober_corporate_companies is
   'Ober corporate companies; each company is assigned to exactly one authenticated corporate administrator.';
 comment on function public.ober_is_corporate_admin(uuid) is
-  'Returns true only for the active corporate company assigned to auth.uid().';
+  'Returns true when a corporate company is assigned to auth.uid(), including suspended companies so the account remains isolated in its corporate workspace.';
