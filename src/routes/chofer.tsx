@@ -196,7 +196,7 @@ function DriverAppPage() {
     let active = true;
     const sync = async () => {
       try {
-        const value = await getCurrentSession();
+        const value = await getCurrentSession(false, undefined, true);
         if (active) {
           if (value) {
             // Restore this tab's last dashboard immediately after a hard refresh.
