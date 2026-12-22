@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap, type MapLocation } from "../components/LiveMap";
+import { OberEatsLogo } from "../components/OberEatsLogo";
 
 const API_BASE = "https://uozukxwezkqpfhjlzwjz.supabase.co/functions/v1";
 const DIRECTORY_URL = `${API_BASE}/ober-marketplace-directory`;
@@ -15,9 +16,13 @@ type DirectoryResponse = { stores?: MarketplaceStore[]; error?: string };
 
 export const Route = createFileRoute("/delivery")({
   head: () => ({ meta: [
-    { title: "Ober · Directorio nacional" },
-    { name: "description", content: "Explora comercios y productos disponibles en Ober Delivery." },
-  ] }),
+    { title: "Ober Eats · Comercios y entregas" },
+    { name: "description", content: "Explora comercios y productos disponibles en Ober Eats." },
+    { property: "og:title", content: "Ober Eats · Comercios y entregas" },
+    { property: "og:description", content: "Explora comercios y productos disponibles en Ober Eats." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ], links: [{ rel: "icon", href: "/ober-eats-icon.svg", type: "image/svg+xml" }] }),
   component: OberDeliveryMarketplace,
 });
 
@@ -148,7 +153,7 @@ function OberDeliveryMarketplace() {
     <main className={`ober-delivery-page${selectedSlug || selectedDirectoryId ? " ober-delivery-page--embedded" : ""}`}>
       <header className="ober-delivery-header">
         <button type="button" className="ober-delivery-back" onClick={selectedSlug || selectedDirectoryId ? backToStores : () => window.location.assign("/")} aria-label={selectedSlug || selectedDirectoryId ? "Volver al directorio" : "Volver a Ober"}>←</button>
-        <div className="ober-delivery-brand"><span className="ober-delivery-mark">O</span><span>Ober <b>Eats</b></span></div>
+        <div className="ober-delivery-brand"><OberEatsLogo /></div>
         <span className="ober-delivery-live"><i /> {selectedSlug ? "Catálogo" : selectedDirectoryId ? "Comercio" : "Directorio"}</span>
       </header>
 
@@ -342,8 +347,9 @@ function OberExternalDeliveryTracking({ trackingCode, storeId, onBack }: { track
   return (
     <main style={{ minHeight: "100vh", background: "#f5f7f4", color: "#182018", padding: "18px 14px 40px" }}>
       <div style={{ maxWidth: 820, margin: "0 auto", display: "grid", gap: 14 }}>
-        <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <button type="button" onClick={onBack} style={{ border: 0, background: "transparent", fontWeight: 700, color: "inherit" }}>← Ober Delivery</button>
+        <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <button type="button" onClick={onBack} aria-label="Volver a Ober Eats" style={{ border: 0, background: "transparent", fontWeight: 700, color: "inherit" }}>←</button>
+          <div className="ober-delivery-brand"><OberEatsLogo /></div>
           <span style={{ fontSize: 11, letterSpacing: ".08em", color: "#657165" }}>SEGUIMIENTO DE TU PEDIDO</span>
         </header>
         <section style={{ background: "white", borderRadius: 18, padding: 20, boxShadow: "0 8px 28px #14201412" }}>

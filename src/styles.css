@@ -658,10 +658,12 @@ html[data-theme="light"] .taxi-booking-options .premium-category-option .taxi-ca
 
 /* Native Ober Delivery marketplace */
 .ober-delivery-page{min-height:100vh;background:#10120f;color:#f4f6ef;padding:0 clamp(18px,5vw,76px) 54px;font-family:"DM Sans",sans-serif}
-.ober-delivery-header{height:76px;display:flex;align-items:center;gap:16px;border-bottom:1px solid #ffffff18;max-width:1240px;margin:auto}
+.ober-delivery-header{height:76px;display:flex;align-items:center;gap:clamp(8px,1.5vw,16px);border-bottom:1px solid #ffffff18;max-width:1240px;margin:auto}
 .ober-delivery-back{width:38px;height:38px;display:grid;place-items:center;border:1px solid #ffffff24;border-radius:12px;color:#eff5e8;text-decoration:none;font-size:22px}
-.ober-delivery-brand{display:flex;align-items:center;gap:10px;font:700 17px Manrope,sans-serif}.ober-delivery-brand b{color:#b7f52c}
-.ober-delivery-mark{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:#b7f52c;color:#17200f;font-weight:900}
+.ober-delivery-brand{display:flex;align-items:center;min-width:0;flex:1;color:inherit}
+.ober-eats-logo{display:block;width:260px;max-width:100%;line-height:0}
+.ober-eats-logo svg{display:block;width:100%;max-width:100%;height:auto}
+.ober-delivery-header>.ober-delivery-back,.ober-delivery-header>.ober-delivery-live{flex-shrink:0}
 .ober-delivery-live{margin-left:auto;display:flex;align-items:center;gap:7px;color:#c8d0bd;font-size:11px}.ober-delivery-live i{width:7px;height:7px;border-radius:50%;background:#a9e83a;box-shadow:0 0 12px #a9e83a}
 .ober-delivery-intro{max-width:1240px;margin:0 auto;padding:64px 0 36px}.ober-delivery-kicker,.ober-delivery-section-head>div>p{color:#b7f52c;font-size:10px;font-weight:800;letter-spacing:1.8px}
 .ober-delivery-intro h1{font:800 clamp(38px,6vw,68px)/1.05 Manrope,sans-serif;letter-spacing:-2.8px;margin:14px 0}.ober-delivery-intro h1 em{font-style:normal;color:#b7f52c}
