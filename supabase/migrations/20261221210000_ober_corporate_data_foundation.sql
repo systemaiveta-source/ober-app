@@ -52,6 +52,15 @@ create index if not exists ober_corporate_audit_company_created_idx
 alter table public.ober_corporate_companies enable row level security;
 alter table public.ober_corporate_audit enable row level security;
 
+-- PostgreSQL no concede automáticamente privilegios de tabla a authenticated.
+-- Otorgar solo las operaciones necesarias y mantener el control efectivo en RLS.
+revoke all on table public.ober_corporate_companies from anon, authenticated;
+revoke all on table public.ober_corporate_audit from anon, authenticated;
+grant select, insert on table public.ober_corporate_companies to authenticated;
+grant select on table public.ober_corporate_audit to authenticated;
+grant all on table public.ober_corporate_companies to service_role;
+grant all on table public.ober_corporate_audit to service_role;
+
 drop policy if exists "corporate owners read own companies" on public.ober_corporate_companies;
 create policy "corporate owners read own companies"
   on public.ober_corporate_companies for select to authenticated
