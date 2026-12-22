@@ -40,8 +40,10 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await admin.from("ober_corporate_companies")
       .select("id,company_name,legal_name,tax_id,country_code,admin_user_id,admin_email,admin_name,status,created_at")
       .order("created_at", { ascending: false });
-    if (error) return json({ error: "Could not load corporate companies." }, 500);
-    return json({ companies: data ?? [] });
+    const { data: countries, error: countriesError } = await admin.from("countries")
+      .select("code,name").eq("is_enabled", true).order("name");
+    if (error || countriesError) return json({ error: "Could not load corporate administration data." }, 500);
+    return json({ companies: data ?? [], countries: countries ?? [] });
   }
 
   let invitedUserId: string | null = null;
