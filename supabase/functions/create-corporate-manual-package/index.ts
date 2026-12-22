@@ -88,7 +88,32 @@ Deno.serve(async (req: Request) => {
       const status = error.code === "42501" ? 403 : error.code === "22023" ? 409 : 500;
       return json({ error: status === 500 ? "No se pudo crear la solicitud corporativa." : error.message }, status);
     }
-    return json({ ride_id: rideId, status: "requested", message: "Solicitud corporativa creada y enviada al despacho de la flota." }, 201);
+    const { data: createdRide, error: rideReadError } = await admin.from("ride_requests")
+      .select("status,driver_user_id")
+      .eq("id", rideId)
+      .single();
+    if (rideReadError || !createdRide) {
+      console.error("Corporate manual delivery created but dispatch status could not be read", rideId, rideReadError?.message);
+      return json({ ride_id: rideId, status: "created", message: "El viaje quedó registrado, pero no se pudo confirmar el envío al chofer. Revisa el historial antes de volver a intentarlo." }, 202);
+    }
+    if (createdRide.status === "no_driver") {
+      return json({
+        ride_id: rideId, status: "no_driver",
+        message: "El viaje quedó registrado, pero el chofer seleccionado no está habilitado para recibirlo ahora. Revisa su disponibilidad, GPS, vehículo de Envíos y saldo.",
+      }, 201);
+    }
+    if (createdRide.status !== "searching" && createdRide.status !== "accepted") {
+      return json({
+        ride_id: rideId, status: createdRide.status,
+        message: "El viaje quedó registrado, pero Ober no confirmó que la solicitud llegara al chofer. Revisa el historial antes de crear otro.",
+      }, 202);
+    }
+    return json({
+      ride_id: rideId, status: createdRide.status,
+      message: createdRide.status === "accepted"
+        ? "El chofer ya aceptó el viaje."
+        : "Solicitud enviada al chofer seleccionado. Esperando su respuesta.",
+    }, 201);
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Solicitud inválida." }, 400);
   }
