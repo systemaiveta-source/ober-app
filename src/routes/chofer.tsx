@@ -604,7 +604,7 @@ function DriverAppPage() {
       window.removeEventListener("pageshow", onResume);
       window.removeEventListener("online", onResume);
     };
-  }, [session?.user.id, session?.access_token, adminStatus]);
+  }, [session?.user.id, session?.access_token, adminStatus, corporateRoleResolved, corporateStatus]);
 
   useEffect(() => {
     if (!dashboard?.approved) { lowWalletNotified.current = false; return; }
