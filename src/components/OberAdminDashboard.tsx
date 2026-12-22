@@ -13,12 +13,14 @@ import { AdminFinanceDashboard } from "./AdminFinanceDashboard";
 import { GlobalFleetMonitor } from "./GlobalFleetMonitor";
 import { OberAdminEmailCenter } from "./OberAdminEmailCenter";
 import { OberMillasAdmin } from "./OberMillasAdmin";
+import { OberCorporateAdmin } from "./OberCorporateAdmin";
 import "./OberAdminDashboard.css";
 
 type Row = Record<string, any>;
-type Section = "overview" | "markets" | "fares" | "drivers" | "onboarding" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config" | "delivery-pricing" | "global-monitor" | "emails" | "millas";
+type Section = "overview" | "markets" | "fares" | "drivers" | "onboarding" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config" | "delivery-pricing" | "global-monitor" | "emails" | "millas" | "corporate";
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "Resumen", icon: "▦" },
+  { id: "corporate", label: "Ober Corporativo", icon: "▣" },
   { id: "markets", label: "Países y servicios", icon: "◎" },
   { id: "fares", label: "Tarifas por categoría", icon: "💲" },
   { id: "drivers", label: "Choferes y pagos", icon: "♙" },
@@ -339,6 +341,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
           <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">FLOTA</span><h3>Disponibilidad actual</h3></div><button onClick={() => setSection("fleet")}>Abrir flota ↗</button></div><div className="ober-admin-status-grid"><div><b>{onlineDrivers}</b><small>Choferes en línea</small></div><div><b>{availableVehicles}</b><small>Unidades habilitadas</small></div><div><b>{locations.filter(l=>Date.now()-new Date(l["recorded_at"]).getTime()<120000 && onlineDriverRows.some(d=>d["user_id"]===l["driver_user_id"])).length}</b><small>GPS recientes</small></div></div></article>
         </div>
       </>}
+      {section === "corporate" && <OberCorporateAdmin />}
       {section === "markets" && <CountryManagement session={session}></CountryManagement>}
       {section === "fares" && <CountryManagement session={session} initialTab="pricing"></CountryManagement>}
       {section === "drivers" && <AdminControlCenter key={section} session={session} initialSection="drivers" hideNavigation></AdminControlCenter>}
