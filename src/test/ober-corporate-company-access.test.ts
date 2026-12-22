@@ -26,7 +26,7 @@ describe("Ober corporate company access migration", () => {
           select auth.uid() = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
         $$;
       `);
-      const sql = await readFile("supabase/migrations/20261222010000_ober_corporate_companies.sql", "utf8");
+      const sql = await readFile("supabase/migrations/20261222054631_ober_corporate_companies.sql", "utf8");
       await db.exec(sql);
       await db.exec(`
         insert into public.ober_corporate_companies
