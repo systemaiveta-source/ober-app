@@ -1106,7 +1106,7 @@ function DriverAppPage() {
               </div>
               <div className="driver-trip-steps" aria-label="Etapas del viaje">
                 {["Viaje aceptado","Llegada al pasajero","Viaje iniciado","Viaje finalizado"].map((label,index)=>{
-                  const current=dashboard.active_ride.status==="accepted"?0:dashboard.active_ride.status==="driver_arriving"?1:2;
+                  const current=dashboard.active_ride?.status==="accepted"?0:dashboard.active_ride?.status==="driver_arriving"?1:2;
                   return <div key={label} className={"driver-trip-step"+(index<current?" is-done":index===current?" is-current":"")}>
                     <span>{index<current?"✓":index+1}</span><b>{label}</b>
                   </div>;
@@ -1170,7 +1170,7 @@ function DriverAppPage() {
               </div>
               <div className="driver-trip-steps" aria-label="Etapas de la entrega">
                 {["Aceptada","Llegada al comercio","Pedido recogido","Entregado","Cerrar entrega"].map((label,index)=>{
-                  const current=dashboard.active_delivery.status==="accepted"?0:dashboard.active_delivery.status==="at_pickup"?1:["picked_up","in_transit"].includes(dashboard.active_delivery.status||"")?2:4;
+                  const current=dashboard.active_delivery?.status==="accepted"?0:dashboard.active_delivery?.status==="at_pickup"?1:["picked_up","in_transit"].includes(dashboard.active_delivery?.status||"")?2:4;
                   return <div key={label} className={"driver-trip-step"+(index<current?" is-done":index===current?" is-current":"")}><span>{index<current?"✓":index+1}</span><b>{label}</b></div>;
                 })}
               </div>

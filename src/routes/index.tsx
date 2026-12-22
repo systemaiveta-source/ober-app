@@ -1111,6 +1111,7 @@ function OberHome() {
 
   const selected = serviceItems.find((item) => item.id === service)!;
   const selectedCurrency = marketCatalog.currencies.find((currency) => currency.code === currencyCode);
+  const isParcelService = service === "parcel";
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
 
   return (
@@ -1255,14 +1256,14 @@ function OberHome() {
                     setNotice("La cotización venció. Espera a que Ober calcule el precio actualizado.");
                     return;
                   }
-                  if (service === "parcel" && (!packageDescription.trim() || !recipientName.trim() || !recipientPhone.trim())) { setNotice("Completa qué vas a enviar y el nombre y teléfono de quien recibe."); return; }
+                  if (isParcelService && (!packageDescription.trim() || !recipientName.trim() || !recipientPhone.trim())) { setNotice("Completa qué vas a enviar y el nombre y teléfono de quien recibe."); return; }
                   setBookingBusy(true); setNotice("");
                   try {
-                    await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates, destination: destinationCoordinates, paymentMethod, ...(service === "parcel" ? { packageDetails: { description: packageDescription.trim(), pickup_instructions: pickupInstructions.trim(), delivery_instructions: deliveryInstructions.trim(), recipient_name: recipientName.trim(), recipient_phone: recipientPhone.trim() } } : {}) });
+                    await createRideFromQuote({ session, quoteId: fareQuote.id, pickup: pickupCoordinates, destination: destinationCoordinates, paymentMethod, ...(isParcelService ? { packageDetails: { description: packageDescription.trim(), pickup_instructions: pickupInstructions.trim(), delivery_instructions: deliveryInstructions.trim(), recipient_name: recipientName.trim(), recipient_phone: recipientPhone.trim() } } : {}) });
                     setNotice("Estamos buscando al conductor disponible más cercano. Te avisaremos cuando acepte.");
                     setCustomerRide(await loadCustomerActiveRide(session));
                     setFareQuote(null);
-                    if (service === "parcel") { setPackageDescription(""); setPickupInstructions(""); setDeliveryInstructions(""); setRecipientName(""); setRecipientPhone(""); }
+                    if (isParcelService) { setPackageDescription(""); setPickupInstructions(""); setDeliveryInstructions(""); setRecipientName(""); setRecipientPhone(""); }
                   } catch (error) { setNotice(toSpanishMessage(error, "No se pudo solicitar este viaje.")); }
                   finally { setBookingBusy(false); }
                 }}>{bookingBusy ? "Buscando conductor…" : "Confirmar y solicitar"}<Icon name="arrow" size={18}></Icon></button>

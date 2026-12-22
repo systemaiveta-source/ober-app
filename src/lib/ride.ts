@@ -487,7 +487,7 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
   if (!response.ok) throw new Error(toSpanishMessage(data.error, "No se pudo cargar tu panel de conductor."));
   const dashboard: DriverDashboard = {
     approved: Boolean(data.approved),
-    driver_name: typeof data.driver_name === "string" ? data.driver_name.trim() : undefined,
+    ...(typeof data.driver_name === "string" ? { driver_name: data.driver_name.trim() } : {}),
     profile: data.profile ?? null,
     vehicles: Array.isArray(data.vehicles) ? data.vehicles : [],
     active_ride: data.active_ride ?? null,
