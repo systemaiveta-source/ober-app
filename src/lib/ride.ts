@@ -1,5 +1,5 @@
 import { isCancellationConfirmed } from "./ride-cancel";
-import { getCurrentSession, signOut, supabaseConfig, type OberSession } from "./auth";
+import { getCurrentSession, supabaseConfig, type OberSession } from "./auth";
 import type { SelectedLocation } from "../components/AddressSearch";
 import { toSpanishMessage } from "./locale";
 
@@ -479,7 +479,7 @@ export async function loadDriverDashboard(session: OberSession): Promise<DriverD
     response = await requestDashboard(refreshed.access_token);
     if (response.status === 401) {
       // Do not erase the driver's session because of a background dashboard 401.
-      throw new Error("Tu sesión de conductor venció. Inicia sesión nuevamente para continuar.");
+      throw new Error("No se pudo renovar la conexión del conductor. Ober conservará tu sesión y volverá a intentarlo automáticamente.");
     }
   }
 
