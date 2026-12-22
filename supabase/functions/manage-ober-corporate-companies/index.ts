@@ -58,7 +58,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "El nombre de la empresa debe tener entre 2 y 160 caracteres." }, 400);
     }
     if (!/^[A-Z]{2}$/.test(countryCode)) return json({ error: "Selecciona un país válido." }, 400);
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(adminEmail) || adminEmail.length > 254) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail) || adminEmail.length > 254) {
       return json({ error: "Introduce un correo válido para el administrador corporativo." }, 400);
     }
     if (adminName && adminName.length > 160) return json({ error: "El nombre del administrador es demasiado largo." }, 400);
