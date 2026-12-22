@@ -117,9 +117,9 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
               <div><b>{[vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Vehículo"}</b><small> · {vehicle.registration_number || "Sin matrícula"} · {eligible ? "Aprobado y activo" : "En revisión o inactivo"}</small></div>
               {assignment
                 ? <button type="button" className="sign-in" disabled={busy} onClick={async () => { setBusy(true); try { const result = await request("PATCH", { action: "unassign_vehicle", id: assignment.id }); setNotice(result.message || "Vehículo retirado."); await refresh(); } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo retirar el vehículo."); } finally { setBusy(false); } }}>Retirar de la flota</button>
-                : eligible
+                : member.status === "active" && eligible
                   ? <button type="button" className="sign-in" disabled={busy} onClick={async () => { setBusy(true); try { const result = await request("POST", { action: "assign_vehicle", driver_user_id: member.driver_user_id, vehicle_id: vehicle.id }); setNotice(result.message || "Vehículo asignado."); await refresh(); } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo asignar el vehículo."); } finally { setBusy(false); } }}>Asignar a la flota</button>
-                  : <small> · Solo se asignan vehículos aprobados y activos.</small>}
+                  : <small> · La asignación requiere una vinculación aceptada y un vehículo aprobado y activo.</small>}
             </div>;
           })}
           {member.status === "active" && <small style={{ display: "block", marginTop: 6 }}>GPS: {gpsFresh ? "Ubicación reciente" : "Sin ubicación reciente"}</small>}
