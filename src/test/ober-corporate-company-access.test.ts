@@ -31,10 +31,10 @@ describe("Ober corporate company access migration", () => {
       await db.exec(`
         insert into public.ober_corporate_companies
           (company_name, country_code, admin_user_id, admin_email, created_by)
-        values ('Empresa A', 'NI', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+        values ('Empresa A', 'NI', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'company@example.test', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
         insert into public.ober_corporate_companies
-          (company_name, country_code, admin_user_id, created_by, status)
-        values ('Empresa suspendida', 'NI', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'suspended');
+          (company_name, country_code, admin_user_id, admin_email, created_by, status)
+        values ('Empresa suspendida', 'NI', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'other@example.test', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'suspended');
       `);
       await db.exec("SET ROLE authenticated;");
       await db.query("select set_config('request.jwt.claim.sub', $1, false)", ["bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]);
@@ -48,8 +48,8 @@ describe("Ober corporate company access migration", () => {
       expect(all.rows).toHaveLength(2);
       await expect(db.query(`
         insert into public.ober_corporate_companies
-          (company_name, country_code, admin_user_id, created_by)
-        values ('No autorizado', 'NI', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+          (company_name, country_code, admin_user_id, admin_email, created_by)
+        values ('No autorizado', 'NI', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'no@example.test', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
       `)).rejects.toThrow();
     } finally {
       await db.close();
