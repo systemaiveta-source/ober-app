@@ -1154,9 +1154,12 @@ function OberHome() {
   const isParcelService = service === "parcel";
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
 
-  if (!sessionResolved || (session && (corporateAdmin === null || (corporateAdmin !== true && checkedCredential !== session.user.id + ":" + session.access_token)))) {
-    return <main role="status" aria-busy="true" aria-label="Cargando Ober" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#10120f" }}>
-      <img src="/over-logo-dark.svg" alt="Ober" style={{ width: 136, height: 72, objectFit: "contain" }} />
+  // The passenger experience should render immediately on refresh. Session and
+  // role restoration continue in the background; only an explicitly requested
+  // admin route waits for its access check before rendering privileged content.
+  if (search.view === "admin" && session && (corporateAdmin === null || checkedCredential !== session.user.id + ":" + session.access_token)) {
+    return <main role="status" aria-busy="true" aria-label="Verificando acceso al panel" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#10120f" }}>
+      <p>Verificando acceso…</p>
     </main>;
   }
 
