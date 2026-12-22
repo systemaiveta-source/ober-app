@@ -1,6 +1,7 @@
 import { AdminInspectionBanner } from "../components/AdminApplicationAccess";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { fetchIsSuperAdmin, resolveView, currentAdminStatus, isAdminInspection, type AdminStatus } from "../lib/roles";
+import { fetchIsSuperAdmin, fetchIsCorporateAdmin, resolveView, currentAdminStatus, isAdminInspection, type AdminStatus } from "../lib/roles";
+import { OberCorporateWorkspace } from "../components/OberCorporateWorkspace";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
 import { LiveMap, type MapLocation } from "../components/LiveMap";
@@ -89,6 +90,7 @@ function OberHome() {
   const search = getRouteApi("/").useSearch();
   const [roleStatus, setAdminStatus] = useState<AdminStatus>("none");
   const [checkedCredential, setCheckedCredential] = useState("");
+  const [corporateAdmin, setCorporateAdmin] = useState<boolean | null>(null);
   const [adminPreview, setAdminPreview] = useState(false);
 
   const [service, setService] = useState<Service>(search.service === "parcel" ? "parcel" : "taxi");
@@ -358,19 +360,52 @@ function OberHome() {
 
   const sessionUserId = session?.user.id ?? "";
   useEffect(() => {
-    if (!session) { setAdminStatus("none"); setAdminPreview(false); setView((current) => current === "admin" ? "rider" : current); return; }
+    if (!session) {
+      setAdminStatus("none");
+      setCorporateAdmin(false);
+      setAdminPreview(false);
+      setView((current) => current === "admin" ? "rider" : current);
+      return;
+    }
     let active = true;
     setAdminStatus("loading");
+    setCorporateAdmin(null);
     setCheckedCredential("");
-    fetchIsSuperAdmin(session).then((isAdmin) => {
-      if (!active) return;
-      setCheckedCredential(session.user.id + ":" + session.access_token);
-      setAdminStatus(isAdmin ? "admin" : "none");
-      if (isAdmin) { setView(search.view === "rider" ? "rider" : "admin"); setAdminPreview(search.view === "rider"); }
-      else setView((current) => current === "admin" ? "rider" : current);
-    }).catch(() => {
-      if (active) { setCheckedCredential(session.user.id + ":" + session.access_token); setAdminStatus("error"); setView((current) => current === "admin" ? "rider" : current); }
-    });
+    const verifyAccess = async () => {
+      try {
+        const isAdmin = await fetchIsSuperAdmin(session);
+        if (!active) return;
+        if (isAdmin) {
+          setCorporateAdmin(false);
+          setCheckedCredential(session.user.id + ":" + session.access_token);
+          setAdminStatus("admin");
+          setView(search.view === "rider" ? "rider" : "admin");
+          setAdminPreview(search.view === "rider");
+          return;
+        }
+        const isCorporateAdmin = await fetchIsCorporateAdmin(session);
+        if (!active) return;
+        if (isCorporateAdmin) {
+          // Keep the regular app role gate closed while the dedicated corporate
+          // workspace is rendered; this prevents passenger/driver effects running.
+          setCorporateAdmin(true);
+          setView("rider");
+          return;
+        }
+        setCorporateAdmin(false);
+        setCheckedCredential(session.user.id + ":" + session.access_token);
+        setAdminStatus("none");
+        setView((current) => current === "admin" ? "rider" : current);
+      } catch {
+        if (active) {
+          setCorporateAdmin(false);
+          setCheckedCredential(session.user.id + ":" + session.access_token);
+          setAdminStatus("error");
+          setView((current) => current === "admin" ? "rider" : current);
+        }
+      }
+    };
+    void verifyAccess();
     return () => { active = false; };
   }, [sessionUserId, session?.access_token, search.view]);
 
@@ -1113,6 +1148,8 @@ function OberHome() {
   const selectedCurrency = marketCatalog.currencies.find((currency) => currency.code === currencyCode);
   const isParcelService = service === "parcel";
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
+
+  if (session && corporateAdmin === true) return <OberCorporateWorkspace session={session} />;
 
   return (
     <main className={activeView === "admin" ? "ober-app ober-app-admin" : "ober-app"}>
