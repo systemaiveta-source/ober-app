@@ -28,7 +28,6 @@ Deno.serve(async (req: Request) => {
   const { data: { user }, error: authError } = await userClient.auth.getUser();
   if (authError || !user) return json({ error: "Invalid or expired session." }, 401);
 
-  // Reuse Ober's existing, email-bound global administrator check.
   const { data: isGlobalAdmin, error: permissionError } = await userClient.rpc("ober_is_admin");
   if (permissionError || isGlobalAdmin !== true) {
     return json({ error: "Only the global Ober administrator can manage corporate companies." }, 403);
@@ -46,7 +45,6 @@ Deno.serve(async (req: Request) => {
     return json({ companies: data ?? [], countries: countries ?? [] });
   }
 
-  let invitedUserId: string | null = null;
   try {
     const body = await req.json();
     const companyName = String(body.company_name ?? "").trim();
@@ -60,7 +58,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "El nombre de la empresa debe tener entre 2 y 160 caracteres." }, 400);
     }
     if (!/^[A-Z]{2}$/.test(countryCode)) return json({ error: "Selecciona un país válido." }, 400);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail) || adminEmail.length > 254) {
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(adminEmail) || adminEmail.length > 254) {
       return json({ error: "Introduce un correo válido para el administrador corporativo." }, 400);
     }
     if (adminName && adminName.length > 160) return json({ error: "El nombre del administrador es demasiado largo." }, 400);
@@ -69,28 +67,19 @@ Deno.serve(async (req: Request) => {
       .select("code").eq("code", countryCode).maybeSingle();
     if (countryError || !country) return json({ error: "El país seleccionado no está registrado en Ober." }, 400);
 
-    // Find an existing Ober account first; otherwise send the standard Supabase invitation.
-    let corporateUser: { id: string } | null = null;
+    let corporateUser: { id: string; email: string } | null = null;
     for (let page = 1; page <= 100; page++) {
       const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
       if (error) throw error;
       const found = (data.users ?? []).find((candidate) => candidate.email?.toLowerCase() === adminEmail);
       if (found) {
-        corporateUser = { id: found.id };
+        corporateUser = { id: found.id, email: (found.email ?? adminEmail).toLowerCase() };
         break;
       }
       if ((data.users ?? []).length < 1000) break;
     }
-
-    let invited = false;
     if (!corporateUser) {
-      const { data, error } = await admin.auth.admin.inviteUserByEmail(adminEmail, {
-        data: { full_name: adminName ?? companyName },
-      });
-      if (error || !data.user) throw new Error(error?.message ?? "No se pudo enviar la invitación.");
-      corporateUser = { id: data.user.id };
-      invitedUserId = data.user.id;
-      invited = true;
+      return json({ error: "La cuenta indicada todavía no existe en Ober. Primero debe registrarse e iniciar sesión; después podrás asignarla como administrador corporativo." }, 404);
     }
 
     const { data: company, error: insertError } = await admin.from("ober_corporate_companies")
@@ -100,7 +89,7 @@ Deno.serve(async (req: Request) => {
         tax_id: taxId,
         country_code: countryCode,
         admin_user_id: corporateUser.id,
-        admin_email: adminEmail,
+        admin_email: corporateUser.email,
         admin_name: adminName,
         created_by: user.id,
       })
@@ -108,18 +97,14 @@ Deno.serve(async (req: Request) => {
       .single();
 
     if (insertError || !company) {
-      if (invitedUserId) await admin.auth.admin.deleteUser(invitedUserId);
-      invitedUserId = null;
       if (insertError?.code === "23505") {
         return json({ error: "Ese administrador ya está asignado a otra empresa o el correo ya está registrado en el directorio corporativo." }, 409);
       }
       throw insertError ?? new Error("No se pudo crear la empresa.");
     }
 
-    invitedUserId = null;
-    return json({ company, invitation_sent: invited }, 201);
+    return json({ company }, 201);
   } catch (error) {
-    if (invitedUserId) await admin.auth.admin.deleteUser(invitedUserId);
     console.error("Ober corporate company creation failed", error instanceof Error ? error.message : error);
     return json({ error: error instanceof Error ? error.message : "No se pudo crear la empresa." }, 400);
   }
