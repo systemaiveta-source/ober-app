@@ -22,4 +22,3 @@
 .live-map-route-status{position:absolute;z-index:3;left:14px;bottom:14px;max-width:calc(100% - 28px);padding:9px 12px;border:1px solid #d9ff5450;border-radius:10px;background:#141a12ed;color:#eff5e3;font-size:11px;font-weight:700;box-shadow:0 5px 18px #0006;pointer-events:none}
 @media(max-width:900px){.live-map-shell{height:480px;min-height:380px}}
 @media(max-width:560px){.live-map-shell{height:390px;min-height:340px;border-radius:18px}.live-map-provider{font-size:8px}}
-/* Corporate fleet live driver card is layered above the shared navigation map. */
