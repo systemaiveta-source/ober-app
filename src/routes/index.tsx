@@ -235,7 +235,7 @@ function OberHome() {
   // Approved drivers use the dedicated, simplified driver application.
   // Keep the legacy partner panel out of the normal driver experience.
   useEffect(() => {
-    if (activeView !== "driver" || !session || adminStatus === "admin" || corporateStatus !== "none") return;
+    if (activeView !== "driver" || !session || adminStatus !== "none" || corporateStatus !== "none") return;
     window.location.replace("/chofer");
   }, [activeView, session?.user.id, adminStatus, corporateStatus]);
 
