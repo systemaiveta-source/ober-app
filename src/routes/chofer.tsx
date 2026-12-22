@@ -1,5 +1,7 @@
 import { AdminInspectionBanner } from "../components/AdminApplicationAccess";
-import { currentAdminStatus, fetchIsSuperAdmin, type AdminStatus } from "../lib/roles";
+import { currentAdminStatus, fetchIsSuperAdmin, fetchIsCorporateAdmin, type AdminStatus } from "../lib/roles";
+import { OberCorporateWorkspace } from "../components/OberCorporateWorkspace";
+import { OberCorporateDriverInvitations } from "../components/OberCorporateDriverInvitations";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
@@ -79,6 +81,7 @@ function DriverAppPage() {
   const [roleStatus, setRoleStatus] = useState<AdminStatus>("none");
   const [checkedCredential, setCheckedCredential] = useState("");
   const adminStatus = currentAdminStatus(session, checkedCredential, roleStatus);
+  const [corporateStatus, setCorporateStatus] = useState<"none" | "loading" | "corporate" | "error">("none");
   const inspection = adminStatus === "admin";
   useEffect(() => {
     if (!session) { setRoleStatus("none"); setCheckedCredential(""); return; }
@@ -89,6 +92,22 @@ function DriverAppPage() {
     }).catch(() => { if (active) { setCheckedCredential(session.user.id + ":" + session.access_token); setRoleStatus("error"); } });
     return () => { active = false; };
   }, [session?.user.id, session?.access_token]);
+
+  useEffect(() => {
+    if (!session) { setCorporateStatus("none"); return; }
+    if (adminStatus === "admin") { setCorporateStatus("none"); return; }
+    if (adminStatus === "loading") { setCorporateStatus("loading"); return; }
+    if (adminStatus === "error") { setCorporateStatus("error"); return; }
+    let active = true;
+    setCorporateStatus("loading");
+    fetchIsCorporateAdmin(session).then((isCorporateAdmin) => {
+      if (active) setCorporateStatus(isCorporateAdmin ? "corporate" : "none");
+    }).catch(() => {
+      if (active) setCorporateStatus("error");
+    });
+    return () => { active = false; };
+  }, [session?.user.id, session?.access_token, adminStatus]);
+
   const [sessionLoading, setSessionLoading] = useState(true);
   const [authMode, setAuthMode] = useState<"register" | "login">("login");
   const [referralCode, setReferralCode] = useState("");
@@ -464,7 +483,7 @@ function DriverAppPage() {
   }
 
   async function refreshDashboard() {
-    if (!session || adminStatus !== "none") return;
+    if (!session || adminStatus !== "none" || corporateStatus !== "none") return;
     try {
       const result = await loadDriverDashboard(session);
       setDashboard(result);
@@ -508,7 +527,7 @@ function DriverAppPage() {
   useEffect(() => {
     // Load the driver dashboard while the independent admin-role check runs.
     // This removes the serial network wait when Android restores the app after Maps.
-    if (!session || adminStatus === "admin") {
+    if (!session || adminStatus !== "none" || corporateStatus !== "none") {
       setDashboard(null);
       setDashboardLoading(false);
       setDashboardLoadFailed(false);
@@ -675,7 +694,7 @@ function DriverAppPage() {
     // Once a delivery is assigned, stop idle GPS heartbeats. The driver is
     // navigating between fixed pickup/drop-off coordinates and must not be
     // blocked by the idle-location rate limiter.
-    if (!session || adminStatus !== "none" || dashboard?.profile?.onboarding_status !== "approved" || dashboard?.active_delivery?.status === "delivered" || (!online && !dashboard?.active_delivery && !dashboard?.active_ride)) return;
+    if (!session || adminStatus !== "none" || corporateStatus !== "none" || dashboard?.profile?.onboarding_status !== "approved" || dashboard?.active_delivery?.status === "delivered" || (!online && !dashboard?.active_delivery && !dashboard?.active_ride)) return;
     if (!navigator.geolocation) { setNotice("Este dispositivo no permite compartir la ubicación GPS."); return; }
     let active = true;
     let latestPosition: GeolocationPosition | null = null;
@@ -773,10 +792,10 @@ function DriverAppPage() {
       window.removeEventListener("pageshow", restartLocationWatch);
       window.removeEventListener("online", restartLocationWatch);
     };
-  }, [session?.user.id, dashboard?.profile?.onboarding_status, online, dashboard?.active_ride?.id, dashboard?.active_delivery?.id, dashboard?.active_delivery?.status, adminStatus]);
+  }, [session?.user.id, dashboard?.profile?.onboarding_status, online, dashboard?.active_ride?.id, dashboard?.active_delivery?.id, dashboard?.active_delivery?.status, adminStatus, corporateStatus]);
 
   async function switchToUserApp() {
-    if (adminStatus !== "none") return;
+    if (adminStatus !== "none" || corporateStatus !== "none") return;
     if (!session || !dashboard?.approved) {
       window.location.assign("/?mode=usuario");
       return;
@@ -987,6 +1006,20 @@ function DriverAppPage() {
     }
   }
 
+  if (session && adminStatus === "none" && corporateStatus === "corporate") {
+    return <OberCorporateWorkspace session={session} />;
+  }
+  if (session && (adminStatus === "loading" || adminStatus === "error" || corporateStatus === "loading" || corporateStatus === "error")) {
+    const failed = adminStatus === "error" || corporateStatus === "error";
+    return <main className="ober-driver-app" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
+      <section className="driver-refresh-splash" role={failed ? "alert" : "status"} style={{ padding: 32, textAlign: "center" }}>
+        <img src="/over-logo-dark.svg" alt="Ober" style={{ width: 140, maxWidth: "70%" }} />
+        <p>{failed ? "No se pudieron verificar los permisos de esta cuenta. El acceso a la aplicación de chofer está bloqueado. Cierra sesión e inténtalo nuevamente." : "Verificando los permisos de tu cuenta…"}</p>
+        {failed && <button type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>}
+      </section>
+    </main>;
+  }
+
   return (
     <main className="ober-driver-app">
       <style>{driverStyles}</style>
@@ -1003,6 +1036,8 @@ function DriverAppPage() {
           <button className="driver-signout" type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>
         </div>}
       </header>
+
+      {session && !inspection && <OberCorporateDriverInvitations session={session} />}
 
       {inspection ? <section className="driver-workspace">
         <AdminInspectionBanner application="chofer" />
