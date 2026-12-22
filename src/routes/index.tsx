@@ -410,7 +410,7 @@ function OberHome() {
   // Detect approved driver accounts on every sign-in/session restore.
   // Once approved, open the driver workspace automatically; the user can switch back.
   useEffect(() => {
-    if (!session || adminStatus !== "none") {
+    if (!session || adminStatus !== "none" || corporateStatus !== "none") {
       setHasDriverAccess(false);
       return;
     }
@@ -429,7 +429,7 @@ function OberHome() {
       if (active) setHasDriverAccess(false);
     });
     return () => { active = false; };
-  }, [session?.user.id, session?.access_token, adminStatus]);
+  }, [session?.user.id, session?.access_token, adminStatus, corporateStatus]);
 
   // Keep an open passenger session synchronized with admin approval.
   // The moment the account becomes approved, switch into the driver workspace.
