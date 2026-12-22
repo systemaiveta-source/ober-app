@@ -1011,11 +1011,16 @@ function DriverAppPage() {
   }
   if (session && (adminStatus === "loading" || adminStatus === "error" || corporateStatus === "loading" || corporateStatus === "error")) {
     const failed = adminStatus === "error" || corporateStatus === "error";
-    return <main className="ober-driver-app" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
-      <section className="driver-refresh-splash" role={failed ? "alert" : "status"} style={{ padding: 32, textAlign: "center" }}>
-        <img src="/over-logo-dark.svg" alt="Ober" style={{ width: 140, maxWidth: "70%" }} />
-        <p>{failed ? "No se pudieron verificar los permisos de esta cuenta. El acceso a la aplicación de chofer está bloqueado. Cierra sesión e inténtalo nuevamente." : "Verificando los permisos de tu cuenta…"}</p>
-        {failed && <button type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>}
+    return <main className="ober-driver-app">
+      <section className="driver-refresh-splash" role={failed ? "alert" : "status"} aria-busy={!failed} aria-label={failed ? "No se pudo verificar la cuenta" : "Cargando Ober"}>
+        <div className="driver-refresh-emblem">
+          <span className="driver-refresh-glow"></span>
+          <img src="/over-logo-dark.svg" alt="Ober" />
+        </div>
+        {failed && <div className="ober-permission-error">
+          <p>No se pudieron verificar los permisos de esta cuenta. El acceso a la aplicación de chofer está bloqueado. Cierra sesión e inténtalo nuevamente.</p>
+          <button type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>
+        </div>}
       </section>
     </main>;
   }
