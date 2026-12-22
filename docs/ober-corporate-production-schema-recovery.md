@@ -14,7 +14,7 @@ La base contiene estas tres tablas:
 - `public.ober_corporate_driver_memberships`
 - `public.ober_corporate_company_vehicles`
 
-Las tres tienen Row Level Security habilitado y `FORCE ROW LEVEL SECURITY` deshabilitado. Las concesiones visibles para `authenticated` son SELECT; `service_role` y `postgres` conservan privilegios administrativos.
+Las tres tienen Row Level Security habilitado y `FORCE ROW LEVEL SECURITY` deshabilitado. A nivel de tabla, `authenticated` tiene SELECT. Además, existen privilegios de columna UPDATE sobre `status` y `responded_at` en `ober_corporate_driver_memberships`; `service_role` y `postgres` conservan privilegios administrativos.
 
 ## Columnas
 
@@ -161,7 +161,7 @@ En la revisión del repositorio y de los PR corporativos se identificó la migra
 
 - `20261222054631_ober_corporate_companies.sql`
 
-Supabase registra además estas seis migraciones aplicadas en producción, cuyos archivos originales no se localizaron en las ramas/PR revisados:
+Supabase registra además estas seis migraciones aplicadas en producción:
 
 - `20261222055717_ober_corporate_driver_memberships.sql`
 - `20261222055724_ober_corporate_driver_membership_response_permissions.sql`
@@ -170,7 +170,9 @@ Supabase registra además estas seis migraciones aplicadas en producción, cuyos
 - `20261222060322_ober_corporate_driver_invitation_preview.sql`
 - `20261222060422_ober_corporate_atomic_driver_membership_revocation.sql`
 
-**No recrear esos seis archivos como si fueran los originales.** Cualquier migración de recuperación futura debe tener una nueva versión/identidad, ser revisada contra este snapshot y contra el estado de migraciones de Supabase, y probarse primero en un entorno no productivo. No se debe volver a aplicar DDL que ya está registrado en producción.
+**Actualización del 22 de diciembre de 2026:** se descubrió que `supabase_migrations.schema_migrations` conserva el arreglo `statements` con el SQL original de cada migración. Los seis archivos fueron recuperados a partir de esos statements almacenados, preservando sus versiones, nombres y contenido SQL; no se reconstruyeron desde el snapshot ni se inventaron sentencias. La recuperación de esos seis archivos queda resuelta en la rama `feature/ober-corporate-driver-invitations`.
+
+Estos archivos son para control de versiones. No se debe volver a aplicar DDL que ya está registrado en producción.
 
 ## Validación y despliegue
 
@@ -203,11 +205,11 @@ Por tanto, no hay invitaciones ni empresas reales que deban migrarse o preservar
 
 La consulta de `information_schema.role_table_grants` confirmó:
 
-- `authenticated`: SELECT.
-- `authenticated` no tiene INSERT, UPDATE ni DELETE directos.
+- Privilegios a nivel de tabla para `authenticated`: SELECT.
+- Privilegios a nivel de columna para `authenticated`: UPDATE únicamente sobre `status` y `responded_at`; no puede actualizar `updated_at`, `company_id`, `driver_user_id` ni `invited_by`.
 - `service_role` y `postgres` conservan privilegios administrativos.
 
-Las dos políticas UPDATE observadas siguen definidas para que el conductor responda su propia invitación y el administrador revoque invitaciones pendientes, pero la ausencia de grant UPDATE directo a `authenticated` significa que esas políticas no habilitan por sí solas una escritura desde PostgREST.
+La migración `20261222055724_ober_corporate_driver_membership_response_permissions` concede precisamente esos dos permisos UPDATE por columna. La comprobación con `has_column_privilege` confirmó que ambos están efectivos. Las políticas RLS de respuesta limitan la actualización a la invitación pendiente del propio conductor y exigen que el nuevo estado sea `active` o `rejected` con `responded_at` no nulo.
 
 ### RPC de invitaciones y funciones corporativas
 
@@ -220,18 +222,13 @@ Se verificaron los ACL efectivos de las funciones:
 
 Las tres funciones SECURITY DEFINER consultadas fijan `search_path` a `public, auth`. La RPC de invitaciones filtra por `auth.uid()`, conductor propio, estado `pending` y empresa activa.
 
-### Revalidación al aceptar
+### Respuesta de invitaciones: reutilizar permisos existentes
 
-La Edge Function nueva en la rama de trabajo ahora vuelve a comprobar, antes de aceptar:
+La revisión de los permisos por columna corrigió la conclusión inicial: el conductor ya puede actualizar directamente `status` y `responded_at` desde PostgREST. La migración original concede esos dos campos y las políticas RLS limitan la operación al conductor dueño de la invitación pendiente. Por ello, la implementación de la rama utiliza PATCH autenticado sobre la tabla existente, con filtros simultáneos por ID, conductor y estado pendiente. No necesita una nueva Edge Function, grant ni migración.
 
-1. Que la empresa siga activa.
-2. Que exista el perfil de conductor.
-3. Que el conductor siga aprobado y no archivado.
-4. Que el país del conductor coincida con el país de la empresa.
+El PATCH solo envía `status` y `responded_at`; no modifica empresa, conductor, invitador ni marca de actualización. Si RLS filtra la fila o ya no está pendiente, la respuesta vacía se trata como conflicto. La Edge Function temporal de respuesta se eliminó de la rama por ser redundante con el mecanismo original.
 
-El rechazo no exige que el perfil siga aprobado. La actualización final continúa condicionada al ID de membresía, al usuario autenticado y al estado `pending`; no permite cambiar `company_id`, `driver_user_id` ni `invited_by`.
-
-Esta validación adicional está en GitHub, no en producción: la Edge Function todavía no está desplegada.
+La política RLS original no vuelve a comprobar el estado del perfil de conductor ni el estado de la empresa en el mismo UPDATE; la lista RPC solo expone invitaciones de empresas activas. Si se exige atomicidad adicional para esas dos condiciones, deberá diseñarse como una mejora separada y no asumirse cubierta por el flujo actual.
 
 ### Migraciones
 
