@@ -76,7 +76,7 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
     setError("");
     setNotice("");
     try {
-      const result = await request("POST", {
+      await request("POST", {
         company_name: companyName,
         legal_name: legalName,
         tax_id: taxId,
@@ -84,9 +84,7 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
         admin_name: adminName,
         admin_email: adminEmail,
       });
-      setNotice(result.invitation_sent
-        ? "Empresa creada. Se envió una invitación al correo del administrador corporativo."
-        : "Empresa creada y vinculada a la cuenta Ober existente.");
+      setNotice("Empresa creada y vinculada a la cuenta Ober existente.");
       setCompanyName("");
       setLegalName("");
       setTaxId("");
@@ -132,7 +130,7 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
         <label style={fieldStyle}>Correo del administrador corporativo<input required type="email" maxLength={254} value={adminEmail} onChange={e => setAdminEmail(e.target.value)} placeholder="admin@empresa.com" /></label>
         <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <button type="submit" disabled={saving || loading || countries.length === 0}>{saving ? "Creando empresa…" : "Crear empresa y asignar administrador"}</button>
-          <small className="ober-admin-muted">Si el correo no tiene cuenta Ober, se enviará una invitación. Si ya tiene cuenta, se le asignará esa empresa.</small>
+          <small className="ober-admin-muted">Solo se puede asignar una cuenta que ya esté registrada en Ober. La cuenta conservará sus credenciales actuales.</small>
         </div>
       </form>
     </article>
