@@ -360,18 +360,36 @@ function OberHome() {
 
   const sessionUserId = session?.user.id ?? "";
   useEffect(() => {
-    if (!session) { setAdminStatus("none"); setAdminPreview(false); setView((current) => current === "admin" ? "rider" : current); return; }
+    if (!session) {
+      setAdminStatus("none");
+      setCorporateStatus("none");
+      setAdminPreview(false);
+      setView((current) => current === "admin" ? "rider" : current);
+      return;
+    }
     let active = true;
     setAdminStatus("loading");
+    setCorporateStatus("loading");
     setCheckedCredential("");
     fetchIsSuperAdmin(session).then((isAdmin) => {
       if (!active) return;
       setCheckedCredential(session.user.id + ":" + session.access_token);
       setAdminStatus(isAdmin ? "admin" : "none");
-      if (isAdmin) { setView(search.view === "rider" ? "rider" : "admin"); setAdminPreview(search.view === "rider"); }
-      else setView((current) => current === "admin" ? "rider" : current);
+      if (isAdmin) {
+        setCorporateStatus("none");
+        setView(search.view === "rider" ? "rider" : "admin");
+        setAdminPreview(search.view === "rider");
+      } else {
+        setCorporateStatus("loading");
+        setView((current) => current === "admin" ? "rider" : current);
+      }
     }).catch(() => {
-      if (active) { setCheckedCredential(session.user.id + ":" + session.access_token); setAdminStatus("error"); setView((current) => current === "admin" ? "rider" : current); }
+      if (active) {
+        setCheckedCredential(session.user.id + ":" + session.access_token);
+        setAdminStatus("error");
+        setCorporateStatus("error");
+        setView((current) => current === "admin" ? "rider" : current);
+      }
     });
     return () => { active = false; };
   }, [sessionUserId, session?.access_token, search.view]);
