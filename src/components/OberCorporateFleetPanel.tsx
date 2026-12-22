@@ -3,7 +3,7 @@ import type { OberSession } from "../lib/auth";
 import { getCurrentSession, supabaseConfig } from "../lib/auth";
 import { LiveMap, type MapLocation } from "./LiveMap";
 import { AddressSearch, type SelectedLocation } from "./AddressSearch";
-import { loadMarketCatalog, requestFareQuote } from "../lib/ride";
+import { loadMarketCatalog, requestFareQuote, type FareQuote } from "../lib/ride";
 
 type Member = { id: string; driver_user_id: string; status: string; invited_at: string };
 type Driver = { id: string; display_name: string; phone_e164: string | null };
@@ -38,6 +38,8 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
   const [pickupInstructions, setPickupInstructions] = useState("");
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [farePreview, setFarePreview] = useState("");
+  const [fareQuote, setFareQuote] = useState<FareQuote | null>(null);
+  const [fareLoading, setFareLoading] = useState(false);
 
   const request = useCallback(async (method = "GET", body?: Record<string, unknown>) => {
     const current = await getCurrentSession();
@@ -81,6 +83,42 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
         vehicle.service_code === "package" && vehicle.is_active && vehicle.verification_status === "approved"));
     return profile?.onboarding_status === "approved" && !profile.archived_at && profile.availability_status === "available" && fresh && assignedPackageVehicle;
   });
+  useEffect(() => {
+    let cancelled = false;
+    if (!pickupPoint || !destinationPoint || !fleet.company) {
+      setFareQuote(null);
+      setFarePreview("");
+      setFareLoading(false);
+      return;
+    }
+    setFareLoading(true);
+    setFareQuote(null);
+    setFarePreview("Calculando tarifa de Ober…");
+    void (async () => {
+      try {
+        const catalog = await loadMarketCatalog();
+        const country = catalog.countries.find((item) => item.code === fleet.company?.country_code);
+        const currencyCode = country?.default_currency_code;
+        if (!currencyCode) throw new Error("La empresa no tiene una moneda predeterminada configurada.");
+        const quote = await requestFareQuote({
+          session, countryCode: fleet.company.country_code, cityId: null,
+          serviceCode: "package", currencyCode, pickup: pickupPoint, destination: destinationPoint,
+        });
+        if (cancelled) return;
+        setFareQuote(quote);
+        setFarePreview("Tarifa estimada por Ober: " + new Intl.NumberFormat("es-NI", {
+          style: "currency", currency: quote.currency_code || "NIO",
+        }).format(quote.amount_minor / Math.pow(10, quote.currency_exponent ?? 2)));
+      } catch (error) {
+        if (cancelled) return;
+        setFareQuote(null);
+        setFarePreview(error instanceof Error ? error.message : "No se pudo calcular la tarifa.");
+      } finally {
+        if (!cancelled) setFareLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [pickupPoint, destinationPoint, fleet.company?.country_code, session]);
   const packageDriverReadiness = (driverUserId: string) => {
     const profile = fleet.driverProfiles.find((item) => item.user_id === driverUserId);
     const fresh = fleet.locations.some((item) => item.driver_user_id === driverUserId && Date.now() - new Date(item.recorded_at).getTime() <= 90000);
@@ -107,16 +145,14 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     }
     setBusy(true);
     setNotice("");
-    setFarePreview("");
     try {
-      const catalog = await loadMarketCatalog();
-      const country = catalog.countries.find((item) => item.code === fleet.company?.country_code);
-      const currencyCode = country?.default_currency_code;
-      if (!currencyCode) throw new Error("La empresa no tiene una moneda predeterminada configurada.");
-      const quote = await requestFareQuote({
-        session, countryCode: fleet.company.country_code, cityId: null,
-        serviceCode: "package", currencyCode, pickup: pickupPoint, destination: destinationPoint,
-      });
+      const quote = (fareQuote && new Date(fareQuote.expires_at).getTime() > Date.now() + 15000) ? fareQuote : await (async () => {
+        const catalog = await loadMarketCatalog();
+        const country = catalog.countries.find((item) => item.code === fleet.company?.country_code);
+        const currencyCode = country?.default_currency_code;
+        if (!currencyCode) throw new Error("La empresa no tiene una moneda predeterminada configurada.");
+        return requestFareQuote({ session, countryCode: fleet.company!.country_code, cityId: null, serviceCode: "package", currencyCode, pickup: pickupPoint, destination: destinationPoint });
+      })();
       const { url, key } = supabaseConfig();
       const current = await getCurrentSession();
       const response = await fetch(url + "/functions/v1/create-corporate-manual-package", {
@@ -145,6 +181,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
       const amount = new Intl.NumberFormat("es-NI", { style: "currency", currency: quote.currency_code || currencyCode }).format(quote.amount_minor / Math.pow(10, quote.currency_exponent ?? 2));
       setFarePreview("Tarifa calculada por Ober: " + amount);
       setNotice(result.message || "Solicitud de entrega creada.");
+      setFareQuote(null);
       setPickupText(""); setDestinationText(""); setPickupPoint(null); setDestinationPoint(null);
       setCallerName(""); setCallerPhone(""); setRecipientName(""); setRecipientPhone("");
       setPackageDescription(""); setPickupInstructions(""); setDeliveryInstructions("");
@@ -278,8 +315,8 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 10 }}>
           <label>Asignar a un chofer de mi flota<select required value={dispatchDriverId} onChange={event => setDispatchDriverId(event.target.value)}><option value="">Selecciona un chofer registrado</option>{registeredFleetDrivers.map(member => <option key={member.driver_user_id} value={member.driver_user_id}>{names.get(member.driver_user_id)?.display_name || "Chofer Ober"} · {names.get(member.driver_user_id)?.phone_e164 || "Sin teléfono"} · {packageDriverReadiness(member.driver_user_id)}</option>)}</select><small>{registeredFleetDrivers.length} chofer(es) vinculado(s) a esta flota. Solo podrán recibir el viaje quienes estén disponibles, con GPS reciente y vehículo de Envíos aprobado asignado.</small></label>
         </div>
-        {farePreview && <p role="status" style={{ margin: 0 }}>{farePreview}</p>}
-        <button type="submit" className="ober-corporate-action is-primary" disabled={busy || !enabled || !pickupPoint || !destinationPoint || !dispatchDriverId}>{busy ? "Calculando tarifa…" : "Crear viaje y asignar chofer"}</button>
+        {farePreview && <p role="status" aria-live="polite" style={{ margin: 0, fontWeight: 600 }}>{farePreview}</p>}
+        <button type="submit" className="ober-corporate-action is-primary" disabled={busy || fareLoading || !enabled || !pickupPoint || !destinationPoint || !dispatchDriverId}>{busy ? "Enviando solicitud…" : fareLoading ? "Calculando tarifa…" : "Crear viaje y asignar chofer"}</button>
         <small>El viaje se enviará únicamente al chofer seleccionado. La tarifa se calcula con las reglas activas de Ober.</small>
       </form>
     </article>
