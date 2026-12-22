@@ -1149,6 +1149,12 @@ function OberHome() {
   const isParcelService = service === "parcel";
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
 
+  if (session && (checkedCredential !== session.user.id + ":" + session.access_token || corporateAdmin === null)) {
+    return <main role="status" aria-busy="true" aria-label="Cargando Ober" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#10120f" }}>
+      <img src="/over-logo-dark.svg" alt="Ober" style={{ width: 136, height: 72, objectFit: "contain" }} />
+    </main>;
+  }
+
   if (session && corporateAdmin === true) return <OberCorporateWorkspace session={session} />;
 
   return (
