@@ -72,12 +72,6 @@ create policy "users submit own corporate applications"
     and reviewed_by is null
   );
 
-drop policy if exists "corporate admins update companies" on public.ober_corporate_companies;
-create policy "corporate admins update companies"
-  on public.ober_corporate_companies for update to authenticated
-  using (public.ober_is_admin())
-  with check (public.ober_is_admin());
-
 drop policy if exists "corporate owners read own audit" on public.ober_corporate_audit;
 create policy "corporate owners read own audit"
   on public.ober_corporate_audit for select to authenticated
@@ -112,7 +106,7 @@ begin
     raise exception 'Not authorized' using errcode = '42501';
   end if;
 
-  if p_new_status not in ('under_review', 'approved', 'rejected', 'suspended') then
+  if p_new_status is null or p_new_status not in ('under_review', 'approved', 'rejected', 'suspended') then
     raise exception 'Invalid corporate status' using errcode = '22023';
   end if;
 
