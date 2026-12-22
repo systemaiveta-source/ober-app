@@ -95,11 +95,12 @@ Deno.serve(async (req: Request) => {
         .is("archived_at", null)
         .is("suspended_at", null);
       if (driverError) throw driverError;
-      if (!approvedDrivers || approvedDrivers.length !== 1) {
+      const approvedDriver = approvedDrivers?.[0];
+      if (!approvedDriver || approvedDrivers.length !== 1) {
         return json({ error: approvedDrivers?.length ? "El teléfono coincide con más de un conductor. Contacta a soporte Ober." : "La cuenta existe, pero el perfil de conductor todavía no está aprobado y activo." }, 409);
       }
 
-      const driverUserId = approvedDrivers[0].user_id;
+      const driverUserId = approvedDriver.user_id;
       const { data: existing, error: membershipError } = await admin
         .from("corporate_company_drivers").select("company_id").eq("driver_user_id", driverUserId).maybeSingle();
       if (membershipError) throw membershipError;
