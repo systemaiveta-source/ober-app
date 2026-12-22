@@ -109,6 +109,7 @@ function OberHome() {
   const [recipientPhone, setRecipientPhone] = useState("");
   const [notice, setNotice] = useState("");
   const [session, setSession] = useState<OberSession | null>(null);
+  const [sessionResolved, setSessionResolved] = useState(false);
   const adminStatus = currentAdminStatus(session, checkedCredential, roleStatus);
   const activeView = resolveView(view, adminStatus);
   const inspection = isAdminInspection(adminStatus, activeView);
@@ -386,8 +387,11 @@ function OberHome() {
         const isCorporateAdmin = await fetchIsCorporateAdmin(session);
         if (!active) return;
         if (isCorporateAdmin) {
-          // Keep the regular app role gate closed while the dedicated corporate
-          // workspace is rendered; this prevents passenger/driver effects running.
+          // Mark this exact credential as checked so the route can render the
+          // corporate workspace instead of remaining on the passenger fallback.
+          // Keep the regular app role gate closed while the dedicated workspace
+          // is rendered; this prevents passenger/driver effects from running.
+          setCheckedCredential(session.user.id + ":" + session.access_token);
           setCorporateAdmin(true);
           setView("rider");
           return;
@@ -493,6 +497,7 @@ function OberHome() {
         // Keep the last known UI state during temporary network failures.
       } finally {
         restoring = false;
+        if (active) setSessionResolved(true);
       }
     };
     void restoreSession();
@@ -1149,7 +1154,7 @@ function OberHome() {
   const isParcelService = service === "parcel";
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
 
-  if (session && (checkedCredential !== session.user.id + ":" + session.access_token || corporateAdmin === null)) {
+  if (!sessionResolved || (session && (corporateAdmin === null || (corporateAdmin !== true && checkedCredential !== session.user.id + ":" + session.access_token)))) {
     return <main role="status" aria-busy="true" aria-label="Cargando Ober" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#10120f" }}>
       <img src="/over-logo-dark.svg" alt="Ober" style={{ width: 136, height: 72, objectFit: "contain" }} />
     </main>;
