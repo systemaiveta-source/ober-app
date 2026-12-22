@@ -30,7 +30,7 @@ describe("Ober corporate company access migration", () => {
       await db.exec(sql);
       await db.exec(`
         insert into public.ober_corporate_companies
-          (company_name, country_code, admin_user_id, created_by)
+          (company_name, country_code, admin_user_id, admin_email, created_by)
         values ('Empresa A', 'NI', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
         insert into public.ober_corporate_companies
           (company_name, country_code, admin_user_id, created_by, status)
