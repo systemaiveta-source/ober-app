@@ -312,6 +312,10 @@ declare
   v_ride public.ride_requests%rowtype;
 begin
   if p_action = 'decline' then
+    -- Use the same ride-first lock order as acceptance for broadcast offers.
+    select * into v_ride from public.ride_requests where id = p_ride_id for update;
+    if not found then raise exception 'Ride not found' using errcode = 'P0002'; end if;
+
     update public.ride_dispatch_offers
        set status = 'declined', responded_at = now()
      where ride_id = p_ride_id
