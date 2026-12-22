@@ -1,0 +1,60 @@
+/* Ober Corporativo: controles legibles y consistentes en ambos temas. */
+.ober-corporate-workspace{color:var(--ober-text,#edf4ff)}
+.ober-corporate-workspace .ober-admin-card{color:inherit}
+.ober-corporate-workspace .ober-admin-card p{line-height:1.65}
+.ober-corporate-workspace .ober-admin-card-head{align-items:center}
+.ober-corporate-workspace .ober-corporate-action,
+.ober-admin-shell .ober-corporate-action{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:42px;padding:10px 16px;border:1px solid #536b83;border-radius:11px;
+  background:#24364a;color:#f4f8ff;font:750 13px/1.25 Inter,system-ui,sans-serif;
+  letter-spacing:.01em;text-align:center;text-decoration:none;cursor:pointer;
+  box-shadow:0 2px 5px rgba(0,0,0,.12);transition:background .16s,border-color .16s,transform .16s,box-shadow .16s;
+}
+.ober-corporate-workspace .ober-corporate-action:hover,
+.ober-admin-shell .ober-corporate-action:hover{background:#304b63;border-color:#79a9c6;box-shadow:0 4px 12px rgba(0,0,0,.16)}
+.ober-corporate-workspace .ober-corporate-action:active,
+.ober-admin-shell .ober-corporate-action:active{transform:translateY(1px)}
+.ober-corporate-workspace .ober-corporate-action.is-primary,
+.ober-admin-shell .ober-corporate-action.is-primary{background:#a7df36;border-color:#83bd20;color:#17220b}
+.ober-corporate-workspace .ober-corporate-action.is-primary:hover,
+.ober-admin-shell .ober-corporate-action.is-primary:hover{background:#b9ed55;border-color:#79ad1c;color:#142008}
+.ober-corporate-workspace .ober-corporate-action.is-danger,
+.ober-admin-shell .ober-corporate-action.is-danger{background:#512d31;border-color:#a45b61;color:#ffe5e5}
+.ober-corporate-workspace .ober-corporate-action.is-danger:hover,
+.ober-admin-shell .ober-corporate-action.is-danger:hover{background:#66363b;border-color:#d17b82}
+.ober-corporate-workspace .ober-corporate-action:disabled,
+.ober-admin-shell .ober-corporate-action:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+.ober-corporate-workspace .ober-status,
+.ober-admin-shell .ober-status{display:inline-flex;align-items:center;justify-content:center;min-height:29px;padding:5px 11px;border:1px solid #52677d;border-radius:999px;background:#26394d;color:#e7f2ff;font-size:12px;font-weight:800;line-height:1.2;white-space:nowrap}
+.ober-corporate-workspace .ober-status.is-good,
+.ober-admin-shell .ober-status.is-good{border-color:#43835a;background:#173d2a;color:#baf2ca}
+.ober-corporate-workspace .ober-status.is-bad,
+.ober-admin-shell .ober-status.is-bad{border-color:#a75c61;background:#48272b;color:#ffd2d3}
+.ober-corporate-workspace button:focus-visible,
+.ober-admin-shell .ober-corporate-action:focus-visible{outline:3px solid #61c8eb;outline-offset:3px}
+html[data-theme="light"] .ober-corporate-workspace{color:#1b2618}
+html[data-theme="light"] .ober-corporate-workspace .ober-admin-card{background:#fff;border-color:#d5dfcf;color:#1b2618;box-shadow:0 8px 24px #1820160d}
+html[data-theme="light"] .ober-corporate-workspace .ober-admin-card p,
+html[data-theme="light"] .ober-corporate-workspace .ober-admin-card small{color:#52604c}
+html[data-theme="light"] .ober-corporate-workspace .ober-admin-card h2,
+html[data-theme="light"] .ober-corporate-workspace .ober-admin-card h3,
+html[data-theme="light"] .ober-corporate-workspace .ober-admin-card b{color:#1b2618}
+html[data-theme="light"] .ober-corporate-workspace .ober-corporate-action,
+html[data-theme="light"] .ober-admin-shell .ober-corporate-action{background:#edf2e8;border-color:#bdcbb4;color:#25321f;box-shadow:0 2px 5px #1820160c}
+html[data-theme="light"] .ober-corporate-workspace .ober-corporate-action:hover,
+html[data-theme="light"] .ober-admin-shell .ober-corporate-action:hover{background:#e1ead9;border-color:#91a982}
+html[data-theme="light"] .ober-corporate-workspace .ober-corporate-action.is-primary,
+html[data-theme="light"] .ober-admin-shell .ober-corporate-action.is-primary{background:#a7df36;border-color:#79ad1c;color:#17220b}
+html[data-theme="light"] .ober-corporate-workspace .ober-corporate-action.is-danger,
+html[data-theme="light"] .ober-admin-shell .ober-corporate-action.is-danger{background:#fff0ef;border-color:#d99b97;color:#8b2929}
+html[data-theme="light"] .ober-corporate-workspace .ober-status,
+html[data-theme="light"] .ober-admin-shell .ober-status{background:#eef2e9;border-color:#bdcbb4;color:#34432d}
+html[data-theme="light"] .ober-corporate-workspace .ober-status.is-good,
+html[data-theme="light"] .ober-admin-shell .ober-status.is-good{background:#e6f5e9;border-color:#83c596;color:#205b35}
+html[data-theme="light"] .ober-corporate-workspace .ober-status.is-bad,
+html[data-theme="light"] .ober-admin-shell .ober-status.is-bad{background:#fff0ef;border-color:#e0a19e;color:#8b2929}
+@media(max-width:560px){
+ .ober-corporate-workspace .ober-corporate-action,.ober-admin-shell .ober-corporate-action{min-height:44px;padding:11px 13px;font-size:12px}
+ .ober-corporate-workspace .ober-admin-card-head{align-items:flex-start}
+}
