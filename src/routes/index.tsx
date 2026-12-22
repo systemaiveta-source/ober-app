@@ -1149,12 +1149,13 @@ function OberHome() {
   if (session && adminStatus === "none" && corporateStatus === "corporate") {
     return <OberCorporateWorkspace session={session} />;
   }
-  if (session && adminStatus === "none" && (corporateStatus === "loading" || corporateStatus === "error")) {
+  if (session && (adminStatus === "loading" || adminStatus === "error" || corporateStatus === "loading" || corporateStatus === "error")) {
+    const accessCheckFailed = adminStatus === "error" || corporateStatus === "error";
     return <main className="ober-app" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
-      <section className="ober-admin-card" role={corporateStatus === "error" ? "alert" : "status"} style={{ width: "min(100%, 520px)", textAlign: "center" }}>
+      <section className="ober-admin-card" role={accessCheckFailed ? "alert" : "status"} style={{ width: "min(100%, 520px)", textAlign: "center" }}>
         <h1 style={{ marginTop: 0 }}>Ober Corporativo</h1>
-        <p>{corporateStatus === "error" ? "No se pudo verificar la asignación corporativa. Por seguridad, el acceso al resto de la aplicación está bloqueado. Cierra sesión e inténtalo nuevamente." : "Verificando tu acceso corporativo…"}</p>
-        {corporateStatus === "error" && <button type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>}
+        <p>{accessCheckFailed ? "No se pudieron verificar todos los permisos de esta cuenta. Por seguridad, el acceso a las áreas de usuario, chofer y empresa permanece bloqueado. Cierra sesión e inténtalo nuevamente." : "Verificando los permisos de tu cuenta…"}</p>
+        {accessCheckFailed && <button type="button" onClick={() => void handleSignOut()}>Cerrar sesión</button>}
       </section>
     </main>;
   }
