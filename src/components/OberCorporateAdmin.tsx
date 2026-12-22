@@ -71,17 +71,46 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
   const createCompany = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving || loading) return;
+    const cleanCompanyName = companyName.trim();
+    const cleanLegalName = legalName.trim();
+    const cleanTaxId = taxId.trim();
+    const cleanAdminName = adminName.trim();
+    const cleanAdminEmail = adminEmail.trim().toLowerCase();
+    if (cleanCompanyName.length < 2 || cleanCompanyName.length > 160) {
+      setError("El nombre comercial debe tener entre 2 y 160 caracteres.");
+      return;
+    }
+    if (cleanLegalName && (cleanLegalName.length < 2 || cleanLegalName.length > 200)) {
+      setError("La razón social debe tener entre 2 y 200 caracteres.");
+      return;
+    }
+    if (cleanTaxId && (cleanTaxId.length < 3 || cleanTaxId.length > 80)) {
+      setError("La identificación fiscal debe tener entre 3 y 80 caracteres.");
+      return;
+    }
+    if (cleanAdminName && (cleanAdminName.length < 2 || cleanAdminName.length > 160)) {
+      setError("El nombre del administrador debe tener entre 2 y 160 caracteres.");
+      return;
+    }
+    if (!countryCode || !/^[A-Z]{2}$/.test(countryCode)) {
+      setError("Selecciona un país habilitado.");
+      return;
+    }
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanAdminEmail) || cleanAdminEmail.length > 254) {
+      setError("Introduce un correo válido para el administrador corporativo.");
+      return;
+    }
     setSaving(true);
     setError("");
     setNotice("");
     try {
       await request("POST", {
-        company_name: companyName.trim(),
-        legal_name: legalName.trim(),
-        tax_id: taxId.trim(),
+        company_name: cleanCompanyName,
+        legal_name: cleanLegalName,
+        tax_id: cleanTaxId,
         country_code: countryCode,
-        admin_name: adminName.trim(),
-        admin_email: adminEmail.trim().toLowerCase(),
+        admin_name: cleanAdminName,
+        admin_email: cleanAdminEmail,
       });
       setNotice("Empresa registrada y vinculada a la cuenta Ober existente.");
       setCompanyName("");
@@ -119,10 +148,10 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
           <input required minLength={2} maxLength={160} value={companyName} onChange={e => setCompanyName(e.target.value)} placeholder="Nombre de la empresa" />
         </label>
         <label style={fieldStyle}>Razón social (opcional)
-          <input maxLength={200} value={legalName} onChange={e => setLegalName(e.target.value)} placeholder="Razón social" />
+          <input maxLength={200} minLength={2} value={legalName} onChange={e => setLegalName(e.target.value)} placeholder="Razón social" />
         </label>
         <label style={fieldStyle}>RUC / identificación fiscal (opcional)
-          <input maxLength={80} value={taxId} onChange={e => setTaxId(e.target.value)} placeholder="Identificación fiscal" />
+          <input maxLength={80} minLength={3} value={taxId} onChange={e => setTaxId(e.target.value)} placeholder="Identificación fiscal" />
         </label>
         <label style={fieldStyle}>País
           <select required value={countryCode} onChange={e => setCountryCode(e.target.value)} disabled={loading || countries.length === 0}>
@@ -130,7 +159,7 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
           </select>
         </label>
         <label style={fieldStyle}>Nombre del administrador (opcional)
-          <input maxLength={160} value={adminName} onChange={e => setAdminName(e.target.value)} placeholder="Nombre completo" />
+          <input maxLength={160} minLength={2} value={adminName} onChange={e => setAdminName(e.target.value)} placeholder="Nombre completo" />
         </label>
         <label style={fieldStyle}>Correo de la cuenta Ober del administrador
           <input required type="email" maxLength={254} value={adminEmail} onChange={e => setAdminEmail(e.target.value)} placeholder="admin@empresa.com" />
