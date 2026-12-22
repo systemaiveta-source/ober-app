@@ -18,7 +18,7 @@ Deno.serve(async (req: Request) => {
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!url || !anonKey || !serviceKey) return json({ error: "La configuración del servidor está incompleta." }, 503);
   if (!token) return json({ error: "Inicia sesión para acceder al panel." }, 401);
 
