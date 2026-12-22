@@ -107,7 +107,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
         if (cancelled) return;
         setFareQuote(quote);
         setFarePreview("Tarifa estimada por Ober: " + new Intl.NumberFormat("es-NI", {
-          style: "currency", currency: quote.currency_code || currencyCode,
+          style: "currency", currency: quote.currency_code || "NIO",
         }).format(quote.amount_minor / Math.pow(10, quote.currency_exponent ?? 2)));
       } catch (error) {
         if (cancelled) return;
