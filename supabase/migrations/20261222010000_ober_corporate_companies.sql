@@ -8,14 +8,20 @@ create table if not exists public.ober_corporate_companies (
   tax_id text,
   country_code char(2) not null references public.countries(code),
   admin_user_id uuid not null unique references auth.users(id) on delete restrict,
+  admin_email text not null,
+  admin_name text,
   status text not null default 'active' check (status in ('active', 'suspended')),
   created_by uuid not null references auth.users(id) on delete restrict,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint ober_corporate_company_name_length check (char_length(btrim(company_name)) between 2 and 160),
   constraint ober_corporate_legal_name_length check (legal_name is null or char_length(btrim(legal_name)) between 2 and 200),
-  constraint ober_corporate_tax_id_length check (tax_id is null or char_length(btrim(tax_id)) between 3 and 80)
+  constraint ober_corporate_tax_id_length check (tax_id is null or char_length(btrim(tax_id)) between 3 and 80),
+  constraint ober_corporate_admin_email_length check (char_length(btrim(admin_email)) between 5 and 254),
+  constraint ober_corporate_admin_name_length check (admin_name is null or char_length(btrim(admin_name)) between 2 and 160)
 );
+create unique index if not exists ober_corporate_companies_admin_email_idx
+  on public.ober_corporate_companies (lower(admin_email));
 create index if not exists ober_corporate_companies_country_status_idx
   on public.ober_corporate_companies (country_code, status, created_at desc);
 alter table public.ober_corporate_companies enable row level security;
