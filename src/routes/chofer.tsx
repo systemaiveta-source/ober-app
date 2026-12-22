@@ -1,7 +1,6 @@
 import { AdminInspectionBanner } from "../components/AdminApplicationAccess";
 import { currentAdminStatus, fetchIsSuperAdmin, fetchIsCorporateAdmin, type AdminStatus } from "../lib/roles";
 import { OberCorporateWorkspace } from "../components/OberCorporateWorkspace";
-import { OberCorporateDriverInvitations } from "../components/OberCorporateDriverInvitations";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
@@ -86,45 +85,35 @@ function DriverAppPage() {
   const corporateCredential = session ? session.user.id + ":" + session.access_token : "";
   const corporateRoleResolved = Boolean(session && corporateCheckedCredential === corporateCredential);
   const inspection = adminStatus === "admin";
+  // Resolve both independent account roles in parallel so a normal driver
+  // refresh does not wait for sequential permission requests.
   useEffect(() => {
-    if (!session) { setRoleStatus("none"); setCheckedCredential(""); return; }
-    let active = true;
-    setRoleStatus("loading"); setCheckedCredential(""); setCorporateStatus("loading");
-    fetchIsSuperAdmin(session).then((allowed) => {
-      if (active) { setCheckedCredential(session.user.id + ":" + session.access_token); setRoleStatus(allowed ? "admin" : "none"); }
-    }).catch(() => { if (active) { setCheckedCredential(session.user.id + ":" + session.access_token); setRoleStatus("error"); } });
-    return () => { active = false; };
-  }, [session?.user.id, session?.access_token]);
-
-  useEffect(() => {
-    if (!session) { setCorporateStatus("none"); setCorporateCheckedCredential(""); return; }
-    if (adminStatus === "admin") {
+    if (!session) {
+      setRoleStatus("none");
+      setCheckedCredential("");
       setCorporateStatus("none");
-      setCorporateCheckedCredential(session.user.id + ":" + session.access_token);
-      return;
-    }
-    if (adminStatus === "loading") { setCorporateStatus("loading"); return; }
-    if (adminStatus === "error") {
-      setCorporateStatus("error");
-      setCorporateCheckedCredential(session.user.id + ":" + session.access_token);
+      setCorporateCheckedCredential("");
       return;
     }
     let active = true;
+    const credential = session.user.id + ":" + session.access_token;
+    setRoleStatus("loading");
+    setCheckedCredential("");
     setCorporateStatus("loading");
     setCorporateCheckedCredential("");
-    fetchIsCorporateAdmin(session).then((isCorporateAdmin) => {
-      if (active) {
-        setCorporateStatus(isCorporateAdmin ? "corporate" : "none");
-        setCorporateCheckedCredential(session.user.id + ":" + session.access_token);
-      }
-    }).catch(() => {
-      if (active) {
-        setCorporateStatus("error");
-        setCorporateCheckedCredential(session.user.id + ":" + session.access_token);
-      }
+    Promise.allSettled([fetchIsSuperAdmin(session), fetchIsCorporateAdmin(session)]).then(([adminResult, corporateResult]) => {
+      if (!active) return;
+      setCheckedCredential(credential);
+      setRoleStatus(adminResult.status === "fulfilled" ? (adminResult.value ? "admin" : "none") : "error");
+      setCorporateCheckedCredential(credential);
+      setCorporateStatus(adminResult.status === "fulfilled" && adminResult.value
+        ? "none"
+        : corporateResult.status === "fulfilled"
+          ? (corporateResult.value ? "corporate" : "none")
+          : "error");
     });
     return () => { active = false; };
-  }, [session?.user.id, session?.access_token, adminStatus]);
+  }, [session?.user.id, session?.access_token]);
 
   const [sessionLoading, setSessionLoading] = useState(true);
   const [authMode, setAuthMode] = useState<"register" | "login">("login");
@@ -1069,7 +1058,6 @@ function DriverAppPage() {
         </div>}
       </header>
 
-      {session && !inspection && <OberCorporateDriverInvitations session={session} />}
 
       {inspection ? <section className="driver-workspace">
         <AdminInspectionBanner application="chofer" />
