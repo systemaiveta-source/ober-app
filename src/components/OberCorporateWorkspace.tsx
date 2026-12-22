@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { OberSession } from "../lib/auth";
 import { getCurrentSession, signOut, supabaseConfig } from "../lib/auth";
+import { OberCorporateFleetPanel } from "./OberCorporateFleetPanel";
 
 type CorporateCompany = {
   id: string;
@@ -92,6 +93,7 @@ export function OberCorporateWorkspace({ session }: { session: OberSession }) {
             <div><b>{new Date(company.created_at).toLocaleDateString("es-NI")}</b><small>Fecha de incorporación</small></div>
           </div>
         </article>}
+      {company && <OberCorporateFleetPanel session={session} enabled={company.status === "active"} />}
       <footer className="ober-admin-footer" style={{ marginTop: 24 }}>
         <span>Ober · Espacio Corporativo</span><span>Acceso limitado a la empresa asignada</span>
       </footer>
