@@ -64,8 +64,8 @@ Deno.serve(async (req: Request) => {
     if (adminName && adminName.length > 160) return json({ error: "El nombre del administrador es demasiado largo." }, 400);
 
     const { data: country, error: countryError } = await admin.from("countries")
-      .select("code").eq("code", countryCode).maybeSingle();
-    if (countryError || !country) return json({ error: "El país seleccionado no está registrado en Ober." }, 400);
+      .select("code").eq("code", countryCode).eq("is_enabled", true).maybeSingle();
+    if (countryError || !country) return json({ error: "El país seleccionado no está habilitado en Ober." }, 400);
 
     let corporateUser: { id: string; email: string } | null = null;
     for (let page = 1; page <= 100; page++) {
