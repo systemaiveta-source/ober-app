@@ -50,4 +50,4 @@ grant execute on function public.ober_is_corporate_admin(uuid) to authenticated,
 comment on table public.ober_corporate_companies is
   'Ober corporate companies; each company is assigned to exactly one authenticated corporate administrator.';
 comment on function public.ober_is_corporate_admin(uuid) is
-  'Returns true only for the active corporate company assigned to auth.uid().';
+  'Returns true for the company assigned to auth.uid(), including suspended companies so the administrator can view its status.';
