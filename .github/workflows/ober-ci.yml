@@ -6,6 +6,7 @@ on:
       - main
       - feature/ober-driver-realtime
       - feat/global-fleet-command-center
+      - feature/ober-corporate-admin-dashboard
   pull_request:
     branches:
       - main
