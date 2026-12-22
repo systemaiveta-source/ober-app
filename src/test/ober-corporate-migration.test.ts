@@ -159,6 +159,34 @@ describe("Ober corporate foundation migration (PGlite)", () => {
     });
   });
 
+  test("service_role can append an audit row but cannot rewrite or erase it", async () => {
+    await asDatabaseOwner();
+    await db.query(`
+      insert into public.ober_corporate_companies
+        (id, owner_user_id, company_name, contact_name, contact_email, country_code)
+      values ($1, $2, 'Empresa A', 'Contacto A', 'a@example.test', 'NI')
+      on conflict (id) do nothing
+    `, [COMPANY_A, USER_A]);
+
+    await db.exec("SET ROLE service_role;");
+    await db.query(`
+      insert into public.ober_corporate_audit
+        (company_id, actor_user_id, new_status, reason)
+      values ($1, $2, 'approved', 'Prueba de inserción privilegiada')
+    `, [COMPANY_A, ADMIN]);
+
+    await expect(db.query(`
+      update public.ober_corporate_audit
+      set reason = 'Modificado'
+      where company_id = $1
+    `, [COMPANY_A])).rejects.toThrow();
+
+    await expect(db.query(`
+      delete from public.ober_corporate_audit
+      where company_id = $1
+    `, [COMPANY_A])).rejects.toThrow();
+  });
+
   test("status and field-length constraints reject invalid values", async () => {
     await asDatabaseOwner();
     await expect(db.query(`
