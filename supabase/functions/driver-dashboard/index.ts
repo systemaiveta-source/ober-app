@@ -195,7 +195,7 @@ Deno.serve(async (req: Request) => {
           return {
             ...ride,
             customer_details: {
-              display_name: String(passenger?.display_name ?? "").trim() || "Usuario de Ober",
+              display_name: String(ride.package_details?.corporate_dispatch ? ride.package_details?.caller_name : passenger?.display_name ?? "").trim() || (ride.package_details?.corporate_dispatch ? "Solicitante externo" : "Usuario de Ober"),
               profile_photo_url: signedPhoto?.signedUrl ?? null,
               gender: passengerGender,
             },

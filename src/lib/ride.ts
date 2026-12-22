@@ -243,7 +243,7 @@ export type DriverRide = {
   payment_proof_url?: string | null;
   payment_proof_error?: string | null;
   pickup_label: string;
-  package_details?: { description?: string; pickup_instructions?: string; delivery_instructions?: string; recipient_name?: string; recipient_phone?: string } | null;
+  package_details?: { description?: string; pickup_instructions?: string; delivery_instructions?: string; recipient_name?: string; recipient_phone?: string; caller_name?: string; caller_phone?: string; corporate_dispatch?: { company_id?: string; created_by?: string; dispatch_mode?: "fleet" | "driver"; selected_driver_user_id?: string | null } } | null;
   pickup_latitude: number;
   pickup_longitude: number;
   destination_label: string;

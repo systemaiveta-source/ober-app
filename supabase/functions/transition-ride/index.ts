@@ -61,12 +61,26 @@ Deno.serve(async (req: Request) => {
     if (sessionError || validSession !== true) return json({ error: "Invalid or expired session." }, 401);
     if (action === "accept") {
       const [{ data: ride, error: rideError }, { data: driver, error: driverError }] = await Promise.all([
-        admin.from("ride_requests").select("country_code,service_code,vehicle_category,status").eq("id", rideId).maybeSingle(),
+        admin.from("ride_requests").select("country_code,service_code,vehicle_category,status,package_details").eq("id", rideId).maybeSingle(),
         admin.from("driver_profiles").select("country_code").eq("user_id", userId).maybeSingle(),
       ]);
       if (rideError || driverError) return json({ error: "Unable to validate the requested service." }, 500);
       if (!ride || !driver) return json({ error: "Ride or driver profile not found." }, 404);
       if (ride.country_code !== driver.country_code) return json({ error: "This ride is outside your registered country." }, 403);
+      const corporateDispatch = ride.package_details?.corporate_dispatch;
+      if (corporateDispatch?.company_id) {
+        const [{ data: membership, error: membershipError }, { data: assignment, error: assignmentError }] = await Promise.all([
+          admin.from("ober_corporate_driver_memberships").select("id")
+            .eq("company_id", corporateDispatch.company_id).eq("driver_user_id", userId).eq("status", "active").maybeSingle(),
+          admin.from("ober_corporate_company_vehicles").select("id")
+            .eq("company_id", corporateDispatch.company_id).eq("driver_user_id", userId).eq("status", "active")
+            .eq("vehicle_id", vehicleId).maybeSingle(),
+        ]);
+        if (membershipError || assignmentError) return json({ error: "Unable to validate corporate fleet authorization." }, 500);
+        if (!membership || !assignment) return json({ error: "Este servicio pertenece a otra flota o tu vinculación ya no está activa." }, 403);
+        const selectedDriver = corporateDispatch.selected_driver_user_id;
+        if (selectedDriver && selectedDriver !== userId) return json({ error: "Esta solicitud fue dirigida a otro chofer." }, 403);
+      }
       if (ride.service_code === "taxi") {
         const { data: vehicle, error: vehicleError } = await admin.from("driver_vehicles")
           .select("service_code,vehicle_category,verification_status,is_active")
