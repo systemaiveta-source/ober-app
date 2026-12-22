@@ -144,7 +144,7 @@ export function OberCorporateAdmin({ session }: { session: OberSession }) {
             <td><b>{company.company_name}</b><small>{company.legal_name || company.tax_id || company.id}</small></td>
             <td>{company.country_code}</td>
             <td><b>{company.admin_name || "Administrador corporativo"}</b><small>{company.admin_email}</small></td>
-            <td><span className={company.status === "active" ? "ober-status is-good" : "ober-status is-bad"}>{company.status === "active" ? "Activa" : "Suspendida"}</span></td>
+            <td><span className={company.status === "active" ? "ober-admin-status is-good" : "ober-admin-status is-bad"}>{company.status === "active" ? "Activa" : "Suspendida"}</span></td>
             <td>{new Date(company.created_at).toLocaleDateString("es-NI")}</td>
           </tr>)}
         </tbody></table></div>}
