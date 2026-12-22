@@ -139,7 +139,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     <h3 style={{ marginTop: 18 }}>Mapa y seguimiento de rutas</h3>
     <p>Selecciona un chofer de la lista para centrar el mapa en su vehículo y consultar la ruta de su servicio activo. Los demás vehículos conectados permanecen visibles.</p>
     <div style={{ width: "100%", height: 600, minHeight: 440, overflow: "hidden", borderRadius: 14 }}>
-      <LiveMap driver={selectedMapDriver} destination={selectedMapTarget} onlineDrivers={onlineDrivers.filter((item) => item.id !== selectedDriverId)} />
+      <LiveMap origin={selectedMapDriver} driver={selectedMapDriver} destination={selectedMapTarget} onlineDrivers={onlineDrivers.filter((item) => item.id !== selectedDriverId)} />
     </div>
     {selectedDriverId && <div style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border, #475569)" }}>
       <b>{names.get(selectedDriverId)?.display_name || "Chofer"} · {fleetStatus(fleet.memberships.find((member) => member.driver_user_id === selectedDriverId) || { id: "", driver_user_id: selectedDriverId, status: "", invited_at: "" })}</b>
