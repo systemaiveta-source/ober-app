@@ -91,11 +91,11 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     vehicleType: fleet.vehicles.find((vehicle) => vehicle.driver_user_id === location.driver_user_id)?.service_code || "taxi",
   })).filter((location) => Number.isFinite(location.latitude) && Number.isFinite(location.longitude));
   return <section className="ober-admin-card" style={{ marginTop: 18 }}>
-    <div className="ober-admin-card-head"><div><span className="ober-admin-kicker">FLOTA CORPORATIVA</span><h2>Choferes y vehículos</h2></div><button type="button" className="sign-in" onClick={() => void refresh()} disabled={loading}>{loading ? "Actualizando…" : "Actualizar"}</button></div>
+    <div className="ober-admin-card-head"><div><span className="ober-admin-kicker">FLOTA CORPORATIVA</span><h2>Choferes y vehículos</h2></div><button type="button" className="ober-corporate-action" onClick={() => void refresh()} disabled={loading}>{loading ? "Actualizando…" : "Actualizar"}</button></div>
     <p>Vincula una cuenta de chofer existente. La invitación requiere aceptación desde la aplicación de ese chofer; sus billeteras, vehículos y actividad de Ober se conservan.</p>
     <form onSubmit={invite} style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
       <input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Correo de la cuenta del chofer" aria-label="Correo del chofer" style={{ flex: "1 1 250px", minWidth: 0, padding: 12, borderRadius: 10, border: "1px solid #475569", background: "var(--card-bg, #111827)", color: "inherit" }} />
-      <button type="submit" className="main-cta" disabled={busy || !enabled}>{busy ? "Procesando…" : "Enviar invitación"}</button>
+      <button type="submit" className="ober-corporate-action is-primary" disabled={busy || !enabled}>{busy ? "Procesando…" : "Enviar invitación"}</button>
     </form>
     {notice && <p role="status" aria-live="polite">{notice}</p>}
     <h3 style={{ marginTop: 18 }}>Ubicación en vivo de la flota</h3>
@@ -116,14 +116,14 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
             return <div key={vehicle.id} style={{ marginTop: 8 }}>
               <div><b>{[vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Vehículo"}</b><small> · {vehicle.registration_number || "Sin matrícula"} · {eligible ? "Aprobado y activo" : "En revisión o inactivo"}</small></div>
               {assignment
-                ? <button type="button" className="sign-in" disabled={busy} onClick={async () => { setBusy(true); try { const result = await request("PATCH", { action: "unassign_vehicle", id: assignment.id }); setNotice(result.message || "Vehículo retirado."); await refresh(); } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo retirar el vehículo."); } finally { setBusy(false); } }}>Retirar de la flota</button>
+                ? <button type="button" className="ober-corporate-action" disabled={busy} onClick={async () => { setBusy(true); try { const result = await request("PATCH", { action: "unassign_vehicle", id: assignment.id }); setNotice(result.message || "Vehículo retirado."); await refresh(); } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo retirar el vehículo."); } finally { setBusy(false); } }}>Retirar de la flota</button>
                 : member.status === "active" && eligible
-                  ? <button type="button" className="sign-in" disabled={busy} onClick={async () => { setBusy(true); try { const result = await request("POST", { action: "assign_vehicle", driver_user_id: member.driver_user_id, vehicle_id: vehicle.id }); setNotice(result.message || "Vehículo asignado."); await refresh(); } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo asignar el vehículo."); } finally { setBusy(false); } }}>Asignar a la flota</button>
+                  ? <button type="button" className="ober-corporate-action" disabled={busy} onClick={async () => { setBusy(true); try { const result = await request("POST", { action: "assign_vehicle", driver_user_id: member.driver_user_id, vehicle_id: vehicle.id }); setNotice(result.message || "Vehículo asignado."); await refresh(); } catch (error) { setNotice(error instanceof Error ? error.message : "No se pudo asignar el vehículo."); } finally { setBusy(false); } }}>Asignar a la flota</button>
                   : <small> · La asignación requiere una vinculación aceptada y un vehículo aprobado y activo.</small>}
             </div>;
           })}
           {member.status === "active" && <small style={{ display: "block", marginTop: 6 }}>GPS: {gpsFresh ? "Ubicación reciente" : "Sin ubicación reciente"}</small>}
-          {(member.status === "active" || member.status === "pending") && <button type="button" className="sign-in" disabled={busy} onClick={() => void revoke(member.id)} style={{ marginTop: 9 }}>{member.status === "pending" ? "Cancelar invitación" : "Finalizar vinculación"}</button>}
+          {(member.status === "active" || member.status === "pending") && <button type="button" className="ober-corporate-action is-danger" disabled={busy} onClick={() => void revoke(member.id)} style={{ marginTop: 9 }}>{member.status === "pending" ? "Cancelar invitación" : "Finalizar vinculación"}</button>}
         </article>;
       })}
     </div>}
