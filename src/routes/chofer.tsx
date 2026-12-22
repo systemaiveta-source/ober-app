@@ -105,7 +105,7 @@ function DriverAppPage() {
       if (active) setCorporateStatus("error");
     });
     return () => { active = false; };
-  }, [session?.user.id, session?.access_token, adminStatus, corporateStatus]);
+  }, [session?.user.id, session?.access_token, adminStatus]);
 
   const [sessionLoading, setSessionLoading] = useState(true);
   const [authMode, setAuthMode] = useState<"register" | "login">("login");
