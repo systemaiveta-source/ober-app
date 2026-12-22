@@ -81,12 +81,12 @@ function DriverAppPage() {
   const [roleStatus, setRoleStatus] = useState<AdminStatus>("none");
   const [checkedCredential, setCheckedCredential] = useState("");
   const adminStatus = currentAdminStatus(session, checkedCredential, roleStatus);
-  const [corporateStatus, setCorporateStatus] = useState<"none" | "loading" | "corporate" | "error">("none");
+  const [corporateStatus, setCorporateStatus] = useState<"none" | "loading" | "corporate" | "error">("loading");
   const inspection = adminStatus === "admin";
   useEffect(() => {
     if (!session) { setRoleStatus("none"); setCheckedCredential(""); return; }
     let active = true;
-    setRoleStatus("loading"); setCheckedCredential("");
+    setRoleStatus("loading"); setCheckedCredential(""); setCorporateStatus("loading");
     fetchIsSuperAdmin(session).then((allowed) => {
       if (active) { setCheckedCredential(session.user.id + ":" + session.access_token); setRoleStatus(allowed ? "admin" : "none"); }
     }).catch(() => { if (active) { setCheckedCredential(session.user.id + ":" + session.access_token); setRoleStatus("error"); } });
@@ -1009,7 +1009,8 @@ function DriverAppPage() {
   if (session && adminStatus === "none" && corporateStatus === "corporate") {
     return <OberCorporateWorkspace session={session} />;
   }
-  if (session && (adminStatus === "loading" || adminStatus === "error" || corporateStatus === "loading" || corporateStatus === "error")) {
+  const roleCheckPending = Boolean(session && checkedCredential !== session.user.id + ":" + session.access_token);
+  if (session && (roleCheckPending || adminStatus === "loading" || adminStatus === "error" || corporateStatus === "loading" || corporateStatus === "error")) {
     const failed = adminStatus === "error" || corporateStatus === "error";
     return <main className="ober-driver-app">
       <section className="driver-refresh-splash" role={failed ? "alert" : "status"} aria-busy={!failed} aria-label={failed ? "No se pudo verificar la cuenta" : "Cargando Ober"}>
