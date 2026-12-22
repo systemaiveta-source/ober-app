@@ -39,7 +39,7 @@ export function OberCorporateWorkspace({ session }: { session: OberSession }) {
         });
         if (!response.ok) throw new Error("No se pudo cargar la información de tu empresa.");
         const rows = await response.json() as CorporateCompany[];
-        if (!rows[0]) throw new Error("No se encontró una empresa activa asignada a esta cuenta.");
+        if (!rows[0]) throw new Error("No se encontró una empresa asignada a esta cuenta.");
         if (active) setCompany(rows[0]);
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "No se pudo cargar el espacio corporativo.");
