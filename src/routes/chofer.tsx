@@ -526,7 +526,7 @@ function DriverAppPage() {
   useEffect(() => {
     // Load the driver dashboard while the independent admin-role check runs.
     // This removes the serial network wait when Android restores the app after Maps.
-    if (!session || adminStatus === "admin" || corporateStatus !== "none") {
+    if (!session || adminStatus !== "none" || corporateStatus !== "none") {
       setDashboard(null);
       setDashboardLoading(false);
       setDashboardLoadFailed(false);
