@@ -35,13 +35,13 @@ create policy "ober global admins read corporate companies"
 drop policy if exists "corporate admins read only assigned company" on public.ober_corporate_companies;
 create policy "corporate admins read only assigned company"
   on public.ober_corporate_companies for select to authenticated
-  using (admin_user_id = (select auth.uid()) and status = 'active');
+  using (admin_user_id = (select auth.uid()));
 create or replace function public.ober_is_corporate_admin(p_company_id uuid default null)
 returns boolean language sql stable security definer set search_path = public, auth
 as $function$
   select exists (
     select 1 from public.ober_corporate_companies c
-    where c.admin_user_id = auth.uid() and c.status = 'active'
+    where c.admin_user_id = auth.uid()
       and (p_company_id is null or c.id = p_company_id)
   );
 $function$;
