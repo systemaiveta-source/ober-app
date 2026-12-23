@@ -747,3 +747,55 @@ html[data-theme="light"] .parcel-shipment-grid .parcel-field{color:#26351d}
 html[data-theme="light"] .parcel-shipment-grid .parcel-field input,html[data-theme="light"] .parcel-shipment-grid .parcel-field textarea{background:#fff;border-color:#d4dfcb;color:#202b1c}
 html[data-theme="light"] .parcel-shipment-grid .parcel-field input::placeholder,html[data-theme="light"] .parcel-shipment-grid .parcel-field textarea::placeholder{color:#7b8575}
 @media(max-width:640px){.parcel-shipment-card{padding:14px}.parcel-shipment-grid{grid-template-columns:minmax(0,1fr);gap:12px}.parcel-shipment-grid .parcel-field-wide{grid-column:auto}.parcel-shipment-grid .parcel-field textarea{min-height:82px}}
+
+/* Directorio: improve logo fit and theme contrast without changing card geometry. */
+.ober-delivery-store-logo img {
+  object-fit: contain;
+  padding: 5px;
+  background: #fff;
+  border-radius: inherit;
+}
+html[data-theme="dark"] .ober-delivery-page .ober-delivery-section-head h2,
+html[data-theme="dark"] .ober-delivery-page .ober-delivery-empty,
+html[data-theme="dark"] .ober-delivery-page .ober-delivery-message {
+  color: #f1f5eb;
+}
+html[data-theme="dark"] .ober-delivery-page .ober-delivery-empty p,
+html[data-theme="dark"] .ober-delivery-page .ober-delivery-message span {
+  color: #c4cebb;
+}
+html[data-theme="dark"] .ober-delivery-page .ober-delivery-powered strong {
+  color: #f0f7e7;
+}
+html[data-theme="dark"] .ober-delivery-page .ober-delivery-search button {
+  color: #e8efdf;
+}
+html[data-theme="dark"] .ober-delivery-page .ober-delivery-store-status {
+  color: #d9ff9a;
+}
+html[data-theme="light"] .ober-delivery-page .ober-delivery-section-head h2,
+html[data-theme="light"] .ober-delivery-page .ober-delivery-empty,
+html[data-theme="light"] .ober-delivery-page .ober-delivery-message {
+  color: #1c2818;
+}
+html[data-theme="light"] .ober-delivery-page .ober-delivery-empty p,
+html[data-theme="light"] .ober-delivery-page .ober-delivery-message span {
+  color: #53634d;
+}
+html[data-theme="light"] .ober-delivery-page .ober-delivery-store-category {
+  color: #37651e;
+}
+html[data-theme="light"] .ober-delivery-page .ober-delivery-store-status {
+  background: #e8f3d9;
+  color: #31551b;
+}
+html[data-theme="light"] .ober-delivery-page .ober-delivery-powered strong {
+  color: #245c2c;
+}
+html[data-theme="light"] .ober-delivery-page .ober-delivery-search button {
+  color: #34432d;
+}
+html[data-theme="light"] .ober-delivery-page .ober-delivery-store-logo {
+  background: #f0f4eb;
+  color: #36551f;
+}
