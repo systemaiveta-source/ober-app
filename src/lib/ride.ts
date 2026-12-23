@@ -106,7 +106,7 @@ export async function createRideFromQuote(input: {
     passenger_count: input.passengerCount ?? 1,
     payment_method: input.paymentMethod ?? "cash",
     ...(input.packageDetails ? { package_details: input.packageDetails } : {}),
-    ...(input.destination.logoUrl ? { destination_merchant: { name: input.destination.label, logo_url: input.destination.logoUrl } } : {}),
+    ...(input.destination.logoUrl ? { destination_merchant: { name: input.destination.merchantName || input.destination.label, logo_url: input.destination.logoUrl } } : {}),
   });
   if (!result.ride_id || result.status !== "requested") {
     throw new Error("La reserva no devolvió un viaje válido.");
