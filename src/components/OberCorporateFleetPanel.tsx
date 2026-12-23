@@ -338,7 +338,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
       {fleet.corporateRides.length === 0 ? <p>No hay viajes corporativos registrados todavía.</p> : <div style={{ display: "grid", gap: 9 }}>
         {fleet.corporateRides.map((ride) => {
           const statusLabels: Record<string, string> = {
-            requested: "Solicitud creada", searching: "Buscando chofer", no_driver: "Sin chofer disponible",
+            requested: "Solicitud creada", searching: "Buscando chofer", no_driver: "No se encontró chofer en tu flota. Vuelve a intentarlo.",
             accepted: "Chofer asignado", driver_arriving: "En camino a recoger", in_progress: "Servicio en curso",
             completed: "Entregado", cancelled: "Cancelado",
           };
