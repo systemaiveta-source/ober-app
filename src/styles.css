@@ -799,3 +799,15 @@ html[data-theme="light"] .ober-delivery-page .ober-delivery-store-logo {
   background: #f0f4eb;
   color: #36551f;
 }
+
+
+/* Directorio desktop: controles para desplazar la fila horizontal de categorías. */
+.ober-delivery-category-controls{display:flex;align-items:center;gap:8px;min-width:0}
+.ober-delivery-category-controls .ober-delivery-categories{flex:1;min-width:0;scroll-behavior:smooth;overscroll-behavior-x:contain}
+.ober-delivery-category-arrow{display:none;flex:0 0 36px;width:36px;height:36px;align-items:center;justify-content:center;border:1px solid #ffffff30;border-radius:50%;background:#252d21;color:#f2f7eb;font-size:28px;line-height:1;cursor:pointer;transition:background .18s,border-color .18s}
+.ober-delivery-category-arrow:hover{background:#b7f52c;border-color:#b7f52c;color:#17200f}
+.ober-delivery-category-arrow:focus-visible{outline:3px solid #b7f52c;outline-offset:2px}
+@media(min-width:901px){.ober-delivery-category-arrow{display:flex}}
+@media(max-width:900px){.ober-delivery-category-controls{gap:0}}
+html[data-theme="light"] .ober-delivery-category-arrow{background:#fff;border-color:#cbd8c3;color:#26351d}
+html[data-theme="light"] .ober-delivery-category-arrow:hover{background:#a7df36;border-color:#8bc52a;color:#14200a}
