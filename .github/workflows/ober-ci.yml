@@ -7,6 +7,7 @@ on:
       - feature/ober-driver-realtime
       - feat/global-fleet-command-center
       - feature/ober-corporate-driver-invitations
+      - feature/corporate-service-dispatch
   pull_request:
     branches:
       - main
