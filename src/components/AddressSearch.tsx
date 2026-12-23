@@ -3,13 +3,13 @@ import "./AddressSearch.css";
 import { LocationPinPicker, type MapPoint } from "./LocationPinPicker";
 import { searchWhatsShopGoPlaces } from "../lib/whatsapp-go-directory";
 
-export type SelectedLocation = { label: string; latitude: number; longitude: number };
+export type SelectedLocation = { label: string; latitude: number; longitude: number; logoUrl?: string };
 type PhotonFeature = {
   geometry?: { coordinates?: [number, number] };
   properties?: {
     name?: string; street?: string; housenumber?: string; district?: string;
     city?: string; county?: string; state?: string; country?: string; countrycode?: string;
-    region?: string; directoryId?: string; isBusinessBranch?: boolean;
+    region?: string; directoryId?: string; isBusinessBranch?: boolean; logoUrl?: string;
   };
 };
 type Props = {
@@ -94,6 +94,7 @@ function directoryFeatures(query: string, countryCode: string | null | undefined
       countrycode: place.countryCode,
       directoryId: place.id,
       isBusinessBranch: place.isBusinessBranch,
+      logoUrl: place.logoUrl,
     },
   })));
 }
@@ -338,7 +339,7 @@ export function AddressSearch({
               const text = featureLabel(feature);
               if (coordinates && text) {
                 selectedValue.current = text;
-                onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1] });
+                onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1], ...(feature.properties?.logoUrl ? { logoUrl: feature.properties.logoUrl } : {}) });
                 setOpen(false);
                 setResults([]);
                 setError("");
@@ -380,12 +381,12 @@ export function AddressSearch({
               <li key={resultKey}>
                 <button type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => {
                   selectedValue.current = text;
-                  onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1] });
+                  onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1], ...(feature.properties?.logoUrl ? { logoUrl: feature.properties.logoUrl } : {}) });
                   setOpen(false);
                   setResults([]);
                   setError("");
                 }}>
-                  <span className="address-result-pin">⌖</span><span>{text}</span>
+                  {feature.properties?.logoUrl ? <img src={feature.properties.logoUrl} alt={`Logo de ${feature.properties?.name || "comercio"}`} loading="lazy" referrerPolicy="no-referrer" style={{ width: 40, height: 40, flex: "0 0 40px", objectFit: "contain", borderRadius: 9, background: "#fff", border: "1px solid rgba(0,0,0,.08)" }} /> : <span className="address-result-pin">⌖</span>}<span style={{ minWidth: 0, flex: 1 }}>{text}{feature.properties?.logoUrl && <small style={{ display: "block", marginTop: 3, opacity: .72, fontSize: 11 }}>Comercio registrado en WhatsShop</small>}</span>
                 </button>
               </li>
             );
