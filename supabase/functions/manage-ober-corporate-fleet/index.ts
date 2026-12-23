@@ -47,14 +47,17 @@ Deno.serve(async (req: Request) => {
       activeIds.length ? admin.from("external_delivery_orders").select("id,assigned_driver_user_id,status,store_name,pickup_address,pickup_latitude,pickup_longitude,delivery_address,delivery_latitude,delivery_longitude,created_at").in("assigned_driver_user_id", activeIds).in("status", ["accepted", "at_pickup", "picked_up", "in_transit"]).order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
     ]);
     if (profileError || applicationError || vehicleError || locationError || assignmentError || driverProfileError || ridesError || deliveriesError) return json({ error: "No se pudo completar la información de la flota." }, 500);
-    const { data: corporateRideRows, error: corporateRideError } = await admin.from("ride_requests")
-      .select("id,status,service_code,vehicle_category,pickup_label,destination_label,requested_at,estimated_fare_minor,currency_code,currency_exponent,package_details,driver_user_id")
-      .eq("customer_user_id", user.id).in("service_code", ["taxi", "moto_taxi", "delivery", "package"])
-      .order("requested_at", { ascending: false }).limit(100);
-    if (corporateRideError) return json({ error: "No se pudo cargar el historial de entregas corporativas." }, 500);
-    const corporateRides = (corporateRideRows ?? []).filter((ride) =>
-      ride.package_details?.corporate_dispatch?.company_id === company.id
-    );
+    let corporateRides: Record<string, unknown>[] = [];
+    if (new URL(req.url).searchParams.get("include_history") === "1") {
+      const { data: corporateRideRows, error: corporateRideError } = await admin.from("ride_requests")
+        .select("id,status,service_code,vehicle_category,pickup_label,destination_label,requested_at,estimated_fare_minor,currency_code,currency_exponent,package_details,driver_user_id")
+        .eq("customer_user_id", user.id).in("service_code", ["taxi", "moto_taxi", "delivery", "package"])
+        .order("requested_at", { ascending: false }).limit(100);
+      if (corporateRideError) return json({ error: "No se pudo cargar el historial de entregas corporativas." }, 500);
+      corporateRides = (corporateRideRows ?? []).filter((ride) =>
+        ride.package_details?.corporate_dispatch?.company_id === company.id
+      ) as Record<string, unknown>[];
+    }
     const latestNames = new Map<string, string>();
     for (const row of applications ?? []) if (!latestNames.has(row.user_id) && row.legal_name) latestNames.set(row.user_id, row.legal_name);
     const drivers = (profiles ?? []).map((profile) => ({
