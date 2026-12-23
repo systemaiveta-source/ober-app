@@ -186,7 +186,7 @@ begin
     'expires_at', now() + interval '30 seconds'
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.ober_dispatch_expired_ride_offers()
  RETURNS jsonb
