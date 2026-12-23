@@ -7,14 +7,14 @@ import { loadMarketCatalog, requestFareQuote, type FareQuote } from "../lib/ride
 
 type Member = { id: string; driver_user_id: string; status: string; invited_at: string };
 type Driver = { id: string; display_name: string; phone_e164: string | null };
-type Vehicle = { id: string; driver_user_id: string; service_code: string; make: string | null; model: string | null; registration_number: string | null; is_active: boolean; verification_status: string };
+type Vehicle = { id: string; driver_user_id: string; service_code: string; vehicle_category?: string | null; make: string | null; model: string | null; registration_number: string | null; is_active: boolean; verification_status: string };
 type Location = { driver_user_id: string; latitude: number; longitude: number; recorded_at: string; ride_id?: string | null; external_delivery_order_id?: string | null };
 type DriverProfile = { user_id: string; onboarding_status: string; availability_status: string; archived_at: string | null };
 type ActiveRide = { id: string; driver_user_id: string; status: string; pickup_label: string; pickup_latitude: number | null; pickup_longitude: number | null; destination_label: string; destination_latitude: number | null; destination_longitude: number | null; passenger_count: number; service_code: string; requested_at: string };
 type ActiveDelivery = { id: string; assigned_driver_user_id: string; status: string; store_name: string | null; pickup_address: string | null; pickup_latitude: number | null; pickup_longitude: number | null; delivery_address: string | null; delivery_latitude: number | null; delivery_longitude: number | null; created_at: string };
 type Assignment = { id: string; driver_user_id: string; vehicle_id: string; status: string };
 type Company = { id: string; company_name: string; country_code: string; status: string };
-type CorporateRide = { id: string; status: string; pickup_label: string; destination_label: string; requested_at: string; estimated_fare_minor: number | null; currency_code: string | null; currency_exponent: number | null; package_details: Record<string, unknown>; driver_user_id: string | null };
+type CorporateRide = { id: string; status: string; service_code: string; vehicle_category: string | null; pickup_label: string; destination_label: string; requested_at: string; estimated_fare_minor: number | null; currency_code: string | null; currency_exponent: number | null; package_details: Record<string, unknown>; driver_user_id: string | null };
 type Fleet = { company: Company | null; memberships: Member[]; drivers: Driver[]; vehicles: Vehicle[]; locations: Location[]; assignments: Assignment[]; driverProfiles: DriverProfile[]; rides: ActiveRide[]; deliveries: ActiveDelivery[]; corporateRides: CorporateRide[] };
 
 export function OberCorporateFleetPanel({ session, enabled }: { session: OberSession; enabled: boolean }) {
@@ -24,7 +24,9 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const dispatchMode = "driver" as const;
+  const [dispatchMode, setDispatchMode] = useState<"fleet" | "driver">("fleet");
+  const [dispatchServiceCode, setDispatchServiceCode] = useState<"taxi" | "moto_taxi" | "delivery" | "package">("taxi");
+  const [dispatchVehicleCategory, setDispatchVehicleCategory] = useState("economico");
   const [dispatchDriverId, setDispatchDriverId] = useState("");
   const [pickupText, setPickupText] = useState("");
   const [destinationText, setDestinationText] = useState("");
@@ -75,17 +77,27 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
   }, [refresh]);
 
   const registeredFleetDrivers = fleet.memberships.filter((member) => member.status === "active");
-  const packageEligibleDrivers = registeredFleetDrivers.filter((member) => {
+  const eligibleAssignedVehicles = fleet.assignments.filter((assignment) => assignment.status === "active").flatMap((assignment) => {
+    const vehicle = fleet.vehicles.find((item) => item.id === assignment.vehicle_id && item.driver_user_id === assignment.driver_user_id);
+    return vehicle?.is_active && vehicle.verification_status === "approved" ? [vehicle] : [];
+  });
+  const corporateServiceOptions = [...new Set(eligibleAssignedVehicles.map((vehicle) => vehicle.service_code))]
+    .filter((code): code is "taxi" | "moto_taxi" | "delivery" | "package" => ["taxi", "moto_taxi", "delivery", "package"].includes(code));
+  const corporateTaxiCategories = [...new Set(eligibleAssignedVehicles.filter((vehicle) => vehicle.service_code === "taxi").map((vehicle) => vehicle.vehicle_category).filter((value): value is string => Boolean(value)))];
+  useEffect(() => { if (corporateServiceOptions.length && !corporateServiceOptions.includes(dispatchServiceCode)) setDispatchServiceCode(corporateServiceOptions[0]); }, [corporateServiceOptions.join(","), dispatchServiceCode]);
+  useEffect(() => { if (corporateTaxiCategories.length && !corporateTaxiCategories.includes(dispatchVehicleCategory)) setDispatchVehicleCategory(corporateTaxiCategories[0]); }, [corporateTaxiCategories.join(","), dispatchVehicleCategory]);
+  const dispatchEligibleDrivers = registeredFleetDrivers.filter((member) => {
     const profile = fleet.driverProfiles.find((item) => item.user_id === member.driver_user_id);
     const fresh = fleet.locations.some((item) => item.driver_user_id === member.driver_user_id && Date.now() - new Date(item.recorded_at).getTime() <= 90000);
-    const assignedPackageVehicle = fleet.assignments.some((assignment) => assignment.driver_user_id === member.driver_user_id && assignment.status === "active" &&
+    const matchingVehicle = fleet.assignments.some((assignment) => assignment.driver_user_id === member.driver_user_id && assignment.status === "active" &&
       fleet.vehicles.some((vehicle) => vehicle.id === assignment.vehicle_id && vehicle.driver_user_id === member.driver_user_id &&
-        vehicle.service_code === "package" && vehicle.is_active && vehicle.verification_status === "approved"));
-    return profile?.onboarding_status === "approved" && !profile.archived_at && profile.availability_status === "available" && fresh && assignedPackageVehicle;
+        vehicle.service_code === dispatchServiceCode && (dispatchServiceCode !== "taxi" || vehicle.vehicle_category === dispatchVehicleCategory) &&
+        vehicle.is_active && vehicle.verification_status === "approved"));
+    return profile?.onboarding_status === "approved" && !profile.archived_at && profile.availability_status === "available" && fresh && matchingVehicle;
   });
   useEffect(() => {
     let cancelled = false;
-    if (!pickupPoint || !destinationPoint || !fleet.company) {
+    if (!pickupPoint || !destinationPoint || !fleet.company || !corporateServiceOptions.includes(dispatchServiceCode) || (dispatchServiceCode === "taxi" && !corporateTaxiCategories.includes(dispatchVehicleCategory))) {
       setFareQuote(null);
       setFarePreview("");
       setFareLoading(false);
@@ -102,7 +114,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
         if (!currencyCode) throw new Error("La empresa no tiene una moneda predeterminada configurada.");
         const quote = await requestFareQuote({
           session, countryCode: fleet.company.country_code, cityId: null,
-          serviceCode: "delivery", currencyCode, pickup: pickupPoint, destination: destinationPoint,
+          serviceCode: dispatchServiceCode, ...(dispatchServiceCode === "taxi" ? { vehicleCategory: dispatchVehicleCategory as any } : {}), currencyCode, pickup: pickupPoint, destination: destinationPoint,
         });
         if (cancelled) return;
         setFareQuote(quote);
@@ -118,20 +130,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
       }
     })();
     return () => { cancelled = true; };
-  }, [pickupPoint, destinationPoint, fleet.company?.country_code, session]);
-  const packageDriverReadiness = (driverUserId: string) => {
-    const profile = fleet.driverProfiles.find((item) => item.user_id === driverUserId);
-    const fresh = fleet.locations.some((item) => item.driver_user_id === driverUserId && Date.now() - new Date(item.recorded_at).getTime() <= 90000);
-    const assignedPackageVehicle = fleet.assignments.some((assignment) => assignment.driver_user_id === driverUserId && assignment.status === "active" &&
-      fleet.vehicles.some((vehicle) => vehicle.id === assignment.vehicle_id && vehicle.driver_user_id === driverUserId &&
-        vehicle.service_code === "package" && vehicle.is_active && vehicle.verification_status === "approved"));
-    if (!profile || profile.archived_at || profile.onboarding_status !== "approved") return "Cuenta pendiente de aprobación";
-    if (!assignedPackageVehicle) return "Sin vehículo de Envíos asignado y aprobado";
-    if (profile.availability_status !== "available") return "No disponible";
-    if (!fresh) return "GPS sin actualizar";
-    return "Disponible para recibir";
-  };
-
+  }, [pickupPoint, destinationPoint, fleet.company?.country_code, session, dispatchServiceCode, dispatchVehicleCategory, corporateServiceOptions.join(","), corporateTaxiCategories.join(",")]);
   async function dispatchManualPackage(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -139,8 +138,8 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
       setNotice("Selecciona el punto de recogida y el destino en el buscador de ubicaciones.");
       return;
     }
-    if (!packageEligibleDrivers.some((member) => member.driver_user_id === dispatchDriverId)) {
-      setNotice("El chofer seleccionado debe estar aprobado, disponible, con GPS reciente y con un vehículo de Envíos aprobado asignado en esta flota.");
+    if (dispatchMode === "driver" && !dispatchEligibleDrivers.some((member) => member.driver_user_id === dispatchDriverId)) {
+      setNotice("El chofer seleccionado no está habilitado para este servicio y categoría.");
       return;
     }
     setBusy(true);
@@ -151,7 +150,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
         const country = catalog.countries.find((item) => item.code === fleet.company?.country_code);
         const currencyCode = country?.default_currency_code;
         if (!currencyCode) throw new Error("La empresa no tiene una moneda predeterminada configurada.");
-        return requestFareQuote({ session, countryCode: fleet.company!.country_code, cityId: null, serviceCode: "delivery", currencyCode, pickup: pickupPoint, destination: destinationPoint });
+        return requestFareQuote({ session, countryCode: fleet.company!.country_code, cityId: null, serviceCode: dispatchServiceCode, ...(dispatchServiceCode === "taxi" ? { vehicleCategory: dispatchVehicleCategory as any } : {}), currencyCode, pickup: pickupPoint, destination: destinationPoint });
       })();
       const { url, key } = supabaseConfig();
       const current = await getCurrentSession();
@@ -164,27 +163,26 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
           pickup: { latitude: pickupPoint.latitude, longitude: pickupPoint.longitude },
           destination_label: destinationPoint.label,
           destination: { latitude: destinationPoint.latitude, longitude: destinationPoint.longitude },
-          dispatch_mode: "driver",
-          selected_driver_user_id: dispatchDriverId,
-          package_details: {
-            description: packageDescription.trim(),
-            pickup_instructions: pickupInstructions.trim(),
-            delivery_instructions: deliveryInstructions.trim(),
-            caller_name: callerName.trim(), caller_phone: callerPhone.trim(),
-            recipient_name: recipientName.trim(), recipient_phone: recipientPhone.trim(),
-          },
+          service_code: dispatchServiceCode,
+          vehicle_category: dispatchServiceCode === "taxi" ? dispatchVehicleCategory : null,
+          dispatch_mode: dispatchMode,
+          selected_driver_user_id: dispatchMode === "driver" ? dispatchDriverId : null,
+          package_details: dispatchServiceCode === "package" ? {
+            description: packageDescription.trim(), pickup_instructions: pickupInstructions.trim(), delivery_instructions: deliveryInstructions.trim(),
+            caller_name: callerName.trim(), caller_phone: callerPhone.trim(), recipient_name: recipientName.trim(), recipient_phone: recipientPhone.trim(),
+          } : {},
         }),
         cache: "no-store",
       });
       const result = await response.json().catch(() => null);
       if (!response.ok) throw new Error(result?.error || "No se pudo crear la solicitud de entrega.");
-      const amount = new Intl.NumberFormat("es-NI", { style: "currency", currency: quote.currency_code || currencyCode }).format(quote.amount_minor / Math.pow(10, quote.currency_exponent ?? 2));
+      const amount = new Intl.NumberFormat("es-NI", { style: "currency", currency: quote.currency_code || "NIO" }).format(quote.amount_minor / Math.pow(10, quote.currency_exponent ?? 2));
       setFarePreview("Tarifa calculada por Ober: " + amount);
       setNotice(result.message || "Solicitud de entrega creada.");
       setFareQuote(null);
       setPickupText(""); setDestinationText(""); setPickupPoint(null); setDestinationPoint(null);
       setCallerName(""); setCallerPhone(""); setRecipientName(""); setRecipientPhone("");
-      setPackageDescription(""); setPickupInstructions(""); setDeliveryInstructions("");
+      setPackageDescription(""); setPickupInstructions(""); setDeliveryInstructions(""); setDispatchDriverId("");
       await refresh();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "No se pudo crear la solicitud corporativa.");
@@ -294,39 +292,54 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     </form>
     {notice && <p role="status" aria-live="polite">{notice}</p>}
     <article style={{ marginTop: 18, padding: 16, border: "1px solid var(--border, #475569)", borderRadius: 14, display: "grid", gap: 12 }}>
-      <div><span className="ober-admin-kicker">DESPACHO MANUAL</span><h3 style={{ margin: "4px 0" }}>Crear viaje manual</h3>
-        <p style={{ margin: 0 }}>Registra el encargo de una persona que llamó a la cooperativa. Ober calculará la tarifa y enviará el viaje al chofer que selecciones.</p></div>
+      <div><span className="ober-admin-kicker">DESPACHO DE FLOTA</span><h3 style={{ margin: "4px 0" }}>Crear viaje corporativo</h3>
+        <p style={{ margin: 0 }}>Selecciona un servicio disponible en tus vehículos asignados. Ober calcula el precio con la tarifa activa de ese servicio.</p></div>
       <form onSubmit={dispatchManualPackage} style={{ display: "grid", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 10 }}>
+          <label>Servicio<select value={dispatchServiceCode} onChange={event => { setDispatchServiceCode(event.target.value as typeof dispatchServiceCode); setDispatchDriverId(""); }} disabled={!corporateServiceOptions.length}>
+            {corporateServiceOptions.includes("taxi") && <option value="taxi">Taxi</option>}
+            {corporateServiceOptions.includes("moto_taxi") && <option value="moto_taxi">Moto Taxi</option>}
+            {corporateServiceOptions.includes("delivery") && <option value="delivery">Delivery</option>}
+            {corporateServiceOptions.includes("package") && <option value="package">Envíos</option>}
+          </select></label>
+          {dispatchServiceCode === "taxi" && <label>Categoría Taxi<select value={dispatchVehicleCategory} onChange={event => { setDispatchVehicleCategory(event.target.value); setDispatchDriverId(""); }}>
+            {corporateTaxiCategories.map(category => <option key={category} value={category}>{category.charAt(0).toUpperCase()+category.slice(1)}</option>)}
+          </select></label>}
+          <label>Modo de despacho<select value={dispatchMode} onChange={event => { setDispatchMode(event.target.value as "fleet" | "driver"); setDispatchDriverId(""); }}>
+            <option value="fleet">Automático — cualquier chofer elegible</option><option value="driver">Manual — elegir chofer</option>
+          </select></label>
+        </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,260px),1fr))", gap: 12 }}>
-          <div><b>Punto de recogida</b><AddressSearch label="Punto de recogida" placeholder="Busca el comercio o ubicación" value={pickupText} onChange={(value) => { setPickupText(value); if (value !== pickupPoint?.label) setPickupPoint(null); }} onSelect={(point) => { setPickupPoint(point); setPickupText(point.label); }} marker="start" countryCode={fleet.company?.country_code ?? null} /></div>
-          <div><b>Destino</b><AddressSearch label="Destino" placeholder="Busca la dirección de entrega" value={destinationText} onChange={(value) => { setDestinationText(value); if (value !== destinationPoint?.label) setDestinationPoint(null); }} onSelect={(point) => { setDestinationPoint(point); setDestinationText(point.label); }} marker="end" countryCode={fleet.company?.country_code ?? null} /></div>
+          <div><b>Punto de recogida</b><AddressSearch label="Punto de recogida" placeholder="Busca la ubicación de recogida" value={pickupText} onChange={(value) => { setPickupText(value); if (value !== pickupPoint?.label) setPickupPoint(null); }} onSelect={(point) => { setPickupPoint(point); setPickupText(point.label); }} marker="start" countryCode={fleet.company?.country_code ?? null} /></div>
+          <div><b>Destino</b><AddressSearch label="Destino" placeholder="Busca el destino" value={destinationText} onChange={(value) => { setDestinationText(value); if (value !== destinationPoint?.label) setDestinationPoint(null); }} onSelect={(point) => { setDestinationPoint(point); setDestinationText(point.label); }} marker="end" countryCode={fleet.company?.country_code ?? null} /></div>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 10 }}>
-          <label>Nombre de quien solicita<input required maxLength={120} value={callerName} onChange={event => setCallerName(event.target.value)} /></label>
-          <label>Teléfono de quien solicita<input required maxLength={40} value={callerPhone} onChange={event => setCallerPhone(event.target.value)} /></label>
-          <label>Nombre de quien recibe<input required maxLength={120} value={recipientName} onChange={event => setRecipientName(event.target.value)} /></label>
-          <label>Teléfono de quien recibe<input required maxLength={40} value={recipientPhone} onChange={event => setRecipientPhone(event.target.value)} /></label>
-        </div>
-        <label>Descripción del paquete o producto<textarea required maxLength={1000} rows={2} value={packageDescription} onChange={event => setPackageDescription(event.target.value)} /></label>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 10 }}>
-          <label>Indicaciones de recogida (opcional)<input maxLength={500} value={pickupInstructions} onChange={event => setPickupInstructions(event.target.value)} /></label>
-          <label>Indicaciones de entrega (opcional)<input maxLength={500} value={deliveryInstructions} onChange={event => setDeliveryInstructions(event.target.value)} /></label>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 10 }}>
-          <label>Asignar a un chofer de mi flota<select required value={dispatchDriverId} onChange={event => setDispatchDriverId(event.target.value)}><option value="">Selecciona un chofer registrado</option>{registeredFleetDrivers.map(member => <option key={member.driver_user_id} value={member.driver_user_id}>{names.get(member.driver_user_id)?.display_name || "Chofer Ober"} · {names.get(member.driver_user_id)?.phone_e164 || "Sin teléfono"} · {packageDriverReadiness(member.driver_user_id)}</option>)}</select><small>{registeredFleetDrivers.length} chofer(es) vinculado(s) a esta flota. Solo podrán recibir el viaje quienes estén disponibles, con GPS reciente y vehículo de Envíos aprobado asignado.</small></label>
-        </div>
+        {dispatchServiceCode === "package" && <>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 10 }}>
+            <label>Nombre de quien solicita<input maxLength={120} value={callerName} onChange={event => setCallerName(event.target.value)} /></label>
+            <label>Teléfono de quien solicita<input maxLength={40} value={callerPhone} onChange={event => setCallerPhone(event.target.value)} /></label>
+            <label>Nombre de quien recibe<input required maxLength={120} value={recipientName} onChange={event => setRecipientName(event.target.value)} /></label>
+            <label>Teléfono de quien recibe<input required maxLength={40} value={recipientPhone} onChange={event => setRecipientPhone(event.target.value)} /></label>
+          </div>
+          <label>Descripción del paquete<textarea required maxLength={1000} rows={2} value={packageDescription} onChange={event => setPackageDescription(event.target.value)} /></label>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 10 }}>
+            <label>Indicaciones de recogida (opcional)<input maxLength={500} value={pickupInstructions} onChange={event => setPickupInstructions(event.target.value)} /></label>
+            <label>Indicaciones de entrega (opcional)<input maxLength={500} value={deliveryInstructions} onChange={event => setDeliveryInstructions(event.target.value)} /></label>
+          </div>
+        </>}
+        {dispatchMode === "driver" && <label>Chofer<select required value={dispatchDriverId} onChange={event => setDispatchDriverId(event.target.value)}><option value="">Selecciona un chofer elegible</option>{dispatchEligibleDrivers.map(member => <option key={member.driver_user_id} value={member.driver_user_id}>{names.get(member.driver_user_id)?.display_name || "Chofer Ober"} · {names.get(member.driver_user_id)?.phone_e164 || "Sin teléfono"}</option>)}</select><small>{dispatchEligibleDrivers.length} chofer(es) disponibles para este servicio, categoría y flota.</small></label>}
         {farePreview && <p role="status" aria-live="polite" style={{ margin: 0, fontWeight: 600 }}>{farePreview}</p>}
-        <button type="submit" className="ober-corporate-action is-primary" disabled={busy || fareLoading || !enabled || !pickupPoint || !destinationPoint || !dispatchDriverId}>{busy ? "Enviando solicitud…" : fareLoading ? "Calculando tarifa…" : "Crear viaje y asignar chofer"}</button>
-        <small>El viaje se enviará únicamente al chofer seleccionado. La tarifa se calcula con las reglas activas de Ober.</small>
+        {!corporateServiceOptions.length && <p role="status">No hay vehículos activos, aprobados y asignados a esta flota.</p>}
+        <button type="submit" className="ober-corporate-action is-primary" disabled={busy || fareLoading || !enabled || !pickupPoint || !destinationPoint || !corporateServiceOptions.includes(dispatchServiceCode) || (dispatchMode === "driver" && !dispatchDriverId) || (dispatchServiceCode === "package" && (!packageDescription.trim() || !recipientName.trim() || !recipientPhone.trim()))}>{busy ? "Enviando solicitud…" : fareLoading ? "Calculando tarifa…" : "Crear viaje corporativo"}</button>
+        <small>En automático, Ober seleccionará un chofer elegible de tu flota. En manual, la solicitud se enviará al chofer seleccionado.</small>
       </form>
     </article>
     <article style={{ marginTop: 16, padding: 16, border: "1px solid var(--border, #475569)", borderRadius: 14 }}>
-      <div className="ober-admin-card-head"><div><span className="ober-admin-kicker">REGISTRO OPERATIVO</span><h3>Historial de entregas manuales</h3></div><span>{fleet.corporateRides.length} solicitudes</span></div>
-      {fleet.corporateRides.length === 0 ? <p>No hay entregas manuales registradas todavía.</p> : <div style={{ display: "grid", gap: 9 }}>
+      <div className="ober-admin-card-head"><div><span className="ober-admin-kicker">REGISTRO OPERATIVO</span><h3>Historial de viajes corporativos</h3></div><span>{fleet.corporateRides.length} solicitudes</span></div>
+      {fleet.corporateRides.length === 0 ? <p>No hay viajes corporativos registrados todavía.</p> : <div style={{ display: "grid", gap: 9 }}>
         {fleet.corporateRides.map((ride) => {
           const statusLabels: Record<string, string> = {
             requested: "Solicitud creada", searching: "Buscando chofer", no_driver: "Sin chofer disponible",
-            accepted: "Chofer asignado", driver_arriving: "En camino a recoger", in_progress: "Paquete en camino",
+            accepted: "Chofer asignado", driver_arriving: "En camino a recoger", in_progress: "Servicio en curso",
             completed: "Entregado", cancelled: "Cancelado",
           };
           const details = ride.package_details ?? {};
@@ -334,13 +347,12 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
           const driver = ride.driver_user_id ? names.get(ride.driver_user_id)?.display_name : null;
           return <div key={ride.id} style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border, #475569)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-              <b>{statusLabels[ride.status] || ride.status}</b>
+              <b>{ride.service_code === "taxi" ? `Taxi · ${ride.vehicle_category || "sin categoría"}` : ride.service_code === "moto_taxi" ? "Moto Taxi" : ride.service_code === "delivery" ? "Delivery" : "Envíos"} · {statusLabels[ride.status] || ride.status}</b>
               <small>{new Date(ride.requested_at).toLocaleString("es-NI")}</small>
             </div>
             <p style={{ margin: "7px 0 3px" }}><b>Recogida:</b> {ride.pickup_label}</p>
             <p style={{ margin: "3px 0" }}><b>Destino:</b> {ride.destination_label}</p>
-            <p style={{ margin: "3px 0" }}><b>Solicitó:</b> {String(details.caller_name || "—")} · {String(details.caller_phone || "—")}</p>
-            <p style={{ margin: "3px 0" }}><b>Recibe:</b> {String(details.recipient_name || "—")} · {String(details.recipient_phone || "—")}</p>
+            {ride.service_code === "package" && <><p style={{ margin: "3px 0" }}><b>Solicitó:</b> {String(details.caller_name || "—")} · {String(details.caller_phone || "—")}</p><p style={{ margin: "3px 0" }}><b>Recibe:</b> {String(details.recipient_name || "—")} · {String(details.recipient_phone || "—")}</p></>}
             <p style={{ margin: "3px 0" }}><b>Chofer:</b> {driver || (dispatch.dispatch_mode === "driver" ? "Esperando al chofer seleccionado" : "Pendiente de aceptación")}</p>
             {ride.estimated_fare_minor != null && <small>Tarifa Ober: {new Intl.NumberFormat("es-NI", { style: "currency", currency: ride.currency_code || "NIO" }).format(ride.estimated_fare_minor / Math.pow(10, ride.currency_exponent ?? 2))}</small>}
           </div>;

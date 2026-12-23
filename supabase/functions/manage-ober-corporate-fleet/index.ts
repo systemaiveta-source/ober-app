@@ -39,7 +39,7 @@ Deno.serve(async (req: Request) => {
     const [{ data: profiles, error: profileError }, { data: applications, error: applicationError }, { data: vehicles, error: vehicleError }, { data: locations, error: locationError }, { data: assignments, error: assignmentError }, { data: driverProfiles, error: driverProfileError }, { data: rides, error: ridesError }, { data: deliveries, error: deliveriesError }] = await Promise.all([
       ids.length ? admin.from("profiles").select("id,display_name,phone_e164,country_code").in("id", ids) : Promise.resolve({ data: [], error: null }),
       ids.length ? admin.from("driver_applications").select("user_id,legal_name,submitted_at").in("user_id", ids).order("submitted_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
-      activeIds.length ? admin.from("driver_vehicles").select("id,driver_user_id,service_code,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active").in("driver_user_id", activeIds).order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
+      activeIds.length ? admin.from("driver_vehicles").select("id,driver_user_id,service_code,vehicle_category,vehicle_type,make,model,model_year,color,registration_number,verification_status,is_active").in("driver_user_id", activeIds).order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
       activeIds.length ? admin.from("driver_live_locations").select("driver_user_id,latitude,longitude,heading_degrees,speed_mps,recorded_at,ride_id,external_delivery_order_id").in("driver_user_id", activeIds) : Promise.resolve({ data: [], error: null }),
       admin.from("ober_corporate_company_vehicles").select("id,driver_user_id,vehicle_id,status,assigned_at").eq("company_id", company.id).eq("status", "active"),
       ids.length ? admin.from("driver_profiles").select("user_id,onboarding_status,availability_status,archived_at").in("user_id", ids) : Promise.resolve({ data: [], error: null }),
@@ -48,8 +48,8 @@ Deno.serve(async (req: Request) => {
     ]);
     if (profileError || applicationError || vehicleError || locationError || assignmentError || driverProfileError || ridesError || deliveriesError) return json({ error: "No se pudo completar la información de la flota." }, 500);
     const { data: corporateRideRows, error: corporateRideError } = await admin.from("ride_requests")
-      .select("id,status,pickup_label,destination_label,requested_at,estimated_fare_minor,currency_code,currency_exponent,package_details,driver_user_id")
-      .eq("customer_user_id", user.id).eq("service_code", "package")
+      .select("id,status,service_code,vehicle_category,pickup_label,destination_label,requested_at,estimated_fare_minor,currency_code,currency_exponent,package_details,driver_user_id")
+      .eq("customer_user_id", user.id).in("service_code", ["taxi", "moto_taxi", "delivery", "package"])
       .order("requested_at", { ascending: false }).limit(100);
     if (corporateRideError) return json({ error: "No se pudo cargar el historial de entregas corporativas." }, 500);
     const corporateRides = (corporateRideRows ?? []).filter((ride) =>
