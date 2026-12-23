@@ -55,6 +55,7 @@ export async function searchWhatsShopGoPlaces(
     if (!Array.isArray(data.stores)) return [];
 
     return data.stores.flatMap((item) => {
+      if (item.latitude == null || item.longitude == null) return [];
       const latitude = Number(item.latitude);
       const longitude = Number(item.longitude);
       const id = String(item.id ?? "").trim();
