@@ -59,15 +59,21 @@ Deno.serve(async (req: Request) => {
     const dispatchMode = String(body.dispatch_mode ?? "");
     if (dispatchMode !== "fleet" && dispatchMode !== "driver") return json({ error: "Selecciona el modo de despacho." }, 400);
     const selectedDriver = dispatchMode === "driver" ? text(body.selected_driver_user_id, "chofer", 36) : null;
-    const packageDetails = {
-      description: text(body.package_details?.description, "descripción del paquete", 1000),
-      pickup_instructions: text(body.package_details?.pickup_instructions, "instrucciones de recogida", 500, false),
-      delivery_instructions: text(body.package_details?.delivery_instructions, "instrucciones de entrega", 500, false),
-      recipient_name: text(body.package_details?.recipient_name, "nombre del destinatario", 120),
-      recipient_phone: text(body.package_details?.recipient_phone, "teléfono del destinatario", 40),
-      caller_name: text(body.package_details?.caller_name, "nombre del solicitante", 120),
-      caller_phone: text(body.package_details?.caller_phone, "teléfono del solicitante", 40),
-    };
+    const serviceCode = String(body.service_code ?? "package");
+    const allowedServices = ["taxi", "moto_taxi", "delivery", "package"];
+    if (!allowedServices.includes(serviceCode)) return json({ error: "Selecciona un servicio válido." }, 400);
+    const vehicleCategory = serviceCode === "taxi" ? text(body.vehicle_category, "categoría Taxi", 30) : null;
+    if (serviceCode === "taxi" && !["economico", "estandar", "comfort", "xl", "premium"].includes(vehicleCategory ?? "")) return json({ error: "La categoría Taxi no es válida." }, 400);
+    const rawPackage = body.package_details ?? {};
+    const packageDetails = serviceCode === "package" ? {
+      description: text(rawPackage.description, "descripción del paquete", 1000),
+      pickup_instructions: text(rawPackage.pickup_instructions, "instrucciones de recogida", 500, false),
+      delivery_instructions: text(rawPackage.delivery_instructions, "instrucciones de entrega", 500, false),
+      recipient_name: text(rawPackage.recipient_name, "nombre del destinatario", 120),
+      recipient_phone: text(rawPackage.recipient_phone, "teléfono del destinatario", 40),
+      caller_name: text(rawPackage.caller_name, "nombre del solicitante", 120, false),
+      caller_phone: text(rawPackage.caller_phone, "teléfono del solicitante", 40, false),
+    } : {};
     const args = {
       p_actor_user_id: userId,
       p_company_id: company.id,
@@ -78,7 +84,7 @@ Deno.serve(async (req: Request) => {
       p_destination_label: destinationLabel,
       p_destination_latitude: coordinate(body.destination?.latitude, "destino.latitude", -90, 90),
       p_destination_longitude: coordinate(body.destination?.longitude, "destino.longitude", -180, 180),
-      p_package_details: packageDetails,
+      p_package_details: { ...packageDetails, service_code: serviceCode, vehicle_category: vehicleCategory },
       p_dispatch_mode: dispatchMode,
       p_selected_driver_user_id: selectedDriver,
     };
@@ -99,7 +105,7 @@ Deno.serve(async (req: Request) => {
     if (createdRide.status === "no_driver") {
       return json({
         ride_id: rideId, status: "no_driver",
-        message: "El viaje quedó registrado, pero el chofer seleccionado no está habilitado para recibirlo ahora. Revisa su disponibilidad, GPS, vehículo de Envíos y saldo.",
+        message: "El viaje quedó registrado, pero no hay un chofer elegible disponible ahora. Revisa la disponibilidad, GPS, vehículo asignado y saldo de comisión de la flota.",
       }, 201);
     }
     if (createdRide.status !== "searching" && createdRide.status !== "accepted") {
