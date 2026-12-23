@@ -48,8 +48,8 @@ Deno.serve(async (req: Request) => {
     ]);
     if (profileError || applicationError || vehicleError || locationError || assignmentError || driverProfileError || ridesError || deliveriesError) return json({ error: "No se pudo completar la información de la flota." }, 500);
     const { data: corporateRideRows, error: corporateRideError } = await admin.from("ride_requests")
-      .select("id,status,pickup_label,destination_label,requested_at,estimated_fare_minor,currency_code,currency_exponent,package_details,driver_user_id")
-      .eq("customer_user_id", user.id).eq("service_code", "package")
+      .select("id,status,service_code,vehicle_category,pickup_label,destination_label,requested_at,estimated_fare_minor,currency_code,currency_exponent,package_details,driver_user_id")
+      .eq("customer_user_id", user.id).in("service_code", ["taxi", "moto_taxi", "delivery", "package"])
       .order("requested_at", { ascending: false }).limit(100);
     if (corporateRideError) return json({ error: "No se pudo cargar el historial de entregas corporativas." }, 500);
     const corporateRides = (corporateRideRows ?? []).filter((ride) =>
