@@ -249,23 +249,37 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
   const reviewTopupFromDashboard = async (id: string, approve: boolean) => {
     if (!session || topupActionBusy) return;
     setTopupActionBusy(id);
-    setTopupNotice("");
+    setTopupNotice(approve ? "Conectando con Ober para validar y acreditar la recarga…" : "Procesando el rechazo del comprobante…");
     try {
       const { url, key } = supabaseConfig();
-      const response = await fetch(`${url}/rest/v1/rpc/ober_apply_wallet_topup`, {
+      let activeSession = await getCurrentSession(true, session.access_token);
+      if (!activeSession?.access_token) {
+        throw new Error("La sesión administrativa venció. Vuelve a iniciar sesión e inténtalo nuevamente.");
+      }
+      const sendDecision = (token: string) => fetch(`${url}/rest/v1/rpc/ober_apply_wallet_topup`, {
         method: "POST",
-        headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+        headers: { apikey: key, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ p_request_id: id, p_approve: approve, p_note: null }),
+        cache: "no-store",
       });
-      const body = await response.json().catch(() => null);
+      let response = await sendDecision(activeSession.access_token);
+      if (response.status === 401) {
+        const renewed = await getCurrentSession(true, activeSession.access_token);
+        if (!renewed?.access_token) throw new Error("La sesión administrativa venció. Vuelve a iniciar sesión e inténtalo nuevamente.");
+        activeSession = renewed;
+        response = await sendDecision(activeSession.access_token);
+      }
+      const rawBody = await response.text();
+      let body: any = null;
+      try { body = rawBody ? JSON.parse(rawBody) : null; } catch { body = { message: rawBody }; }
       if (!response.ok) {
-        const message = body?.message || body?.details || body?.hint || body?.error || "No se pudo procesar la recarga.";
+        const message = body?.message || body?.details || body?.hint || body?.error || `Error HTTP ${response.status}: no se pudo procesar la recarga.`;
         throw new Error(message);
       }
       if (approve && body?.status !== "approved") {
         throw new Error("La base de datos no confirmó la aprobación. La recarga permanece pendiente.");
       }
-      notifyAdminDecision(session, "ober_apply_wallet_topup", { p_request_id: id });
+      notifyAdminDecision(activeSession, "ober_apply_wallet_topup", { p_request_id: id });
       setTopupNotice(approve
         ? (body?.legacy_balance_converted
           ? "Recarga aprobada y acreditada únicamente en la billetera de la moneda seleccionada."
@@ -409,7 +423,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
               {driverVehicles.length ? driverVehicles.map(v=><p className="ober-admin-muted" key={v["id"]}><b>{v["make"] || "Marca no indicada"} {v["model"] || ""}</b> · Tipo {v["vehicle_type"] || "—"} · Año {v["model_year"] || "—"} · Color {v["color"] || "—"} · País/placa {v["registration_country"] || "—"} / {v["registration_number"] || "—"} · Servicio {serviceLabel[v["service_code"]] || v["service_code"] || "—"} · Verificación {v["verification_status"] || "—"} · {v["is_active"] ? "Activo" : "Inactivo"}</p>) : <p className="ober-admin-muted">Este chofer todavía no tiene un vehículo registrado.</p>}
               <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
                 {t["proof_path"] ? <button onClick={()=>void openTopupProof(t["proof_path"])}>Abrir comprobante de pago</button> : <span className="ober-admin-muted">No hay comprobante adjunto.</span>}
-                {!["approved", "rejected"].includes(t["status"]) && <><button style={{background:"#176b43",border:"1px solid #2fa66b",color:"#fff",borderRadius:9,padding:"10px 13px",fontWeight:700}} disabled={!!topupActionBusy || !t["proof_path"]} onClick={()=>void reviewTopupFromDashboard(t["id"],true)}>{topupActionBusy===t["id"] ? "Procesando…" : "Validar y acreditar a este chofer"}</button><button disabled={!!topupActionBusy} onClick={()=>void reviewTopupFromDashboard(t["id"],false)}>Rechazar comprobante</button></>}
+                {!["approved", "rejected"].includes(t["status"]) && <><button type="button" style={{background:"#176b43",border:"1px solid #2fa66b",color:"#fff",borderRadius:9,padding:"10px 13px",fontWeight:700}} disabled={!!topupActionBusy || !t["proof_path"]} aria-busy={topupActionBusy===t["id"]} onClick={()=>void reviewTopupFromDashboard(t["id"],true)}>{topupActionBusy===t["id"] ? "Procesando…" : t["proof_path"] ? "Validar y acreditar a este chofer" : "Falta comprobante"}</button><button type="button" disabled={!!topupActionBusy} onClick={()=>void reviewTopupFromDashboard(t["id"],false)}>Rechazar comprobante</button></>}
               </div>
               {t["reviewed_at"] && <small className="ober-admin-muted">Revisada: {date(t["reviewed_at"])} · {t["reviewed_by"] ? `Admin: ${t["reviewed_by"]}` : ""}</small>}
             </article>;
