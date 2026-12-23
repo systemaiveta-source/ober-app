@@ -393,7 +393,7 @@ function OberHome() {
           // is rendered; this prevents passenger/driver effects from running.
           setCheckedCredential(session.user.id + ":" + session.access_token);
           setCorporateAdmin(true);
-          setView("rider");
+          setView("admin");
           return;
         }
         setCorporateAdmin(false);
@@ -1154,11 +1154,11 @@ function OberHome() {
   const isParcelService = service === "parcel";
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
 
-  // The passenger experience should render immediately on refresh. Session and
-  // role restoration continue in the background; only an explicitly requested
-  // admin route waits for its access check before rendering privileged content.
-  if (search.view === "admin" && session && (corporateAdmin === null || checkedCredential !== session.user.id + ":" + session.access_token)) {
-    return <main role="status" aria-busy="true" aria-label="Verificando acceso al panel" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#10120f" }}>
+  // Keep the passenger UI hidden until session restoration and role verification
+  // finish. This prevents corporate admins from briefly seeing the rider screen
+  // after mobile refresh or immediately after signing in.
+  if (!sessionResolved || (session && (corporateAdmin === null || checkedCredential !== session.user.id + ":" + session.access_token))) {
+    return <main role="status" aria-busy="true" aria-label="Verificando acceso a Ober" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#10120f", color: "#f3f6f0" }}>
       <p>Verificando acceso…</p>
     </main>;
   }
