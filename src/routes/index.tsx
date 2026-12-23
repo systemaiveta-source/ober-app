@@ -1266,7 +1266,7 @@ function OberHome() {
               <label className="parcel-field"><span>Nombre de quien recibe</span><input value={recipientName} onChange={e=>setRecipientName(e.target.value)} maxLength={120} placeholder="Nombre del destinatario"/></label>
               <label className="parcel-field"><span>Teléfono de quien recibe</span><input type="tel" value={recipientPhone} onChange={e=>setRecipientPhone(e.target.value)} maxLength={40} placeholder="Número de contacto"/></label>
             </div></section>}
-            {service === "taxi" && pickupCoordinates && destinationCoordinates && <section aria-label="Categorías de automóvil" className="taxi-category-picker taxi-booking-options">
+            {service === "taxi" && pickupCoordinates && destinationCoordinates && !customerRide?.driver_user_id && <section aria-label="Categorías de automóvil" className="taxi-category-picker taxi-booking-options">
               <div className="taxi-booking-heading">
                 <strong>Elige tu viaje</strong>
                 <small>Compara las categorías y selecciona la que prefieras.</small>
@@ -1324,7 +1324,7 @@ function OberHome() {
                 }}>{bookingBusy ? "Buscando conductor…" : "Confirmar y solicitar"}<Icon name="arrow" size={18}></Icon></button>
               </div>}
             </section>}
-            {service !== "taxi" && pickupCoordinates && destinationCoordinates && <section aria-label="Precio del servicio" className="taxi-category-picker taxi-booking-options">
+            {service !== "taxi" && pickupCoordinates && destinationCoordinates && !customerRide?.driver_user_id && <section aria-label="Precio del servicio" className="taxi-category-picker taxi-booking-options">
               <div className="taxi-booking-heading">
                 <strong>{selected.name}</strong>
                 <small>Precio calculado para el recorrido seleccionado.</small>

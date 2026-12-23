@@ -57,6 +57,15 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Pickup and destination labels are required (maximum 500 characters)." }, 400);
     }
     const packageDetails = body.package_details && typeof body.package_details === "object" && !Array.isArray(body.package_details) ? body.package_details as Record<string, unknown> : null;
+    const merchantInput = body.destination_merchant && typeof body.destination_merchant === "object" && !Array.isArray(body.destination_merchant) ? body.destination_merchant as Record<string, unknown> : null;
+    const merchantName = String(merchantInput?.name ?? "").trim().slice(0, 120);
+    const merchantLogoCandidate = String(merchantInput?.logo_url ?? "").trim();
+    let merchantLogoUrl = "";
+    try {
+      const parsedLogoUrl = new URL(merchantLogoCandidate);
+      if (parsedLogoUrl.protocol === "https:" || parsedLogoUrl.protocol === "http:") merchantLogoUrl = parsedLogoUrl.toString();
+    } catch { /* Invalid merchant logo URLs are ignored. */ }
+    const destinationMerchant = merchantLogoUrl ? { name: merchantName, logo_url: merchantLogoUrl } : null;
     if (packageDetails) {
       for (const [key, max] of [["description",1000],["pickup_instructions",500],["delivery_instructions",500],["recipient_name",120],["recipient_phone",40]] as const) {
         if (String(packageDetails[key] ?? "").trim().length > max) return json({ error: "Package details exceed the allowed length." }, 400);
@@ -74,7 +83,9 @@ Deno.serve(async (req: Request) => {
       p_destination_longitude: coordinate(body.destination?.longitude, "destination.longitude", -180, 180),
       p_passenger_count: passengerCount,
       p_payment_method: paymentMethod,
-      p_package_details: packageDetails,
+      p_package_details: packageDetails || destinationMerchant
+        ? { ...(packageDetails ?? {}), ...(destinationMerchant ? { destination_merchant: destinationMerchant } : {}) }
+        : null,
     };
     if (!args.p_fare_quote_id) return json({ error: "A fare quote is required." }, 400);
 

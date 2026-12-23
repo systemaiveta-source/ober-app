@@ -1232,7 +1232,15 @@ function DriverAppPage() {
                 {ride.estimated_fare_minor != null && <p><b>Tarifa:</b> {new Intl.NumberFormat("es-NI", { style: "currency", currency: ride.currency_code || "NIO" }).format(ride.estimated_fare_minor / Math.pow(10, ride.currency_exponent ?? 2))}</p>}
                 {ride.offer_distance_km != null && <p><b>A recogida:</b> {Number(ride.offer_distance_km).toFixed(1)} km</p>}
                 {ride.offer_expires_at && <p><b>Responder antes de:</b> {new Date(ride.offer_expires_at).toLocaleTimeString("es-NI", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>}
-                <p><b>Recogida:</b> {ride.pickup_label}</p><p><b>Destino:</b> {ride.destination_label}</p>
+                <p><b>Recogida:</b> {ride.pickup_label}</p>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "10px 0", padding: 12, borderRadius: 12, border: ride.package_details?.destination_merchant?.logo_url ? "1px solid rgba(183,245,44,.35)" : "1px solid var(--border, rgba(128,128,128,.18))", background: ride.package_details?.destination_merchant?.logo_url ? "rgba(183,245,44,.08)" : "transparent" }}>
+                  {ride.package_details?.destination_merchant?.logo_url && <img src={ride.package_details.destination_merchant.logo_url} alt={"Logo de " + (ride.package_details.destination_merchant.name || "comercio afiliado")} loading="lazy" referrerPolicy="no-referrer" style={{ width: 58, height: 58, flex: "0 0 58px", objectFit: "contain", borderRadius: 10, background: "#fff", padding: 4 }} />}
+                  <div style={{ minWidth: 0 }}>
+                    {ride.package_details?.destination_merchant?.logo_url && <small style={{ display: "block", fontSize: 10, fontWeight: 900, letterSpacing: ".7px", color: "var(--accent, #b7f52c)" }}>COMERCIO AFILIADO</small>}
+                    <p style={{ margin: 0, overflowWrap: "anywhere" }}><b>Destino:</b> {ride.destination_label}</p>
+                    {ride.package_details?.destination_merchant?.name && <small style={{ display: "block", marginTop: 3, opacity: .76 }}>{ride.package_details.destination_merchant.name}</small>}
+                  </div>
+                </div>
                  {ride.service_code === "package" && ride.package_details && <section className="driver-notice"><b>DETALLES DEL ENVÍO</b><p><b>Paquete:</b> {ride.package_details.description}</p><p><b>Referencia de recogida:</b> {ride.package_details.pickup_instructions || "Sin indicaciones adicionales"}</p><p><b>Referencia de entrega:</b> {ride.package_details.delivery_instructions || "Sin indicaciones adicionales"}</p><p><b>Solicitó:</b> {ride.package_details.caller_name || "No indicado"} · {ride.package_details.caller_phone || "Sin teléfono"}</p><p><b>Recibe:</b> {ride.package_details.recipient_name} · {ride.package_details.recipient_phone}</p></section>}
                 <div className="driver-actions">
                   <button className="driver-action-accept" disabled={rideBusy || !approvedVehicles.some((vehicle) => vehicle.service_code === ride.service_code)} onClick={() => void rideAction(ride, "accept")}>{rideBusy ? "PROCESANDO SOLICITUD…" : ride.service_code === "package" ? "ACEPTAR ENVÍO" : "ACEPTAR NUEVO VIAJE"}</button>
