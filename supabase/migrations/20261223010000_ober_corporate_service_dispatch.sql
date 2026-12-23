@@ -10,7 +10,7 @@ begin
     raise exception 'Select exactly one company driver for this manual trip' using errcode = '22023';
   end if;$old$;
   if position(v_old in v_create) = 0 then raise exception 'Corporate create function dispatch-mode block changed; migration aborted'; end if;
-  v_create := replace(v_create, v_old, $new$if p_dispatch_mode not in ('driver','fleet')
+  v_create := replace(v_create, v_old, $new$if p_dispatch_mode is null or p_dispatch_mode not in ('driver','fleet')
      or (p_dispatch_mode = 'driver' and p_selected_driver_user_id is null)
      or (p_dispatch_mode = 'fleet' and p_selected_driver_user_id is not null) then
     raise exception 'Select a valid corporate dispatch mode' using errcode = '22023';
@@ -139,8 +139,8 @@ begin
   end if;$old$;
   if position(v_old in v_dispatch) = 0 then raise exception 'Corporate dispatcher company check changed; migration aborted'; end if;
   v_dispatch := replace(v_dispatch, v_old, $new$if v_company_id is null
-     or (v_selected_driver is null and v_ride.package_details->'corporate_dispatch'->>'dispatch_mode' <> 'fleet')
-     or (v_selected_driver is not null and v_ride.package_details->'corporate_dispatch'->>'dispatch_mode' <> 'driver')
+     or (v_selected_driver is null and v_ride.package_details->'corporate_dispatch'->>'dispatch_mode' is distinct from 'fleet')
+     or (v_selected_driver is not null and v_ride.package_details->'corporate_dispatch'->>'dispatch_mode' is distinct from 'driver')
      or not exists (
        select 1 from public.ober_corporate_companies c
        where c.id = v_company_id and c.status = 'active'
