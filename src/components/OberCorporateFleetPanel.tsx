@@ -84,6 +84,8 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
   const corporateServiceOptions = [...new Set(eligibleAssignedVehicles.map((vehicle) => vehicle.service_code))]
     .filter((code): code is "taxi" | "moto_taxi" | "delivery" | "package" => ["taxi", "moto_taxi", "delivery", "package"].includes(code));
   const corporateTaxiCategories = [...new Set(eligibleAssignedVehicles.filter((vehicle) => vehicle.service_code === "taxi").map((vehicle) => vehicle.vehicle_category).filter((value): value is string => Boolean(value)))];
+  useEffect(() => { if (corporateServiceOptions.length && !corporateServiceOptions.includes(dispatchServiceCode)) setDispatchServiceCode(corporateServiceOptions[0]); }, [corporateServiceOptions.join(","), dispatchServiceCode]);
+  useEffect(() => { if (corporateTaxiCategories.length && !corporateTaxiCategories.includes(dispatchVehicleCategory)) setDispatchVehicleCategory(corporateTaxiCategories[0]); }, [corporateTaxiCategories.join(","), dispatchVehicleCategory]);
   const dispatchEligibleDrivers = registeredFleetDrivers.filter((member) => {
     const profile = fleet.driverProfiles.find((item) => item.user_id === member.driver_user_id);
     const fresh = fleet.locations.some((item) => item.driver_user_id === member.driver_user_id && Date.now() - new Date(item.recorded_at).getTime() <= 90000);
@@ -95,7 +97,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
   });
   useEffect(() => {
     let cancelled = false;
-    if (!pickupPoint || !destinationPoint || !fleet.company) {
+    if (!pickupPoint || !destinationPoint || !fleet.company || !corporateServiceOptions.includes(dispatchServiceCode) || (dispatchServiceCode === "taxi" && !corporateTaxiCategories.includes(dispatchVehicleCategory))) {
       setFareQuote(null);
       setFarePreview("");
       setFareLoading(false);
@@ -128,20 +130,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
       }
     })();
     return () => { cancelled = true; };
-  }, [pickupPoint, destinationPoint, fleet.company?.country_code, session, dispatchServiceCode, dispatchVehicleCategory]);
-  const dispatchDriverReadiness = (driverUserId: string) => {
-    const profile = fleet.driverProfiles.find((item) => item.user_id === driverUserId);
-    const fresh = fleet.locations.some((item) => item.driver_user_id === driverUserId && Date.now() - new Date(item.recorded_at).getTime() <= 90000);
-    const assignedPackageVehicle = fleet.assignments.some((assignment) => assignment.driver_user_id === driverUserId && assignment.status === "active" &&
-      fleet.vehicles.some((vehicle) => vehicle.id === assignment.vehicle_id && vehicle.driver_user_id === driverUserId &&
-        vehicle.service_code === dispatchServiceCode && (dispatchServiceCode !== "taxi" || vehicle.vehicle_category === dispatchVehicleCategory) && vehicle.is_active && vehicle.verification_status === "approved"));
-    if (!profile || profile.archived_at || profile.onboarding_status !== "approved") return "Cuenta pendiente de aprobación";
-    if (!assignedPackageVehicle) return "Sin vehículo de este servicio/categoría asignado y aprobado";
-    if (profile.availability_status !== "available") return "No disponible";
-    if (!fresh) return "GPS sin actualizar";
-    return "Disponible para recibir";
-  };
-
+  }, [pickupPoint, destinationPoint, fleet.company?.country_code, session, dispatchServiceCode, dispatchVehicleCategory, corporateServiceOptions.join(","), corporateTaxiCategories.join(",")]);
   async function dispatchManualPackage(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -187,7 +176,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
       });
       const result = await response.json().catch(() => null);
       if (!response.ok) throw new Error(result?.error || "No se pudo crear la solicitud de entrega.");
-      const amount = new Intl.NumberFormat("es-NI", { style: "currency", currency: quote.currency_code || currencyCode }).format(quote.amount_minor / Math.pow(10, quote.currency_exponent ?? 2));
+      const amount = new Intl.NumberFormat("es-NI", { style: "currency", currency: quote.currency_code || "NIO" }).format(quote.amount_minor / Math.pow(10, quote.currency_exponent ?? 2));
       setFarePreview("Tarifa calculada por Ober: " + amount);
       setNotice(result.message || "Solicitud de entrega creada.");
       setFareQuote(null);
