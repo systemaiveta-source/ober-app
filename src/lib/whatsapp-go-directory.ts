@@ -8,6 +8,7 @@ export type WhatsShopGoPlace = {
   longitude: number;
   countryCode: string;
   isBusinessBranch: boolean;
+  logoUrl: string;
 };
 
 type DirectoryResponse = {
@@ -21,6 +22,7 @@ type DirectoryResponse = {
     longitude?: unknown;
     countryCode?: unknown;
     isBusinessBranch?: unknown;
+    logoUrl?: unknown;
   }>;
 };
 
@@ -89,6 +91,7 @@ export async function searchWhatsShopGoPlaces(
         longitude,
         countryCode: String(item.countryCode ?? "").trim().toUpperCase(),
         isBusinessBranch: item.isBusinessBranch === true,
+        logoUrl: /^https?:\/\//i.test(String(item.logoUrl ?? "").trim()) ? String(item.logoUrl).trim() : "",
       }];
     });
   } catch {
