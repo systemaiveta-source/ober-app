@@ -106,6 +106,7 @@ export async function createRideFromQuote(input: {
     passenger_count: input.passengerCount ?? 1,
     payment_method: input.paymentMethod ?? "cash",
     ...(input.packageDetails ? { package_details: input.packageDetails } : {}),
+    ...(input.destination.logoUrl ? { destination_merchant: { name: input.destination.label, logo_url: input.destination.logoUrl } } : {}),
   });
   if (!result.ride_id || result.status !== "requested") {
     throw new Error("La reserva no devolvió un viaje válido.");
@@ -243,7 +244,7 @@ export type DriverRide = {
   payment_proof_url?: string | null;
   payment_proof_error?: string | null;
   pickup_label: string;
-  package_details?: { description?: string; pickup_instructions?: string; delivery_instructions?: string; recipient_name?: string; recipient_phone?: string; caller_name?: string; caller_phone?: string; corporate_dispatch?: { company_id?: string; created_by?: string; dispatch_mode?: "fleet" | "driver"; selected_driver_user_id?: string | null } } | null;
+  package_details?: { description?: string; pickup_instructions?: string; delivery_instructions?: string; recipient_name?: string; recipient_phone?: string; caller_name?: string; caller_phone?: string; destination_merchant?: { name?: string; logo_url?: string }; corporate_dispatch?: { company_id?: string; created_by?: string; dispatch_mode?: "fleet" | "driver"; selected_driver_user_id?: string | null } } | null;
   pickup_latitude: number;
   pickup_longitude: number;
   destination_label: string;
