@@ -76,6 +76,7 @@ function DriverAppPage() {
   const [alarmAudioReady, setAlarmAudioReady] = useState(false);
   const lowWalletNotified = useRef(false);
   const autoArrivedDeliveryId = useRef<string | null>(null);
+  const autoArrivedRideId = useRef<string | null>(null);
   const [session, setSession] = useState<OberSession | null>(null);
   const [roleStatus, setRoleStatus] = useState<AdminStatus>("none");
   const [checkedCredential, setCheckedCredential] = useState("");
@@ -744,6 +745,30 @@ function DriverAppPage() {
             }
           }
         }
+        // For passenger rides, register pickup arrival from the same foreground
+        // GPS stream used by the driver dashboard. Packages keep their existing
+        // manual pickup flow; external deliveries use their own state machine.
+        const ride = dashboard.active_ride;
+        if (ride && ride.service_code !== "package" && ride.status === "accepted" && autoArrivedRideId.current !== ride.id) {
+          const toRadians = (value: number) => value * Math.PI / 180;
+          const dLat = toRadians(Number(ride.pickup_latitude) - position.coords.latitude);
+          const dLon = toRadians(Number(ride.pickup_longitude) - position.coords.longitude);
+          const lat1 = toRadians(position.coords.latitude);
+          const lat2 = toRadians(Number(ride.pickup_latitude));
+          const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+          const distanceMeters = 6371008.8 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
+          if (Number.isFinite(distanceMeters) && distanceMeters <= 120) {
+            await transitionRide({ session, rideId: ride.id, action: "arrive" });
+            autoArrivedRideId.current = ride.id;
+            if (active) {
+              setDashboard(current => current?.active_ride?.id === ride.id
+                ? { ...current, active_ride: { ...current.active_ride!, status: "driver_arriving" } }
+                : current);
+              setNotice("Llegaste al punto de recogida. Ober registró tu llegada automáticamente. Ya puedes iniciar el viaje.");
+              await refreshDashboard();
+            }
+          }
+        }
       } catch (error) {
         // GPS heartbeat errors must never overwrite the result of accepting
         // or progressing a delivery. A rate-limit response is self-recovering.
@@ -803,7 +828,7 @@ function DriverAppPage() {
       window.removeEventListener("pageshow", restartLocationWatch);
       window.removeEventListener("online", restartLocationWatch);
     };
-  }, [session?.user.id, dashboard?.profile?.onboarding_status, online, dashboard?.active_ride?.id, dashboard?.active_delivery?.id, dashboard?.active_delivery?.status, adminStatus, corporateStatus]);
+  }, [session?.user.id, dashboard?.profile?.onboarding_status, online, dashboard?.active_ride?.id, dashboard?.active_ride?.status, dashboard?.active_delivery?.id, dashboard?.active_delivery?.status, adminStatus, corporateStatus]);
 
   async function switchToUserApp() {
     if (adminStatus !== "none" || corporateStatus !== "none") return;
