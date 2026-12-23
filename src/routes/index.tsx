@@ -1402,10 +1402,8 @@ function OberHome() {
                     cancelledRideIdsRef.current.add(customerRide.id);
                     setCustomerRide(null);
                     setFareQuote(null);
-                    setDestination("");
-                    setDestinationCoordinates(null);
-                    setDestinationSearchBias(null);
-                    setNotice("Solicitud cerrada. Eliminamos el destino; cuando quieras volver a intentarlo, selecciona uno nuevo.");
+                    setCategoryFareQuotes({});
+                    setNotice("Solicitud cerrada. Conservamos tu recogida y destino para que puedas solicitar otro viaje sin volver a introducir las ubicaciones.");
                   } catch (error) {
                     setNotice(toSpanishMessage(error, "No se pudo cerrar la solicitud. Inténtalo nuevamente."));
                   } finally { setDriverActionBusy(false); }
