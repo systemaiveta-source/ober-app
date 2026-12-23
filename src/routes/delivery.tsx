@@ -37,6 +37,7 @@ function OberDeliveryMarketplace() {
   const [trackingStoreId, setTrackingStoreId] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("store_id") || "");
   const [selectedSlug, setSelectedSlug] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("store") || "");
   const [selectedDirectoryId, setSelectedDirectoryId] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("business") || "");
+  const categoryScrollerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -167,7 +168,7 @@ function OberDeliveryMarketplace() {
           </section>
           <section className="ober-delivery-results" aria-live="polite">
             <div className="ober-delivery-section-head"><div><p>DIRECTORIO</p><h2>Comercios afiliados</h2></div><span>{loading ? "Cargando…" : visibleStores.length + (visibleStores.length === 1 ? " tienda" : " tiendas")}</span></div>
-            {categories.length > 1 && <nav className="ober-delivery-categories" aria-label="Categorías de tiendas">{categories.map((item) => <button key={item} type="button" className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item === "todos" ? "Todas" : item}</button>)}</nav>}
+            {categories.length > 1 && <div className="ober-delivery-category-controls"><button type="button" className="ober-delivery-category-arrow" aria-label="Ver categorías anteriores" onClick={() => categoryScrollerRef.current?.scrollBy({ left: -260, behavior: "smooth" })}>‹</button><nav ref={categoryScrollerRef} className="ober-delivery-categories" aria-label="Categorías de tiendas">{categories.map((item) => <button key={item} type="button" className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item === "todos" ? "Todas" : item}</button>)}</nav><button type="button" className="ober-delivery-category-arrow" aria-label="Ver más categorías" onClick={() => categoryScrollerRef.current?.scrollBy({ left: 260, behavior: "smooth" })}>›</button></div>}
             {error && <div className="ober-delivery-message" role="alert"><strong>No pudimos cargar las tiendas.</strong><span>{error}</span><button type="button" onClick={() => setRetry((value) => value + 1)}>Reintentar</button></div>}
             {!loading && !error && visibleStores.length === 0 && <div className="ober-delivery-empty"><span>⌂</span><strong>No encontramos tiendas</strong><p>Prueba con otro nombre o revisa más tarde.</p></div>}
             <div className="ober-delivery-store-grid">{visibleStores.map((store) => (
