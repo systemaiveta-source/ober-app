@@ -35,9 +35,22 @@ export async function searchWhatsShopGoPlaces(
   signal: AbortSignal,
 ): Promise<WhatsShopGoPlace[]> {
   const url = new URL(DIRECTORY_ENDPOINT);
-  url.searchParams.set("q", query);
+  // WhatsShop stores phone calling codes (+505), while Ober market context uses
+  // ISO codes (NI). Search the meaningful business-name terms so category words
+  // and Spanish articles do not prevent a registered merchant from matching.
+  const normalizedTerms = query.trim().split(/\s+/).filter(Boolean);
+  const categoryTerms = new Set(["pulperia", "pulpería", "farmacia", "tienda", "restaurante", "supermercado"]);
+  const searchTerms = normalizedTerms.filter((term, index) =>
+    !["el", "la", "los", "las", "de", "del"].includes(term.toLocaleLowerCase()) &&
+    !(index === 0 && categoryTerms.has(term.toLocaleLowerCase()))
+  );
+  url.searchParams.set("q", searchTerms.join(" ") || query);
   url.searchParams.set("limit", "30");
-  if (countryCode?.trim()) url.searchParams.set("country", countryCode.trim().toUpperCase());
+  if (countryCode?.trim()) {
+    const isoCode = countryCode.trim().toUpperCase();
+    const callingCodeByIso: Record<string, string> = { NI: "+505" };
+    url.searchParams.set("country", callingCodeByIso[isoCode] || isoCode);
+  }
 
   const controller = new AbortController();
   const abortParent = () => controller.abort();
