@@ -3,7 +3,7 @@ import "./AddressSearch.css";
 import { LocationPinPicker, type MapPoint } from "./LocationPinPicker";
 import { searchWhatsShopGoPlaces } from "../lib/whatsapp-go-directory";
 
-export type SelectedLocation = { label: string; latitude: number; longitude: number; logoUrl?: string };
+export type SelectedLocation = { label: string; latitude: number; longitude: number; logoUrl?: string; merchantName?: string };
 type PhotonFeature = {
   geometry?: { coordinates?: [number, number] };
   properties?: {
@@ -339,7 +339,7 @@ export function AddressSearch({
               const text = featureLabel(feature);
               if (coordinates && text) {
                 selectedValue.current = text;
-                onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1], ...(feature.properties?.logoUrl ? { logoUrl: feature.properties.logoUrl } : {}) });
+                onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1], ...(feature.properties?.logoUrl ? { logoUrl: feature.properties.logoUrl } : {}), ...(feature.properties?.directoryId && feature.properties?.name ? { merchantName: feature.properties.name } : {}) });
                 setOpen(false);
                 setResults([]);
                 setError("");
@@ -381,7 +381,7 @@ export function AddressSearch({
               <li key={resultKey}>
                 <button type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => {
                   selectedValue.current = text;
-                  onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1], ...(feature.properties?.logoUrl ? { logoUrl: feature.properties.logoUrl } : {}) });
+                  onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1], ...(feature.properties?.logoUrl ? { logoUrl: feature.properties.logoUrl } : {}), ...(feature.properties?.directoryId && feature.properties?.name ? { merchantName: feature.properties.name } : {}) });
                   setOpen(false);
                   setResults([]);
                   setError("");

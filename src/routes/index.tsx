@@ -1257,7 +1257,7 @@ function OberHome() {
             </div>
             {destinationCoordinates?.logoUrl && <div role="status" aria-label="Comercio seleccionado" style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 10, padding: 12, borderRadius: 12, border: "1px solid rgba(183,245,44,.32)", background: "rgba(183,245,44,.07)" }}>
               <img src={destinationCoordinates.logoUrl} alt={`Logo de ${destinationCoordinates.label}`} loading="lazy" referrerPolicy="no-referrer" style={{ width: 52, height: 52, flex: "0 0 52px", objectFit: "contain", borderRadius: 10, background: "#fff", padding: 3 }} />
-              <div style={{ minWidth: 0 }}><strong style={{ display: "block", fontSize: 14 }}>Comercio seleccionado</strong><small style={{ display: "block", marginTop: 3, color: "#b9c4d0", overflowWrap: "anywhere" }}>Destino registrado en WhatsShop</small></div>
+              <div style={{ minWidth: 0 }}><strong style={{ display: "block", fontSize: 14 }}>{destinationCoordinates.merchantName || "Comercio seleccionado"}</strong><small style={{ display: "block", marginTop: 3, color: "#b9c4d0", overflowWrap: "anywhere" }}>Destino registrado en WhatsShop</small></div>
             </div>}
             {service === "parcel" && <section className="taxi-category-picker taxi-booking-options parcel-shipment-card" aria-label="Detalles del envío"><div className="taxi-booking-heading"><strong>Detalles de tu envío</strong><small>Completa los datos del paquete y de la persona que lo recibirá.</small></div><div className="parcel-shipment-grid">
               <label className="parcel-field parcel-field-wide"><span>¿Qué vas a enviar?</span><textarea value={packageDescription} onChange={e=>setPackageDescription(e.target.value)} maxLength={1000} rows={3} placeholder="Ej. documentos, caja pequeña, repuesto…"/></label>
@@ -1266,7 +1266,7 @@ function OberHome() {
               <label className="parcel-field"><span>Nombre de quien recibe</span><input value={recipientName} onChange={e=>setRecipientName(e.target.value)} maxLength={120} placeholder="Nombre del destinatario"/></label>
               <label className="parcel-field"><span>Teléfono de quien recibe</span><input type="tel" value={recipientPhone} onChange={e=>setRecipientPhone(e.target.value)} maxLength={40} placeholder="Número de contacto"/></label>
             </div></section>}
-            {service === "taxi" && pickupCoordinates && destinationCoordinates && !customerRide?.driver_user_id && <section aria-label="Categorías de automóvil" className="taxi-category-picker taxi-booking-options">
+            {service === "taxi" && pickupCoordinates && destinationCoordinates && !customerRide?.driver_user_id && !["accepted", "driver_arriving", "in_progress"].includes(customerRide?.status ?? "") && <section aria-label="Categorías de automóvil" className="taxi-category-picker taxi-booking-options">
               <div className="taxi-booking-heading">
                 <strong>Elige tu viaje</strong>
                 <small>Compara las categorías y selecciona la que prefieras.</small>
@@ -1324,7 +1324,7 @@ function OberHome() {
                 }}>{bookingBusy ? "Buscando conductor…" : "Confirmar y solicitar"}<Icon name="arrow" size={18}></Icon></button>
               </div>}
             </section>}
-            {service !== "taxi" && pickupCoordinates && destinationCoordinates && !customerRide?.driver_user_id && <section aria-label="Precio del servicio" className="taxi-category-picker taxi-booking-options">
+            {service !== "taxi" && pickupCoordinates && destinationCoordinates && !customerRide?.driver_user_id && !["accepted", "driver_arriving", "in_progress"].includes(customerRide?.status ?? "") && <section aria-label="Precio del servicio" className="taxi-category-picker taxi-booking-options">
               <div className="taxi-booking-heading">
                 <strong>{selected.name}</strong>
                 <small>Precio calculado para el recorrido seleccionado.</small>
