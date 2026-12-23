@@ -42,11 +42,13 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
   const [farePreview, setFarePreview] = useState("");
   const [fareQuote, setFareQuote] = useState<FareQuote | null>(null);
   const [fareLoading, setFareLoading] = useState(false);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
-  const request = useCallback(async (method = "GET", body?: Record<string, unknown>) => {
+  const request = useCallback(async (method = "GET", body?: Record<string, unknown>, includeHistory = false) => {
     const current = await getCurrentSession();
     const { url, key } = supabaseConfig();
-    const response = await fetch(url + "/functions/v1/manage-ober-corporate-fleet", {
+    const response = await fetch(url + "/functions/v1/manage-ober-corporate-fleet" + (includeHistory ? "?include_history=1" : ""), {
       method,
       headers: { apikey: key, Authorization: "Bearer " + (current?.access_token ?? session.access_token), "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
@@ -62,13 +64,27 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     setLoading(true);
     try {
       const data = await request();
-      setFleet({ company: data.company ?? null, memberships: data.memberships ?? [], drivers: data.drivers ?? [], vehicles: data.vehicles ?? [], locations: data.locations ?? [], assignments: data.assignments ?? [], driverProfiles: data.driverProfiles ?? [], rides: data.rides ?? [], deliveries: data.deliveries ?? [], corporateRides: data.corporateRides ?? [] });
+      setFleet(current => ({ company: data.company ?? null, memberships: data.memberships ?? [], drivers: data.drivers ?? [], vehicles: data.vehicles ?? [], locations: data.locations ?? [], assignments: data.assignments ?? [], driverProfiles: data.driverProfiles ?? [], rides: data.rides ?? [], deliveries: data.deliveries ?? [], corporateRides: current.corporateRides }));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "No se pudo cargar la flota.");
     } finally {
       setLoading(false);
     }
   }, [enabled, request]);
+
+  const loadCorporateHistory = useCallback(async () => {
+    if (!enabled || historyLoaded || historyLoading) return;
+    setHistoryLoading(true);
+    try {
+      const data = await request("GET", undefined, true);
+      setFleet(current => ({ ...current, corporateRides: data.corporateRides ?? [] }));
+      setHistoryLoaded(true);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "No se pudo cargar el historial corporativo.");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [enabled, historyLoaded, historyLoading, request]);
 
   useEffect(() => {
     void refresh();
@@ -333,9 +349,15 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
         <small>En automático, Ober seleccionará un chofer elegible de tu flota. En manual, la solicitud se enviará al chofer seleccionado.</small>
       </form>
     </article>
-    <article style={{ marginTop: 16, padding: 16, border: "1px solid var(--border, #475569)", borderRadius: 14 }}>
-      <div className="ober-admin-card-head"><div><span className="ober-admin-kicker">REGISTRO OPERATIVO</span><h3>Historial de viajes corporativos</h3></div><span>{fleet.corporateRides.length} solicitudes</span></div>
-      {fleet.corporateRides.length === 0 ? <p>No hay viajes corporativos registrados todavía.</p> : <div style={{ display: "grid", gap: 9 }}>
+    <details style={{ marginTop: 16, padding: 16, border: "1px solid var(--border, #475569)", borderRadius: 14 }} onToggle={(event) => { if (event.currentTarget.open) void loadCorporateHistory(); }}>
+      <summary style={{ cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", fontWeight: 750, listStylePosition: "inside" }}>
+        <span><small className="ober-admin-kicker" style={{ display: "block" }}>REGISTRO OPERATIVO</small>Historial de viajes corporativos</span>
+        <span style={{ fontSize: 12, fontWeight: 650 }}>{historyLoading ? "Cargando…" : historyLoaded ? `${fleet.corporateRides.length} solicitudes` : "Ver historial"}</span>
+      </summary>
+      <div style={{ marginTop: 14 }}>
+      {!historyLoaded && !historyLoading ? <p>Abre esta sección para consultar los viajes registrados.</p>
+        : historyLoading ? <p role="status">Cargando historial corporativo…</p>
+        : fleet.corporateRides.length === 0 ? <p>No hay viajes corporativos registrados todavía.</p> : <div style={{ display: "grid", gap: 9 }}>
         {fleet.corporateRides.map((ride) => {
           const statusLabels: Record<string, string> = {
             requested: "Solicitud creada", searching: "Buscando chofer", no_driver: "No se encontró chofer en tu flota. Vuelve a intentarlo.",
@@ -358,7 +380,8 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
           </div>;
         })}
       </div>}
-    </article>
+      </div>
+    </details>
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18 }}>
       {["Libre", "Con pasajero", "Recogiendo pasajero", "Envío en camino", "Recogiendo paquete", "En servicio de entrega", "Desconectado", "Desactivado"].map((label) => <span key={label} style={{ padding: "6px 9px", borderRadius: 20, border: "1px solid var(--border, #475569)", fontSize: 11 }}>{label}: {fleet.memberships.filter((member) => fleetStatus(member) === label).length}</span>)}
     </div>
