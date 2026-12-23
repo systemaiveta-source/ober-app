@@ -1255,6 +1255,10 @@ function OberHome() {
                 countryCode={countryCode || "NI"}
                 municipalityOptions={marketCatalog.cities.filter((city) => city.country_code === (countryCode || "NI")).map((city) => city.name)}></AddressSearch>
             </div>
+            {destinationCoordinates?.logoUrl && <div role="status" aria-label="Comercio seleccionado" style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 10, padding: 12, borderRadius: 12, border: "1px solid rgba(183,245,44,.32)", background: "rgba(183,245,44,.07)" }}>
+              <img src={destinationCoordinates.logoUrl} alt={`Logo de ${destinationCoordinates.label}`} loading="lazy" referrerPolicy="no-referrer" style={{ width: 52, height: 52, flex: "0 0 52px", objectFit: "contain", borderRadius: 10, background: "#fff", padding: 3 }} />
+              <div style={{ minWidth: 0 }}><strong style={{ display: "block", fontSize: 14 }}>Comercio seleccionado</strong><small style={{ display: "block", marginTop: 3, color: "#b9c4d0", overflowWrap: "anywhere" }}>Destino registrado en WhatsShop</small></div>
+            </div>}
             {service === "parcel" && <section className="taxi-category-picker taxi-booking-options parcel-shipment-card" aria-label="Detalles del envío"><div className="taxi-booking-heading"><strong>Detalles de tu envío</strong><small>Completa los datos del paquete y de la persona que lo recibirá.</small></div><div className="parcel-shipment-grid">
               <label className="parcel-field parcel-field-wide"><span>¿Qué vas a enviar?</span><textarea value={packageDescription} onChange={e=>setPackageDescription(e.target.value)} maxLength={1000} rows={3} placeholder="Ej. documentos, caja pequeña, repuesto…"/></label>
               <label className="parcel-field"><span>Referencia para recoger</span><textarea value={pickupInstructions} onChange={e=>setPickupInstructions(e.target.value)} maxLength={500} rows={3} placeholder="Casa, portón, edificio, color de fachada…"/></label>
