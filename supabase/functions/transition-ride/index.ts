@@ -78,8 +78,9 @@ Deno.serve(async (req: Request) => {
         ]);
         if (membershipError || assignmentError) return json({ error: "Unable to validate corporate fleet authorization." }, 500);
         if (!membership || !assignment) return json({ error: "Este servicio pertenece a otra flota o tu vinculación ya no está activa." }, 403);
-        const selectedDriver = corporateDispatch.selected_driver_user_id;
-        if (selectedDriver && selectedDriver !== userId) return json({ error: "Esta solicitud fue dirigida a otro chofer." }, 403);
+        // The database transition RPC atomically requires a live pending offer
+        // addressed to this driver. Corporate membership + vehicle assignment
+        // still confine fallback acceptance to the originating company fleet.
       }
       if (ride.service_code === "taxi") {
         const { data: vehicle, error: vehicleError } = await admin.from("driver_vehicles")
