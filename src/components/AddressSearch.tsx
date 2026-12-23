@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import "./AddressSearch.css";
 import { LocationPinPicker, type MapPoint } from "./LocationPinPicker";
+import { searchWhatsShopGoPlaces } from "../lib/whatsapp-go-directory";
 
 export type SelectedLocation = { label: string; latitude: number; longitude: number };
 type PhotonFeature = {
   geometry?: { coordinates?: [number, number] };
-  properties?: { name?: string; street?: string; housenumber?: string; district?: string; city?: string; county?: string; state?: string; country?: string; countrycode?: string };
+  properties?: {
+    name?: string; street?: string; housenumber?: string; district?: string;
+    city?: string; county?: string; state?: string; country?: string; countrycode?: string;
+    region?: string; directoryId?: string; isBusinessBranch?: boolean;
+  };
 };
 type Props = {
   label: string; placeholder: string; value: string; onChange: (value: string) => void;
@@ -20,8 +25,12 @@ type Props = {
 function featureLabel(feature: PhotonFeature): string {
   const p = feature.properties ?? {};
   const street = [p.housenumber, p.street].filter(Boolean).join(" ");
-  return [p.name, street, p.district, p.city, p.county, p.state, p.country]
+  return [p.name, p.isBusinessBranch ? "Sucursal" : null, street, p.district, p.city, p.region, p.county, p.state, p.country]
     .filter((part, index, all) => Boolean(part) && all.indexOf(part) === index).join(", ");
+}
+
+function normalizeLabel(value: string): string {
+  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/\s+/g, " ").trim().toLocaleLowerCase();
 }
 
 function uniqueFeatures(features: PhotonFeature[]): PhotonFeature[] {
@@ -30,9 +39,10 @@ function uniqueFeatures(features: PhotonFeature[]): PhotonFeature[] {
     const c = feature.geometry?.coordinates;
     const label = featureLabel(feature);
     if (!c || !label || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) return false;
-    // Suppress repeated display labels even when geocoders return slightly
-    // different coordinates for the same named place.
-    const key = label.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+    // Directory IDs preserve separate branches even when a business shares a name.
+    const key = feature.properties?.directoryId
+      ? "whatsapp-go:" + feature.properties.directoryId
+      : normalizeLabel(label);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -51,7 +61,6 @@ function prioritizeCountry(features: PhotonFeature[], countryCode?: string | nul
   });
 }
 
-
 function isDetailedAddressQuery(query: string): boolean {
   return /\d|\b(calle|callejón|avenida|av\.?|carretera|km\.?|manzana|reparto|residencial|barrio|casa|número|numero)\b/i.test(query);
 }
@@ -59,18 +68,34 @@ function isDetailedAddressQuery(query: string): boolean {
 function keepPreciseAddressMatches(features: PhotonFeature[], query: string): PhotonFeature[] {
   if (!isDetailedAddressQuery(query)) return features;
   const needsHouseNumber = /\d/.test(query);
-  const tokens = query.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase()
+  const tokens = normalizeLabel(query)
     .split(/[^\p{L}\p{N}]+/u)
     .filter((token) => token.length >= 3 && !["calle", "callejon", "avenida", "carretera", "barrio", "manzana", "reparto", "residencial", "casa", "numero", "managua", "nicaragua"].includes(token));
   return features.filter((feature) => {
     const properties = feature.properties ?? {};
     const name = properties.name ?? "";
-    const detail = [properties.housenumber, properties.street, name, properties.district].filter(Boolean).join(" ")
-      .normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase();
+    const detail = normalizeLabel([properties.housenumber, properties.street, name, properties.district].filter(Boolean).join(" "));
     const addressCore = [properties.housenumber, properties.street, name].filter(Boolean).join(" ");
     if (needsHouseNumber && !/\d/.test(addressCore)) return false;
     return !tokens.length || tokens.some((token) => detail.includes(token));
   });
+}
+
+function directoryFeatures(query: string, countryCode: string | null | undefined, signal: AbortSignal): Promise<PhotonFeature[]> {
+  return searchWhatsShopGoPlaces(query, countryCode, signal).then((places) => places.map((place) => ({
+    geometry: { coordinates: [place.longitude, place.latitude] as [number, number] },
+    properties: {
+      name: place.name,
+      street: place.address,
+      district: "",
+      city: place.city,
+      region: place.region,
+      country: place.countryCode === "NI" ? "Nicaragua" : place.countryCode,
+      countrycode: place.countryCode,
+      directoryId: place.id,
+      isBusinessBranch: place.isBusinessBranch,
+    },
+  })));
 }
 
 async function searchLocations(
@@ -81,6 +106,17 @@ async function searchLocations(
   signal: AbortSignal,
 ): Promise<PhotonFeature[]> {
   const detailedAddress = isDetailedAddressQuery(query);
+  const directoryPromise = directoryFeatures(query, countryCode, signal);
+  const combine = async (geocoderResults: PhotonFeature[]) => {
+    const directoryResults = await directoryPromise;
+    const directoryNames = new Set(directoryResults.map((feature) => normalizeLabel(feature.properties?.name || "")));
+    // Prefer the authoritative WhatsShop Go record over a geocoder duplicate.
+    const uniqueGeocoderResults = geocoderResults.filter((feature) =>
+      !directoryNames.has(normalizeLabel(feature.properties?.name || ""))
+    );
+    return [...directoryResults, ...uniqueFeatures(uniqueGeocoderResults)].slice(0, 30);
+  };
+
   // Keep the user's exact free-form query. The detected country is a ranking hint,
   // never a hard filter: users may enter another country, city, street or landmark.
   const photonUrl = new URL("https://photon.komoot.io/api/");
@@ -101,7 +137,7 @@ async function searchLocations(
     if (response.ok) {
       const data = await response.json();
       const features = keepPreciseAddressMatches(prioritizeCountry(Array.isArray(data.features) ? data.features as PhotonFeature[] : [], countryCode, countryName), query);
-      if (features.length) return features.slice(0, 20);
+      if (features.length) return await combine(features.slice(0, 20));
     }
   } catch (error) {
     if (signal.aborted) throw error;
@@ -112,7 +148,6 @@ async function searchLocations(
   }
 
   // Independent place-name fallback (businesses, landmarks, streets and addresses).
-  // Photon can be temporarily rate-limited or return an empty feature set.
   const placeController = new AbortController();
   const abortPlace = () => placeController.abort();
   signal.addEventListener("abort", abortPlace, { once: true });
@@ -145,7 +180,7 @@ async function searchLocations(
         } as PhotonFeature;
       });
       const normalizedPlaces = keepPreciseAddressMatches(prioritizeCountry(placeFeatures, countryCode, countryName), query);
-      if (normalizedPlaces.length) return normalizedPlaces.slice(0, 20);
+      if (normalizedPlaces.length) return await combine(normalizedPlaces.slice(0, 20));
     }
   } catch (error) {
     if (signal.aborted) throw error;
@@ -157,7 +192,7 @@ async function searchLocations(
 
   // Open-Meteo is a settlement-only fallback. Never downgrade a detailed
   // street/house-number query to a city center and present it as an exact address.
-  if (detailedAddress) return [];
+  if (detailedAddress) return await combine([]);
 
   // Final fallback for settlements and municipalities.
   const cityUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
@@ -165,17 +200,22 @@ async function searchLocations(
   cityUrl.searchParams.set("count", "15");
   cityUrl.searchParams.set("language", "es");
   cityUrl.searchParams.set("format", "json");
-  const fallbackResponse = await fetch(cityUrl, { signal, headers: { Accept: "application/json" } });
-  if (!fallbackResponse.ok) throw new Error("No se pudo completar la búsqueda de ubicaciones.");
-  const fallbackData = await fallbackResponse.json();
-  const fallbackFeatures = (Array.isArray(fallbackData.results) ? fallbackData.results : []).map((item: Record<string, any>) => ({
-    geometry: { coordinates: [Number(item["longitude"]), Number(item["latitude"])] as [number, number] },
-    properties: {
-      name: item["name"], city: item["name"], state: item["admin1"], country: item["country"],
-      countrycode: String(item["country_code"] || "").toUpperCase(),
-    },
-  } as PhotonFeature));
-  return prioritizeCountry(fallbackFeatures, countryCode, countryName).slice(0, 20);
+  try {
+    const fallbackResponse = await fetch(cityUrl, { signal, headers: { Accept: "application/json" } });
+    if (!fallbackResponse.ok) return await combine([]);
+    const fallbackData = await fallbackResponse.json();
+    const fallbackFeatures = (Array.isArray(fallbackData.results) ? fallbackData.results : []).map((item: Record<string, any>) => ({
+      geometry: { coordinates: [Number(item["longitude"]), Number(item["latitude"])] as [number, number] },
+      properties: {
+        name: item["name"], city: item["name"], state: item["admin1"], country: item["country"],
+        countrycode: String(item["country_code"] || "").toUpperCase(),
+      },
+    } as PhotonFeature));
+    return await combine(prioritizeCountry(fallbackFeatures, countryCode, countryName).slice(0, 20));
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return await combine([]);
+  }
 }
 
 export function AddressSearch({
@@ -220,8 +260,6 @@ export function AddressSearch({
 
   useEffect(() => {
     const query = value.trim().replace(/\s+/g, " ");
-    // A chosen suggestion is a committed location, not a new search query.
-    // Country/bias updates after selection must not reopen the suggestions.
     if (selectedValue.current === query) {
       requestId.current += 1;
       setResults([]);
@@ -250,8 +288,6 @@ export function AddressSearch({
           if (currentRequest !== requestId.current) return;
           setResults(features);
           setOpen(true);
-          // Empty search results are not an error: GPS is the default pickup,
-          // and manual address search is only an optional correction.
         })
         .catch((cause) => {
           if (currentRequest !== requestId.current) return;
@@ -264,7 +300,7 @@ export function AddressSearch({
           window.clearTimeout(timeout);
           if (currentRequest === requestId.current) setLoading(false);
         });
-    }, 1000);
+    }, 700);
 
     return () => {
       window.clearTimeout(debounce);
@@ -339,11 +375,12 @@ export function AddressSearch({
             const coordinates = feature.geometry?.coordinates;
             const text = featureLabel(feature);
             if (!coordinates || !text) return null;
+            const resultKey = feature.properties?.directoryId || coordinates[0] + "-" + coordinates[1] + "-" + index;
             return (
-              <li key={coordinates[0] + "-" + coordinates[1] + "-" + index}>
+              <li key={resultKey}>
                 <button type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => {
                   selectedValue.current = text;
-                    onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1] });
+                  onSelect({ label: text, longitude: coordinates[0], latitude: coordinates[1] });
                   setOpen(false);
                   setResults([]);
                   setError("");
