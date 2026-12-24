@@ -80,7 +80,6 @@ async function createMailer(admin: any) {
     return { send: (to: string, subject: string, html: string) => gmailSend(tokenData.access_token, to, subject, html), close: () => {} };
   }
   const transport = smtpTransport();
-  await transport.verify();
   return { send: (to: string, subject: string, html: string) => sendMail(transport, to, subject, html), close: () => transport.close() };
 }
 
@@ -309,14 +308,7 @@ Deno.serve(async (req: Request) => {
       }
     }
     if (!smtpConfigured) return json({ configured: false, connected: false, authAvailable: false, sender, connectedEmail: null, transport: "Gmail", error: "Configura las credenciales de Gmail API o GMAIL_APP_PASSWORD en Supabase." });
-    try {
-      const mailer = await createMailer(admin); mailer.close();
-      return json({ configured: true, connected: true, authAvailable: false, sender, connectedEmail: sender, transport: "Gmail SMTP" });
-    } catch (error) {
-      const raw = error instanceof Error ? error.message : "Error de autenticación desconocido.";
-      console.error("Ober mail status verification failed", raw);
-      return json({ configured: true, connected: false, authAvailable: false, sender, connectedEmail: null, transport: "Gmail SMTP", error: "Gmail SMTP no pudo autenticarse. " + raw.slice(0, 180) });
-    }
+    return json({ configured: true, connected: false, authAvailable: false, sender, connectedEmail: null, transport: "Gmail SMTP", error: "Gmail SMTP está configurado. La autenticación se comprobará al realizar el envío." });
   }
   if (action === "auth-url") {
     if (!oauthConfigured) return json({ error: "Faltan GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y OBER_GOOGLE_OAUTH_STATE_SECRET en Supabase Secrets." }, 503);
