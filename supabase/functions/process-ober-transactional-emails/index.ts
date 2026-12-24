@@ -1,6 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import nodemailer from "npm:nodemailer@7.0.3";
 
 type Job = { id: string; event_key: string; source_table: string; row_id: string; event_type: string; attempts: number };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -49,6 +48,63 @@ function content(type: string, row: Record<string, any>, person: string) {
   }
   return { subject, html: html(title, paragraphs, details, action) };
 }
+const toBase64Url = (value: string) => {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+};
+async function createGmailApiSender(admin: any) {
+  const clientId = Deno.env.get("GOOGLE_CLIENT_ID");
+  const clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET");
+  if (!clientId || !clientSecret) throw new Error("Gmail API OAuth no está configurado en Supabase.");
+  const { data: connection, error } = await admin.from("ober_gmail_connections")
+    .select("sender_email,connected_email,refresh_token").eq("id", 1).maybeSingle();
+  if (error) throw new Error("No se pudo consultar la conexión OAuth de Gmail.");
+  const sender = String(connection?.sender_email ?? "").trim().toLowerCase();
+  const connectedEmail = String(connection?.connected_email ?? "").trim().toLowerCase();
+  if (!connection?.refresh_token || !sender || sender !== connectedEmail) {
+    throw new Error("Gmail no está conectado. Autoriza la cuenta remitente desde el Centro de correos de Ober.");
+  }
+  const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: connection.refresh_token,
+      grant_type: "refresh_token",
+    }),
+  });
+  const tokenData = await tokenResponse.json();
+  if (!tokenResponse.ok || !tokenData.access_token) {
+    throw new Error("Google no pudo renovar el acceso OAuth de Gmail. Reconecta la cuenta desde el Centro de correos.");
+  }
+  return {
+    async send(to: string, subject: string, htmlBody: string) {
+      const encodedSubject = btoa(String.fromCharCode(...new TextEncoder().encode(subject)));
+      const raw = [
+        "From: Ober <" + sender + ">",
+        "To: " + to,
+        "Subject: =?UTF-8?B?" + encodedSubject + "?=",
+        "MIME-Version: 1.0",
+        'Content-Type: text/html; charset="UTF-8"',
+        "Content-Transfer-Encoding: 8bit",
+        "",
+        htmlBody,
+      ].join("\r\n");
+      const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + tokenData.access_token, "Content-Type": "application/json" },
+        body: JSON.stringify({ raw: toBase64Url(raw) }),
+      });
+      if (!response.ok) {
+        const details = await response.text().catch(() => "");
+        throw new Error("Gmail API respondió " + response.status + ": " + details.slice(0, 240));
+      }
+    },
+  };
+}
 function isPermanentRecipientBounce(error: unknown) {
   const raw = error instanceof Error ? error.message : String(error ?? "");
   const response = String((error as { response?: string; responseCode?: number })?.response ?? "") + " " + String((error as { responseCode?: number })?.responseCode ?? "");
@@ -63,10 +119,7 @@ async function main() {
   const {count:pendingCount,error:pendingError}=await admin.from("ober_transactional_email_outbox").select("id",{count:"exact",head:true}).is("sent_at",null).is("dead_lettered_at",null).lte("available_at",new Date().toISOString());
   if(pendingError) throw pendingError;
   if(!pendingCount) return {claimed:0,sent:0,failed:0};
-  const password=Deno.env.get("GMAIL_APP_PASSWORD")?.replace(/\s/g,"");
-  if(!password) return {claimed:0,sent:0,failed:0,blockedByMissingGmailSecret:true,pending:pendingCount};
-  const transport=nodemailer.createTransport({host:"smtp.gmail.com",port:465,secure:true,auth:{user:"jzysolutions@gmail.com",pass:password},connectionTimeout:15000,greetingTimeout:15000,socketTimeout:30000,tls:{minVersion:"TLSv1.2"}});
-  await transport.verify();
+  const mailer = await createGmailApiSender(admin);
   const {data:jobs,error}=await admin.rpc("ober_claim_transactional_email_batch",{p_limit:10});
   if(error) throw error;
   let sent=0,failed=0;
@@ -114,7 +167,7 @@ async function main() {
         continue;
       }
       const mail=content(job.event_type,templateData,name);
-      await transport.sendMail({from:{name:"Ober",address:"jzysolutions@gmail.com"},to:email,subject:mail.subject,html:mail.html,text:mail.html.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim()});
+      await mailer.send(email, mail.subject, mail.html);
       await admin.rpc("ober_finish_transactional_email",{p_id:job.id,p_success:true,p_error:null});
       sent++;
     } catch(e) {
@@ -130,7 +183,6 @@ async function main() {
       failed++;
     }
   }
-  transport.close();
   return {claimed:(jobs??[]).length,sent,failed};
 }
 Deno.serve(async(req:Request)=>{
