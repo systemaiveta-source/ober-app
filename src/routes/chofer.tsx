@@ -1,3 +1,4 @@
+import { OberChristmasExperience } from "../components/OberChristmasExperience";
 import { AdminInspectionBanner } from "../components/AdminApplicationAccess";
 import { currentAdminStatus, fetchIsSuperAdmin, fetchIsCorporateAdmin, type AdminStatus } from "../lib/roles";
 import { OberCorporateWorkspace } from "../components/OberCorporateWorkspace";
@@ -1052,6 +1053,7 @@ function DriverAppPage() {
     const failed = adminStatus === "error" || corporateStatus === "error";
     return <main className="ober-driver-app">
       <style>{driverStyles}</style>
+      {!inspection && <OberChristmasExperience />}
       <section className="driver-refresh-splash" role={failed ? "alert" : "status"} aria-busy={!failed} aria-label={failed ? "No se pudo verificar la cuenta" : "Cargando Ober"}>
         <div className="driver-refresh-emblem">
           <span className="driver-refresh-glow"></span>
