@@ -58,7 +58,7 @@ async function gmailSend(accessToken: string, to: string, subject: string, html:
 async function sendMail(transport: ReturnType<typeof nodemailer.createTransport>, to: string, subject: string, html: string) {
   await transport.sendMail({
     from: { name: "Ober", address: sender }, to, subject, html,
-    text: html.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim(),
+    text: html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(),
   });
 }
 async function createMailer(admin: any) {
