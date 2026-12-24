@@ -148,7 +148,7 @@ export function OberAdminEmailCenter({ session }: Props) {
   }
 
   async function sendMissingWelcomeEmails() {
-    if (!status?.connected) { setError(status?.error || "Gmail SMTP no está autenticado. Actualiza GMAIL_APP_PASSWORD en Supabase."); return; }
+    if (!status?.configured) { setError(status?.error || "El servicio de correo no está configurado."); return; }
     if (!window.confirm("Ober buscará todas las cuentas con correo confirmado que todavía no tengan una bienvenida registrada y enviará el mensaje una sola vez a cada una. ¿Deseas continuar?")) return;
     setBackfillBusy(true); setError(""); setNotice(""); setResult(null);
     try {
@@ -170,13 +170,13 @@ export function OberAdminEmailCenter({ session }: Props) {
   return <div className="ober-email-center">
     <div className="ober-admin-section-intro"><h2>Centro de correos de Ober</h2><p>Envía mensajes de bienvenida, avisos y recordatorios a usuarios y conductores desde el panel administrativo.</p></div>
     <div className="ober-email-connection">
-      <div><b>Cuenta remitente</b><strong>jzysolutions@gmail.com</strong><small>{status?.connected ? `Conectada: ${status.connectedEmail || status.sender} · ${status.transport || "Gmail"}` : status?.error || "Comprobando conexión de Gmail…"}</small></div>
+      <div><b>Cuenta remitente</b><strong>jzysolutions@gmail.com</strong><small>{status?.connected ? `Conectada: ${status.connectedEmail || status.sender} · ${status.transport || "Gmail"}` : status?.configured ? `Configurada: ${status.sender} · la autenticación se comprobará al enviar` : status?.error || "Comprobando configuración de Gmail…"}</small></div>
       <div className="ober-email-connection-actions">
         {status?.authAvailable && <button type="button" onClick={() => void connectGmail()} disabled={busy}>{status.connected ? "Volver a conectar Gmail" : "Conectar Gmail"}</button>}
-        <button type="button" onClick={() => void sendMissingWelcomeEmails()} disabled={busy || backfillBusy || !status?.connected}>{backfillBusy ? "Enviando bienvenidas…" : "Enviar bienvenidas pendientes"}</button>
+        <button type="button" onClick={() => void sendMissingWelcomeEmails()} disabled={busy || backfillBusy || !status?.configured}>{backfillBusy ? "Enviando bienvenidas…" : "Enviar bienvenidas pendientes"}</button>
       </div>
     </div>
-    {status && !status.connected && <div className="ober-email-help" role="alert"><b>Envío pendiente de autenticación.</b><br />{status.error || "Comprueba las credenciales de Gmail en Supabase."}{status.authAvailable ? " Autoriza la cuenta remitente con «Conectar Gmail»." : " El servicio SMTP no está autenticado; configura una contraseña de aplicación válida o las credenciales de Gmail API."}</div>}
+    {status && !status.configured && <div className="ober-email-help" role="alert"><b>Servicio de correo no configurado.</b><br />{status.error || "Comprueba la configuración del servicio de correo."}</div>}
     {error && <div className="ober-admin-alert" role="alert">{error}</div>}
     {notice && <div className="ober-email-success" role="status">{notice}{result && <b> Enviados: {result.sent} · Errores: {result.failed}</b>}</div>}
     <div className="ober-email-compose">
@@ -208,7 +208,7 @@ export function OberAdminEmailCenter({ session }: Props) {
         <label className="ober-email-message">Mensaje<div className="ober-email-greeting-preview"><b>Saludo personalizado:</b> {greetingPreview}</div><textarea value={body} onChange={e => setBody(e.target.value)} rows={8} maxLength={10000} /><small>Al enviar, Ober insertará automáticamente el nombre registrado de cada destinatario. Si eliges una cuenta individual, aquí verás su saludo personalizado.</small></label>
       </div>
       <label className="ober-email-consent"><input type="checkbox" checked={consentConfirmed} onChange={e => setConsentConfirmed(e.target.checked)} /> Confirmo que los destinatarios aceptaron recibir comunicaciones por correo electrónico.</label>
-      <div className="ober-email-actions"><span>{(audience === "single" || audience === "single_customer" || audience === "single_driver") ? (recipientId ? "1 destinatario seleccionado" : "Selecciona un destinatario") : `${filteredUsers.length} destinatarios con correo`}</span><button onClick={() => void sendCampaign()} disabled={busy || imageBusy || !status?.connected || !consentConfirmed}>{busy ? "Procesando…" : imageBusy ? "Subiendo imagen…" : "Enviar correo"}</button></div>
+      <div className="ober-email-actions"><span>{(audience === "single" || audience === "single_customer" || audience === "single_driver") ? (recipientId ? "1 destinatario seleccionado" : "Selecciona un destinatario") : `${filteredUsers.length} destinatarios con correo`}</span><button onClick={() => void sendCampaign()} disabled={busy || imageBusy || !status?.configured || !consentConfirmed}>{busy ? "Procesando…" : imageBusy ? "Subiendo imagen…" : "Enviar correo"}</button></div>
     </div>
     <div className="ober-admin-section-intro"><h3>Historial de campañas</h3><p>Registro de destinatarios procesados, entregas confirmadas y errores reportados por Gmail.</p></div>
     <div className="ober-admin-table-wrap"><table><thead><tr><th>Fecha</th><th>Asunto</th><th>Grupo</th><th>Destinatarios</th><th>Enviados</th><th>Errores</th><th>Estado</th></tr></thead><tbody>{history.map(item => <tr key={item.id}><td>{new Date(item.created_at).toLocaleString("es-NI")}</td><td>{item.subject}</td><td>{item.audience}</td><td>{item.total_recipients}</td><td>{item.sent_count}</td><td>{item.failed_count}</td><td>{item.status}</td></tr>)}</tbody></table>{!history.length && <div className="ober-admin-empty">Todavía no hay campañas registradas.</div>}</div>
