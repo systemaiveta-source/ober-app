@@ -84,9 +84,9 @@ async function createGmailApiSender(admin: any) {
     async send(to: string, subject: string, htmlBody: string) {
       const encodedSubject = btoa(String.fromCharCode(...new TextEncoder().encode(subject)));
       const raw = [
-        \`From: Ober <\${sender}>\`,
-        \`To: \${to}\`,
-        \`Subject: =?UTF-8?B?\${encodedSubject}?=\`,
+        "From: Ober <" + sender + ">",
+        "To: " + to,
+        "Subject: =?UTF-8?B?" + encodedSubject + "?=",
         "MIME-Version: 1.0",
         'Content-Type: text/html; charset="UTF-8"',
         "Content-Transfer-Encoding: 8bit",
@@ -95,12 +95,12 @@ async function createGmailApiSender(admin: any) {
       ].join("\r\n");
       const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
         method: "POST",
-        headers: { Authorization: \`Bearer \${tokenData.access_token}\`, "Content-Type": "application/json" },
+        headers: { Authorization: "Bearer " + tokenData.access_token, "Content-Type": "application/json" },
         body: JSON.stringify({ raw: toBase64Url(raw) }),
       });
       if (!response.ok) {
         const details = await response.text().catch(() => "");
-        throw new Error(\`Gmail API respondió \${response.status}: \${details.slice(0, 240)}\`);
+        throw new Error("Gmail API respondió " + response.status + ": " + details.slice(0, 240));
       }
     },
   };
