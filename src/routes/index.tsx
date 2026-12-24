@@ -1,3 +1,4 @@
+import { OberChristmasExperience } from "../components/OberChristmasExperience";
 import { AdminInspectionBanner } from "../components/AdminApplicationAccess";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { fetchIsSuperAdmin, fetchIsCorporateAdmin, resolveView, currentAdminStatus, isAdminInspection, type AdminStatus } from "../lib/roles";
@@ -1167,6 +1168,7 @@ function OberHome() {
 
   return (
     <main className={activeView === "admin" ? "ober-app ober-app-admin" : "ober-app"}>
+      {activeView === "rider" && <OberChristmasExperience />}
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="Ober, inicio"><img className="OBER-brand-logo" src="/over-logo-dark.svg" alt="Ober" /></a>
         <nav className="desktop-nav"><a href="#services">Servicios</a><a href="#promise">Por qué Ober</a><a href="#partner" onClick={(event) => { if (adminStatus !== "none") { event.preventDefault(); window.location.assign("/chofer"); } else setView("driver"); }}>Conviértete en socio</a></nav>
