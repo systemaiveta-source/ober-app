@@ -376,7 +376,10 @@ Deno.serve(async (req: Request) => {
   const nameById = new Map((profiles || []).map((p: { id: string; display_name: string }) => [p.id, p.display_name]));
   const outcomes: { email: string; status: string; error?: string }[] = [];
   let mailer: Awaited<ReturnType<typeof createMailer>>;
-  try { mailer = await createMailer(admin); } catch (error) { return json({ error: error instanceof Error ? error.message : "Gmail no pudo autenticar el envío." }, 502); }
+  try { mailer = await createMailer(admin); } catch (error) {
+    await admin.from("ober_email_campaigns").update({ status: "failed", failed_count: recipients.length }).eq("id", campaign.id);
+    return json({ error: error instanceof Error ? error.message : "Gmail no pudo autenticar el envío." }, 502);
+  }
   try {
     for (const recipient of recipients) {
       const name = nameById.get(recipient.id) || recipient.user_metadata?.full_name || recipient.user_metadata?.name || recipient.email!.split("@")[0];
