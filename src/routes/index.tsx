@@ -110,7 +110,6 @@ function OberHome() {
   const [recipientPhone, setRecipientPhone] = useState("");
   const [notice, setNotice] = useState("");
   const [session, setSession] = useState<OberSession | null>(null);
-  const [sessionResolved, setSessionResolved] = useState(false);
   const adminStatus = currentAdminStatus(session, checkedCredential, roleStatus);
   const activeView = resolveView(view, adminStatus);
   const inspection = isAdminInspection(adminStatus, activeView);
@@ -498,7 +497,6 @@ function OberHome() {
         // Keep the last known UI state during temporary network failures.
       } finally {
         restoring = false;
-        if (active) setSessionResolved(true);
       }
     };
     void restoreSession();
@@ -1155,12 +1153,11 @@ function OberHome() {
   const isParcelService = service === "parcel";
   const serviceCode: OberServiceCode = service === "moto" ? "moto_taxi" : service === "parcel" ? "package" : service;
 
-  // Keep the passenger UI hidden until session restoration and role verification
-  // finish. This prevents corporate admins from briefly seeing the rider screen
-  // after mobile refresh or immediately after signing in.
-  if (!sessionResolved || (session && (corporateAdmin === null || checkedCredential !== session.user.id + ":" + session.access_token))) {
-    return <main role="status" aria-busy="true" aria-label="Verificando acceso a Ober" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#10120f", color: "#f3f6f0" }}>
-      <p>Verificando acceso…</p>
+  // Render the passenger app immediately. Session restoration and role checks
+  // continue in the background; only an explicitly requested admin view waits.
+  if (search.view === "admin" && session && (corporateAdmin === null || checkedCredential !== session.user.id + ":" + session.access_token)) {
+    return <main role="status" aria-busy="true" aria-label="Cargando panel Ober" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#10120f" }}>
+      <img src="/over-logo-dark.svg" alt="Ober" style={{ width: 136, height: 72, objectFit: "contain" }} />
     </main>;
   }
 
