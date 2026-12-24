@@ -1,0 +1,3 @@
+# Edge Function OAuth callback is verified inside ober-admin-email with signed, expiring state.
+[functions.ober-admin-email]
+verify_jwt = false
