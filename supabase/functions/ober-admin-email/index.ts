@@ -55,6 +55,12 @@ async function gmailSend(accessToken: string, to: string, subject: string, html:
     throw new Error(`Gmail API respondió ${response.status}: ${details.slice(0, 180)}`);
   }
 }
+async function sendMail(transport: ReturnType<typeof nodemailer.createTransport>, to: string, subject: string, html: string) {
+  await transport.sendMail({
+    from: { name: "Ober", address: sender }, to, subject, html,
+    text: html.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim(),
+  });
+}
 async function createMailer(admin: any) {
   const clientId = Deno.env.get("GOOGLE_CLIENT_ID");
   const clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET");
@@ -330,7 +336,7 @@ Deno.serve(async (req: Request) => {
     return json({ campaigns: data || [] });
   }
   if (action !== "send") return json({ error: "Acción no válida." }, 400);
-  if (!smtpConfigured) return json({ error: "Falta configurar GMAIL_APP_PASSWORD en los secretos de Supabase." }, 503);
+  if (!smtpConfigured && !oauthConfigured) return json({ error: "Configura las credenciales de Gmail API o Gmail SMTP en Supabase." }, 503);
   const subject = String(input.subject || "").trim().slice(0, 180), body = String(input.body || "").trim().slice(0, 10000);
   const audience = String(input.audience || "all"), template = String(input.template || "general");
   const imageUrl = typeof input.imageUrl === "string" ? input.imageUrl.trim() : "";
