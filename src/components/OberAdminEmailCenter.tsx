@@ -15,7 +15,7 @@ const templates = {
 };
 
 export function OberAdminEmailCenter({ session }: Props) {
-  const [status, setStatus] = useState<{ configured: boolean; connected: boolean; sender: string; connectedEmail?: string; transport?: string; error?: string } | null>(null);
+  const [status, setStatus] = useState<{ configured: boolean; connected: boolean; sender: string; connectedEmail?: string; transport?: string; authAvailable?: boolean; error?: string } | null>(null);
   const [users, setUsers] = useState<DirectoryUser[]>([]);
   const [history, setHistory] = useState<Campaign[]>([]);
   const [audience, setAudience] = useState("all");
@@ -110,6 +110,18 @@ export function OberAdminEmailCenter({ session }: Props) {
     finally { setImageBusy(false); }
   }
 
+  async function connectGmail() {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const data = await call({ action: "auth-url" });
+      if (!data.url) throw new Error("Google no devolvió la dirección de autorización.");
+      window.location.assign(data.url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo iniciar la conexión con Google.");
+      setBusy(false);
+    }
+  }
+
   async function sendCampaign() {
     if (!consentConfirmed) { setError("Confirma que los destinatarios aceptaron recibir comunicaciones por correo."); return; }
     if (!subject.trim() || !body.trim()) { setError("Escribe el asunto y el mensaje antes de enviar."); return; }
@@ -158,10 +170,13 @@ export function OberAdminEmailCenter({ session }: Props) {
   return <div className="ober-email-center">
     <div className="ober-admin-section-intro"><h2>Centro de correos de Ober</h2><p>Envía mensajes de bienvenida, avisos y recordatorios a usuarios y conductores desde el panel administrativo.</p></div>
     <div className="ober-email-connection">
-      <button type="button" onClick={() => void sendMissingWelcomeEmails()} disabled={busy || backfillBusy || !status?.connected}>{backfillBusy ? "Enviando bienvenidas…" : "Enviar bienvenidas pendientes"}</button>
-      <div><b>Cuenta remitente</b><strong>jzysolutions@gmail.com</strong><small>{status?.connected ? "Conexión Gmail SMTP verificada y autenticada" : status?.error || (status?.configured ? "No se ha podido autenticar Gmail SMTP." : "Pendiente: configurar la contraseña de aplicación de Gmail en el servidor.")}</small></div>
+      <div><b>Cuenta remitente</b><strong>jzysolutions@gmail.com</strong><small>{status?.connected ? `Conectada: ${status.connectedEmail || status.sender} · ${status.transport || "Gmail"}` : status?.error || "Comprobando conexión de Gmail…"}</small></div>
+      <div className="ober-email-connection-actions">
+        {status?.authAvailable && <button type="button" onClick={() => void connectGmail()} disabled={busy}>{status.connected ? "Volver a conectar Gmail" : "Conectar Gmail"}</button>}
+        <button type="button" onClick={() => void sendMissingWelcomeEmails()} disabled={busy || backfillBusy || !status?.connected}>{backfillBusy ? "Enviando bienvenidas…" : "Enviar bienvenidas pendientes"}</button>
+      </div>
     </div>
-    {status && !status.connected && <div className="ober-email-help" role="alert"><b>Envío bloqueado: Gmail no está autenticando.</b><br />{status.error || "Verifica la contraseña de aplicación de Gmail."}<br />En Supabase abre Edge Functions → Secrets y actualiza GMAIL_APP_PASSWORD con una contraseña de aplicación nueva de jzysolutions@gmail.com. No pegues esa contraseña en Ober ni en el chat. El Centro de Correos volverá a habilitar el envío cuando la conexión se verifique correctamente.</div>}
+    {status && !status.connected && <div className="ober-email-help" role="alert"><b>Envío pendiente de autenticación.</b><br />{status.error || "Comprueba las credenciales de Gmail en Supabase."}{status.authAvailable ? " Autoriza la cuenta remitente con «Conectar Gmail»." : " El servicio SMTP no está autenticado; configura una contraseña de aplicación válida o las credenciales de Gmail API."}</div>}
     {error && <div className="ober-admin-alert" role="alert">{error}</div>}
     {notice && <div className="ober-email-success" role="status">{notice}{result && <b> Enviados: {result.sent} · Errores: {result.failed}</b>}</div>}
     <div className="ober-email-compose">
