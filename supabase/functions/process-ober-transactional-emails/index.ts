@@ -65,8 +65,7 @@ async function main() {
   if(!pendingCount) return {claimed:0,sent:0,failed:0};
   const password=Deno.env.get("GMAIL_APP_PASSWORD")?.replace(/\s/g,"");
   if(!password) return {claimed:0,sent:0,failed:0,blockedByMissingGmailSecret:true,pending:pendingCount};
-  const transport=nodemailer.createTransport({host:"smtp.gmail.com",port:465,secure:true,auth:{user:"jzysolutions@gmail.com",pass:password},connectionTimeout:15000,greetingTimeout:15000,socketTimeout:30000,tls:{minVersion:"TLSv1.2"}});
-  await transport.verify();
+  const transport=nodemailer.createTransport({host:"smtp.gmail.com",port:465,secure:true,auth:{user:"jzysolutions@gmail.com",pass:password},pool:true,maxConnections:1,maxMessages:100,rateLimit:2,rateDelta:1000,connectionTimeout:15000,greetingTimeout:15000,socketTimeout:30000,tls:{minVersion:"TLSv1.2"}});
   const {data:jobs,error}=await admin.rpc("ober_claim_transactional_email_batch",{p_limit:10});
   if(error) throw error;
   let sent=0,failed=0;
