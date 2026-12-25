@@ -121,7 +121,7 @@ function OberDeliveryMarketplace() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [marketCountry, coordinates, search, retry]);
+  }, [marketCountry, marketCallingCode, coordinates, search, retry]);
 
   useEffect(() => {
     const onPopState = () => { const params = new URLSearchParams(window.location.search); setSelectedSlug(params.get("store") || ""); setSelectedDirectoryId(params.get("business") || ""); };
