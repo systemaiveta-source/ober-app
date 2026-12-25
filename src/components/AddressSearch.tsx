@@ -82,7 +82,7 @@ function keepPreciseAddressMatches(features: PhotonFeature[], query: string): Ph
 }
 
 function directoryFeatures(query: string, countryCode: string | null | undefined, signal: AbortSignal): Promise<PhotonFeature[]> {
-  return searchWhatsShopGoPlaces(query, countryCode, signal).then((places) => places.map((place) => ({
+  return searchWhatsShopGoPlaces(query, countryCode, signal, "all").then((places) => places.map((place) => ({
     geometry: { coordinates: [place.longitude, place.latitude] as [number, number] },
     properties: {
       name: place.name,
@@ -95,6 +95,7 @@ function directoryFeatures(query: string, countryCode: string | null | undefined
       directoryId: place.id,
       isBusinessBranch: place.isBusinessBranch,
       logoUrl: place.logoUrl,
+      source: place.source,
     },
   })));
 }
@@ -386,7 +387,7 @@ export function AddressSearch({
                   setResults([]);
                   setError("");
                 }}>
-                  {feature.properties?.logoUrl ? <img src={feature.properties.logoUrl} alt={`Logo de ${feature.properties?.name || "comercio"}`} loading="lazy" referrerPolicy="no-referrer" style={{ width: 40, height: 40, flex: "0 0 40px", objectFit: "contain", borderRadius: 9, background: "#fff", border: "1px solid rgba(0,0,0,.08)" }} /> : <span className="address-result-pin">⌖</span>}<span style={{ minWidth: 0, flex: 1 }}>{text}{feature.properties?.logoUrl && <small style={{ display: "block", marginTop: 3, opacity: .72, fontSize: 11 }}>Comercio registrado en WhatsShop</small>}</span>
+                  {feature.properties?.logoUrl ? <img src={feature.properties.logoUrl} alt={`Logo de ${feature.properties?.name || "comercio"}`} loading="lazy" referrerPolicy="no-referrer" style={{ width: 40, height: 40, flex: "0 0 40px", objectFit: "contain", borderRadius: 9, background: "#fff", border: "1px solid rgba(0,0,0,.08)" }} /> : <span className="address-result-pin">⌖</span>}<span style={{ minWidth: 0, flex: 1 }}>{text}<small style={{ display: "block", marginTop: 3, opacity: .72, fontSize: 11 }}>{feature.properties?.source === "directory" ? "Comercio del Directorio Nacional" : "Tienda registrada en WhatsShop"}</small></span>
                 </button>
               </li>
             );
