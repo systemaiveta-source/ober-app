@@ -1,6 +1,7 @@
 import { AdminApplicationAccess } from "./AdminApplicationAccess";
 import { CountryAdminAssignments } from "./CountryAdminAssignments";
 import { CountryOperationsDashboard } from "./CountryOperationsDashboard";
+import { InternationalControlCenter } from "./InternationalControlCenter";
 import { fetchCountryAdminScopes, fetchIsSuperAdmin } from "../lib/roles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OberSession } from "../lib/auth";
@@ -20,9 +21,10 @@ import { OberCorporateAdmin } from "./OberCorporateAdmin";
 import "./OberAdminDashboard.css";
 
 type Row = Record<string, any>;
-type Section = "overview" | "markets" | "country-admins" | "fares" | "drivers" | "onboarding" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config" | "delivery-pricing" | "global-monitor" | "emails" | "millas" | "corporate";
+type Section = "overview" | "international" | "markets" | "country-admins" | "fares" | "drivers" | "onboarding" | "fleet" | "trips" | "users" | "topups" | "finance" | "finance-config" | "delivery-pricing" | "global-monitor" | "emails" | "millas" | "corporate";
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: "overview", label: "Resumen", icon: "▦" },
+  { id: "international", label: "Centro de control internacional", icon: "🌐" },
   { id: "markets", label: "Países y servicios", icon: "◎" },
   { id: "country-admins", label: "Administradores nacionales", icon: "♙" },
   { id: "fares", label: "Tarifas por categoría", icon: "💲" },
@@ -97,6 +99,7 @@ function SuperAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: { sess
   const [topupActionBusy, setTopupActionBusy] = useState<string | null>(null);
   const [topupNotice, setTopupNotice] = useState("");
   const [topupView, setTopupView] = useState<"pending" | "approved" | "rejected">("pending");
+  const [selectedCountryCode, setSelectedCountryCode] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -389,6 +392,9 @@ function SuperAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: { sess
           <article className="ober-admin-card"><div className="ober-admin-card-head"><div><span className="ober-admin-kicker">FLOTA</span><h3>Disponibilidad actual</h3></div><button onClick={() => setSection("fleet")}>Abrir flota ↗</button></div><div className="ober-admin-status-grid"><div><b>{onlineDrivers}</b><small>Choferes en línea</small></div><div><b>{availableVehicles}</b><small>Unidades habilitadas</small></div><div><b>{locations.filter(l=>Date.now()-new Date(l["recorded_at"]).getTime()<120000 && onlineDriverRows.some(d=>d["user_id"]===l["driver_user_id"])).length}</b><small>GPS recientes</small></div></div></article>
         </div>
       </>}
+      {section === "international" && session && (selectedCountryCode
+        ? <div style={{ display: "grid", gap: 12 }}><button className="ober-admin-nav" style={{ width: "fit-content" }} onClick={() => setSelectedCountryCode(null)}>← Volver al Centro de control internacional</button><CountryOperationsDashboard session={session} countryCodes={[selectedCountryCode]} /></div>
+        : <InternationalControlCenter session={session} onOpenCountry={(code) => setSelectedCountryCode(code)} />)}
       {section === "markets" && <CountryManagement session={session}></CountryManagement>}
       {section === "country-admins" && session && <CountryAdminAssignments session={session} /> }
       {section === "fares" && <CountryManagement session={session} initialTab="pricing"></CountryManagement>}
