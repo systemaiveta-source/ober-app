@@ -42,7 +42,7 @@ function OberDeliveryMarketplace() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    const params = new URLSearchParams({ limit: "100" });
+    const params = new URLSearchParams({ limit: "100", scope: "stores_only" });
     if (search.trim()) params.set("q", search.trim());
     fetch(`${DIRECTORY_URL}?${params.toString()}`, { headers: { Accept: "application/json" }, signal: controller.signal })
       .then(async (response) => {
