@@ -1,4 +1,6 @@
 import { AdminApplicationAccess } from "./AdminApplicationAccess";
+import { CountryOperationsDashboard } from "./CountryOperationsDashboard";
+import { fetchCountryAdminScopes, fetchIsSuperAdmin } from "../lib/roles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { OberSession } from "../lib/auth";
 import { getCurrentSession, supabaseConfig } from "../lib/auth";
@@ -53,7 +55,37 @@ const money = (minor: number, currency = "NIO", exponent = 2) => {
 };
 const date = (value?: string) => value ? new Date(value).toLocaleString("es-NI", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
+
 export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: { session: OberSession | null; onOpenUserApp?: () => void; onOpenDriverApp?: () => void }) {
+  const [access, setAccess] = useState<{ kind: "loading" | "super" | "country" | "error"; countryCodes?: string[] }>({ kind: "loading" });
+
+  useEffect(() => {
+    let active = true;
+    if (!session) { setAccess({ kind: "error" }); return () => { active = false; }; }
+    setAccess({ kind: "loading" });
+    (async () => {
+      try {
+        if (await fetchIsSuperAdmin(session)) {
+          if (active) setAccess({ kind: "super" });
+          return;
+        }
+        const countryCodes = await fetchCountryAdminScopes(session);
+        if (active) setAccess(countryCodes.length ? { kind: "country", countryCodes } : { kind: "error" });
+      } catch {
+        if (active) setAccess({ kind: "error" });
+      }
+    })();
+    return () => { active = false; };
+  }, [session?.user.id, session?.access_token]);
+
+  if (!session) return <div role="alert">Inicia sesión con una cuenta administradora.</div>;
+  if (access.kind === "loading") return <div role="status">Verificando el alcance administrativo…</div>;
+  if (access.kind === "country") return <CountryOperationsDashboard session={session} countryCodes={access.countryCodes || []} />;
+  if (access.kind === "super") return <SuperAdminDashboard session={session} onOpenUserApp={onOpenUserApp} onOpenDriverApp={onOpenDriverApp} />;
+  return <div role="alert">No se pudo verificar el alcance de esta cuenta. Solicita al superadministrador que revise tu asignación.</div>;
+}
+
+function SuperAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: { session: OberSession | null; onOpenUserApp?: () => void; onOpenDriverApp?: () => void }) {
   const [section, setSection] = useState<Section>("overview");
   const [data, setData] = useState<Record<string, Row[]>>({});
   const [loading, setLoading] = useState(true);
