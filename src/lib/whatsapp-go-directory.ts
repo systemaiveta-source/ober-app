@@ -9,6 +9,7 @@ export type WhatsShopGoPlace = {
   countryCode: string;
   isBusinessBranch: boolean;
   logoUrl: string;
+  source: "whatsshop" | "directory";
 };
 
 type DirectoryResponse = {
@@ -25,11 +26,14 @@ type DirectoryResponse = {
     logoUrl?: unknown;
     hasStore?: unknown;
     source?: unknown;
+    googleMapsUrl?: unknown;
+    phone?: unknown;
+    whatsappNumber?: unknown;
   }>;
 };
 
-// Public read-only WhatsShop endpoint. Ober only consumes actual WhatsShop
-// storefronts; standalone National Business Directory entries are excluded.
+// Public read-only WhatsShop endpoint. The caller selects stores_only for
+// Ober Eats or all for Ober's general destination search.
 const DIRECTORY_ENDPOINT =
   "https://uozukxwezkqpfhjlzwjz.supabase.co/functions/v1/ober-marketplace-directory";
 
@@ -37,6 +41,7 @@ export async function searchWhatsShopGoPlaces(
   query: string,
   countryCode: string | null | undefined,
   signal: AbortSignal,
+  scope: "stores_only" | "all" = "stores_only",
 ): Promise<WhatsShopGoPlace[]> {
   const url = new URL(DIRECTORY_ENDPOINT);
   // WhatsShop stores phone calling codes (+505), while Ober market context uses
@@ -50,6 +55,7 @@ export async function searchWhatsShopGoPlaces(
   );
   url.searchParams.set("q", searchTerms.join(" ") || query);
   url.searchParams.set("limit", "30");
+  url.searchParams.set("scope", scope);
   if (countryCode?.trim()) {
     const isoCode = countryCode.trim().toUpperCase();
     const callingCodeByIso: Record<string, string> = { NI: "+505" };
@@ -71,11 +77,13 @@ export async function searchWhatsShopGoPlaces(
     const data = await response.json() as DirectoryResponse;
     if (!Array.isArray(data.stores)) return [];
 
-    // The shared endpoint also returns standalone directory listings. Require
-    // both explicit storefront markers so directory-only records can never
-    // appear in Ober Eats or in Ober's WhatsShop business-location suggestions.
+    // Keep Ober Eats restricted to storefronts. General destination search
+    // accepts both sources; linked directory profiles are deduplicated by the
+    // endpoint and represented by their WhatsShop storefront record.
     return data.stores.flatMap((item) => {
-      if (item.hasStore !== true || item.source !== "whatsshop") return [];
+      const source = item.source === "directory" && item.hasStore === false ? "directory" :
+        item.source === "whatsshop" && item.hasStore === true ? "whatsshop" : null;
+      if (!source || (scope === "stores_only" && source !== "whatsshop")) return [];
       if (item.latitude == null || item.longitude == null) return [];
       const latitude = Number(item.latitude);
       const longitude = Number(item.longitude);
@@ -98,6 +106,7 @@ export async function searchWhatsShopGoPlaces(
         countryCode: String(item.countryCode ?? "").trim().toUpperCase(),
         isBusinessBranch: item.isBusinessBranch === true,
         logoUrl: /^https?:\/\//i.test(String(item.logoUrl ?? "").trim()) ? String(item.logoUrl).trim() : "",
+        source,
       }];
     });
   } catch {
