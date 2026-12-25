@@ -11,6 +11,7 @@ type PhotonFeature = {
     city?: string; county?: string; state?: string; country?: string; countrycode?: string;
     region?: string; directoryId?: string; isBusinessBranch?: boolean; logoUrl?: string;
     source?: "whatsshop" | "directory";
+    osm_key?: string; osm_value?: string; placeClass?: string; placeType?: string;
   };
 };
 type Props = {
@@ -60,6 +61,26 @@ function prioritizeCountry(features: PhotonFeature[], countryCode?: string | nul
     };
     return Number(matches(b)) - Number(matches(a));
   });
+}
+
+function isExternalBusinessPoi(feature: PhotonFeature): boolean {
+  const p = feature.properties ?? {};
+  const commercialTags = new Set([
+    "shop", "amenity", "tourism", "office", "craft", "healthcare",
+    "commercial", "industrial", "club", "leisure",
+  ]);
+  const commercialTypes = new Set([
+    "restaurant", "cafe", "fast_food", "bar", "pub", "hotel", "hostel",
+    "guest_house", "supermarket", "convenience", "mall", "pharmacy",
+    "bank", "fuel", "car_repair", "beauty", "hairdresser", "marketplace",
+    "store", "shop", "business", "commercial",
+  ]);
+  return Boolean(
+    (p.osm_key && commercialTags.has(p.osm_key)) ||
+    (p.placeClass && commercialTags.has(p.placeClass)) ||
+    (p.osm_value && commercialTypes.has(p.osm_value)) ||
+    (p.placeType && commercialTypes.has(p.placeType))
+  );
 }
 
 function isDetailedAddressQuery(query: string): boolean {
@@ -115,6 +136,7 @@ async function searchLocations(
     const directoryNames = new Set(directoryResults.map((feature) => normalizeLabel(feature.properties?.name || "")));
     // Prefer the authoritative WhatsShop Go record over a geocoder duplicate.
     const uniqueGeocoderResults = geocoderResults.filter((feature) =>
+      !isExternalBusinessPoi(feature) &&
       !directoryNames.has(normalizeLabel(feature.properties?.name || ""))
     );
     return [...directoryResults, ...uniqueFeatures(uniqueGeocoderResults)].slice(0, 30);
@@ -139,7 +161,11 @@ async function searchLocations(
     const response = await fetch(photonUrl, { signal: photonController.signal, headers: { Accept: "application/json" } });
     if (response.ok) {
       const data = await response.json();
-      const features = keepPreciseAddressMatches(prioritizeCountry(Array.isArray(data.features) ? data.features as PhotonFeature[] : [], countryCode, countryName), query);
+      const photonFeatures = (Array.isArray(data.features) ? data.features as PhotonFeature[] : []).map((feature) => ({
+        ...feature,
+        properties: { ...feature.properties, osm_key: feature.properties?.osm_key, osm_value: feature.properties?.osm_value },
+      }));
+      const features = keepPreciseAddressMatches(prioritizeCountry(photonFeatures, countryCode, countryName), query);
       if (features.length) return await combine(features.slice(0, 20));
     }
   } catch (error) {
@@ -179,6 +205,8 @@ async function searchLocations(
             state: address.state || address.region,
             country: address.country,
             countrycode: String(address.country_code || "").toUpperCase(),
+            placeClass: String(item["class"] || ""),
+            placeType: String(item["type"] || ""),
           },
         } as PhotonFeature;
       });
@@ -388,7 +416,7 @@ export function AddressSearch({
                   setResults([]);
                   setError("");
                 }}>
-                  {feature.properties?.logoUrl ? <img src={feature.properties.logoUrl} alt={`Logo de ${feature.properties?.name || "comercio"}`} loading="lazy" referrerPolicy="no-referrer" style={{ width: 40, height: 40, flex: "0 0 40px", objectFit: "contain", borderRadius: 9, background: "#fff", border: "1px solid rgba(0,0,0,.08)" }} /> : <span className="address-result-pin">⌖</span>}<span style={{ minWidth: 0, flex: 1 }}>{text}<small style={{ display: "block", marginTop: 3, opacity: .72, fontSize: 11 }}>{feature.properties?.source === "directory" ? "Comercio del Directorio Nacional" : "Tienda registrada en WhatsShop"}</small></span>
+                  {feature.properties?.logoUrl ? <img src={feature.properties.logoUrl} alt={`Logo de ${feature.properties?.name || "comercio"}`} loading="lazy" referrerPolicy="no-referrer" style={{ width: 40, height: 40, flex: "0 0 40px", objectFit: "contain", borderRadius: 9, background: "#fff", border: "1px solid rgba(0,0,0,.08)" }} /> : <span className="address-result-pin">⌖</span>}<span style={{ minWidth: 0, flex: 1 }}>{text}<small style={{ display: "block", marginTop: 3, opacity: .72, fontSize: 11 }}>{feature.properties?.source === "directory" ? "Comercio del Directorio Nacional" : feature.properties?.source === "whatsshop" ? "Tienda registrada en WhatsShop" : "Dirección o punto de referencia"}</small></span>
                 </button>
               </li>
             );
