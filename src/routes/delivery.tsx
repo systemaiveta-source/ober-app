@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { LiveMap, type MapLocation } from "../components/LiveMap";
 import { OberEatsLogo } from "../components/OberEatsLogo";
+import { loadMarketContext } from "../lib/ride";
 
 const API_BASE = "https://uozukxwezkqpfhjlzwjz.supabase.co/functions/v1";
 const DIRECTORY_URL = `${API_BASE}/ober-marketplace-directory`;
@@ -11,7 +12,7 @@ const WHATSShop_TRACKING_URL = `${WHATSShop_SUPABASE_URL}/functions/v1/get-ober-
 const TRACKING_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TRACKING_STORE_ID = /^[a-zA-Z0-9_-]{1,120}$/;
 
-type MarketplaceStore = { id: string; name: string; slug: string; category: string; tagline: string; description?: string; logoUrl: string; city: string; region?: string; countryCode: string; address?: string; latitude?: number | null; longitude?: number | null; phone?: string; whatsappNumber?: string; googleMapsUrl?: string; hasStore?: boolean; source?: string };
+type MarketplaceStore = { id: string; name: string; slug: string; category: string; tagline: string; description?: string; logoUrl: string; city: string; region?: string; countryCode: string; address?: string; latitude?: number | null; longitude?: number | null; distanceKm?: number | null; phone?: string; whatsappNumber?: string; googleMapsUrl?: string; hasStore?: boolean; source?: string };
 type DirectoryResponse = { stores?: MarketplaceStore[]; error?: string };
 
 export const Route = createFileRoute("/delivery")({
@@ -33,22 +34,77 @@ function OberDeliveryMarketplace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [marketCountry, setMarketCountry] = useState("");
+  const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [locationError, setLocationError] = useState("");
+  const requestNearbyLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationError("Este dispositivo no permite compartir ubicación. Actívala para mostrar tiendas cercanas.");
+      setLoading(false);
+      return;
+    }
+    setLocationError("");
+    setLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setCoordinates({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+        setLocationError("");
+      },
+      (cause) => {
+        setCoordinates(null);
+        setLoading(false);
+        setLocationError(cause.code === cause.PERMISSION_DENIED
+          ? "Permite el acceso a tu ubicación para encontrar tiendas de tu país dentro de 25 km."
+          : "No pudimos obtener tu ubicación. Comprueba el GPS e inténtalo de nuevo.");
+      },
+      { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 },
+    );
+  };
   const [trackingCode, setTrackingCode] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("tracking_code") || "");
   const [trackingStoreId, setTrackingStoreId] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("store_id") || "");
   const [selectedSlug, setSelectedSlug] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("store") || "");
   const [selectedDirectoryId, setSelectedDirectoryId] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("business") || "");
 
   useEffect(() => {
+    let active = true;
+    loadMarketContext().then((context) => {
+      if (!active) return;
+      if (!context.detected || !context.country_code || !context.market_enabled) {
+        setMarketCountry("");
+        setLoading(false);
+        setLocationError("Ober Eats todavía no está habilitado en el país detectado.");
+        return;
+      }
+      setMarketCountry(context.country_code);
+    }).catch(() => {
+      if (!active) return;
+      setLoading(false);
+      setLocationError("No pudimos detectar el país de operación. Inténtalo de nuevo más tarde.");
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => { requestNearbyLocation(); }, []);
+
+  useEffect(() => {
+    if (!marketCountry || !coordinates) return;
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    const params = new URLSearchParams({ limit: "100", scope: "stores_only" });
+    const params = new URLSearchParams({
+      limit: "100",
+      scope: "stores_only",
+      country: marketCountry,
+      lat: String(coordinates.latitude),
+      lon: String(coordinates.longitude),
+      radius_km: "25",
+    });
     if (search.trim()) params.set("q", search.trim());
     fetch(`${DIRECTORY_URL}?${params.toString()}`, { headers: { Accept: "application/json" }, signal: controller.signal })
       .then(async (response) => {
         const payload = (await response.json()) as DirectoryResponse;
-        if (!response.ok) throw new Error(payload.error || "No se pudieron cargar los comercios.");
-        setStores(Array.isArray(payload.stores) ? payload.stores : []);
+        if (!response.ok) throw new Error(payload.error || "No se pudieron cargar las tiendas cercanas.");
+        setStores(Array.isArray(payload.stores) ? payload.stores.filter((store) => store.hasStore !== false) : []);
       })
       .catch((cause: unknown) => {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
@@ -56,7 +112,7 @@ function OberDeliveryMarketplace() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [search, retry]);
+  }, [marketCountry, coordinates, search, retry]);
 
   useEffect(() => {
     const onPopState = () => { const params = new URLSearchParams(window.location.search); setSelectedSlug(params.get("store") || ""); setSelectedDirectoryId(params.get("business") || ""); };
@@ -162,8 +218,9 @@ function OberDeliveryMarketplace() {
           <section className="ober-delivery-intro">
             <p className="ober-delivery-kicker">COMPRA LOCAL · RECIBE EN TU PUERTA</p>
             <h1>Todo lo que buscas,<br /><em>en un solo lugar.</em></h1>
-            <p>Encuentra tiendas con catálogo y comercios afiliados cerca de ti.</p>
-            <label className="ober-delivery-search"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar comercios, tiendas o productos..." aria-label="Buscar en el directorio" />{search && <button type="button" onClick={() => setSearch("")} aria-label="Limpiar búsqueda">×</button>}</label>
+            <p>Encuentra tiendas activas de WhatsShop en tu país, a menos de 25 km.</p>
+            <label className="ober-delivery-search"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar tiendas o productos..." aria-label="Buscar tiendas cercanas" />{search && <button type="button" onClick={() => setSearch("")} aria-label="Limpiar búsqueda">×</button>}</label>
+            {locationError && <div className="ober-delivery-message" role="alert"><strong>Necesitamos tu ubicación</strong><span>{locationError}</span><button type="button" onClick={requestNearbyLocation}>Activar ubicación</button></div>}
           </section>
           <section className="ober-delivery-results" aria-live="polite">
             <div className="ober-delivery-section-head"><div><p>DIRECTORIO</p><h2>Comercios afiliados</h2></div><span>{loading ? "Cargando…" : visibleStores.length + (visibleStores.length === 1 ? " tienda" : " tiendas")}</span></div>
@@ -173,11 +230,11 @@ function OberDeliveryMarketplace() {
             <div className="ober-delivery-store-grid">{visibleStores.map((store) => (
               <button type="button" className="ober-delivery-store ober-delivery-store-button" key={store.id} onClick={() => store.hasStore === false ? openDirectoryEntry(store.id) : openStore(store.slug)}>
                 <div className="ober-delivery-store-logo">{store.logoUrl ? <img src={store.logoUrl} alt={`Logo de ${store.name}`} loading="lazy" /> : <span>{store.name.slice(0, 1).toUpperCase()}</span>}</div>
-                <div className="ober-delivery-store-copy"><span className="ober-delivery-store-category">{store.category || "Comercio"}</span><h3>{store.name}</h3>{(store.tagline || store.description) && <p>{store.tagline || store.description}</p>}{store.city && <small>⌖ {store.city}{store.region ? `, ${store.region}` : ""}</small>}</div>
+                <div className="ober-delivery-store-copy"><span className="ober-delivery-store-category">{store.category || "Comercio"}</span><h3>{store.name}</h3>{(store.tagline || store.description) && <p>{store.tagline || store.description}</p>}{store.city && <small>⌖ {store.city}{store.region ? `, ${store.region}` : ""}{store.distanceKm != null ? ` · ${store.distanceKm.toFixed(1)} km` : ""}</small>}</div>
                 <span className="ober-delivery-store-status">{store.hasStore === false ? "Ver comercio" : "Ver tienda"}</span>
               </button>
             ))}</div>
-            <p className="ober-delivery-powered">Comercios de <strong>WhatsShop</strong>, integrados en Ober.</p>
+            <p className="ober-delivery-powered">Tiendas activas de <strong>WhatsShop</strong> · Ordenadas por cercanía dentro de 25 km.</p>
           </section>
         </>
       ) : selectedDirectoryId ? (
