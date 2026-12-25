@@ -23,11 +23,13 @@ type DirectoryResponse = {
     countryCode?: unknown;
     isBusinessBranch?: unknown;
     logoUrl?: unknown;
+    hasStore?: unknown;
+    source?: unknown;
   }>;
 };
 
-// Public read-only directory endpoint owned by WhatsShop. No credentials or
-// connection to Ober's database are used by this lookup.
+// Public read-only WhatsShop endpoint. Ober only consumes actual WhatsShop
+// storefronts; standalone National Business Directory entries are excluded.
 const DIRECTORY_ENDPOINT =
   "https://uozukxwezkqpfhjlzwjz.supabase.co/functions/v1/ober-marketplace-directory";
 
@@ -69,7 +71,11 @@ export async function searchWhatsShopGoPlaces(
     const data = await response.json() as DirectoryResponse;
     if (!Array.isArray(data.stores)) return [];
 
+    // The shared endpoint also returns standalone directory listings. Require
+    // both explicit storefront markers so directory-only records can never
+    // appear in Ober Eats or in Ober's WhatsShop business-location suggestions.
     return data.stores.flatMap((item) => {
+      if (item.hasStore !== true || item.source !== "whatsshop") return [];
       if (item.latitude == null || item.longitude == null) return [];
       const latitude = Number(item.latitude);
       const longitude = Number(item.longitude);
