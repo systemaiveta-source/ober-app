@@ -23,11 +23,13 @@ type DirectoryResponse = {
     countryCode?: unknown;
     isBusinessBranch?: unknown;
     logoUrl?: unknown;
+    hasStore?: unknown;
+    source?: unknown;
   }>;
 };
 
-// Public read-only directory endpoint owned by WhatsShop. No credentials or
-// connection to Ober's database are used by this lookup.
+// Public read-only WhatsShop endpoint. Ober only consumes actual WhatsShop
+// storefronts; standalone National Business Directory entries are excluded.
 const DIRECTORY_ENDPOINT =
   "https://uozukxwezkqpfhjlzwjz.supabase.co/functions/v1/ober-marketplace-directory";
 
@@ -40,7 +42,7 @@ export async function searchWhatsShopGoPlaces(
   // WhatsShop stores phone calling codes (+505), while Ober market context uses
   // ISO codes (NI). Search the meaningful business-name terms so category words
   // and Spanish articles do not prevent a registered merchant from matching.
-  const normalizedTerms = query.trim().split(/\s+/).filter(Boolean);
+  const normalizedTerms = query.trim().split(/\\s+/).filter(Boolean);
   const categoryTerms = new Set(["pulperia", "pulpería", "farmacia", "tienda", "restaurante", "supermercado"]);
   const searchTerms = normalizedTerms.filter((term, index) =>
     !["el", "la", "los", "las", "de", "del"].includes(term.toLocaleLowerCase()) &&
@@ -69,7 +71,11 @@ export async function searchWhatsShopGoPlaces(
     const data = await response.json() as DirectoryResponse;
     if (!Array.isArray(data.stores)) return [];
 
+    // The shared endpoint also returns standalone directory listings. Require
+    // both explicit storefront markers so directory-only records can never
+    // appear in Ober Eats or in Ober's WhatsShop business-location suggestions.
     return data.stores.flatMap((item) => {
+      if (item.hasStore !== true || item.source !== "whatsshop") return [];
       if (item.latitude == null || item.longitude == null) return [];
       const latitude = Number(item.latitude);
       const longitude = Number(item.longitude);
@@ -91,7 +97,7 @@ export async function searchWhatsShopGoPlaces(
         longitude,
         countryCode: String(item.countryCode ?? "").trim().toUpperCase(),
         isBusinessBranch: item.isBusinessBranch === true,
-        logoUrl: /^https?:\/\//i.test(String(item.logoUrl ?? "").trim()) ? String(item.logoUrl).trim() : "",
+        logoUrl: /^https?:\\/\\//i.test(String(item.logoUrl ?? "").trim()) ? String(item.logoUrl).trim() : "",
       }];
     });
   } catch {
