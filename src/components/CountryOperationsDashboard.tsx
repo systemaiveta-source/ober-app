@@ -148,9 +148,9 @@ export function CountryOperationsDashboard({ session, countryCodes }: { session:
       </div>
       <article style={{ ...panel, display: "grid", gap: 10 }}>
         <div><h3 style={{ margin: "0 0 4px" }}>Mapa de flota nacional</h3><small style={{ color: "#94a3b8" }}>{mapDrivers.length} choferes disponibles con GPS reciente · Solo se muestran ubicaciones del país asignado.</small></div>
-        <div style={{ height: 360, minHeight: 300, overflow: "hidden", borderRadius: 12 }}>
+        {mapDrivers.length > 0 ? <div style={{ height: 360, minHeight: 300, overflow: "hidden", borderRadius: 12 }}>
           <LiveMap origin={mapCenter} onlineDrivers={mapDrivers} autoTrack={false} />
-        </div>
+        </div> : <div role="status" style={{ minHeight: 120, display: "grid", placeItems: "center", border: "1px dashed #34495e", borderRadius: 12, color: "#94a3b8", textAlign: "center", padding: 16 }}>No hay choferes disponibles con GPS reciente en este país. El mapa aparecerá cuando se reciban ubicaciones activas.</div>}
       </article>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 12 }}>
         <article style={{ ...panel, display: "grid", gap: 8 }}>
