@@ -10,6 +10,7 @@ type PhotonFeature = {
     name?: string; street?: string; housenumber?: string; district?: string;
     city?: string; county?: string; state?: string; country?: string; countrycode?: string;
     region?: string; directoryId?: string; isBusinessBranch?: boolean; logoUrl?: string;
+    source?: "whatsshop" | "directory";
   };
 };
 type Props = {
