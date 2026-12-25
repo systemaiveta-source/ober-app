@@ -72,10 +72,10 @@ export function CountryOperationsDashboard({ session, countryCodes }: { session:
       const [profileRows, driverRows, vehicleRows, rideRows, applicationRows, locationRows] = await Promise.all([
         readJson(url, session.access_token, `/rest/v1/profiles?select=id,display_name,phone_e164,created_at&country_code=eq.${encoded}&order=created_at.desc&limit=1000`),
         readJson(url, session.access_token, `/rest/v1/driver_profiles?select=user_id,country_code,phone_number,onboarding_status,availability_status,rating,completed_trips,archived_at,created_at&country_code=eq.${encoded}&order=created_at.desc&limit=1000`),
-        readJson(url, session.access_token, "/rest/v1/driver_vehicles?select=id,driver_user_id,make,model,vehicle_category,verification_status,is_active&limit=2000"),
+        driverRows.length ? readJson(url, session.access_token, `/rest/v1/driver_vehicles?select=id,driver_user_id,make,model,vehicle_category,verification_status,is_active&driver_user_id=in.(${driverRows.map((driver: Row) => driver.user_id).join(",")})&limit=2000`) : Promise.resolve([]),
         readJson(url, session.access_token, `/rest/v1/ride_requests?select=id,country_code,service_code,status,requested_at,final_fare_minor,estimated_fare_minor,currency_code&country_code=eq.${encoded}&order=requested_at.desc&limit=1000`),
         readJson(url, session.access_token, `/rest/v1/driver_applications?select=id,country_code,status,requested_service,submitted_at&country_code=eq.${encoded}&order=submitted_at.desc&limit=500`),
-        readJson(url, session.access_token, "/rest/v1/driver_live_locations?select=driver_user_id,latitude,longitude,heading_degrees,speed_mps,recorded_at,ride_id&order=recorded_at.desc&limit=2000"),
+        driverRows.length ? readJson(url, session.access_token, `/rest/v1/driver_live_locations?select=driver_user_id,latitude,longitude,heading_degrees,speed_mps,recorded_at,ride_id&driver_user_id=in.(${driverRows.map((driver: Row) => driver.user_id).join(",")})&order=recorded_at.desc&limit=2000`) : Promise.resolve([]),
       ]);
       setSummary(rpcBody as Summary);
       setProfiles(Array.isArray(profileRows) ? profileRows : []);
