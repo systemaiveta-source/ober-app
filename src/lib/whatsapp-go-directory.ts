@@ -42,7 +42,7 @@ export async function searchWhatsShopGoPlaces(
   // WhatsShop stores phone calling codes (+505), while Ober market context uses
   // ISO codes (NI). Search the meaningful business-name terms so category words
   // and Spanish articles do not prevent a registered merchant from matching.
-  const normalizedTerms = query.trim().split(/\\s+/).filter(Boolean);
+  const normalizedTerms = query.trim().split(/\s+/).filter(Boolean);
   const categoryTerms = new Set(["pulperia", "pulpería", "farmacia", "tienda", "restaurante", "supermercado"]);
   const searchTerms = normalizedTerms.filter((term, index) =>
     !["el", "la", "los", "las", "de", "del"].includes(term.toLocaleLowerCase()) &&
@@ -97,7 +97,7 @@ export async function searchWhatsShopGoPlaces(
         longitude,
         countryCode: String(item.countryCode ?? "").trim().toUpperCase(),
         isBusinessBranch: item.isBusinessBranch === true,
-        logoUrl: /^https?:\\/\\//i.test(String(item.logoUrl ?? "").trim()) ? String(item.logoUrl).trim() : "",
+        logoUrl: /^https?:\/\//i.test(String(item.logoUrl ?? "").trim()) ? String(item.logoUrl).trim() : "",
       }];
     });
   } catch {
