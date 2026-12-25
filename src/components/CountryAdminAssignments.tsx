@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import type { OberSession } from "../lib/auth";
 import { supabaseConfig } from "../lib/auth";
 
@@ -6,10 +6,10 @@ type Country = { code: string; name: string };
 type AdminUser = { id: string; email?: string; display_name?: string };
 type Assignment = { id: string; user_id: string; country_code: string; created_at?: string };
 
-const panel: React.CSSProperties = { background: "#101d2c", border: "1px solid #26384b", borderRadius: 16, padding: 16, minWidth: 0 };
-const field: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "11px 12px", borderRadius: 10, border: "1px solid #34495e", background: "#0a1421", color: "#edf4fb", minWidth: 0 };
-const primary: React.CSSProperties = { border: 0, borderRadius: 10, padding: "11px 15px", background: "#38bdf8", color: "#07131f", fontWeight: 850, cursor: "pointer" };
-const secondary: React.CSSProperties = { border: "1px solid #34495e", borderRadius: 10, padding: "9px 12px", background: "#17283a", color: "#e5edf6", fontWeight: 750, cursor: "pointer" };
+const panel: CSSProperties = { background: "#101d2c", border: "1px solid #26384b", borderRadius: 16, padding: 16, minWidth: 0 };
+const field: CSSProperties = { width: "100%", boxSizing: "border-box", padding: "11px 12px", borderRadius: 10, border: "1px solid #34495e", background: "#0a1421", color: "#edf4fb", minWidth: 0 };
+const primary: CSSProperties = { border: 0, borderRadius: 10, padding: "11px 15px", background: "#38bdf8", color: "#07131f", fontWeight: 850, cursor: "pointer" };
+const secondary: CSSProperties = { border: "1px solid #34495e", borderRadius: 10, padding: "9px 12px", background: "#17283a", color: "#e5edf6", fontWeight: 750, cursor: "pointer" };
 
 export function CountryAdminAssignments({ session }: { session: OberSession }) {
   const [countries, setCountries] = useState<Country[]>([]);
