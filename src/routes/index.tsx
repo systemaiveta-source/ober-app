@@ -1,7 +1,7 @@
 import { OberChristmasExperience } from "../components/OberChristmasExperience";
 import { AdminInspectionBanner } from "../components/AdminApplicationAccess";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { fetchIsSuperAdmin, fetchIsCorporateAdmin, resolveView, currentAdminStatus, isAdminInspection, type AdminStatus } from "../lib/roles";
+import { fetchIsSuperAdmin, fetchCountryAdminScopes, fetchIsCorporateAdmin, resolveView, currentAdminStatus, isAdminInspection, type AdminStatus } from "../lib/roles";
 import { OberCorporateWorkspace } from "../components/OberCorporateWorkspace";
 import { getCurrentSession, signInWithPassword, signOut, signUpWithPassword, supabaseConfig, type OberSession } from "../lib/auth";
 import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
@@ -236,7 +236,7 @@ function OberHome() {
   // Approved drivers use the dedicated, simplified driver application.
   // Keep the legacy partner panel out of the normal driver experience.
   useEffect(() => {
-    if (activeView !== "driver" || !session || adminStatus === "admin") return;
+    if (activeView !== "driver" || !session || adminStatus === "admin" || adminStatus === "country_admin") return;
     window.location.replace("/chofer");
   }, [activeView, session?.user.id, adminStatus]);
 
@@ -380,6 +380,16 @@ function OberHome() {
           setCorporateAdmin(false);
           setCheckedCredential(session.user.id + ":" + session.access_token);
           setAdminStatus("admin");
+          setView(search.view === "rider" ? "rider" : "admin");
+          setAdminPreview(search.view === "rider");
+          return;
+        }
+        const countryScopes = await fetchCountryAdminScopes(session);
+        if (!active) return;
+        if (countryScopes.length > 0) {
+          setCorporateAdmin(false);
+          setCheckedCredential(session.user.id + ":" + session.access_token);
+          setAdminStatus("country_admin");
           setView(search.view === "rider" ? "rider" : "admin");
           setAdminPreview(search.view === "rider");
           return;
@@ -1054,7 +1064,7 @@ function OberHome() {
   }
 
   async function switchToUserMode() {
-    if (adminStatus !== "none") { setView("rider"); setAdminPreview(adminStatus === "admin"); return; }
+    if (adminStatus !== "none") { setView("rider"); setAdminPreview(adminStatus === "admin" || adminStatus === "country_admin"); return; }
     if (!session || !hasDriverAccess) { setView("rider"); return; }
     if (driverDashboard?.active_ride) {
       setNotice("Completa o resuelve tu viaje activo antes de cambiar al modo usuario.");
@@ -1169,7 +1179,7 @@ function OberHome() {
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="Ober, inicio"><img className="OBER-brand-logo" src="/over-logo-dark.svg" alt="Ober" /></a>
         <nav className="desktop-nav"><a href="#services">Servicios</a><a href="#promise">Por qué Ober</a><a href="#partner" onClick={(event) => { if (adminStatus !== "none") { event.preventDefault(); window.location.assign("/chofer"); } else setView("driver"); }}>Conviértete en socio</a></nav>
-        <div className="header-actions"><span className="market-button"><Icon name="globe" size={16}></Icon> {marketContext?.country?.name || marketContext?.country_code || "Detectando…"}</span>{session ? <>{adminStatus === "none" && activeView === "rider" && <PassengerProfileEditor session={session} />}<span className="account-label" title={session.user.email || "Cuenta activa"}><Icon name="user" size={16}></Icon><span>{session.user.email?.split("@")[0] ?? "Cuenta"}</span></span>{adminStatus === "admin" && <button type="button" className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon><span>Panel admin</span></button>}<button type="button" className="auth-action auth-logout" onClick={() => void handleSignOut()}><Icon name="log-out" size={16}></Icon><span>Cerrar sesión</span></button></> : <><button type="button" className="auth-action auth-login" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="log-in" size={16}></Icon><span>Iniciar sesión</span></button><button type="button" className="auth-action auth-register" onClick={() => { setAuthMode("signup"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user-plus" size={16}></Icon><span>Registrarse</span></button></>}</div>
+        <div className="header-actions"><span className="market-button"><Icon name="globe" size={16}></Icon> {marketContext?.country?.name || marketContext?.country_code || "Detectando…"}</span>{session ? <>{adminStatus === "none" && activeView === "rider" && <PassengerProfileEditor session={session} />}<span className="account-label" title={session.user.email || "Cuenta activa"}><Icon name="user" size={16}></Icon><span>{session.user.email?.split("@")[0] ?? "Cuenta"}</span></span>{(adminStatus === "admin" || adminStatus === "country_admin") && <button type="button" className="sign-in" onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon><span>Panel admin</span></button>}<button type="button" className="auth-action auth-logout" onClick={() => void handleSignOut()}><Icon name="log-out" size={16}></Icon><span>Cerrar sesión</span></button></> : <><button type="button" className="auth-action auth-login" onClick={() => { setAuthMode("signin"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="log-in" size={16}></Icon><span>Iniciar sesión</span></button><button type="button" className="auth-action auth-register" onClick={() => { setAuthMode("signup"); setAuthMessage(""); setAuthOpen(true); }}><Icon name="user-plus" size={16}></Icon><span>Registrarse</span></button></>}</div>
       </header>
 
       {authOpen && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(5,12,20,.72)", display: "grid", placeItems: "center", padding: 20 }}>
@@ -1199,7 +1209,7 @@ function OberHome() {
             <button className={activeView === "rider" ? "view-tab active" : "view-tab"} onClick={() => { void switchToUserMode(); setNotice(""); }}><Icon name="user" size={16}></Icon> Usuario</button>
             {hasDriverAccess && <button type="button" className={activeView === "driver" ? "view-tab driver-app-tab active" : "view-tab driver-app-tab"} onClick={() => { setView("driver"); setNotice(""); }} aria-label="Abrir aplicación de chofer"><Icon name="bike" size={21}></Icon><span className="driver-app-copy"><strong>APLICACIÓN DE CHOFER</strong><small>Recibe viajes y gestiona tu actividad</small></span><span className="driver-app-arrow">↗</span></button>}
             {!hasDriverAccess && <Link className="view-tab driver-app-tab" to="/chofer" style={{ textDecoration: "none" }} aria-label="Abrir aplicación de chofer"><Icon name="bike" size={21}></Icon><span className="driver-app-copy"><strong>APLICACIÓN DE CHOFER</strong><small>Regístrate para conducir con ober</small></span><span className="driver-app-arrow">↗</span></Link>}
-            {adminStatus === "admin" && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Admin</button>}
+            {(adminStatus === "admin" || adminStatus === "country_admin") && <button className={activeView === "admin" ? "view-tab active" : "view-tab"} onClick={() => { setView("admin"); setAdminPreview(false); setNotice(""); }}><Icon name="shield" size={16}></Icon> Admin</button>}
           </div>
           {inspection && <AdminInspectionBanner application="usuario" />}
           {session && adminStatus === "loading" && <p role="status">Verificando permisos de la cuenta…</p>}
