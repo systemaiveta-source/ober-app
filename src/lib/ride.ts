@@ -115,7 +115,7 @@ export async function createRideFromQuote(input: {
 }
 
 
-export type MarketCountry = { code: string; name: string; default_currency_code: string | null };
+export type MarketCountry = { code: string; name: string; default_currency_code: string | null; phone_calling_code?: string | null };
 export type MarketCity = { id: string; country_code: string; name: string; currency_code: string | null };
 export type MarketCurrency = { code: string; name: string; symbol: string; minor_unit: number };
 export type MarketCatalog = { countries: MarketCountry[]; cities: MarketCity[]; currencies: MarketCurrency[] };

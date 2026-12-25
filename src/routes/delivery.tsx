@@ -35,6 +35,7 @@ function OberDeliveryMarketplace() {
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [marketCountry, setMarketCountry] = useState("");
+  const [marketCallingCode, setMarketCallingCode] = useState("");
   const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationError, setLocationError] = useState("");
   const requestNearbyLocation = () => {
@@ -75,7 +76,14 @@ function OberDeliveryMarketplace() {
         setLocationError("Ober Eats todavía no está habilitado en el país detectado.");
         return;
       }
+      const callingCode = String(context.country?.phone_calling_code || "").trim();
+      if (!/^\+[0-9]{1,4}$/.test(callingCode)) {
+        setLoading(false);
+        setLocationError("No pudimos verificar el código telefónico del país para filtrar las tiendas.");
+        return;
+      }
       setMarketCountry(context.country_code);
+      setMarketCallingCode(callingCode);
     }).catch(() => {
       if (!active) return;
       setLoading(false);
@@ -95,6 +103,7 @@ function OberDeliveryMarketplace() {
       limit: "100",
       scope: "stores_only",
       country: marketCountry,
+      country_calling_code: marketCallingCode,
       lat: String(coordinates.latitude),
       lon: String(coordinates.longitude),
       radius_km: "25",
@@ -112,7 +121,7 @@ function OberDeliveryMarketplace() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [marketCountry, coordinates, search, retry]);
+  }, [marketCountry, marketCallingCode, coordinates, search, retry]);
 
   useEffect(() => {
     const onPopState = () => { const params = new URLSearchParams(window.location.search); setSelectedSlug(params.get("store") || ""); setSelectedDirectoryId(params.get("business") || ""); };
