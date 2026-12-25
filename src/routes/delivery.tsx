@@ -77,7 +77,7 @@ function OberDeliveryMarketplace() {
         return;
       }
       const callingCode = String(context.country?.phone_calling_code || "").trim();
-      if (!/^\\+[0-9]{1,4}$/.test(callingCode)) {
+      if (!/^\+[0-9]{1,4}$/.test(callingCode)) {
         setLoading(false);
         setLocationError("No pudimos verificar el código telefónico del país para filtrar las tiendas.");
         return;
