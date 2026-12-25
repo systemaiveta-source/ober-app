@@ -1,6 +1,6 @@
 import { supabaseConfig, type OberSession } from "./auth";
 
-export type AdminStatus = "none" | "loading" | "admin" | "error";
+export type AdminStatus = "none" | "loading" | "admin" | "country_admin" | "error";
 export type AppView = "rider" | "driver" | "admin";
 
 // Role lookups must never hold the whole application on its startup logo.
@@ -28,7 +28,7 @@ export async function fetchIsSuperAdmin(session: OberSession, fetcher: typeof fe
 
 /** The admin view is only reachable when the database role was confirmed. */
 export function resolveView(requested: AppView, status: AdminStatus): AppView {
-  return requested === "admin" && status !== "admin" ? "rider" : requested;
+  return requested === "admin" && status !== "admin" && status !== "country_admin" ? "rider" : requested;
 }
 
 /** A stale result from another identity/token must never authorize the current session. */
@@ -38,7 +38,7 @@ export function currentAdminStatus(session: OberSession | null, checkedCredentia
 }
 
 export function isAdminInspection(status: AdminStatus, view: AppView): boolean {
-  return status === "admin" && view !== "admin";
+  return (status === "admin" || status === "country_admin") && view !== "admin";
 }
 
 /** Checks corporate membership through the database-owned authorization function. */
@@ -58,4 +58,24 @@ export async function fetchIsCorporateAdmin(session: OberSession, fetcher: typeo
   if (!response.ok) throw new Error("No se pudo verificar la asignación corporativa.");
   const result: unknown = await response.json();
   return result === true;
+}
+
+/** Returns the country scopes assigned to the signed-in country administrator. */
+export async function fetchCountryAdminScopes(session: OberSession, fetcher: typeof fetch = fetch): Promise<string[]> {
+  const { url, key } = supabaseConfig();
+  const query = new URLSearchParams({
+    select: "country_code",
+    user_id: "eq." + session.user.id,
+    role: "eq.country_admin",
+    city_id: "is.null",
+    limit: "100",
+  });
+  const response = await fetcher(`${url}/rest/v1/user_roles?${query.toString()}`, {
+    headers: { apikey: key, Authorization: `Bearer ${session.access_token}` },
+    cache: "no-store",
+    signal: roleCheckSignal(),
+  });
+  if (!response.ok) throw new Error("No se pudo verificar el alcance del administrador nacional.");
+  const rows = (await response.json()) as { country_code?: string | null }[];
+  return [...new Set((Array.isArray(rows) ? rows : []).map((row) => String(row.country_code || "").trim().toUpperCase()).filter((code) => /^[A-Z]{2}$/.test(code)))];
 }
