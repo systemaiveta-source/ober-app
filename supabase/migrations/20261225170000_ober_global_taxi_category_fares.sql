@@ -1,6 +1,7 @@
 -- Add taxi service classes for every currently configured country market.
 -- Pricing ladder is calibrated to Ober's existing Nicaragua taxi tiers.
 -- Existing economy cards and all pre-existing national/city overrides are preserved.
+-- This is a starter pricing model; market admins can refine rates per country/city.
 with tier_factors(vehicle_category, base_factor, kilometer_factor, minute_factor, minimum_factor) as (
   values
     ('estandar'::text, 8::numeric / 7, 1.00::numeric, 1.00::numeric, 1.20::numeric),
