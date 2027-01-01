@@ -40,8 +40,7 @@ function OberDeliveryMarketplace() {
   const [locationError, setLocationError] = useState("");
   const requestNearbyLocation = () => {
     if (!navigator.geolocation) {
-      setLocationError("Este dispositivo no permite compartir ubicación. Actívala para mostrar tiendas cercanas.");
-      setLoading(false);
+      setLocationError("No pudimos acceder al GPS. Mostraremos las tiendas activas del país; activa la ubicación para priorizar las más cercanas.");
       return;
     }
     setLocationError("");
@@ -55,8 +54,8 @@ function OberDeliveryMarketplace() {
         setCoordinates(null);
         setLoading(false);
         setLocationError(cause.code === cause.PERMISSION_DENIED
-          ? "Permite el acceso a tu ubicación para encontrar tiendas de tu país dentro de 25 km."
-          : "No pudimos obtener tu ubicación. Comprueba el GPS e inténtalo de nuevo.");
+          ? "Mostramos las tiendas activas de tu país. Activa la ubicación si quieres priorizar las más cercanas."
+          : "No pudimos obtener tu GPS. Mostramos las tiendas activas de tu país mientras tanto.");
       },
       { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 },
     );
@@ -95,7 +94,7 @@ function OberDeliveryMarketplace() {
   useEffect(() => { requestNearbyLocation(); }, []);
 
   useEffect(() => {
-    if (!marketCountry || !coordinates) return;
+    if (!marketCountry) return;
     const controller = new AbortController();
     setLoading(true);
     setError("");
@@ -104,16 +103,24 @@ function OberDeliveryMarketplace() {
       scope: "stores_only",
       country: marketCountry,
       country_calling_code: marketCallingCode,
-      lat: String(coordinates.latitude),
-      lon: String(coordinates.longitude),
-      radius_km: "25",
     });
+    // GPS is an optional proximity enhancement, never a prerequisite for
+    // discovering active WhatsShop storefronts in the selected country.
+    if (coordinates) {
+      params.set("lat", String(coordinates.latitude));
+      params.set("lon", String(coordinates.longitude));
+      params.set("radius_km", "25");
+    }
     if (search.trim()) params.set("q", search.trim());
     fetch(`${DIRECTORY_URL}?${params.toString()}`, { headers: { Accept: "application/json" }, signal: controller.signal })
       .then(async (response) => {
         const payload = (await response.json()) as DirectoryResponse;
         if (!response.ok) throw new Error(payload.error || "No se pudieron cargar las tiendas cercanas.");
-        setStores(Array.isArray(payload.stores) ? payload.stores.filter((store) => store.hasStore !== false) : []);
+        // Ober Eats must list actual WhatsShop storefronts only. Directory-only
+        // WhatsShop Go profiles must never appear as orderable stores.
+        setStores(Array.isArray(payload.stores)
+          ? payload.stores.filter((store) => store.hasStore === true && store.source === "whatsshop")
+          : []);
       })
       .catch((cause: unknown) => {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
@@ -227,9 +234,9 @@ function OberDeliveryMarketplace() {
           <section className="ober-delivery-intro">
             <p className="ober-delivery-kicker">COMPRA LOCAL · RECIBE EN TU PUERTA</p>
             <h1>Todo lo que buscas,<br /><em>en un solo lugar.</em></h1>
-            <p>Encuentra tiendas activas de WhatsShop en tu país, a menos de 25 km.</p>
+            <p>Encuentra tiendas activas de WhatsShop en tu país. Si compartes tu ubicación, priorizamos las más cercanas dentro de 25 km.</p>
             <label className="ober-delivery-search"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar tiendas o productos..." aria-label="Buscar tiendas cercanas" />{search && <button type="button" onClick={() => setSearch("")} aria-label="Limpiar búsqueda">×</button>}</label>
-            {locationError && <div className="ober-delivery-message" role="alert"><strong>Necesitamos tu ubicación</strong><span>{locationError}</span><button type="button" onClick={requestNearbyLocation}>Activar ubicación</button></div>}
+            {locationError && <div className="ober-delivery-message" role="status"><strong>Tiendas disponibles por país</strong><span>{locationError}</span><button type="button" onClick={requestNearbyLocation}>Activar ubicación</button></div>}
           </section>
           <section className="ober-delivery-results" aria-live="polite">
             <div className="ober-delivery-section-head"><div><p>DIRECTORIO</p><h2>Comercios afiliados</h2></div><span>{loading ? "Cargando…" : visibleStores.length + (visibleStores.length === 1 ? " tienda" : " tiendas")}</span></div>
@@ -243,7 +250,7 @@ function OberDeliveryMarketplace() {
                 <span className="ober-delivery-store-status">{store.hasStore === false ? "Ver comercio" : "Ver tienda"}</span>
               </button>
             ))}</div>
-            <p className="ober-delivery-powered">Tiendas activas de <strong>WhatsShop</strong> · Ordenadas por cercanía dentro de 25 km.</p>
+            <p className="ober-delivery-powered">Tiendas activas de <strong>WhatsShop</strong> · {coordinates ? "Ordenadas por cercanía dentro de 25 km." : "Listado nacional; activa el GPS para priorizar las más cercanas."}</p>
           </section>
         </>
       ) : selectedDirectoryId ? (
