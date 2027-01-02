@@ -11,7 +11,7 @@ type PhotonFeature = {
     city?: string; county?: string; state?: string; country?: string; countrycode?: string;
     region?: string; directoryId?: string; isBusinessBranch?: boolean; logoUrl?: string;
     source?: "whatsshop" | "directory";
-    osm_key?: string; osm_value?: string; placeClass?: string; placeType?: string;
+    osm_key?: string | undefined; osm_value?: string | undefined; placeClass?: string; placeType?: string;
   };
 };
 type Props = {

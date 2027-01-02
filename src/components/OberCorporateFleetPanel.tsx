@@ -51,7 +51,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
     const response = await fetch(url + "/functions/v1/manage-ober-corporate-fleet" + (includeHistory ? "?include_history=1" : ""), {
       method,
       headers: { apikey: key, Authorization: "Bearer " + (current?.access_token ?? session.access_token), "Content-Type": "application/json" },
-      body: body ? JSON.stringify(body) : undefined,
+      ...(body ? { body: JSON.stringify(body) } : {}),
       cache: "no-store",
     });
     const data = await response.json().catch(() => null);
@@ -100,8 +100,8 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
   const corporateServiceOptions = [...new Set(eligibleAssignedVehicles.map((vehicle) => vehicle.service_code))]
     .filter((code): code is "taxi" | "moto_taxi" | "delivery" | "package" => ["taxi", "moto_taxi", "delivery", "package"].includes(code));
   const corporateTaxiCategories = [...new Set(eligibleAssignedVehicles.filter((vehicle) => vehicle.service_code === "taxi").map((vehicle) => vehicle.vehicle_category).filter((value): value is string => Boolean(value)))];
-  useEffect(() => { if (corporateServiceOptions.length && !corporateServiceOptions.includes(dispatchServiceCode)) setDispatchServiceCode(corporateServiceOptions[0]); }, [corporateServiceOptions.join(","), dispatchServiceCode]);
-  useEffect(() => { if (corporateTaxiCategories.length && !corporateTaxiCategories.includes(dispatchVehicleCategory)) setDispatchVehicleCategory(corporateTaxiCategories[0]); }, [corporateTaxiCategories.join(","), dispatchVehicleCategory]);
+  useEffect(() => { if (corporateServiceOptions.length && !corporateServiceOptions.includes(dispatchServiceCode)) setDispatchServiceCode(corporateServiceOptions[0]!); }, [corporateServiceOptions.join(","), dispatchServiceCode]);
+  useEffect(() => { if (corporateTaxiCategories.length && !corporateTaxiCategories.includes(dispatchVehicleCategory)) setDispatchVehicleCategory(corporateTaxiCategories[0]!); }, [corporateTaxiCategories.join(","), dispatchVehicleCategory]);
   const dispatchEligibleDrivers = registeredFleetDrivers.filter((member) => {
     const profile = fleet.driverProfiles.find((item) => item.user_id === member.driver_user_id);
     const fresh = fleet.locations.some((item) => item.driver_user_id === member.driver_user_id && Date.now() - new Date(item.recorded_at).getTime() <= 90000);
@@ -129,7 +129,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
         const currencyCode = country?.default_currency_code;
         if (!currencyCode) throw new Error("La empresa no tiene una moneda predeterminada configurada.");
         const quote = await requestFareQuote({
-          session, countryCode: fleet.company.country_code, cityId: null,
+          session, countryCode: fleet.company!.country_code, cityId: null,
           serviceCode: dispatchServiceCode, ...(dispatchServiceCode === "taxi" ? { vehicleCategory: dispatchVehicleCategory as any } : {}), currencyCode, pickup: pickupPoint, destination: destinationPoint,
         });
         if (cancelled) return;
@@ -365,7 +365,7 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
             completed: "Entregado", cancelled: "Cancelado",
           };
           const details = ride.package_details ?? {};
-          const dispatch = (details.corporate_dispatch ?? {}) as Record<string, unknown>;
+          const dispatch = (details["corporate_dispatch"] ?? {}) as Record<string, unknown>;
           const driver = ride.driver_user_id ? names.get(ride.driver_user_id)?.display_name : null;
           return <div key={ride.id} style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border, #475569)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -374,8 +374,8 @@ export function OberCorporateFleetPanel({ session, enabled }: { session: OberSes
             </div>
             <p style={{ margin: "7px 0 3px" }}><b>Recogida:</b> {ride.pickup_label}</p>
             <p style={{ margin: "3px 0" }}><b>Destino:</b> {ride.destination_label}</p>
-            {ride.service_code === "package" && <><p style={{ margin: "3px 0" }}><b>Solicitó:</b> {String(details.caller_name || "—")} · {String(details.caller_phone || "—")}</p><p style={{ margin: "3px 0" }}><b>Recibe:</b> {String(details.recipient_name || "—")} · {String(details.recipient_phone || "—")}</p></>}
-            <p style={{ margin: "3px 0" }}><b>Chofer:</b> {driver || (dispatch.dispatch_mode === "driver" ? "Esperando al chofer seleccionado" : "Pendiente de aceptación")}</p>
+            {ride.service_code === "package" && <><p style={{ margin: "3px 0" }}><b>Solicitó:</b> {String(details["caller_name"] || "—")} · {String(details["caller_phone"] || "—")}</p><p style={{ margin: "3px 0" }}><b>Recibe:</b> {String(details["recipient_name"] || "—")} · {String(details["recipient_phone"] || "—")}</p></>}
+            <p style={{ margin: "3px 0" }}><b>Chofer:</b> {driver || (dispatch["dispatch_mode"] === "driver" ? "Esperando al chofer seleccionado" : "Pendiente de aceptación")}</p>
             {ride.estimated_fare_minor != null && <small>Tarifa Ober: {new Intl.NumberFormat("es-NI", { style: "currency", currency: ride.currency_code || "NIO" }).format(ride.estimated_fare_minor / Math.pow(10, ride.currency_exponent ?? 2))}</small>}
           </div>;
         })}

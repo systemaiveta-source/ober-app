@@ -75,7 +75,7 @@ export function CountryOperationsDashboard({ session, countryCodes }: { session:
         readJson(url, session.access_token, `/rest/v1/ride_requests?select=id,country_code,service_code,status,requested_at,final_fare_minor,estimated_fare_minor,currency_code&country_code=eq.${encoded}&order=requested_at.desc&limit=1000`),
         readJson(url, session.access_token, `/rest/v1/driver_applications?select=id,country_code,status,requested_service,submitted_at&country_code=eq.${encoded}&order=submitted_at.desc&limit=500`),
       ]);
-      const driverIds = driverRows.map((driver: Row) => driver.user_id).filter(Boolean);
+      const driverIds = driverRows.map((driver: Row) => driver["user_id"]).filter(Boolean);
       const [vehicleRows, locationRows] = driverIds.length ? await Promise.all([
         readJson(url, session.access_token, `/rest/v1/driver_vehicles?select=id,driver_user_id,make,model,vehicle_category,verification_status,is_active&driver_user_id=in.(${driverIds.join(",")})&limit=2000`),
         readJson(url, session.access_token, `/rest/v1/driver_live_locations?select=driver_user_id,latitude,longitude,heading_degrees,speed_mps,recorded_at,ride_id&driver_user_id=in.(${driverIds.join(",")})&order=recorded_at.desc&limit=2000`),
@@ -103,27 +103,27 @@ export function CountryOperationsDashboard({ session, countryCodes }: { session:
     return () => window.clearInterval(timer);
   }, [refresh]);
 
-  const driverById = useMemo(() => new Map(drivers.map((driver) => [driver.user_id, driver])), [drivers]);
+  const driverById = useMemo(() => new Map(drivers.map((driver) => [driver["user_id"], driver])), [drivers]);
   const latestLocations = useMemo(() => {
     const latest = new Map<string, Row>();
     for (const location of locations) {
-      const previous = latest.get(location.driver_user_id);
-      if (!previous || new Date(location.recorded_at).getTime() > new Date(previous.recorded_at).getTime()) latest.set(location.driver_user_id, location);
+      const previous = latest.get(location["driver_user_id"]);
+      if (!previous || new Date(location["recorded_at"]).getTime() > new Date(previous["recorded_at"]).getTime()) latest.set(location["driver_user_id"], location);
     }
-    return [...latest.values()].filter((location) => Date.now() - new Date(location.recorded_at).getTime() < 120000);
+    return [...latest.values()].filter((location) => Date.now() - new Date(location["recorded_at"]).getTime() < 120000);
   }, [locations]);
   const mapDrivers: MapLocation[] = useMemo(() => latestLocations
-    .filter((location) => driverById.get(location.driver_user_id)?.availability_status === "available")
+    .filter((location) => driverById.get(location["driver_user_id"])?.["availability_status"] === "available")
     .map((location) => ({
-      id: location.driver_user_id,
-      label: driverById.get(location.driver_user_id)?.phone_number || "Chofer Ober",
-      latitude: Number(location.latitude),
-      longitude: Number(location.longitude),
+      id: location["driver_user_id"],
+      label: driverById.get(location["driver_user_id"])?.["phone_number"] || "Chofer Ober",
+      latitude: Number(location["latitude"]),
+      longitude: Number(location["longitude"]),
       vehicleType: "taxi",
     })), [latestLocations, driverById]);
   const mapCenter = mapDrivers[0] ? { label: summary?.country_name || countryCode, latitude: mapDrivers[0].latitude, longitude: mapDrivers[0].longitude } : null;
-  const activeRides = rides.filter((ride) => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(ride.status));
-  const driverName = (id: string) => profiles.find((profile) => profile.id === id)?.display_name || driverById.get(id)?.phone_number || id.slice(0, 8);
+  const activeRides = rides.filter((ride) => ["requested", "searching", "accepted", "driver_arriving", "in_progress"].includes(ride["status"]));
+  const driverName = (id: string) => profiles.find((profile) => profile["id"] === id)?.["display_name"] || driverById.get(id)?.["phone_number"] || id.slice(0, 8);
 
   return <section style={{ display: "grid", gap: 14, color: "#e5edf6", minWidth: 0 }}>
     <header style={{ ...panel, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
@@ -159,27 +159,27 @@ export function CountryOperationsDashboard({ session, countryCodes }: { session:
         <article style={{ ...panel, display: "grid", gap: 8 }}>
           <h3 style={{ margin: 0 }}>Choferes del país</h3>
           {drivers.slice(0, 30).map((driver) => {
-            const location = latestLocations.find((item) => item.driver_user_id === driver.user_id);
-            return <div key={driver.user_id} style={{ display: "flex", justifyContent: "space-between", gap: 10, borderTop: "1px solid #26384b", paddingTop: 8 }}>
-              <div><b>{driverName(driver.user_id)}</b><small style={{ display: "block", color: "#94a3b8" }}>{driver.onboarding_status} · {driver.availability_status} · {Number(driver.completed_trips || 0)} viajes</small></div>
-              <small style={{ color: location ? "#86efac" : "#94a3b8", whiteSpace: "nowrap" }}>{location ? new Date(location.recorded_at).toLocaleTimeString("es-NI") : "Sin GPS reciente"}</small>
+            const location = latestLocations.find((item) => item["driver_user_id"] === driver["user_id"]);
+            return <div key={driver["user_id"]} style={{ display: "flex", justifyContent: "space-between", gap: 10, borderTop: "1px solid #26384b", paddingTop: 8 }}>
+              <div><b>{driverName(driver["user_id"])}</b><small style={{ display: "block", color: "#94a3b8" }}>{driver["onboarding_status"]} · {driver["availability_status"]} · {Number(driver["completed_trips"] || 0)} viajes</small></div>
+              <small style={{ color: location ? "#86efac" : "#94a3b8", whiteSpace: "nowrap" }}>{location ? new Date(location["recorded_at"]).toLocaleTimeString("es-NI") : "Sin GPS reciente"}</small>
             </div>;
           })}
           {!drivers.length && <small style={{ color: "#94a3b8" }}>Todavía no hay choferes registrados.</small>}
         </article>
         <article style={{ ...panel, display: "grid", gap: 8 }}>
           <h3 style={{ margin: 0 }}>Usuarios registrados</h3>
-          {profiles.slice(0, 30).map((profile) => <div key={profile.id} style={{ borderTop: "1px solid #26384b", paddingTop: 8 }}>
-            <b>{profile.display_name || "Usuario Ober"}</b><small style={{ display: "block", color: "#94a3b8" }}>{profile.phone_e164 || "Sin teléfono"} · {new Date(profile.created_at).toLocaleDateString("es-NI")}</small>
+          {profiles.slice(0, 30).map((profile) => <div key={profile["id"]} style={{ borderTop: "1px solid #26384b", paddingTop: 8 }}>
+            <b>{profile["display_name"] || "Usuario Ober"}</b><small style={{ display: "block", color: "#94a3b8" }}>{profile["phone_e164"] || "Sin teléfono"} · {new Date(profile["created_at"]).toLocaleDateString("es-NI")}</small>
           </div>)}
           {!profiles.length && <small style={{ color: "#94a3b8" }}>Todavía no hay usuarios registrados.</small>}
         </article>
       </div>
       <article style={{ ...panel, display: "grid", gap: 8 }}>
         <h3 style={{ margin: 0 }}>Actividad reciente</h3>
-        {rides.slice(0, 25).map((ride) => <div key={ride.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, borderTop: "1px solid #26384b", paddingTop: 8 }}>
-          <div><b>{ride.service_code}</b><small style={{ display: "block", color: "#94a3b8" }}>{ride.status} · {new Date(ride.requested_at).toLocaleString("es-NI")}</small></div>
-          <small>{ride.currency_code || ""}</small>
+        {rides.slice(0, 25).map((ride) => <div key={ride["id"]} style={{ display: "flex", justifyContent: "space-between", gap: 10, borderTop: "1px solid #26384b", paddingTop: 8 }}>
+          <div><b>{ride["service_code"]}</b><small style={{ display: "block", color: "#94a3b8" }}>{ride["status"]} · {new Date(ride["requested_at"]).toLocaleString("es-NI")}</small></div>
+          <small>{ride["currency_code"] || ""}</small>
         </div>)}
         {!rides.length && <small style={{ color: "#94a3b8" }}>No hay viajes registrados.</small>}
       </article>

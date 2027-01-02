@@ -85,7 +85,7 @@ export function OberAdminDashboard({ session, onOpenUserApp, onOpenDriverApp }: 
   if (!session) return <div role="alert">Inicia sesión con una cuenta administradora.</div>;
   if (access.kind === "loading") return <div role="status">Verificando el alcance administrativo…</div>;
   if (access.kind === "country") return <CountryOperationsDashboard session={session} countryCodes={access.countryCodes || []} />;
-  if (access.kind === "super") return <SuperAdminDashboard session={session} onOpenUserApp={onOpenUserApp} onOpenDriverApp={onOpenDriverApp} />;
+  if (access.kind === "super") return <SuperAdminDashboard session={session} {...(onOpenUserApp ? { onOpenUserApp } : {})} {...(onOpenDriverApp ? { onOpenDriverApp } : {})} />;
   return <div role="alert">No se pudo verificar el alcance de esta cuenta. Solicita al superadministrador que revise tu asignación.</div>;
 }
 

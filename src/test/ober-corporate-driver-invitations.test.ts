@@ -20,7 +20,7 @@ describe("Ober corporate driver invitations", () => {
     expect(result).toEqual(rows);
     expect(url).toContain("/rest/v1/rpc/ober_get_my_corporate_invitations");
     expect(init?.method).toBe("POST");
-    expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer test-access-token");
+    expect((init?.headers as Record<string, string>)["Authorization"]).toBe("Bearer test-access-token");
   });
 
   test("accepts only the current user's pending membership using the existing RLS column grants", async () => {
@@ -36,9 +36,11 @@ describe("Ober corporate driver invitations", () => {
     expect(parsed.searchParams.get("driver_user_id")).toBe("eq." + session.user.id);
     expect(parsed.searchParams.get("status")).toBe("eq.pending");
     expect(init?.method).toBe("PATCH");
-    expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer test-access-token");
-    expect((init?.headers as Record<string, string>).Prefer).toBe("return=representation");
-    expect(JSON.parse(String(init?.body))).toEqual({ status: "active", responded_at: expect.any(String) });
+    expect((init?.headers as Record<string, string>)["Authorization"]).toBe("Bearer test-access-token");
+    expect((init?.headers as Record<string, string>)["Prefer"]).toBe("return=representation");
+    const payload = JSON.parse(String(init?.body));
+    expect(payload.status).toBe("active");
+    expect(typeof payload.responded_at).toBe("string");
   });
 
   test("rejects malformed membership IDs before making a request", async () => {
